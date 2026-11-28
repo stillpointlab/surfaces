@@ -325,8 +325,11 @@ turned up beside them:
   by the page's policy, so the page reports a refusal where the walk's card expects none. The
   card and the renderer disagree.
 - 2026-11-28 (walk, 1.1): an SVG with an `onload` handler, opened in the image preview, brings a
-  policy report of an inline handler. Nothing runs. The walk's agent reads the preview's sizing
-  check (it parses the SVG) as the cause; not shown.
+  policy report of an inline handler in Chromium. Nothing runs. The cause, shown by a probe at
+  the second run: the preview's sizing check parses the file's text with `DOMParser` as
+  `image/svg+xml`, and Chromium reports a root's inline handler twice at each such parse. With
+  the parse stubbed there is no report; as a plain `<img>` there is none; Firefox reports none.
+  Context Manager shows repository images with the same element.
 - 2026-11-28 (walk, 10.4): after a restart the disabled Commit button reads "Commit: 2 changed
   files" and its title gives no reason. Undo's and Redo's do, as the README says all three do.
 - 2026-11-28 (walk, 5.1 to 5.3): the tasks app asks whether to update links to a moved card
@@ -336,6 +339,17 @@ turned up beside them:
   both rows "content edited", where the card expects a move and a new file.
 - 2026-11-28 (PDF): a fraction of a PDF's download in the loading cover, which pdf.js can
   report. Offered to Jamie as a seed when he asked about progress; not ruled.
+- 2026-11-28 (walk, second run; audio and video): a file that arrives and cannot be decoded is
+  reported to the host with `cause: the server answered 206`, which reads as the cause of the
+  failure and is a success. The words are from the review's L6
+  ([#220](https://github.com/stillpointlab/surfaces/pull/220)).
+- 2026-11-28 (walk, second run; PDF): leaving `count.pdf`, with its 10,000 page boxes, for
+  another file takes 0.9 to 1.2 s, where leaving `text.pdf` takes 0.1 to 0.2 s. Not looked into;
+  a busy worker is given one second to let go before it is ended (#220).
+- 2026-11-28 (walk, second run; PDF): a script's imitation of a change of pixel ratio redrew the
+  pages in 0.1 to 0.2 s by itself, and not within 6 s after the step that resizes the window;
+  the media query the element listens to did not fire in a probe. Read as the imitation's own
+  failing, not shown either way. A real second screen is in Jamie's validation.
 
 Owed to Context Manager in the close's pin, written here so the pin's PR has the list:
 
