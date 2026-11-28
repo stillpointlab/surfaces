@@ -132,9 +132,12 @@ standard has it. A PDF with an owner password alone opens with none.
   another file opened and this one again, or the file changed on disk; a hidden tab and a
   reconnection of the event stream keep the element, and ask nothing.
 - **Giving up is leaving the file.** There is no Cancel button. A new source, or the empty source
-  the local host gives a preview it lets go, destroys the document that asks, and pdf.js's worker
-  goes on serving the next PDF. An element removed with its source kept keeps its document
-  asking until the page goes, as it keeps an open one.
+  a host gives a preview it lets go, in the page or out of it, destroys the document that asks,
+  and pdf.js's worker goes on serving the next PDF. An element removed with its source kept
+  keeps its document asking until the page goes, as it keeps an open one.
+- **The focus stays in the element once the right one is sent.** The form goes while the field
+  has the focus, so the focus moves to the element's frame (`tabindex="-1"` while it is there),
+  and Tab goes on from inside the element. Sent with the focus elsewhere, nothing takes it.
 
 #### Known and left
 
@@ -284,7 +287,8 @@ let go, and leaving the page; a page's text (`pdf-preview-text.test.ts`): laid a
 after every canvas near view, a page that comes near drawn before more text, given back and
 cancelled with its canvas, brought to a new width, none for a page with none; and a password
 (`pdf-preview-password.test.ts`): asked in place of the pages and settled, handed to pdf.js with
-the field emptied, Enter as Open, a wrong one said and the focus kept, an empty one not sent, a
+the field emptied, Enter as Open, the focus kept in the element as the form goes, a wrong one
+said and the focus kept, an empty one not sent, a
 new source letting the task go, a move keeping it, and the password in neither the error handler
 nor the console. `src/build.test.ts` builds the package and reads the files: pdf.js's main module
 reached from no entry but by `import()`, the worker importing pdf.js's changed copy, every file
@@ -300,7 +304,8 @@ page's text: the PDF's own
 over its canvas, two lines selected, `window.find` finding a word near view and not one far off,
 the Japanese as its characters, a page scrolled far away holding none, and no measuring canvas of
 pdf.js's left in the page once the last element lets go; and `password.pdf` asking, a wrong one
-said with the focus kept, the right one drawn with its text and leaving no field, and the owner
+said with the focus kept, the right one drawn with its text and leaving no field and the focus
+in the element, and the owner
 password opening it too. A browser's offer to save the password needs a profile of its own and is
 not tested here: it is a release-walk step.
 

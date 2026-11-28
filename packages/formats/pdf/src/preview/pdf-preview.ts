@@ -261,9 +261,23 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
     const answer = opened.answer;
     opened.answer = null;
     this.state = 'loading';
+    // The form goes now; a focus that was in it stays in the element.
+    if (this.form?.element.contains(this.root.activeElement)) this.holdFocus();
     this.render();
     this.ready.begin();
     answer(password);
+  }
+
+  /**
+   * Put the focus on the frame, which holds the pages next, for as long as it
+   * stays there: Tab goes on from inside the element, not from the page's top.
+   */
+  private holdFocus(): void {
+    this.frame.tabIndex = -1;
+    this.frame.addEventListener('blur', () => this.frame.removeAttribute('tabindex'), {
+      once: true,
+    });
+    this.frame.focus({ preventScroll: true });
   }
 
   private failWith(failure: PdfFailure): void {

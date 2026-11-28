@@ -406,6 +406,8 @@ describe('pdf-preview in a browser', () => {
       expect(inkOf(await drawn(page)).ink).toBeGreaterThan(0.001);
       expect((await laid(page)).textContent).toContain('A text PDF');
       expect(formOf(el)).toBeNull();
+      // The focus was in the field as it went: it stays in the element.
+      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('.pdf-preview'));
       expect(el.shadowRoot!.querySelector('input')).toBeNull();
       expect(el.shadowRoot!.innerHTML).not.toContain('secret');
       expect(handler).not.toHaveBeenCalled();
