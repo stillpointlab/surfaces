@@ -76,8 +76,8 @@ name for a screen reader. It never starts by itself: the person presses play.
 - **Leaving the page's tree pauses it.** The element keeps its player, so put back it is where it
   stopped, and it does not start again by itself. A move (out and back in one task) does not
   pause it, as a browser does not pause a moved media element.
-- **The dark ground** is the host's text colour in a light colour scheme and its background in a
-  dark one (`light-dark()` over the two tokens), so it follows the host's `color-scheme`.
+- **The dark ground** is `common`'s `$media-backdrop` (`--spl-media-backdrop`, `#0d1117` by
+  default): dark in a light theme and in a dark one, so the default is all a host needs.
 
 ## Streams
 
@@ -99,9 +99,12 @@ does not hide it) is an HLS playlist, and plays through [hls.js](https://github.
   `<video>` with a playlist's address, let go, and say a failure it cannot recover from as one of
   the element's two. MPEG-DASH or a live source would stand behind the same interface.
 - **Its failures.** With hls.js attached the `<video>`'s source is a `blob:` of its making, so
-  the address cannot be asked (`mediaFailureOf`); hls.js says which. A playlist or segment that
-  did not arrive (a network error, or an answer `4xx`, said at once rather than after hls.js's
-  half a minute of asking again) is "Couldn't load this video." A stream that arrived and has
+  the address cannot be asked (`mediaFailureOf`); hls.js says which, and only its fatal errors
+  are heard. A playlist or segment that did not arrive (a network error, or an answer `4xx`) is
+  "Couldn't load this video." hls.js decides what a refusal means: with another variant it
+  switches to it, and a missing subtitle or alternate sound track is passed over; a segment of a
+  stream with no other variant is asked for twice more, after 1 s and 2 s, and then fails, in
+  about 3 s where hls.js's own default took half a minute. A stream that arrived and has
   nothing the browser decodes (a playlist that does not parse, segments no demuxer reads, codecs
   the browser lacks) is "This browser can't play this video." A fatal media error is first
   recovered once (`recoverMediaError()`), as hls.js's documentation gives; a second is the

@@ -15,13 +15,15 @@ import type { MediaFailure } from '@stillpointlab/common-format';
 
 /**
  * How many times hls.js asks again for a segment, a playlist or a key that
- * failed with an answer other than a 4xx: no status at all (the page's policy
- * refused the request, the connection dropped) or a server error. Left to itself it asks for
- * a segment six times more, waiting up to 8 s between, so a playlist whose
- * segments name another server said its sentence after 31.6 s and 14 policy
- * reports. Two more tries, after 1 s and 2 s, say it in about 3 s. The cost: a
- * stream on a poor connection gives up after those two, where hls.js would have
- * kept asking for half a minute. A playlist's own default is two already.
+ * failed: with no status at all (the page's policy refused the request, the
+ * connection dropped), a server error, or, for a segment of a stream with no
+ * other variant, a refusal (`4xx`). Left to itself it asks for a segment six
+ * times more, waiting up to 8 s between, so a playlist whose segments name
+ * another server said its sentence after 31.6 s and 14 policy reports, and one
+ * whose segments are missing after 31.7 s. Two more tries, after 1 s and 2 s,
+ * say it in about 3 s. The cost: a stream on a poor connection gives up after
+ * those two, where hls.js would have kept asking for half a minute. A
+ * playlist's own default is two already.
  */
 const RETRIES = 2;
 
@@ -71,17 +73,6 @@ function causeOf(data: ErrorData): string {
 }
 
 /**
- * A request the server refused (`4xx`): a file the folder does not have. hls.js
- * does not retry such an answer, but for a segment of a stream with no other
- * level it asks again with a growing wait, `RETRIES` times (by its default, six:
- * 31.7 s in Chromium 158). The element says so at once.
- */
-function refused(data: ErrorData): boolean {
-  const code = data.response?.code ?? 0;
-  return data.type === ErrorTypes.NETWORK_ERROR && code >= 400 && code < 500;
-}
-
-/**
  * What hls.js is made with; each policy given replaces hls.js's whole default,
  * so each is its default capped.
  *
@@ -109,12 +100,14 @@ export function engineConfig(): Partial<HlsConfig> {
  * hls.js feeding one `<video>` through Media Source Extensions, made with
  * `engineConfig()`.
  *
- * hls.js retries what it can by itself, at most `RETRIES` times after an error,
- * and says `fatal` when it has given up. A fatal media error is recovered once,
+ * Only a fatal error is heard. hls.js decides by itself what a refused request
+ * (`4xx`) means: with another variant it switches to it, a missing subtitle or
+ * alternate sound track is passed over, and a segment of a stream with no other
+ * variant is asked for again at most `RETRIES` times, with a growing wait
+ * (about 3 s), before it says `fatal`. A fatal media error is recovered once,
  * with `recoverMediaError()` (the source rebuilt and the media attached again,
  * where it was), unless it says no codec of the stream can be decoded; a second
- * is a failure. Every other fatal error is a failure at once, and so is a file
- * the server refused.
+ * is a failure. Every other fatal error is a failure at once.
  */
 class HlsEngine implements StreamEngine {
   private hls: Hls | null = null;
@@ -129,15 +122,14 @@ class HlsEngine implements StreamEngine {
     this.hls = hls;
     let recovered = false;
     hls.on(Hls.Events.ERROR, (_event, data) => {
-      if (this.hls !== hls) return;
-      if (!data.fatal && !refused(data)) return;
+      if (this.hls !== hls || !data.fatal) return;
       if (data.type === ErrorTypes.MEDIA_ERROR && !recovered && !UNDECODABLE.has(data.details)) {
         recovered = true;
         hls.recoverMediaError();
         return;
       }
-      // A fatal error has stopped loading already; a refusal would ask again.
-      hls.stopLoad();
+      // A fatal error has stopped loading already: hls.js's own error controller
+      // calls `stopLoad()` before this listener hears it.
       failed(failureOf(data), causeOf(data));
     });
     hls.loadSource(src);

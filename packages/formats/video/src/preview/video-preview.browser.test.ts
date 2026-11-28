@@ -148,7 +148,9 @@ describe('video-preview in a browser', () => {
     expect(media.currentTime).toBeGreaterThan(5.2);
   });
 
-  it('says a stream whose segments are missing did not load, and reports it once', async () => {
+  // hls.js asks for a missing segment twice more, after 1 s and 2 s, before it
+  // gives up: about 3.3 s, so the test has more than vitest's 5 s by default.
+  it('says a stream whose segments are missing did not load, after hls.js has asked again, and reports it once', async () => {
     const handler = vi.fn();
     setErrorHandler(handler);
     const el = await loaded(missing, 'index.m3u8');
@@ -160,5 +162,5 @@ describe('video-preview in a browser', () => {
       src: missing,
       cause: expect.stringMatching(/^hls\.js networkError: \w+, the server answered 404$/),
     });
-  });
+  }, 15_000);
 });
