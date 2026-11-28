@@ -4,11 +4,13 @@
 // with common's status placeholders for the empty, loading and failed states
 // (the loading one over the pages until the first is drawn) and for a page that
 // cannot be drawn, in its own place; a page's text over its canvas, unseen but
-// for its selection; and the password form, in place of the pages while pdf.js
-// waits for one.
+// for its selection; the password form, in place of the pages while pdf.js
+// waits for one; and common's notice above the pages of a file that says it has
+// more than the column lays out.
 
 @use 'common/src/styles/tokens' as *;
 @use 'common/src/styles/status';
+@use 'common/src/styles/notice';
 
 :host {
   display: block;
@@ -44,6 +46,12 @@
   // which the browser's own anchoring would do a second time.
   overflow-anchor: none;
   background: $background-secondary;
+}
+
+.pdf-preview__more {
+  flex: none;
+  max-width: 100%;
+  margin: 0;
 }
 
 .pdf-preview__page {

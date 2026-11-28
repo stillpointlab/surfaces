@@ -69,7 +69,9 @@ interface Opened {
  * their text. Ready is pending until the first page is drawn (not its text) or
  * the load has failed, and settles at once when there is nothing to show. A
  * failure is said in one of three sentences in place of the pages and reported
- * once; a page that cannot be drawn says so in its own place.
+ * once; a page that cannot be drawn says so in its own place. A file that says
+ * it has no pages cannot be read; one that says it has more than `MAX_PAGES`
+ * shows that many and says so.
  *
  * A PDF that needs a password asks for it in place of the pages (see `Unlock`),
  * as often as pdf.js asks, with no limit on tries. Asking is settled: nothing
@@ -180,31 +182,50 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
       if (live()) this.failWith('load');
       return;
     }
-    const task = engine.openPdf(opened.src, worker.worker, PackageFiles);
-    opened.task = task;
-    // pdf.js asks here, and again after each wrong one, with no limit on tries.
-    // Unanswered, it waits until the task is destroyed; `task.promise` then
-    // rejects with a `PasswordException`, which `live()` leaves unheard.
-    task.onPassword = (answer: (password: string) => void, reason: number) => {
-      if (!live()) return;
-      opened.answer = answer;
-      this.state = 'asking';
-      this.render();
-      this.unlock().ask(reason === INCORRECT_PASSWORD);
-      // Nothing more comes until a person answers. Detached, the reconnect settles it.
-      if (this.isConnected) this.ready.settle();
-    };
     let doc: PDFDocumentProxy;
     try {
+      // pdf.js throws here, not in its promise, on a source it cannot read as an address.
+      const task = engine.openPdf(opened.src, worker.worker, PackageFiles);
+      opened.task = task;
+      // pdf.js asks here, and again after each wrong one, with no limit on tries.
+      // Unanswered, it waits until the task is destroyed; `task.promise` then
+      // rejects with a `PasswordException`, which `live()` leaves unheard.
+      task.onPassword = (answer: (password: string) => void, reason: number) => {
+        if (!live()) return;
+        opened.answer = answer;
+        this.state = 'asking';
+        this.render();
+        this.unlock().ask(reason === INCORRECT_PASSWORD);
+        // Nothing more comes until a person answers. Detached, the reconnect settles it.
+        if (this.isConnected) this.ready.settle();
+      };
       doc = await Promise.race([task.promise, worker.failed]);
     } catch (error) {
       if (live()) this.failWith(failureOf(error));
       return;
     }
     if (!live()) return;
+    try {
+      await this.layOut(opened, doc, engine);
+    } catch {
+      // The file opened and what it says of itself cannot be laid out.
+      if (live()) this.failWith('read');
+    }
+  }
+
+  /**
+   * Lay out the pages of `opened`'s open `doc`, and settle once one is drawn. A
+   * file that says it has no pages cannot be read as a PDF.
+   */
+  private async layOut(opened: Opened, doc: PDFDocumentProxy, engine: Engine): Promise<void> {
+    const live = () => this.opened === opened;
+    const count = doc.numPages;
+    if (!(Number.isSafeInteger(count) && count >= 1)) {
+      this.failWith('read');
+      return;
+    }
     // The first page's size alone before any is drawn; the column reads the others.
-    const first: PDFPageProxy | null =
-      doc.numPages > 0 ? await doc.getPage(1).catch(() => null) : null;
+    const first: PDFPageProxy | null = await doc.getPage(1).catch(() => null);
     if (!live()) return;
     const column = new PageColumn(doc, first, engine.TextLayer);
     opened.column = column;

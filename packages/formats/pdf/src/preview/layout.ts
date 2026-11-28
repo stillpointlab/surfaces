@@ -20,6 +20,16 @@ export const MAX_CANVAS_SIDE = 16_384;
  */
 export const SIZES_AT_ONCE = 50;
 
+/**
+ * The most pages the column lays out. A PDF says how many pages it has, and
+ * pdf.js believes it: a file of 440 bytes can say four billion. Each page is a
+ * box in the column, so past this the preview shows the first pages and says
+ * the file has more. A real document of a few thousand pages opens whole (one
+ * of 3,000 showed its first page in 126 ms); tens of thousands of boxes slow the
+ * page (at 50,000 a query of it took 160 to 330 ms, where it took 2).
+ */
+export const MAX_PAGES = 10_000;
+
 /** How long the width must stay the same before the pages are drawn again for it, in ms. */
 export const RESIZE_SETTLE_MS = 200;
 

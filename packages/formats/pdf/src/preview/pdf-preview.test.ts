@@ -19,6 +19,7 @@ import {
 } from '../testing/fake-pdfjs';
 
 import { PackageFiles } from './files';
+import { MAX_PAGES } from './layout';
 import { PdfPreview } from './pdf-preview';
 
 vi.mock('./engine', async () => (await import('../testing/fake-pdfjs')).fakeEngine);
@@ -179,6 +180,93 @@ describe('pdf-preview', () => {
       expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
     }
   );
+
+  it('says the first sentence for a source pdf.js cannot read as an address, and reports it', async () => {
+    const handler = vi.fn();
+    setErrorHandler(handler);
+    // pdf.js throws on it at once, not in its promise.
+    const el = shown('http://[');
+    await el.whenReady();
+
+    expect(statusOf(el)?.textContent).toBe(LOAD);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith('PDF preview failed to load', { src: 'http://[' });
+  });
+
+  it.each([0, -1, Number.NaN])(
+    'says a file whose count of pages is %s cannot be read, and reports it',
+    async (count) => {
+      const handler = vi.fn();
+      setErrorHandler(handler);
+      const doc = new FakeDocument(1);
+      doc.claims = count;
+      const el = shown('/files/a.pdf');
+
+      answer('/files/a.pdf', doc);
+      await el.whenReady();
+
+      expect(statusOf(el)?.textContent).toBe(READ);
+      expect(pagesOf(el)).toHaveLength(0);
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+    }
+  );
+
+  it('says a file it cannot lay out cannot be read, and reports it', async () => {
+    const handler = vi.fn();
+    setErrorHandler(handler);
+    const doc = new FakeDocument(2);
+    // pdf.js read the first page, and its size cannot be had: the column throws.
+    doc.pages[0].getViewport = () => {
+      throw new TypeError('Bad MediaBox');
+    };
+    const el = shown('/files/a.pdf');
+
+    answer('/files/a.pdf', doc);
+    await el.whenReady();
+
+    expect(statusOf(el)?.textContent).toBe(READ);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+  });
+
+  it('lays out the first pages, up to the bound, of a file that says it has more, and says so', async () => {
+    const doc = new FakeDocument(2);
+    doc.claims = 2 ** 32;
+    // The first page's size alone is answered; the others' wait, as a worker's would.
+    doc.readAtOnce = false;
+    const el = shown('/files/a.pdf');
+
+    answer('/files/a.pdf', doc);
+    await tick();
+    doc.answerReads();
+    await el.whenReady();
+
+    const pages = pagesOf(el);
+    expect(pages).toHaveLength(MAX_PAGES);
+    expect(pages[0].getAttribute('aria-label')).toBe('Page 1 of 4294967296');
+    const more = el.shadowRoot!.querySelector('.pdf-preview__pages > .spl-notice')!;
+    expect(more.textContent).toBe(
+      'This PDF says it has 4,294,967,296 pages. Only the first 10,000 are shown.'
+    );
+    // Above the first page, so it is read and seen first.
+    expect(more.nextElementSibling).toBe(pages[0]);
+    expect(pages[0].querySelector('canvas')).not.toBeNull();
+    expect(statusOf(el)).toBeNull();
+  });
+
+  it('lays out every page, and says nothing more, of a file at the bound', async () => {
+    const doc = new FakeDocument(MAX_PAGES);
+    doc.readAtOnce = false;
+    const el = shown('/files/a.pdf');
+    answer('/files/a.pdf', doc);
+    await tick();
+    doc.answerReads();
+    await el.whenReady();
+
+    expect(pagesOf(el)).toHaveLength(MAX_PAGES);
+    expect(el.shadowRoot!.querySelector('.spl-notice')).toBeNull();
+  });
 
   it('says the first sentence for a worker that fails to load, and starts another for the next PDF', async () => {
     const handler = vi.fn();

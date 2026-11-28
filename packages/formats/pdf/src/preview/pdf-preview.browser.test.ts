@@ -2,7 +2,8 @@
 // page once it is scrolled to, the page scrolled to kept in place as the pages
 // above it take their sizes, text through a character map and a JPEG 2000
 // image through its JavaScript fallback; a file that is not a PDF and a missing
-// file each fail as themselves; and a PDF with a password asks, says a wrong
+// file each fail as themselves; a PDF that says it has four billion pages shows
+// the first 10,000 and says so; and a PDF with a password asks, says a wrong
 // one, and opens on its user or its owner password. A page's text is laid over
 // it as the PDF has it, a selection gives its lines, `window.find` finds it near
 // view and not far off, a page scrolled away gives it back, and pdf.js's
@@ -29,6 +30,7 @@ const embedded = new URL('../../dev/media/embedded-fonts.pdf', import.meta.url).
 const password = new URL('../../dev/media/password.pdf', import.meta.url).href;
 const notPdf = new URL('../../dev/media/not-a-pdf.pdf', import.meta.url).href;
 const missing = new URL('../../dev/media/no-such-file.pdf', import.meta.url).href;
+const count = new URL('../../dev/media/count.pdf', import.meta.url).href;
 
 const create = (): PdfPreview => document.createElement('pdf-preview') as PdfPreview;
 const statusOf = (el: PdfPreview) => el.shadowRoot!.querySelector('.pdf-preview > .spl-status');
@@ -352,6 +354,21 @@ describe('pdf-preview in a browser', () => {
     expect(pagesOf(el)).toHaveLength(0);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith('PDF preview failed to load', { src });
+  });
+
+  it('lays out the first 10,000 pages of a PDF that says it has four billion, and says so', async () => {
+    const handler = vi.fn();
+    setErrorHandler(handler);
+    const el = await shown(count, 'count.pdf');
+
+    const all = pagesOf(el);
+    expect(all).toHaveLength(10_000);
+    expect(inkOf(await drawn(all[0])).ink).toBeGreaterThan(0.001);
+    expect(el.shadowRoot!.querySelector('.pdf-preview__more')?.textContent).toBe(
+      'This PDF says it has 4,294,967,296 pages. Only the first 10,000 are shown.'
+    );
+    expect(statusOf(el)).toBeNull();
+    expect(handler).not.toHaveBeenCalled();
   });
 
   describe('with a password', () => {

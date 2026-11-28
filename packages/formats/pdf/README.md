@@ -75,10 +75,23 @@ screen reader "Page 3 of 12": a group holding its text (`role="group"`), or a pi
     that was not a success; an `UnknownErrorException` carrying a `TypeError`, a fetch that
     failed), or the worker or pdf.js itself did not (any other error).
   - "This file can't be read as a PDF.": it arrived and pdf.js cannot read it
-    (`InvalidPDFException`, an empty file too, and any other `UnknownErrorException`).
+    (`InvalidPDFException`, an empty file too, and any other `UnknownErrorException`), it says
+    it has no pages, or what pdf.js read of it cannot be laid out (a throw once it opened).
   - "This PDF needs a password.": `PasswordException`, which pdf.js gives only when it stops
     asking for a password. The element hears every ask and never stops it, so this is a
     fallback (see "A password" below).
+
+  A source pdf.js cannot read as an address (it throws at once, not in its promise) is the
+  first sentence. No failure is left as "Loading…" for good.
+
+- **At most 10,000 pages are laid out** (`MAX_PAGES` in `src/preview/layout.ts`). A PDF says how
+  many pages it has, and pdf.js believes it: a file of 440 bytes can say four billion. Past the
+  bound the column shows the first 10,000 pages, under the words "This PDF says it has 50,000
+  pages. Only the first 10,000 are shown." Each page is a box in the column from the start, and
+  tens of thousands of boxes slow the whole page: at 50,000 a query of the page took 160 to 330
+  ms where it took 2. A real document of a few thousand pages still opens whole (one of 3,000
+  showed its first page in 126 ms). A page past those the file holds says it cannot be drawn,
+  as any page does.
 - **A page that cannot be drawn** says "This page couldn't be drawn." in its own place (at the
   first page's size, when pdf.js could not read the page at all, or a letter page's when that is
   the first), and the others are drawn.
@@ -281,7 +294,9 @@ with ink at the screen's pixel ratio, fetching the two standard fonts it needs a
 embedded fonts; the last of twelve pages drawn only once it is scrolled to; the page scrolled to
 before the pages' sizes are read kept in place as they arrive (`sizes.pdf`); Japanese text drawn
 through its character map; a JPEG 2000 image drawn with no WebAssembly and no `.wasm` asked for;
-the file that is not a PDF and the missing file in their sentences; a page's text: the PDF's own
+the file that is not a PDF and the missing file in their sentences; `count.pdf`, which says it
+has four billion pages, laid out to 10,000 with its first page drawn and the words above it; a
+page's text: the PDF's own
 over its canvas, two lines selected, `window.find` finding a word near view and not one far off,
 the Japanese as its characters, a page scrolled far away holding none, and no measuring canvas of
 pdf.js's left in the page once the last element lets go; and `password.pdf` asking, a wrong one
@@ -302,7 +317,8 @@ magick -size 200x150 -seed 7 plasma:red-blue -blur 0x2 -depth 8 -define jp2:rate
 # text.pdf (five standard fonts, none embedded), pages.pdf (twelve pages), sizes.pdf (30 pages, the
 # first twice as tall as the others), cjk.pdf (Japanese text,
 # UniJIS-UCS2-H), jpx.pdf (the image above, JPXDecode), dense.pdf (a page of dense text, 6,457
-# characters in 67 lines, for measuring the text) and not-a-pdf.pdf (text under a .pdf name)
+# characters in 67 lines, for measuring the text), not-a-pdf.pdf (text under a .pdf name) and
+# count.pdf (one page, in a page tree that says it has 4,294,967,296)
 node dev/make-pdfs.ts
 # dev/media/password.pdf: text.pdf with the password "secret" to open it, and "owner" its owner's
 gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOwnerPassword=owner -sUserPassword=secret -dEncryptionR=3 -dKeyLength=128 -o dev/media/password.pdf dev/media/text.pdf

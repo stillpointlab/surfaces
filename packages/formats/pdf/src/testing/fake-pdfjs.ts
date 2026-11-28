@@ -164,6 +164,11 @@ export class FakeDocument {
   readonly asked: number[] = [];
   /** Answer every read at once, as it is asked for; when false, `answerReads` answers them. */
   readAtOnce = true;
+  /**
+   * The count of pages the file says it has, when it is not the pages it holds:
+   * pdf.js believes the file, and a page past those it holds cannot be read.
+   */
+  claims: number | null = null;
   private readonly waiting: (() => void)[] = [];
 
   constructor(
@@ -174,7 +179,7 @@ export class FakeDocument {
   }
 
   get numPages(): number {
-    return this.pages.length;
+    return this.claims ?? this.pages.length;
   }
 
   /** How many reads wait for `answerReads`. */
@@ -184,10 +189,11 @@ export class FakeDocument {
 
   getPage(number: number): Promise<FakePage> {
     this.asked.push(number);
+    const page = this.pages[number - 1];
     const read = () =>
-      this.unreadable.includes(number)
+      this.unreadable.includes(number) || !page
         ? Promise.reject(new Error('Bad page tree'))
-        : Promise.resolve(this.pages[number - 1]);
+        : Promise.resolve(page);
     if (this.readAtOnce) return read();
     return new Promise((resolve, reject) => this.waiting.push(() => read().then(resolve, reject)));
   }
@@ -248,6 +254,8 @@ export function resetEngine(): void {
 export const fakeEngine = {
   TextLayer: FakeTextLayer,
   openPdf(url: string, worker: Worker, files: unknown): FakeTask {
+    // pdf.js reads the source as an address first, and throws on one it cannot.
+    new URL(url, document.baseURI);
     const done = deferred<FakeDocument>();
     // Raced by the element; a test that never answers leaves it unheard.
     done.promise.catch(() => undefined);
