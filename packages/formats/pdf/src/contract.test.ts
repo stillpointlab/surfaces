@@ -19,13 +19,26 @@ vi.mock('./worker/start', async () => ({
 afterEach(() => resetEngine());
 
 const src = '/files/report.pdf';
+const sourceOf = (el: PdfPreview) => el.getAttribute('src') ?? '';
+const missing = () => pdfjsError('ResponseException', 'Unexpected server response (404)');
 const frameOf = (el: PdfPreview) => el.shadowRoot?.querySelector('.pdf-preview');
 
 describeUrlPreviewContract<PdfPreview>('pdf-preview', {
   src,
   name: 'report.pdf',
-  load: () => answer(src, new FakeDocument(2)),
-  fail: () => answer(src, pdfjsError('ResponseException', 'Unexpected server response (404)')),
+  load: (el) => answer(sourceOf(el), new FakeDocument(2)),
+  fail: (el) => answer(sourceOf(el), missing()),
+  hold: (el) => {
+    const held = sourceOf(el);
+    // Its task, once the engine has it; until then, the answer waiting for it.
+    const late = (outcome: FakeDocument | Error) => {
+      const task = taskFor(held);
+      if (!task) return;
+      if (outcome instanceof FakeDocument) task.open(outcome);
+      else task.fail(outcome);
+    };
+    return { load: () => late(new FakeDocument(1)), fail: () => late(missing()) };
+  },
   shows: (el, shown, name) => {
     expect(frameOf(el)?.getAttribute('aria-label')).toBe(name);
     // Once the engine has it, it is the source the element was given.

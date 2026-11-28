@@ -12,7 +12,7 @@ export interface UrlPreviewContractOptions<T extends UrlPreviewElement = UrlPrev
   /**
    * Make the current source finish loading. A browser loads a real `src` on its
    * own; jsdom never does, so the format says how its own media is told it has
-   * loaded (`load` on an `<img>`, `canplay` on a `<video>`). There is no default:
+   * loaded (`load` on an `<img>`, `loadedmetadata` on a `<video>`). There is no default:
    * the suite knows no element's insides. A real browser ignores the extra event.
    */
   load: (el: T) => void;
@@ -25,9 +25,21 @@ export interface UrlPreviewContractOptions<T extends UrlPreviewElement = UrlPrev
    * nothing loading. Default: no check beyond readiness.
    */
   empty?: (el: T) => void;
+  /**
+   * Take hold of what the current source loads in (its media element, its
+   * loading task), so that it can say it loaded or failed late, once the
+   * element has been given another source. Default: nothing is held, and the
+   * case holds only that the new source settles by its own outcome.
+   */
+  hold?: (el: T) => { load: () => void; fail: () => void };
+  /** A second source the element can show. Default: `src` with `#second` after it. */
+  second?: string;
   /** Runs on each created element before it is connected. */
   prepare?: (el: T) => void;
 }
+
+/** A task, past the microtasks and the events a late answer sets off. */
+const aTask = () => new Promise<void>((done) => setTimeout(done, 0));
 
 /**
  * The `UrlPreviewElement` conformance suite for one tag: the role every preview
@@ -39,6 +51,8 @@ export function describeUrlPreviewContract<T extends UrlPreviewElement = UrlPrev
   options: UrlPreviewContractOptions<T>
 ): void {
   const { src, name, load, fail, prepare } = options;
+  const hold = options.hold ?? (() => ({ load: () => {}, fail: () => {} }));
+  const second = options.second ?? `${src}#second`;
   const shows = options.shows ?? (() => {});
   const empty = options.empty ?? (() => {});
 
@@ -108,6 +122,36 @@ export function describeUrlPreviewContract<T extends UrlPreviewElement = UrlPrev
       await settled(el);
       shows(el, src, name);
     });
+
+    it.each(['loads', 'fails'] as const)(
+      'hears only its new source: the old one late neither settles it nor shows, and the new one %s',
+      async (outcome) => {
+        const el = mount<T>(tag, prepare);
+        await settled(el);
+
+        el.setSource(src, name);
+        // The first source is under way, and not done, when the second comes.
+        await aTask();
+        pending(el);
+        const first = hold(el);
+        el.setSource(second, name);
+        pending(el);
+
+        first.load();
+        await aTask();
+        pending(el);
+        shows(el, second, name);
+        first.fail();
+        await aTask();
+        pending(el);
+        shows(el, second, name);
+
+        if (outcome === 'loads') load(el);
+        else fail(el);
+        await settled(el);
+        if (outcome === 'loads') shows(el, second, name);
+      }
+    );
 
     it('lets its source go for the empty one, in the page and out of it', async () => {
       const el = mount<T>(tag, prepare);
