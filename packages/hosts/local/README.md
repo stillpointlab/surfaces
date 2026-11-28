@@ -23,10 +23,10 @@ nothing here needs Context Manager. See the
   `npm run build --workspace @stillpointlab/local-host`, which writes `dist/server` and
   `dist/client`), and anywhere once linked (`npm link` from `packages/hosts/local`). The port
   defaults to 5190. It binds to `127.0.0.1` only, and refuses a path that is not a folder and a
-  port in use. It prints the address to open, with the run's token in it
-  (`Serving <root> at http://127.0.0.1:5190/?token=<token>`): see
-  [Who the host answers](#who-the-host-answers). The command is `bin/surfaces.js`, checked in so npm links it when it installs; it
-  runs the built `dist/server/bin.js`.
+  port in use. It prints the address to open, with a one-time code in it
+  (`Serving <root> at http://127.0.0.1:5190/?code=<code>`), and in a terminal, Enter prints
+  another: see [Who the host answers](#who-the-host-answers). The command is `bin/surfaces.js`,
+  checked in so npm links it when it installs; it runs the built `dist/server/bin.js`.
 
 ## The page
 
@@ -165,7 +165,7 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 
 ## As a library
 
-`createHost({ root, origin, token })` answers the web's `Request` with a `Response`; `close()` ends its
+`createHost({ root, origin, token, codes? })` answers the web's `Request` with a `Response`; `close()` ends its
 event streams and its watcher. The `bin` is `nodeListener` around it on `node:http`, and a desktop
 shell can serve the same handler under its own scheme. `createNodePort({ root })` is the
 `StoragePort` (from `@stillpointlab/common-format/host`) over the folder, with `commit(request)`
@@ -244,6 +244,7 @@ still asked of the route, its checks and the token.
 | 403    | `HOST_FORBIDDEN`: the `Host`, `Origin` or `Sec-Fetch-Site` checks, and a raw file asked for to run (below)                   |
 | 416    | `HOST_RANGE_NOT_SATISFIABLE`: a raw file's range with no byte of the file in it, with `Content-Range: bytes */<size>`        |
 | 403    | `HOST_TOKEN_REQUIRED`: no run's token (below); outside `/api/` a plain page with the same words                              |
+| 403    | No code: a printed address used already, or not this run's (below). Only ever outside `/api/`, so a plain page and no JSON   |
 | 405    | `HOST_METHOD_NOT_ALLOWED`, with an `Allow` header                                                                            |
 | 413    | `HOST_BODY_TOO_LARGE`: a `PUT` body over 64 MiB                                                                              |
 | 422    | `HOST_GIT_FAILED`: git ran and failed (its message says why). The repository is the person's to put right, so not a 500      |
@@ -371,43 +372,91 @@ memory port.
 
 ## Who the host answers
 
-Only someone who has the address the command printed. The three checks above keep out another
+Only someone who has an address the command printed. The three checks above keep out another
 site in the browser; they do not keep out another program, which can send any `Host` and
-`Origin` it likes. So each start makes a token, and every request on every route, the page's own
-files, `/api/events` and `/api/raw` included, must carry it.
+`Origin` it likes. So each start makes a secret, the run's token, and every request on every
+route, the page's own files, `/api/events` and `/api/raw` included, must carry it.
+
+The token is in no address. A clicked address reaches the browser as an argument on its command
+line, and every account on the machine can read a process's arguments (`/proc/<pid>/cmdline`).
+So the printed address carries a one-time code instead, which the page's first request spends
+and trades for the cookie.
 
 - **The token** is 32 random bytes from `node:crypto`, written as base64url, new at each start.
-  The printed address carries it: `http://127.0.0.1:5190/?token=<token>`.
-- **The exchange.** A `GET` or `HEAD` for the page (any path outside `/api/`) with `token` in its
-  query is answered `303` to the same path and query without it, and sets the cookie
-  `surfaces-<port>=<token>; HttpOnly; SameSite=Strict; Path=/`. The port is in the name, so two
-  runs on two ports each keep their own. A wrong token is refused and sets nothing. The token in
-  a query is taken only there: `/api/list?token=…` is refused.
+  It is the cookie's value and what a program sends as `Authorization: Bearer`. It is never
+  printed.
+- **The code** is another 32 random bytes, in the printed address:
+  `http://127.0.0.1:5190/?code=<code>`. It opens the page once.
+- **The exchange.** A `GET` or `HEAD` for the page (any path outside `/api/`) with an unspent
+  `code` in its query spends it, then is answered `303` to the same path and query without it,
+  and sets the cookie `surfaces-<port>=<token>; HttpOnly; SameSite=Strict; Path=/`. The port is
+  in the name, so two runs on two ports each keep their own. The code is spent before the answer
+  is sent, so a second request with it finds it gone. A code in a query is read only there:
+  under `/api/` it is not read, and is not spent. `?token=` is no longer read anywhere.
+- **A used address.** The same address again, from a browser that has the cookie (a reload of
+  the first address), is redirected the same way and sets nothing. From one that does not, it
+  is refused with `403` and a plain page: "This address has been used, or it is from an earlier
+  run. Each address the `surfaces` command prints opens the page once. For a new one, press
+  Enter in the terminal where it runs, or start it again." A code the run never made is
+  refused the same way.
+- **A new address.** When the command's input is a terminal, it says "Each address opens the
+  page once. Press Enter here for a new one." Each Enter prints another `Serving <root> at
+  <address>` line, with a new code: for a second browser, or for one whose address was used.
+  Earlier codes stay good until they are used: they are in the terminal, not on any command
+  line, until one is clicked. At most 10 wait unspent; a new one past that drops the oldest.
+  When the input is not a terminal (a script, a test, a service), it is never read.
 - **Where it travels.** In the cookie, which the browser sends with every request to the host:
   the page's `fetch`es, the event stream, every `<img>`, `<video>` and `<audio>`, what a library
-  fetches, a second tab opened at the address without the token. Nothing in the page sets it.
-  A program sends `Authorization: Bearer <token>` instead (the tests do). The comparison takes
-  the same time whatever was sent (`timingSafeEqual` over SHA-256 digests).
+  fetches, a second tab opened at the address without the code. Nothing in the page sets it.
+  A program sends `Authorization: Bearer <token>` instead (the tests do). Every comparison, of
+  the token and of a code, takes the same time whatever was sent (`timingSafeEqual` over
+  SHA-256 digests). A code is not a token: as `Bearer` or as the cookie it is refused.
 - **Without it** a request is refused with `403`: under `/api/` the JSON refusal
   `HOST_TOKEN_REQUIRED`, "Open the address the `surfaces` command printed in its terminal.";
   for the page a plain page with the same words and nothing about the folder served. The three
   checks above run first, so a request another site started is refused by them, with the token
-  or without.
-- **A restart** makes a new token. A page left open holds the old run's cookie and is refused;
-  it says so (above) and stops retrying its stream. Opening the new address sets the new cookie.
-- **Development mode** holds what Vite serves to the same check, the exchange included, and its
-  HMR socket too (the browser sends the cookie with it).
-- **As a library**, `createHost({ token: null })` turns the check off, and the `null` is written
-  out: a desktop shell that serves the handler under a scheme of its own.
+  or without, and a code it carried is not spent.
+- **A script that runs the command** and must call it sets `SURFACES_TOKEN` to a secret of its
+  own making: from 32 to 256 characters, letters, digits and `- . _ ~ + /`, with any `=` at the
+  end (`openssl rand -hex 32`, or 32 random bytes as base64url). The run's token is then that
+  value, and the script sends it as `Bearer`, or sets the cookie itself in each browser it
+  drives. A value too short, too long or with other characters is refused before the command
+  starts, in words that do not repeat it. The value is never printed; the command says only
+  that it used it. An environment can be read only by the same account, unlike arguments. The
+  command takes the variable out of what it passes on, so git and its hooks never see it. The
+  printed address still carries a code, and still works once.
+- **A restart** makes a new token and new codes. A page left open holds the old run's cookie and
+  is refused; it says so (above) and stops retrying its stream. An address the last run printed
+  is refused as a used one. A new address from the new run sets the new cookie. With
+  `SURFACES_TOKEN` the token stays the script's, and only the codes are new.
+- **Development mode** holds what Vite serves to the same check, the exchange included, from the
+  same codes as the API, and its HMR socket too (the browser sends the cookie with it).
+- **As a library**, `createHost({ token })` is given the secret by what starts it, which holds
+  it already and sends it itself. `codes` (`createOneTimeCodes()`) adds the exchange; without
+  them no address is one. `createHost({ token: null })` turns the check off, and the `null` is
+  written out: a desktop shell that serves the handler under a scheme of its own. The command's
+  `Serving` has the run's `token`, and `newAddress()`, which makes an address as Enter does.
 
 ### What it does not stop
 
-- **A program running as the same person, unsandboxed.** It can read the folder itself.
+- **An account that reads the address from a command line and uses it first.** Clicking the
+  printed address runs the browser with it as an argument. The code is on that command line for
+  an instant when the browser is already running, and for as long as the browser runs when the
+  click starts it; it is dead once the person's browser has opened the page. An account that
+  reads it there and sends it before the person's own browser does gets the cookie, and with it
+  the page. The person then sees "This
+  address has been used": that is the sign of it. Stop the command and start it again, which
+  makes everything new. The code keeps an address read from a command line from being used
+  after the person's browser has opened it, and keeps the token off every command line. It does
+  not win a race against an account that is watching for it. Pasting the address into a browser
+  that is already open puts it on no command line.
+- **A program running as the same person, unsandboxed.** It can read the folder itself, and the
+  environment of a script that set `SURFACES_TOKEN`.
 - **Another server on `127.0.0.1` that the person visits in the same browser while the host
   runs.** A cookie belongs to a host name and not to a port, so the browser sends that server
-  the cookie, and with it a program can call the host. The token is new at each start, and a
-  visit to `localhost` at another port is sent nothing. Jamie accepted this ("local host is
-  trusted enough"); Jupyter's notebook server makes the same trade.
+  the cookie, and with it a program can call the host. The token is new at each start (unless
+  a script chose it), and a visit to `localhost` at another port is sent nothing. Jamie accepted
+  this ("local host is trusted enough"); Jupyter's notebook server makes the same trade.
 - **Anything on the wire.** There is no TLS, and the server listens on loopback alone.
 
 ## Git

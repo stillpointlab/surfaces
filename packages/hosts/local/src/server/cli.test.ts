@@ -1,15 +1,16 @@
 // The `surfaces` command, through `runCli` (what the bin calls) and a real
 // listener on port 0: the adapter from `node:http`, end to end.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCli } from './cli';
-import { eventReader, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
+import { eventReader, git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
 
 import type { Serving } from './cli';
 import type { Server } from 'node:http';
@@ -39,30 +40,42 @@ afterEach(async () => {
   folder.cleanup();
 });
 
-const io = (env?: NodeJS.ProcessEnv) => ({
+const io = (env?: NodeJS.ProcessEnv, stdin?: NodeJS.ReadableStream & { isTTY?: boolean }) => ({
   cwd: folder.path,
   out: (line: string) => out.push(line),
   err: (line: string) => err.push(line),
   env,
+  stdin,
 });
 
+/** What a used address's page says. */
+const USED = 'This address has been used, or it is from an earlier run.';
+
+/** A stand-in for a terminal's input: a stream that says it is a TTY, or not. */
+function terminal(isTTY: boolean): PassThrough & { isTTY: boolean } {
+  return Object.assign(new PassThrough(), { isTTY });
+}
+
+/** The address in a `Serving <root> at <address>` line. */
+const addressIn = (line: string): string => line.slice(line.lastIndexOf(' at ') + 4);
+
 /**
- * Serve, and the page's address without the token (`url`, ending in `/`), the
- * token, and the header that carries it for a program (`auth`).
+ * Serve, and the page's address without its code (`url`, ending in `/`), the
+ * run's token, and the header that carries it for a program (`auth`).
  */
 async function serve(
   args: string[],
-  env?: NodeJS.ProcessEnv
+  env?: NodeJS.ProcessEnv,
+  stdin?: NodeJS.ReadableStream & { isTTY?: boolean }
 ): Promise<{ url: string; token: string; auth: { authorization: string }; printed: string }> {
-  const result = await runCli(args, io(env), { clientDir: join(folder.path, 'client') });
+  const result = await runCli(args, io(env, stdin), { clientDir: join(folder.path, 'client') });
   if (typeof result === 'number') throw new Error(`exit ${result}: ${err.join('\n')}`);
   serving = result;
   const printed = new URL(result.url);
-  const token = printed.searchParams.get('token') ?? '';
   return {
     url: `${printed.origin}/`,
-    token,
-    auth: { authorization: `Bearer ${token}` },
+    token: result.token,
+    auth: { authorization: `Bearer ${result.token}` },
     printed: result.url,
   };
 }
@@ -91,7 +104,7 @@ function raw(
 describe('surfaces', () => {
   it('serves a folder relative to where it was typed, and prints the URL', async () => {
     const { url, auth, printed } = await serve(['site', '--port', '0']);
-    expect(printed).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/\?token=[\w-]{43}$/);
+    expect(printed).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/\?code=[\w-]{43}$/);
     expect(out).toEqual([`Serving ${join(folder.path, 'site')} at ${printed}`]);
     const list = await fetch(`${url}api/list`, { headers: auth });
     expect(await list.json()).toEqual({
@@ -209,7 +222,7 @@ describe('surfaces', () => {
     await events.close();
   });
 
-  it('opens the printed address: the cookie, then the address without the token', async () => {
+  it('opens the printed address once: the cookie, then the address without the code', async () => {
     const { url, token, printed } = await serve(['site', '--port', '0']);
     const port = new URL(url).port;
     const exchange = await fetch(printed, { redirect: 'manual' });
@@ -220,8 +233,169 @@ describe('surfaces', () => {
     const sent = { cookie: cookie.split(';')[0] };
     expect(await (await fetch(url, { headers: sent })).text()).toContain('the page');
     expect((await fetch(`${url}api/list`, { headers: sent })).status).toBe(200);
-    // A second tab: the address without the token, and the browser's cookie.
+    // A second tab: the address without the code, and the browser's cookie.
     expect((await fetch(`${url}assets/index-abc.js`, { headers: sent })).status).toBe(200);
+    // The same address in another browser: refused, and nothing set.
+    const again = await fetch(printed, { redirect: 'manual' });
+    expect(again.status).toBe(403);
+    expect(again.headers.get('set-cookie')).toBeNull();
+    expect(await again.text()).toContain(USED);
+    // A reload in the first: where it went before.
+    const reload = await fetch(printed, { redirect: 'manual', headers: sent });
+    expect(reload.status).toBe(303);
+    expect(reload.headers.get('location')).toBe('/');
+  });
+
+  it('puts the token in no address it prints or redirects to, and in no line it writes', async () => {
+    const stdin = terminal(true);
+    const { token, printed } = await serve(['site', '--port', '0'], undefined, stdin);
+    stdin.write('\n');
+    await new Promise((resolve) => setImmediate(resolve));
+    const addresses = [printed, addressIn(out.at(-1)!)];
+    expect(addresses[1]).not.toBe(printed);
+    const locations: string[] = [];
+    for (const address of addresses) {
+      for (let i = 0; i < 2; i += 1) {
+        const response = await fetch(address, { redirect: 'manual' });
+        locations.push(response.headers.get('location') ?? '');
+        await response.body?.cancel();
+      }
+    }
+    const said = [...out, ...err, ...locations].join('\n');
+    expect(said).not.toContain(token);
+    expect(locations.filter((location) => location !== '')).toEqual(['/', '/']);
+  });
+
+  it('prints a new address on Enter when stdin is a terminal, each good once', async () => {
+    const stdin = terminal(true);
+    const { url, printed } = await serve(['site', '--port', '0'], undefined, stdin);
+    expect(out).toEqual([
+      `Serving ${join(folder.path, 'site')} at ${printed}`,
+      'Each address opens the page once. Press Enter here for a new one.',
+    ]);
+    stdin.write('\n');
+    stdin.write('\r\n');
+    stdin.write('typed, without an Enter');
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(out).toHaveLength(4);
+    const [second, third] = out.slice(2).map(addressIn);
+    expect(out[2]).toBe(`Serving ${join(folder.path, 'site')} at ${second}`);
+    expect(new Set([printed, second, third]).size).toBe(3);
+    expect(second).toMatch(new RegExp(`^${url}\\?code=[\\w-]{43}$`));
+    // Each opens a browser of its own; the first, never used, still works.
+    for (const address of [second, printed, third]) {
+      const response = await fetch(address, { redirect: 'manual' });
+      expect({ address, status: response.status }).toEqual({ address, status: 303 });
+      const cookie = { cookie: response.headers.get('set-cookie')!.split(';')[0] };
+      expect((await fetch(`${url}api/list`, { headers: cookie })).status).toBe(200);
+      expect((await fetch(address, { redirect: 'manual' })).status).toBe(403);
+    }
+    // Closed, it reads no more.
+    await serving!.close();
+    serving = null;
+    expect(stdin.listenerCount('data')).toBe(0);
+    stdin.write('\n');
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(out).toHaveLength(4);
+  });
+
+  it('reads the terminal only from its foreground, asking again on SIGCONT', async () => {
+    const stdin = terminal(true);
+    let foreground = false;
+    const result = await runCli(
+      ['site', '--port', '0'],
+      { ...io(undefined, stdin), foreground: () => foreground },
+      { clientDir: join(folder.path, 'client') }
+    );
+    if (typeof result === 'number') throw new Error(`exit ${result}`);
+    serving = result;
+    // `surfaces &`: nothing reads, so the terminal does not stop it.
+    expect(stdin.listenerCount('data')).toBe(0);
+    foreground = true;
+    process.emit('SIGCONT');
+    expect(stdin.listenerCount('data')).toBe(1);
+    stdin.write('\n');
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(out).toHaveLength(3);
+    // Ctrl+Z, then `bg`.
+    foreground = false;
+    process.emit('SIGCONT');
+    expect(stdin.listenerCount('data')).toBe(0);
+    // `fg` again: it reads again.
+    foreground = true;
+    process.emit('SIGCONT');
+    stdin.write('\n');
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(out).toHaveLength(4);
+    await serving.close();
+    serving = null;
+    expect(process.listeners('SIGCONT')).toHaveLength(0);
+  });
+
+  it('does not read stdin when it is not a terminal', async () => {
+    const stdin = terminal(false);
+    await serve(['site', '--port', '0'], undefined, stdin);
+    expect(stdin.listenerCount('data')).toBe(0);
+    stdin.write('\n');
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(out).toHaveLength(1);
+  });
+
+  it('takes the run’s token from SURFACES_TOKEN, and never prints it', async () => {
+    const chosen = 'c2NyaXB0LWNob3Nlbi1zZWNyZXQtZm9yLXRoZS10ZXN0';
+    const { url, token, printed } = await serve(['site', '--port', '0'], {
+      ...process.env,
+      SURFACES_TOKEN: chosen,
+    });
+    expect(token).toBe(chosen);
+    expect(printed).not.toContain(chosen);
+    expect(out.join('\n')).not.toContain(chosen);
+    expect(err).toEqual(["surfaces: the run's secret is SURFACES_TOKEN's value."]);
+    const port = new URL(url).port;
+    expect(
+      (await fetch(`${url}api/list`, { headers: { authorization: `Bearer ${chosen}` } })).status
+    ).toBe(200);
+    expect(
+      (await fetch(`${url}api/list`, { headers: { cookie: `surfaces-${port}=${chosen}` } })).status
+    ).toBe(200);
+    // The printed address still works, once, and sets the same cookie.
+    const exchange = await fetch(printed, { redirect: 'manual' });
+    expect(exchange.headers.get('set-cookie')).toContain(`surfaces-${port}=${chosen};`);
+  });
+
+  it('refuses to start on a SURFACES_TOKEN too short, and says why without repeating it', async () => {
+    for (const value of ['', 'abc12', 'x'.repeat(31), `${'x'.repeat(40)}; Path=/`]) {
+      err = [];
+      expect(
+        await runCli(['site', '--port', '0'], io({ ...process.env, SURFACES_TOKEN: value }))
+      ).toBe(2);
+      expect(out).toEqual([]);
+      expect(err).toHaveLength(1);
+      expect(err[0]).toMatch(/^surfaces: SURFACES_TOKEN /);
+      if (value !== '') expect(err[0]).not.toContain(value);
+    }
+    expect(err[0]).toContain('a cookie and an Authorization header can carry it');
+  });
+
+  it('gives git no SURFACES_TOKEN: a hook does not see the run’s secret', async () => {
+    const env = gitEnv(folder.path);
+    const repo = join(folder.path, 'repo');
+    makeRepository(repo, env, { 'a.md': 'a' });
+    const saw = join(folder.path, 'hook-saw');
+    const hook = join(repo, '.git', 'hooks', 'pre-commit');
+    writeFileSync(hook, `#!/bin/sh\nprintf '[%s]' "$SURFACES_TOKEN" > '${saw}'\n`);
+    chmodSync(hook, 0o755);
+    const chosen = 'aG9vay1zaG91bGQtbm90LXNlZS10aGlzLXNlY3JldA';
+    const { url, auth } = await serve(['repo', '--port', '0'], { ...env, SURFACES_TOKEN: chosen });
+    writeFileSync(join(repo, 'a.md'), 'b');
+    const commit = await fetch(`${url}api/commit`, {
+      method: 'POST',
+      headers: { ...auth, origin: url.slice(0, -1), 'content-type': 'application/json' },
+      body: JSON.stringify({ paths: ['a.md'], message: 'm' }),
+    });
+    expect(commit.status).toBe(200);
+    expect(readFileSync(saw, 'utf8')).toBe('[]');
+    expect(git(repo, env, 'rev-list', '--count', 'HEAD')).toBe('2\n');
   });
 
   it('refuses every route over HTTP without the token, and says only what to do', async () => {
@@ -252,7 +426,7 @@ describe('surfaces', () => {
     expect(readFileSync(join(folder.path, 'site/a.md'), 'utf8')).toBe('a');
   });
 
-  it('makes a new token at each start: the last run’s is refused', async () => {
+  it('makes a new token and new codes at each start: the last run’s are refused', async () => {
     const first = await serve(['site', '--port', '0']);
     const port = new URL(first.url).port;
     await serving!.close();
@@ -264,6 +438,10 @@ describe('surfaces', () => {
     expect(old.status).toBe(403);
     expect(await old.json()).toMatchObject({ code: 'HOST_TOKEN_REQUIRED' });
     expect((await fetch(`${second.url}api/root`, { headers: second.auth })).status).toBe(200);
+    // The last run's address, never opened, opens nothing now.
+    const address = await fetch(first.printed, { redirect: 'manual' });
+    expect(address.status).toBe(403);
+    expect(await address.text()).toContain(USED);
   });
 
   it('refuses a path that is not a folder, and one that does not exist', async () => {

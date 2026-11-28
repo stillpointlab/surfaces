@@ -32,6 +32,12 @@ export const GIT_TIMEOUT_MS = 10_000;
  */
 export const COMMIT_TIMEOUT_MS = 60_000;
 
+/**
+ * At most this many one-time codes wait unspent; a new one past it drops the
+ * oldest. Each is one press of Enter in the terminal.
+ */
+export const MAX_UNSPENT_CODES = 10;
+
 /** The journal keeps at most this many steps; past it, the oldest are dropped. */
 export const JOURNAL_MAX_STEPS = 1000;
 

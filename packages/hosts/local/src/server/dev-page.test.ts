@@ -37,7 +37,7 @@ beforeAll(async () => {
   const printed = new URL(result.url);
   base = printed.origin;
   port = Number(printed.port);
-  token = printed.searchParams.get('token')!;
+  token = result.token;
   cookie = `surfaces-${port}=${token}`;
 }, 60_000);
 
@@ -144,16 +144,38 @@ describe('development mode', () => {
     expect(JSON.parse(api.body)).toMatchObject({ code: 'HOST_TOKEN_REQUIRED' });
   });
 
-  it('exchanges the printed address for the cookie, as the built page does', async () => {
-    const exchange = await raw(`/?token=${token}`, { host: `127.0.0.1:${port}` });
+  it('exchanges the printed address’s code for the cookie once, as the built page does', async () => {
+    const printed = new URL(serving.url);
+    const address = `${printed.pathname}${printed.search}`;
+    expect(address).toMatch(/^\/\?code=[\w-]{43}$/);
+    const own = { host: `127.0.0.1:${port}` };
+    const exchange = await raw(address, own);
     expect(exchange.status).toBe(303);
     expect(exchange.headers.location).toBe('/');
     expect(exchange.headers['set-cookie']).toEqual([
       `${cookie}; HttpOnly; SameSite=Strict; Path=/`,
     ]);
-    const wrong = await raw('/?token=wrong', { host: `127.0.0.1:${port}` });
-    expect(wrong.status).toBe(403);
-    expect(wrong.headers['set-cookie']).toBeUndefined();
+    // Used: refused in another browser, redirected in this one.
+    const again = await raw(address, own);
+    expect(again.status).toBe(403);
+    expect(again.headers['set-cookie']).toBeUndefined();
+    expect(again.body).toContain('This address has been used');
+    const reload = await raw(address, { ...own, cookie });
+    expect(reload.status).toBe(303);
+    expect(reload.headers['set-cookie']).toBeUndefined();
+    // A new address, as Enter prints, is the host's own code: the API side spends from the same.
+    const fresh = new URL(serving.newAddress());
+    const api = await raw(`/api/list${fresh.search}`, own);
+    expect(api.status).toBe(403);
+    expect(JSON.parse(api.body)).toMatchObject({ code: 'HOST_TOKEN_REQUIRED' });
+    const second = await raw(`/main.ts${fresh.search}`, own);
+    expect(second.status).toBe(303);
+    expect(second.headers.location).toBe('/main.ts');
+    for (const wrong of ['/?code=wrong', `/?token=${token}`]) {
+      const refused = await raw(wrong, own);
+      expect(refused.status).toBe(403);
+      expect(refused.headers['set-cookie']).toBeUndefined();
+    }
   });
 
   it('lets the HMR socket open only for its own Host and Origin, with both tokens', async () => {

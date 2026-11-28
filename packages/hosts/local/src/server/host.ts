@@ -13,17 +13,21 @@
 // - a request another site's page started is refused, by its `Origin` on any
 //   method, and by `Sec-Fetch-Site` when the browser sends it, except a
 //   navigation (a link to the host from elsewhere still opens it);
-// - it carries the run's token (`token`), as the cookie `surfaces-<port>` or as
-//   `Authorization: Bearer <token>`, on every route, the page's own files
-//   included: the first three keep out another site, this one keeps out another
-//   program (another account, a container, a sandboxed agent that reaches
-//   loopback), which can set any header but has not seen the printed address.
-//   The address carries the token in its query once; a `GET` or `HEAD` for the
-//   page with it is the exchange, answered `303` to the same address without it,
-//   with the cookie set. A cookie, not a header the page sets, because nothing
-//   else can set a header: an `<img>`, a `<video>`, the event stream and what a
-//   library fetches all carry the cookie as they are. `null` turns this check
-//   off (a desktop shell serving the handler under a scheme of its own).
+// - it carries the run's token (`token`, the run's secret), as the cookie
+//   `surfaces-<port>` or as `Authorization: Bearer <token>`, on every route, the
+//   page's own files included: the first three keep out another site, this one
+//   keeps out another program (another account, a container, a sandboxed agent
+//   that reaches loopback), which can set any header but has not seen the
+//   printed address. The token is never in an address. The printed address
+//   carries a one-time code (`codes.ts`) in its query; a `GET` or `HEAD` for the
+//   page with an unspent one is the exchange: the code is spent, and the answer
+//   is `303` to the same address without it, with the cookie set. A spent or
+//   unknown code is refused, unless the request carries the token already (a
+//   reload of the first address), which is redirected the same way. A cookie, not
+//   a header the page sets, because nothing else can set a header: an `<img>`, a
+//   `<video>`, the event stream and what a library fetches all carry the cookie
+//   as they are. `null` turns this check off (a desktop shell serving the
+//   handler under a scheme of its own).
 //
 // In a git repository the watcher also watches `HEAD` and `index` in git's own
 // folder (a worktree's, or the one above a served subfolder), and the stream sends
@@ -47,13 +51,14 @@
 // app's op and a create are a step each (`apps/app-host.ts`). The stream sends
 // `{ type: 'journal' }` when the steps change.
 
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { constants, open } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { Readable } from 'node:stream';
 
 import { createAppHost } from './apps/app-host';
 import { DEFAULT_APPS, DEFAULT_HOST_OPS } from './apps/registry';
+import { digest, sameSecret } from './codes';
 import { noneMatch, rangeStillValid, validatorOf } from './conditional';
 import { createJournal } from './journal/journal';
 import { labelFor } from './journal/labels';
@@ -61,12 +66,21 @@ import { LIST_LIMIT } from './limits';
 import { intoGit, isInside, locate, outsideRoot, pathRefusal } from './paths';
 import { createNodePort } from './port';
 import { rangeOf } from './range';
-import { json, readBody, refusal, refuse, SECURITY_HEADERS, tokenRequired } from './respond';
+import {
+  addressUsed,
+  json,
+  readBody,
+  refusal,
+  refuse,
+  SECURITY_HEADERS,
+  tokenRequired,
+} from './respond';
 import { createFolderWatcher } from './watcher';
 
 import type { LocalHostEvent } from '../shared/apps';
 import type { Handler } from './apps/app-host';
 import type { ServerHostOps } from './apps/host-ops';
+import type { OneTimeCodes } from './codes';
 import type { Journal } from './journal/journal';
 import type { PageHandler } from './page';
 import type { NodePort, PortStart } from './port';
@@ -92,12 +106,19 @@ export interface HostOptions {
   /** The page's origin (`http://127.0.0.1:5190`): the `Host` and `Origin` checks read it. */
   origin: string;
   /**
-   * The run's token, which every request must carry (the cookie the printed
-   * address sets, or `Authorization: Bearer`). `null` turns the check off, and is
-   * written out where it is meant: a desktop shell that serves the handler under
-   * a scheme of its own, and the tests that are not about the token.
+   * The run's token, the secret every request must carry (the cookie a printed
+   * address sets, or `Authorization: Bearer`). It is never put in an address.
+   * `null` turns the check off, and is written out where it is meant: a desktop
+   * shell that serves the handler under a scheme of its own, and the tests that
+   * are not about the token.
    */
   token: string | null;
+  /**
+   * The one-time codes a printed address may carry, each exchanged once for the
+   * cookie (`createOneTimeCodes`). Without them no address is an exchange: what
+   * starts the host as a library holds the token, and sends it itself.
+   */
+  codes?: OneTimeCodes;
   /** The environment `git` runs in; the process's own by default. */
   env?: NodeJS.ProcessEnv;
   /** Something the host could not do but can work without. The default prints it. */
@@ -232,9 +253,6 @@ export function tokenCookieName(origin: string): string {
   return port === '' ? 'surfaces' : `surfaces-${port}`;
 }
 
-/** Fixed-length digests, so comparing them takes the same time whatever was sent. */
-const digest = (value: string): Buffer => createHash('sha256').update(value).digest();
-
 /** The values a cookie header gives `name` (another server on the same name may set one too). */
 function cookieValues(header: string | null, name: string): string[] {
   if (header === null) return [];
@@ -246,8 +264,11 @@ function cookieValues(header: string | null, name: string): string[] {
   return values;
 }
 
-/** A URL's path and query with every `token` taken out of the query, the rest as sent. */
-function withoutToken(url: URL): string {
+/** The query name of the one-time code a printed address carries. */
+export const CODE_PARAM = 'code';
+
+/** A URL's path and query with every `code` taken out of the query, the rest as sent. */
+function withoutCode(url: URL): string {
   const kept = url.search
     .slice(1)
     .split('&')
@@ -255,7 +276,7 @@ function withoutToken(url: URL): string {
       if (part === '') return false;
       const name = part.split('=')[0];
       try {
-        return decodeURIComponent(name.replace(/\+/g, ' ')) !== 'token';
+        return decodeURIComponent(name.replace(/\+/g, ' ')) !== CODE_PARAM;
       } catch {
         return true;
       }
@@ -267,38 +288,25 @@ function withoutToken(url: URL): string {
 
 /**
  * The checks every request passes before it is answered, for the host whose page
- * is at `origin` and whose run's token is `token` (`null`: no token asked): a
- * `Response` that refuses it, the exchange's redirect, or `null` to answer it.
+ * is at `origin` and whose run's token is `token` (`null`: no token asked), with
+ * the one-time codes `codes` that its printed addresses carry: a `Response` that
+ * refuses it, the exchange's redirect, or `null` to answer it.
  */
 export function createRequestCheck(
   origin: string,
-  token: string | null
+  token: string | null,
+  codes?: OneTimeCodes
 ): (request: CheckedRequest) => Response | null {
   const base = new URL(origin);
   const allowedHosts = hostsFor(base);
   const allowedOrigins = new Set([...allowedHosts].map((host) => `${base.protocol}//${host}`));
   const cookie = tokenCookieName(origin);
   const expected = token === null ? null : digest(token);
-  const isToken = (sent: string): boolean =>
-    expected !== null && timingSafeEqual(digest(sent), expected);
 
   /** The fourth check, once the first three have passed. */
   function checkToken(request: CheckedRequest, url: URL | null): Response | null {
-    if (token === null) return null;
+    if (token === null || expected === null) return null;
     const api = url === null || url.pathname.startsWith('/api/');
-    // The exchange: the printed address, for the page. A wrong token sets nothing.
-    const sent = url?.searchParams.get('token') ?? null;
-    if (!api && sent !== null && (request.method === 'GET' || request.method === 'HEAD')) {
-      if (!isToken(sent)) return tokenRequired(false);
-      return new Response(null, {
-        status: 303,
-        headers: {
-          location: withoutToken(url!),
-          'set-cookie': `${cookie}=${token}; HttpOnly; SameSite=Strict; Path=/`,
-          ...SECURITY_HEADERS,
-        },
-      });
-    }
     const bearer = /^Bearer\s+(\S+)\s*$/i.exec(request.headers.get('authorization') ?? '')?.[1];
     const carried = [
       ...cookieValues(request.headers.get('cookie'), cookie),
@@ -306,7 +314,30 @@ export function createRequestCheck(
     ];
     // Every value is compared, so the time taken says nothing of which matched.
     let matched = false;
-    for (const value of carried) if (isToken(value)) matched = true;
+    for (const value of carried) if (sameSecret(value, expected)) matched = true;
+
+    // The exchange: a printed address, for the page. A code in a query is read
+    // nowhere else, so `/api/…?code=` is refused or answered by what it carries.
+    // Without `codes` no address is an exchange.
+    const sent = url?.searchParams.get(CODE_PARAM) ?? null;
+    const page = !api && (request.method === 'GET' || request.method === 'HEAD');
+    if (codes !== undefined && page && sent !== null) {
+      // Spent before anything is answered: a second request with it finds it gone.
+      const spent = codes.spend(sent);
+      // A spent code is refused and sets nothing, unless this browser holds the
+      // token already: a reload of the first address goes where it went before.
+      if (!spent && !matched) return addressUsed();
+      return new Response(null, {
+        status: 303,
+        headers: {
+          location: withoutCode(url!),
+          ...(spent
+            ? { 'set-cookie': `${cookie}=${token}; HttpOnly; SameSite=Strict; Path=/` }
+            : {}),
+          ...SECURITY_HEADERS,
+        },
+      });
+    }
     return matched ? null : tokenRequired(api);
   }
 
@@ -342,7 +373,7 @@ export function createRequestCheck(
 }
 
 export function createHost(options: HostOptions): LocalHost {
-  const check = createRequestCheck(options.origin, options.token);
+  const check = createRequestCheck(options.origin, options.token, options.codes);
   const warn = options.warn ?? ((message: string) => console.warn(`surfaces: ${message}`));
 
   const port = createNodePort({ root: options.root, env: options.env, warn });
