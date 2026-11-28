@@ -311,6 +311,32 @@ the walk's follow.
   host, as the package's other dependencies are. Older than the build that noticed it; why was
   not looked into.
 
+From the release review ([card](../../tasks/stage6/phase6/reviews/stage-6-release-review.md)):
+its findings and Jamie's rulings on each are on the card, not here. What the fixes and the walk
+turned up beside them:
+
+- 2026-11-28 (local host, from [#218](https://github.com/stillpointlab/surfaces/pull/218)): two
+  more places can be steered by a link swapped in after the check, on every platform: the
+  version check before a save reads a located path by name, and a write renames its temporary
+  file into a located folder. Both need the run's secret and a hand in the folder.
+- 2026-11-28 (local host, from #218): the page a request without the secret is given still says
+  to open the printed address, which may be spent. Its words were ruled in phase 1.
+- 2026-11-28 (walk, 1.1): a remote image in a markdown file is kept by the sanitizer and refused
+  by the page's policy, so the page reports a refusal where the walk's card expects none. The
+  card and the renderer disagree.
+- 2026-11-28 (walk, 1.1): an SVG with an `onload` handler, opened in the image preview, brings a
+  policy report of an inline handler. Nothing runs. The walk's agent reads the preview's sizing
+  check (it parses the SVG) as the cause; not shown.
+- 2026-11-28 (walk, 10.4): after a restart the disabled Commit button reads "Commit: 2 changed
+  files" and its title gives no reason. Undo's and Redo's do, as the README says all three do.
+- 2026-11-28 (walk, 5.1 to 5.3): the tasks app asks whether to update links to a moved card
+  with the browser's own confirm box. Older than this stage.
+- 2026-11-28 (walk, 5.3): a new card's file is named with underscores, so a card whose file has
+  hyphens cannot be made again at its old path from the board; and the check-in review called
+  both rows "content edited", where the card expects a move and a new file.
+- 2026-11-28 (PDF): a fraction of a PDF's download in the loading cover, which pdf.js can
+  report. Offered to Jamie as a seed when he asked about progress; not ruled.
+
 Owed to Context Manager in the close's pin, written here so the pin's PR has the list:
 
 - `rawView.ts` imports `@stillpointlab/code-format/editor`, with a test that `<code-editor>` is
@@ -318,5 +344,7 @@ Owed to Context Manager in the close's pin, written here so the pin's PR has the
 - `frontmatterNative.test.ts` imports the parser and serializer from
   `@stillpointlab/md-format/document`.
 - The image preview moves to the bytes route (phase 5's log, "build it").
+- The review's L17, L18, L20, L21 and L22, as ruled on the card. These and the image preview's
+  move are built in Context Manager ahead of the pin, as a pull request of their own.
 - The message of Firefox's "Error loading header viewer data" is read at the walk (phase 5's
   log).

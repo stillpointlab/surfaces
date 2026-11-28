@@ -141,9 +141,14 @@ Each read in the source by its reader. "Run" marks what the orchestrating agent 
 
 **PDF**
 
-- **L1. A very large image takes seconds, not minutes.** pdf.js's limits on an image's size are
-  left off. Run: an 875 KB PDF holding a 30,000 × 30,000 image drew in 7 to 15 s, and the next
-  PDF opened at once after it. The reader predicted a worker lost for minutes.
+- **L1. A very large image takes seconds, and the wait follows a person to the next file.**
+  pdf.js's limits on an image's size are left off. Run: an 875 KB PDF holding a 30,000 × 30,000
+  image drew in 7 to 15 s. The page answered throughout (one stall of 0.3 to 0.5 s as the
+  image arrived). Left for another PDF while it was decoding, that PDF stayed at "Loading…" for
+  10.8 s in Chromium and 14.8 s in Firefox, since every document shares one worker and a busy
+  worker cannot be stopped. With the image on a second page, that page's box was empty with no
+  words for 11 s. The reader predicted a worker lost for minutes. (As first written this entry
+  said the next PDF opened at once; that was measured after the decode had ended.)
 - **L2. A source pdf.js cannot read as an address** (`setSource('http://[')`) throws before the
   failure path: "Loading…" for good. Only a host can give one. Fixed with H1.
 - **L3. Focus is lost when the right password is sent:** the form is removed while its field has
@@ -240,3 +245,68 @@ Each read in the source by its reader. "Run" marks what the orchestrating agent 
 - Whether a skipped `browser` job counts as a passed check where a branch is protected.
 - A hidden tab's paused video holding one of the six connections (a reader's guess).
 - L6, L18 to L21, M2 and M3 were not run.
+
+---
+
+## Decided
+
+Jamie, 2026-11-28, on the findings above and then on the Lows, three at a time.
+
+**The High and the Mediums:** "1. agree on fixes 2. let's support click with one time code 3. I
+lean not running and state in README that this is a release and stage close gate 4. let's
+tackle the cheap lows and agree on bring the rest 3 at a time".
+
+| Finding                                                 | Ruling                                                                                                                                                                                                                                                                                                         | Where                                                                                                                                  |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| H1, M1, M3                                              | Fix.                                                                                                                                                                                                                                                                                                           | the formats' fixes                                                                                                                     |
+| M2                                                      | A one-time code in the printed address. The build's four choices (Enter prints a new address; `SURFACES_TOKEN` for a script; the used-address page's words; the terminal read only in the foreground): "I accept all four".                                                                                    | [#218](https://github.com/stillpointlab/surfaces/pull/218)                                                                             |
+| M4                                                      | No more browser runs in CI. The README says the full run is a gate of a release and of a stage's close.                                                                                                                                                                                                        | the formats' fixes                                                                                                                     |
+| L2, L3, L4, L11 to L15, and of L8 and L16 what is words | The cheap ones: fix.                                                                                                                                                                                                                                                                                           | the formats' fixes                                                                                                                     |
+| L9                                                      | A cheap one: fix.                                                                                                                                                                                                                                                                                              | [#218](https://github.com/stillpointlab/surfaces/pull/218)                                                                             |
+| L1                                                      | He asked "do we have any indication this load is still happening? I'd like to at least avoid seconds long hangs", and it was measured again (L1 above). Then: "I agree, build 1, 2 and skip 3": the worker is ended when a file is let go, a page being drawn says so, and no limit is put on an image's size. | the formats' fixes                                                                                                                     |
+| L5                                                      | The rule that fails a stream at once on a refused request comes out; hls.js decides. "I agree - let's simplify on the first. We can live with retries".                                                                                                                                                        | the formats' fixes                                                                                                                     |
+| L6                                                      | A time limit: "let's be generous with that timeout and make sure the error messages make it clear how it failed".                                                                                                                                                                                              | the formats' fixes                                                                                                                     |
+| L7                                                      | "close as known".                                                                                                                                                                                                                                                                                              |                                                                                                                                        |
+| L8                                                      | No second try of a failed file: "close, the remedy is the obvious action a user would take". A playlist's size: "close as known". The suite never pointing an element at a second source: "fix".                                                                                                               | the formats' fixes                                                                                                                     |
+| L10                                                     | "we can fix for linux, but it seems like an unlikely edge case so if we seed for macos it should be low".                                                                                                                                                                                                      | [#218](https://github.com/stillpointlab/surfaces/pull/218); [seed](../../../unassigned/seeds/a-swapped-link-where-there-is-no-proc.md) |
+| L16, the CommonJS build                                 | "if we only support ESM then this is a close". Both builds are shipped and no host loads the CommonJS one; the README says the rule holds for the ESM build.                                                                                                                                                   | the formats' fixes                                                                                                                     |
+| L17                                                     | "worth a fix". He asked too for a fallback when `WORKER_BASE_URL` is not set: there is one, `/workers/` on the app's own origin, and the walks of phase 5 ran on it.                                                                                                                                           | Context Manager                                                                                                                        |
+| L18                                                     | "give some small buffer past the declared size … allow it to go over with a warning but cap at 25% larger or something".                                                                                                                                                                                       | Context Manager                                                                                                                        |
+| L19                                                     | A seed in Context Manager, with his two thoughts: every GitHub action on the person's own token, and a review of what GitHub costs with temporary local checkouts as a possible Pro offering.                                                                                                                  | [context-manager#1341](https://github.com/stillpointlab/context-manager/pull/1341)                                                     |
+| L20                                                     | "yes, build the tree changes and defer the single entry for now": the ownership check without the tree, and a file's entry remembered for a few minutes.                                                                                                                                                       | Context Manager                                                                                                                        |
+| L21                                                     | "a reasonable limit here makes sense - perhaps match cloudfront and we should document as well so if we set up infra on another provider we can configure each to have similar timeouts".                                                                                                                      | Context Manager                                                                                                                        |
+| L22                                                     | "agree": once the image preview is on the bytes route, the old route goes if nothing calls it, and is given the sandbox if something does.                                                                                                                                                                     | Context Manager                                                                                                                        |
+
+On L5 he asked whether the server changes its answer by a file's ending. It does not, and nothing
+proposed would: the rule was the element's, built in phase 3 for a stream of one variant with a
+missing segment (31 s to its sentence then). The cap on retries he ruled later in that phase
+(#201) brought that case to about 3 s by itself, so the rule bought 3 s and cost every stream
+with a second variant.
+
+On L1 he asked whether progress can be shown. pdf.js reports the bytes of a file as they arrive,
+which the element does not use; of a page being drawn it reports no fraction; of one image being
+decoded, nothing until it is done. So the busy mark. A fraction of the download in the loading
+cover was offered as a seed and is not ruled.
+
+## The walk, first run
+
+By an Opus 5.5 sub-agent's Playwright drivers, on 2026-11-28, at `840ba8b`, before any fix:
+sections 1 to 13 of the [release walk](../../../unassigned/tests/local-host-release-walk.test.md)
+over the built local host, sections 11 to 13 in Chromium 158 and Firefox 159 with the same
+result in each. A full run takes 12.6 minutes and is one command. It is run again after the
+fixes, and that run is the ticked copy in this phase's `tests/`.
+
+- **Sections 2 to 12:** every step passed.
+- **1.1, hostile names and content:** nothing ran and nothing left the page, but the page
+  reported two refusals by its policy, where the card expects none. A remote image in a markdown
+  file is kept by the sanitizer and then refused by `img-src`. And an SVG with an `onload`
+  handler, opened in the image preview, brought a report of an inline handler; the walk's agent
+  reads the preview's sizing check, which parses the SVG, as the cause, and did not show it.
+- **13.6, a fast drag on `text.pdf`:** a drag in three moves left the line's last five letters
+  out; in forty it took the whole line. A script's three moves are coarser than a hand's. It
+  stays with Jamie's validation.
+- **Not driven:** section 0 (the CI run of every browser test, Jamie's to start); two screens,
+  VoiceOver, Safari, and a browser's offer to save a PDF's password.
+- **Seen beside it:** after a restart the disabled Commit button gives no reason in its title;
+  the tasks app asks about links with the browser's own confirm box; several of the card's
+  lines are stale. These are in the [stage's log](../../../../devlogs/stage6/followups.md#phase-6).
