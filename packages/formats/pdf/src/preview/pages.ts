@@ -96,7 +96,10 @@ export const SELECTING = 'pdf-preview__pages--selecting';
  *
  * The column lays out at most `MAX_PAGES` pages, whatever the file says it
  * has; past that it says so above the first page.
-
+ *
+ * A page near view with no picture yet is marked as being drawn
+ * (`aria-busy="true"`, and a quiet mark in the stylesheet) until it is drawn or
+ * cannot be; a page far off, which is not being drawn, is not marked.
  *
  * A drawn page's text is laid over its canvas by pdf.js's `TextLayer` once the
  * canvases of the pages near view are shown, and lives as long as the canvas: given back with it,
@@ -229,7 +232,10 @@ export class PageColumn {
     this.element.classList.remove(SELECTING);
     if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
     this.resizeTimer = null;
-    for (const slot of this.slots) this.cancel(slot);
+    for (const slot of this.slots) {
+      this.cancel(slot);
+      busy(slot, false);
+    }
   }
 
   /** Stop, and give every canvas and its text back. */
@@ -297,7 +303,11 @@ export class PageColumn {
     if (this.width === 0) this.width = this.element.clientWidth;
     if (this.ratio === 0) this.ratio = devicePixelRatio;
     const near = pagesNear(this.inView, this.slots.length);
-    for (const slot of this.slots) if (!near.has(slot.index)) this.release(slot);
+    for (const slot of this.slots) {
+      if (!near.has(slot.index)) this.release(slot);
+      // A page near view with no picture yet is being drawn, and says so.
+      busy(slot, near.has(slot.index) && !slot.canvas && !slot.failed);
+    }
     void this.drawNear();
   }
 
@@ -491,6 +501,7 @@ export class PageColumn {
       slot.canvas = canvas;
       slot.drawnAt = width;
       slot.drawnRatio = ratio;
+      busy(slot, false);
       this.settleFirst();
     }
     slot.drawnFor = forWidth;
@@ -576,6 +587,7 @@ export class PageColumn {
 
   private failPage(slot: Slot): void {
     slot.failed = true;
+    busy(slot, false);
     this.dropText(slot);
     if (slot.canvas) emptied(slot.canvas);
     slot.canvas = null;
@@ -591,6 +603,16 @@ function textViewport(slot: Slot, page: PDFPageProxy): PageViewport {
 /** CSS pixels to one PDF unit of the page, which pdf.js's text rules scale by. */
 function scaleOf(viewport: PageViewport): string {
   return String(viewport.scale * viewport.userUnit);
+}
+
+/**
+ * Mark `slot`'s box as being drawn, or not: `aria-busy`, which a screen reader
+ * takes as "wait" and does not announce, and the stylesheet's quiet mark.
+ */
+function busy(slot: Slot, on: boolean): void {
+  if (on === slot.box.hasAttribute('aria-busy')) return;
+  if (on) slot.box.setAttribute('aria-busy', 'true');
+  else slot.box.removeAttribute('aria-busy');
 }
 
 /** A page not yet read, and not found unreadable. */

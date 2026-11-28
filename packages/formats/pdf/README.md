@@ -56,6 +56,11 @@ screen reader "Page 3 of 12": a group holding its text (`role="group"`), or a pi
   column) and two either side hold a canvas, drawn one at a time, the nearest first; a page
   further off gives its canvas back (its pixels let go at once, and pdf.js's page cleaned up).
   So a 200-page PDF holds a canvas for each page in view and four more, never 200.
+- **A page being drawn says so.** A page near view with no picture yet carries `aria-busy="true"`
+  and a soft band that passes over its blank box, over it and not in the layout (a still tint
+  where motion is reduced), until it is drawn or cannot be. A screen reader takes `aria-busy` as
+  "wait" and announces nothing for it. A page far off, which is not being drawn, carries none.
+  The first page's "Loading…" cover is as it was.
 - **Sharp on a dense screen.** A page is drawn at the screen's pixel ratio, within a bound on a
   canvas: 2^24 pixels (64 MiB) and 16,384 a side. A page that would need more is drawn at a lower
   ratio, softer.
@@ -294,7 +299,12 @@ alone read before it is drawn, the others read once it is, 50 at a time, no page
 size is read, and the page in view kept in place as the boxes above it change; the pages near view
 drawn and those far off given back, a width that settles, a new pixel ratio drawn for and listened
 for again and the listener let go when drawing stops, a page that cannot be drawn, the old source
-let go, and leaving the page; a page's text (`pdf-preview-text.test.ts`): laid after ready and
+let go, in the page and out of it, and leaving the page; a source pdf.js cannot read as an
+address, a count of pages below 1, a file that cannot be laid out, and a count past the bound;
+each document's worker ended as it is let go (at once, or after `LET_GO_MS` when it is busy),
+none left after a failure, a password, a quick run of sources or a let-go out of the page, and
+two elements each with a worker of its own; a page near view marked as being drawn until it is
+drawn or fails, none far off, and the marks gone when drawing stops; a page's text (`pdf-preview-text.test.ts`): laid after ready and
 after every canvas near view, a page that comes near drawn before more text, given back and
 cancelled with its canvas, brought to a new width, none for a page with none; and a password
 (`pdf-preview-password.test.ts`): asked in place of the pages and settled, handed to pdf.js with

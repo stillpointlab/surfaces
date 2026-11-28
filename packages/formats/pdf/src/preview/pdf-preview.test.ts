@@ -690,6 +690,60 @@ describe('pdf-preview near view', () => {
     expect(drawing.cancelled).toBe(true);
     expect(drawn(el)).toEqual([1, 2, 3]);
   });
+
+  const busy = (el: PdfPreview) =>
+    pagesOf(el)
+      .filter((page) => page.getAttribute('aria-busy') === 'true')
+      .map((page) => Number(page.dataset.page));
+
+  it('marks a page near view as being drawn until it is drawn or cannot be, and no page far off', async () => {
+    const doc = new FakeDocument(50);
+    const el = await opens('/files/long.pdf', doc);
+    scrollTo(1);
+    await tick();
+    expect(busy(el)).toEqual([]);
+    for (const page of doc.pages) page.drawAtOnce = false;
+
+    scrollTo(30);
+    await tick();
+    // The five near view, none drawn yet; the pages left behind are far off.
+    expect(busy(el)).toEqual([28, 29, 30, 31, 32]);
+    expect(pagesOf(el)[0].hasAttribute('aria-busy')).toBe(false);
+
+    doc.pages[29].renders[0].draw();
+    await tick();
+    expect(busy(el)).not.toContain(30);
+    expect(drawn(el)).toContain(30);
+
+    const next = doc.pages.find(
+      (page) => page.number >= 28 && page.number !== 30 && page.renders.length > 0
+    )!;
+    next.renders[0].fail(new Error('Invalid content stream'));
+    await tick();
+    expect(busy(el)).not.toContain(next.number);
+    expect(pagesOf(el)[next.number - 1].textContent).toBe("This page couldn't be drawn.");
+
+    // Scrolled back: the pages there are drawn, and those left are far off again.
+    for (const page of doc.pages) page.drawAtOnce = true;
+    scrollTo(1);
+    await tick();
+    expect(busy(el)).toEqual([]);
+  });
+
+  it('takes the marks away when drawing stops, out of the page', async () => {
+    const doc = new FakeDocument(5);
+    for (const page of doc.pages) page.drawAtOnce = false;
+    const el = shown('/files/a.pdf');
+    answer('/files/a.pdf', doc);
+    await tick();
+    scrollTo(1);
+    await tick();
+    expect(busy(el)).toEqual([1, 2, 3]);
+
+    el.remove();
+    await tick();
+    expect(busy(el)).toEqual([]);
+  });
 });
 
 describe('pdf-preview as its width changes', () => {

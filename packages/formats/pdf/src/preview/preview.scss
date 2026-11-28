@@ -1,6 +1,7 @@
 // Styles for the <pdf-preview> shadow root: the pages one under another in a
 // column that scrolls, on a quiet ground, each page as wide as the column allows
-// up to its size at 100% (set on the page itself) and its canvas filling it;
+// up to its size at 100% (set on the page itself) and its canvas filling it,
+// with a quiet mark while a page near view is being drawn;
 // with common's status placeholders for the empty, loading and failed states
 // (the loading one over the pages until the first is drawn) and for a page that
 // cannot be drawn, in its own place; a page's text over its canvas, unseen but
@@ -74,6 +75,38 @@
   .spl-status {
     position: absolute;
     inset: 0;
+  }
+
+  // A page near view being drawn: a soft band that passes over the blank page,
+  // over it and not in the layout. Without motion, a still tint.
+  &[aria-busy='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+        100deg,
+        transparent 30%,
+        color-mix(in srgb, #{$text-muted} 10%, transparent) 50%,
+        transparent 70%
+      )
+      0 0 / 300% 100%;
+    animation: pdf-preview-busy 1.8s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      background: color-mix(in srgb, #{$text-muted} 6%, transparent);
+      animation: none;
+    }
+  }
+}
+
+@keyframes pdf-preview-busy {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0 0;
   }
 }
 
