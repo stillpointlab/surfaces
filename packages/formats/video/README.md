@@ -46,10 +46,16 @@ name for a screen reader. It never starts by itself: the person presses play.
 
 - **Two failures, two sentences.** A file that did not arrive (missing, refused, the connection
   lost): "Couldn't load this video." A file that arrived and that the browser has no decoder for:
-  "This browser can't play this video." Either is reported once through `reportError`. Which it
-  was is `mediaFailureOf` from `common`: the player's `MediaError` code when that says, and
-  otherwise one request to the address, since a 404 and a file of noise give the same code in
-  Chromium and Firefox.
+  "This browser can't play this video." Either is reported once through `reportError`, with
+  `{ src, cause }`. Which it was is `explainMediaFailure` from `common`: the player's
+  `MediaError` code when that says, and otherwise one request to the address, since a 404 and a
+  file of noise give the same code in Chromium and Firefox. The `cause` says how it was told, in
+  words: the player's own error code, the server's status, a network error with no answer, or
+  no answer in time.
+- **An address that does not answer** that request within 30 s is a file that did not arrive,
+  said as "Couldn't load this video. The server didn't answer in time." The limit is generous
+  on purpose: a slow disk or a far server is not called a failure early, and it is there only so
+  that ready settles at all.
 - **A picture the browser cannot show.** A file can hold a sound track the browser plays and a
   picture it has no decoder for (Theora, MPEG-4 Part 2, Motion JPEG, ProRes or FFV1 in Chromium
   158 and Firefox 159; H.265 is the likely case on other machines, and was not tried). The
@@ -62,14 +68,16 @@ name for a screen reader. It never starts by itself: the person presses play.
   A stream is ready the same way.
 - **A new source lets the old one go** (`releaseMedia` from `common`: paused, `src` taken away,
   then `load()`; a stream's engine is let go first), so a file switched away from stops playing
-  and stops arriving. Only the player
-  in the element is heard: what the one let go says late is about a source no longer shown. A
-  new name relabels the player and loads nothing.
+  and stops arriving. Only the player in the element is heard: what the one let go says late is
+  about a source no longer shown. A new name relabels the player and loads nothing. This holds
+  out of the page too: a host lets a file go by giving the empty source, often from its own
+  `disconnectedCallback`, when the element is already out, and the player and its engine go
+  then. A new source given out of the page loads once the element is back.
 - **Leaving the page's tree pauses it.** The element keeps its player, so put back it is where it
   stopped, and it does not start again by itself. A move (out and back in one task) does not
   pause it, as a browser does not pause a moved media element.
-- **The dark ground** is the host's text colour in a light colour scheme and its background in a
-  dark one (`light-dark()` over the two tokens), so it follows the host's `color-scheme`.
+- **The dark ground** is `common`'s `$media-backdrop` (`--spl-media-backdrop`, `#0d1117` by
+  default): dark in a light theme and in a dark one, so the default is all a host needs.
 
 ## Streams
 
@@ -91,13 +99,25 @@ does not hide it) is an HLS playlist, and plays through [hls.js](https://github.
   `<video>` with a playlist's address, let go, and say a failure it cannot recover from as one of
   the element's two. MPEG-DASH or a live source would stand behind the same interface.
 - **Its failures.** With hls.js attached the `<video>`'s source is a `blob:` of its making, so
-  the address cannot be asked (`mediaFailureOf`); hls.js says which. A playlist or segment that
-  did not arrive (a network error, or an answer `4xx`, said at once rather than after hls.js's
-  half a minute of asking again) is "Couldn't load this video." A stream that arrived and has
+  the address cannot be asked (`mediaFailureOf`); hls.js says which, and only its fatal errors
+  are heard. A playlist or segment that did not arrive (a network error, or an answer `4xx`) is
+  "Couldn't load this video." hls.js decides what a refusal means: with another variant it
+  switches to it, and a missing subtitle or alternate sound track is passed over; a segment of a
+  stream with no other variant is asked for twice more, after 1 s and 2 s, and then fails, in
+  about 3 s where hls.js's own default took half a minute. A stream that arrived and has
   nothing the browser decodes (a playlist that does not parse, segments no demuxer reads, codecs
   the browser lacks) is "This browser can't play this video." A fatal media error is first
   recovered once (`recoverMediaError()`), as hls.js's documentation gives; a second is the
-  failure.
+  failure. The report's `cause` is hls.js's own type and detail of the error, with the server's
+  status when it answered (`hls.js networkError: fragLoadError, the server answered 404`). hls.js
+  has time limits of its own on each request, so a stream needs none of the file's 30 s.
+- **No content steering** (`contentSteeringController: null`). A playlist with
+  `#EXT-X-CONTENT-STEERING` names a steering file, which hls.js 1.7 asks for again after the
+  file's `TTL` in seconds, taken unchecked: a steering file with no `TTL` was asked for 4,154
+  times in six seconds in Chromium and 2,495 in Firefox. A preview plays one stream from one host
+  and has nothing to steer between, so the tag is not heard and the file is never asked for.
+- **Retries are capped** at two for a segment, a playlist and a key (an `#EXT-X-KEY` on another
+  server among them), where hls.js would ask a segment six times more over half a minute.
 - **A browser with no Media Source Extensions** (Safari on an iPhone) is given the playlist's
   address as the `<video>`'s own `src`, and plays HLS itself; its failures are a file's. This
   path follows hls.js's documentation and has run in jsdom alone: no such browser is here.

@@ -21,9 +21,10 @@ export { TextLayer } from 'pdfjs-dist';
  * files it fetches by name; it comes from the element's entry, where its
  * addresses are right.
  *
- * - The worker is pdf.js's by its port, in a `PDFWorker` pdf.js keeps for that
- *   port, and given to each document, so destroying a document never touches
- *   the worker another is using.
+ * - The worker is the document's own, handed to pdf.js by its port, in a
+ *   `PDFWorker` pdf.js keeps for that port. pdf.js never ends a worker it was
+ *   handed: the element ends it as it lets the document go
+ *   (`letDocumentGo`).
  * - `useWasm: false`: neither host's policy lets the worker compile
  *   WebAssembly, so pdf.js never tries; the decoders' JavaScript fallbacks draw
  *   the same pictures, slower.

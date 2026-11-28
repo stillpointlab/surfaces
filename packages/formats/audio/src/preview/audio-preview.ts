@@ -4,8 +4,8 @@ import {
   createReadyGate,
   createStatus,
   defineElement,
+  explainMediaFailure,
   type MediaFailure,
-  mediaFailureOf,
   type ReadyGate,
   releaseMedia,
   reportError,
@@ -31,6 +31,9 @@ const FAILED: Record<MediaFailure, string> = {
   decode: "This browser can't play this audio.",
 };
 
+/** What it says for a file whose server gave no answer to the question of which failure it was. */
+const TIMED_OUT = "Couldn't load this audio. The server didn't answer in time.";
+
 /**
  * Read-only player for the audio file at a URL the host gives it: the file's
  * name, and under it the browser's own `<audio controls>`, labelled with the
@@ -41,8 +44,10 @@ const FAILED: Record<MediaFailure, string> = {
  * two sentences and reported once.
  *
  * A new source lets the old one go (paused, its download ended), so a file
- * switched away from stops sounding and stops arriving. Leaving the page's tree
- * pauses it and keeps the media, so put back it is where it stopped.
+ * switched away from stops sounding and stops arriving, in the page or out of
+ * it (the empty source a host gives to let a file go); out of it the new one
+ * loads once the element is back. Leaving the page's tree pauses it and keeps
+ * the media, so put back it is where it stopped.
  */
 export class AudioPreview extends HTMLElement implements AudioPreviewElement {
   private readonly root: ShadowRoot;
@@ -55,6 +60,9 @@ export class AudioPreview extends HTMLElement implements AudioPreviewElement {
   private readonly ready: ReadyGate = createReadyGate(this);
   private state: AudioState = 'empty';
   private failure: MediaFailure = 'load';
+  // How it failed, for the report; and whether the server gave no answer in time.
+  private cause = '';
+  private timedOut = false;
   // The media playing `shown`; null while there is no source.
   private media: HTMLAudioElement | null = null;
   private shown = '';
@@ -101,6 +109,9 @@ export class AudioPreview extends HTMLElement implements AudioPreviewElement {
     // A new name for the same source relabels the player; nothing reloads.
     if (name === 'name') this.label();
     else if (this.isConnected) this.update();
+    // Out of the page a new source, the empty one among them, lets the old one go
+    // now; the new one loads once the element is back.
+    else if (this.media && this.src !== this.shown) this.release();
   }
 
   whenReady(): Promise<void> {
@@ -136,6 +147,15 @@ export class AudioPreview extends HTMLElement implements AudioPreviewElement {
     else this.ready.settle();
   }
 
+  /** Out of the page: let the media go and show nothing. Ready waits for the reconnect. */
+  private release(): void {
+    if (this.media) releaseMedia(this.media);
+    this.media = null;
+    this.shown = '';
+    this.state = 'empty';
+    this.render();
+  }
+
   private createMedia(src: string): HTMLAudioElement {
     const media = document.createElement('audio');
     media.className = 'audio-preview__media';
@@ -153,17 +173,24 @@ export class AudioPreview extends HTMLElement implements AudioPreviewElement {
     return media;
   }
 
-  /** Which failure it was takes a moment to learn (see `mediaFailureOf`); ready waits for it. */
+  /**
+   * Which failure it was, and how it was told, takes a moment to learn (see
+   * `explainMediaFailure`, at most its time limit); ready waits for it.
+   */
   private async fail(media: HTMLAudioElement): Promise<void> {
-    const failure = await mediaFailureOf(media);
+    const { failure, cause, timedOut } = await explainMediaFailure(media);
     if (this.media !== media || this.state === 'failed') return;
     this.failure = failure;
+    this.cause = cause;
+    this.timedOut = timedOut;
     this.settle('failed');
   }
 
   private settle(state: 'loaded' | 'failed'): void {
     this.state = state;
-    if (state === 'failed') reportError('Audio preview failed to load', { src: this.shown });
+    if (state === 'failed') {
+      reportError('Audio preview failed to load', { src: this.shown, cause: this.cause });
+    }
     this.render();
     // Loaded while detached: the reconnect settles it.
     if (this.isConnected) this.ready.settle();
@@ -187,7 +214,8 @@ export class AudioPreview extends HTMLElement implements AudioPreviewElement {
     this.label();
     if (this.player.parentNode !== this.frame) this.frame.replaceChildren(this.player);
     if (this.state === 'failed') {
-      this.show(this.nameLine, createStatus('error', FAILED[this.failure]));
+      const words = this.timedOut ? TIMED_OUT : FAILED[this.failure];
+      this.show(this.nameLine, createStatus('error', words));
     } else if (this.state === 'loading') {
       this.show(this.nameLine, this.media, this.cover);
     } else {

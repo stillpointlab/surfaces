@@ -56,6 +56,11 @@ screen reader "Page 3 of 12": a group holding its text (`role="group"`), or a pi
   column) and two either side hold a canvas, drawn one at a time, the nearest first; a page
   further off gives its canvas back (its pixels let go at once, and pdf.js's page cleaned up).
   So a 200-page PDF holds a canvas for each page in view and four more, never 200.
+- **A page being drawn says so.** A page near view with no picture yet carries `aria-busy="true"`
+  and a soft band that passes over its blank box, over it and not in the layout (a still tint
+  where motion is reduced), until it is drawn or cannot be. A screen reader takes `aria-busy` as
+  "wait" and announces nothing for it. A page far off, which is not being drawn, carries none.
+  The first page's "Loading…" cover is as it was.
 - **Sharp on a dense screen.** A page is drawn at the screen's pixel ratio, within a bound on a
   canvas: 2^24 pixels (64 MiB) and 16,384 a side. A page that would need more is drawn at a lower
   ratio, softer.
@@ -75,10 +80,23 @@ screen reader "Page 3 of 12": a group holding its text (`role="group"`), or a pi
     that was not a success; an `UnknownErrorException` carrying a `TypeError`, a fetch that
     failed), or the worker or pdf.js itself did not (any other error).
   - "This file can't be read as a PDF.": it arrived and pdf.js cannot read it
-    (`InvalidPDFException`, an empty file too, and any other `UnknownErrorException`).
+    (`InvalidPDFException`, an empty file too, and any other `UnknownErrorException`), it says
+    it has no pages, or what pdf.js read of it cannot be laid out (a throw once it opened).
   - "This PDF needs a password.": `PasswordException`, which pdf.js gives only when it stops
     asking for a password. The element hears every ask and never stops it, so this is a
     fallback (see "A password" below).
+
+  A source pdf.js cannot read as an address (it throws at once, not in its promise) is the
+  first sentence. No failure is left as "Loading…" for good.
+
+- **At most 10,000 pages are laid out** (`MAX_PAGES` in `src/preview/layout.ts`). A PDF says how
+  many pages it has, and pdf.js believes it: a file of 440 bytes can say four billion. Past the
+  bound the column shows the first 10,000 pages, under the words "This PDF says it has 50,000
+  pages. Only the first 10,000 are shown." Each page is a box in the column from the start, and
+  tens of thousands of boxes slow the whole page: at 50,000 a query of the page took 160 to 330
+  ms where it took 2. A real document of a few thousand pages still opens whole (one of 3,000
+  showed its first page in 126 ms). A page past those the file holds says it cannot be drawn,
+  as any page does.
 - **A page that cannot be drawn** says "This page couldn't be drawn." in its own place (at the
   first page's size, when pdf.js could not read the page at all, or a letter page's when that is
   the first), and the others are drawn.
@@ -87,7 +105,9 @@ screen reader "Page 3 of 12": a group holding its text (`role="group"`), or a pi
   is nothing to show. It never settles on a time.
 - **A new source lets the old one go:** its document is destroyed, which ends its download, and
   its canvases are given back. Only the document in the element is heard. A new name relabels it
-  and loads nothing.
+  and loads nothing. This holds out of the page too: a host lets a file go by giving the empty
+  source, often from its own `disconnectedCallback`, when the element is already out, and the
+  document goes then. A new source given out of the page loads once the element is back.
 - **Leaving the page's tree stops drawing** (what is drawing is cancelled) and keeps the
   document and what is drawn, so put back it draws again where it was. A move (out and back in
   one task) does not stop it.
@@ -119,9 +139,12 @@ standard has it. A PDF with an owner password alone opens with none.
   another file opened and this one again, or the file changed on disk; a hidden tab and a
   reconnection of the event stream keep the element, and ask nothing.
 - **Giving up is leaving the file.** There is no Cancel button. A new source, or the empty source
-  the local host gives a preview it lets go, destroys the document that asks, and pdf.js's worker
-  goes on serving the next PDF. An element removed with its source kept keeps its document
-  asking until the page goes, as it keeps an open one.
+  a host gives a preview it lets go, in the page or out of it, destroys the document that asks,
+  and pdf.js's worker goes on serving the next PDF. An element removed with its source kept
+  keeps its document asking until the page goes, as it keeps an open one.
+- **The focus stays in the element once the right one is sent.** The form goes while the field
+  has the focus, so the focus moves to the element's frame (`tabindex="-1"` while it is there),
+  and Tab goes on from inside the element. Sent with the focus elsewhere, nothing takes it.
 
 #### Known and left
 
@@ -148,10 +171,19 @@ makes it files of its own, as with any dependency.
   `import()` (through `createLazyLoader`) when a PDF opens, so pdf.js's main module is a file of
   its own that a text file or an image never fetches: 443 kB, 131 kB gzipped, in the local host.
   `src/build.test.ts` builds the package and holds that no entry reaches it.
-- **One worker serves the page,** started when the first PDF opens, by `src/worker/start.ts` as
-  the root README's convention has it, and given to pdf.js as the port of a `PDFWorker` every
-  document shares, so destroying one document never touches the worker another is using. It is
-  1.2 MB, 371 kB gzipped, in the local host.
+- **Each document has a worker of its own,** started as it opens, by `src/worker/start.ts` as
+  the root README's convention has it, and given to pdf.js as the port of a `PDFWorker`
+  (`src/preview/page-worker.ts`). It is 1.2 MB, 371 kB gzipped, in the local host, fetched once
+  and then from the browser's cache. pdf.js never ends a worker it was handed, so the element
+  ends it as it lets the document go: once pdf.js has let the document go (which also ends its
+  download), or after 1 s (`LET_GO_MS`) if the worker has not answered by then. A worker busy
+  with a page cannot be interrupted and answers only when the page is done, and one page holding
+  a 30,000 × 30,000 image took 7 to 15 s: with one worker for the page, the next PDF waited that
+  long at "Loading…"; now it shows its first page in 143 ms in Chromium and 169 ms in Firefox.
+  No worker is left once every document is let go. The cost is a worker started for each PDF
+  opened: a PDF opened straight after another showed its first page in 134 ms in Firefox where
+  it took 85, and in 140 ms in Chromium where it took 133 (the middle of three, in the local
+  host). The first PDF on a page starts a worker either way.
 - **A worker that fails to load is the element's to hear.** Handed a port, pdf.js sends its
   request and waits for ever. The element listens for the worker's `error` until its first
   message (pdf.js's worker says "ready" as soon as it runs), and fails with the first sentence;
@@ -209,9 +241,9 @@ is what a person sees; the text is there to be selected, found and read.
   whenever a document is destroyed (`TextLayer.cleanup()`, which pdf.js's `WorkerTransport.destroy`
   calls once the worker has let the document go), unless some page's text is being laid at that
   moment, and makes another for the next text laid. So none is left once the last PDF is let go:
-  a new source, or the empty one a host gives a preview it lets go. The preview does not call it
-  itself. An element taken out of the page with its source kept keeps its document, and the
-  canvas may stay until another document is destroyed.
+  a new source, or the empty one a host gives a preview it lets go, in the page or out of it.
+  The preview does not call it itself. An element taken out of the page with its source kept
+  keeps its document, and the canvas may stay until another document is destroyed.
 
 ### The files pdf.js fetches by name
 
@@ -267,11 +299,17 @@ alone read before it is drawn, the others read once it is, 50 at a time, no page
 size is read, and the page in view kept in place as the boxes above it change; the pages near view
 drawn and those far off given back, a width that settles, a new pixel ratio drawn for and listened
 for again and the listener let go when drawing stops, a page that cannot be drawn, the old source
-let go, and leaving the page; a page's text (`pdf-preview-text.test.ts`): laid after ready and
+let go, in the page and out of it, and leaving the page; a source pdf.js cannot read as an
+address, a count of pages below 1, a file that cannot be laid out, and a count past the bound;
+each document's worker ended as it is let go (at once, or after `LET_GO_MS` when it is busy),
+none left after a failure, a password, a quick run of sources or a let-go out of the page, and
+two elements each with a worker of its own; a page near view marked as being drawn until it is
+drawn or fails, none far off, and the marks gone when drawing stops; a page's text (`pdf-preview-text.test.ts`): laid after ready and
 after every canvas near view, a page that comes near drawn before more text, given back and
 cancelled with its canvas, brought to a new width, none for a page with none; and a password
 (`pdf-preview-password.test.ts`): asked in place of the pages and settled, handed to pdf.js with
-the field emptied, Enter as Open, a wrong one said and the focus kept, an empty one not sent, a
+the field emptied, Enter as Open, the focus kept in the element as the form goes, a wrong one
+said and the focus kept, an empty one not sent, a
 new source letting the task go, a move keeping it, and the password in neither the error handler
 nor the console. `src/build.test.ts` builds the package and reads the files: pdf.js's main module
 reached from no entry but by `import()`, the worker importing pdf.js's changed copy, every file
@@ -281,11 +319,14 @@ with ink at the screen's pixel ratio, fetching the two standard fonts it needs a
 embedded fonts; the last of twelve pages drawn only once it is scrolled to; the page scrolled to
 before the pages' sizes are read kept in place as they arrive (`sizes.pdf`); Japanese text drawn
 through its character map; a JPEG 2000 image drawn with no WebAssembly and no `.wasm` asked for;
-the file that is not a PDF and the missing file in their sentences; a page's text: the PDF's own
+the file that is not a PDF and the missing file in their sentences; `count.pdf`, which says it
+has four billion pages, laid out to 10,000 with its first page drawn and the words above it; a
+page's text: the PDF's own
 over its canvas, two lines selected, `window.find` finding a word near view and not one far off,
 the Japanese as its characters, a page scrolled far away holding none, and no measuring canvas of
 pdf.js's left in the page once the last element lets go; and `password.pdf` asking, a wrong one
-said with the focus kept, the right one drawn with its text and leaving no field, and the owner
+said with the focus kept, the right one drawn with its text and leaving no field and the focus
+in the element, and the owner
 password opening it too. A browser's offer to save the password needs a profile of its own and is
 not tested here: it is a release-walk step.
 
@@ -302,7 +343,8 @@ magick -size 200x150 -seed 7 plasma:red-blue -blur 0x2 -depth 8 -define jp2:rate
 # text.pdf (five standard fonts, none embedded), pages.pdf (twelve pages), sizes.pdf (30 pages, the
 # first twice as tall as the others), cjk.pdf (Japanese text,
 # UniJIS-UCS2-H), jpx.pdf (the image above, JPXDecode), dense.pdf (a page of dense text, 6,457
-# characters in 67 lines, for measuring the text) and not-a-pdf.pdf (text under a .pdf name)
+# characters in 67 lines, for measuring the text), not-a-pdf.pdf (text under a .pdf name) and
+# count.pdf (one page, in a page tree that says it has 4,294,967,296)
 node dev/make-pdfs.ts
 # dev/media/password.pdf: text.pdf with the password "secret" to open it, and "owner" its owner's
 gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOwnerPassword=owner -sUserPassword=secret -dEncryptionR=3 -dKeyLength=128 -o dev/media/password.pdf dev/media/text.pdf

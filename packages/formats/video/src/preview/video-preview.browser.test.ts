@@ -25,6 +25,9 @@ const ranges = new URL('../../dev/media/hls-ranges/index.m3u8', import.meta.url)
 // A playlist whose segments are not there.
 const missing = new URL('../../dev/media/hls-missing/index.m3u8', import.meta.url).href;
 
+// How a file of noise is told: the player's own code, or the address answering with its bytes.
+const NOISE_CAUSE = /^(the server answered 20[06]|the player's own error, MEDIA_ERR_DECODE \(3\))$/;
+
 const create = (): VideoPreview => document.createElement('video-preview') as VideoPreview;
 const mediaOf = (el: VideoPreview) => el.shadowRoot!.querySelector('video');
 const statusOf = (el: VideoPreview) => el.shadowRoot!.querySelector('.spl-status');
@@ -113,7 +116,10 @@ describe('video-preview in a browser', () => {
     expect(statusOf(el)?.textContent).toBe("This browser can't play this video.");
     expect(mediaOf(el)).toBeNull();
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler).toHaveBeenCalledWith('Video preview failed to load', { src: noise });
+    expect(handler).toHaveBeenCalledWith('Video preview failed to load', {
+      src: noise,
+      cause: expect.stringMatching(NOISE_CAUSE),
+    });
   });
 
   // hls.js feeds the player: its source is a `blob:` of hls.js's making.
@@ -142,7 +148,9 @@ describe('video-preview in a browser', () => {
     expect(media.currentTime).toBeGreaterThan(5.2);
   });
 
-  it('says a stream whose segments are missing did not load, and reports it once', async () => {
+  // hls.js asks for a missing segment twice more, after 1 s and 2 s, before it
+  // gives up: about 3.3 s, so the test has more than vitest's 5 s by default.
+  it('says a stream whose segments are missing did not load, after hls.js has asked again, and reports it once', async () => {
     const handler = vi.fn();
     setErrorHandler(handler);
     const el = await loaded(missing, 'index.m3u8');
@@ -150,6 +158,9 @@ describe('video-preview in a browser', () => {
     expect(statusOf(el)?.textContent).toBe("Couldn't load this video.");
     expect(mediaOf(el)).toBeNull();
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler).toHaveBeenCalledWith('Video preview failed to load', { src: missing });
-  });
+    expect(handler).toHaveBeenCalledWith('Video preview failed to load', {
+      src: missing,
+      cause: expect.stringMatching(/^hls\.js networkError: \w+, the server answered 404$/),
+    });
+  }, 15_000);
 });

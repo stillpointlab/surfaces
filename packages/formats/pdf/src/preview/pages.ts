@@ -4,10 +4,11 @@
 // and its states; this owns the pages' boxes, their sizes, their canvases and
 // text, and what is read and drawn when.
 
-import { createStatus } from '@stillpointlab/common-format';
+import { createNotice, createStatus } from '@stillpointlab/common-format';
 
 import {
   CSS_PER_PDF_UNIT,
+  MAX_PAGES,
   pagesNear,
   pixelRatioFor,
   RESIZE_SETTLE_MS,
@@ -37,6 +38,12 @@ interface PageText {
 
 /** What a page says in its own place when it cannot be drawn. */
 export const PAGE_FAILED = "This page couldn't be drawn.";
+
+/** What the column says above its pages when the file says it has more than `MAX_PAGES`. */
+export function morePages(count: number): string {
+  const many = (n: number) => n.toLocaleString('en-US');
+  return `This PDF says it has ${many(count)} pages. Only the first ${many(MAX_PAGES)} are shown.`;
+}
 
 /** A page's width and height at 100%, in PDF units. */
 interface PageSize {
@@ -87,6 +94,13 @@ export const SELECTING = 'pdf-preview__pages--selecting';
  * the drawn pages again once it has stayed the same for `RESIZE_SETTLE_MS`. A
  * page that cannot be drawn says so in its own place, and the others are drawn.
  *
+ * The column lays out at most `MAX_PAGES` pages, whatever the file says it
+ * has; past that it says so above the first page.
+ *
+ * A page near view with no picture yet is marked as being drawn
+ * (`aria-busy="true"`, and a quiet mark in the stylesheet) until it is drawn or
+ * cannot be; a page far off, which is not being drawn, is not marked.
+ *
  * A drawn page's text is laid over its canvas by pdf.js's `TextLayer` once the
  * canvases of the pages near view are shown, and lives as long as the canvas: given back with it,
  * cancelled with its drawing, and brought to a new width with it. A page with
@@ -127,7 +141,9 @@ export class PageColumn {
     this.element.className = 'pdf-preview__pages';
     this.firstSettled = new Promise((resolve) => (this.settleFirst = resolve));
     const guess = first ? sizeOf(first) : LETTER;
-    this.slots = Array.from({ length: doc.numPages }, (_, index) => {
+    // The file's own count, believed up to the bound.
+    const count = Math.min(doc.numPages, MAX_PAGES);
+    this.slots = Array.from({ length: count }, (_, index) => {
       const box = document.createElement('div');
       box.className = 'pdf-preview__page';
       box.setAttribute('role', 'img');
@@ -149,7 +165,12 @@ export class PageColumn {
       if (index === 0 && !first) this.failPage(slot);
       return slot;
     });
-    this.element.append(...this.slots.map((slot) => slot.box));
+    if (doc.numPages > count) {
+      const more = createNotice({ tone: 'warning', title: morePages(doc.numPages) });
+      more.classList.add('pdf-preview__more');
+      this.element.append(more);
+    }
+    for (const slot of this.slots) this.element.append(slot.box);
     if (this.slots.length === 0) this.settleFirst();
     // The other sizes wait for the first page, so they never hold it up.
     void this.firstSettled.then(() => this.readSizes());
@@ -211,7 +232,10 @@ export class PageColumn {
     this.element.classList.remove(SELECTING);
     if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
     this.resizeTimer = null;
-    for (const slot of this.slots) this.cancel(slot);
+    for (const slot of this.slots) {
+      this.cancel(slot);
+      busy(slot, false);
+    }
   }
 
   /** Stop, and give every canvas and its text back. */
@@ -279,7 +303,11 @@ export class PageColumn {
     if (this.width === 0) this.width = this.element.clientWidth;
     if (this.ratio === 0) this.ratio = devicePixelRatio;
     const near = pagesNear(this.inView, this.slots.length);
-    for (const slot of this.slots) if (!near.has(slot.index)) this.release(slot);
+    for (const slot of this.slots) {
+      if (!near.has(slot.index)) this.release(slot);
+      // A page near view with no picture yet is being drawn, and says so.
+      busy(slot, near.has(slot.index) && !slot.canvas && !slot.failed);
+    }
     void this.drawNear();
   }
 
@@ -302,7 +330,13 @@ export class PageColumn {
         const slot = this.nextToDraw();
         const text = slot ? null : this.nextToLay();
         if (slot?.page) {
-          await this.draw(slot);
+          try {
+            await this.draw(slot);
+          } catch {
+            // pdf.js threw where it gives no promise to reject: the page says so.
+            this.failPage(slot);
+            this.settleFirst();
+          }
         } else if (slot) {
           const near = pagesNear(this.inView, this.slots.length);
           await this.read([...near].map((index) => this.slots[index]).filter(unreadSlot));
@@ -467,6 +501,7 @@ export class PageColumn {
       slot.canvas = canvas;
       slot.drawnAt = width;
       slot.drawnRatio = ratio;
+      busy(slot, false);
       this.settleFirst();
     }
     slot.drawnFor = forWidth;
@@ -552,6 +587,7 @@ export class PageColumn {
 
   private failPage(slot: Slot): void {
     slot.failed = true;
+    busy(slot, false);
     this.dropText(slot);
     if (slot.canvas) emptied(slot.canvas);
     slot.canvas = null;
@@ -567,6 +603,16 @@ function textViewport(slot: Slot, page: PDFPageProxy): PageViewport {
 /** CSS pixels to one PDF unit of the page, which pdf.js's text rules scale by. */
 function scaleOf(viewport: PageViewport): string {
   return String(viewport.scale * viewport.userUnit);
+}
+
+/**
+ * Mark `slot`'s box as being drawn, or not: `aria-busy`, which a screen reader
+ * takes as "wait" and does not announce, and the stylesheet's quiet mark.
+ */
+function busy(slot: Slot, on: boolean): void {
+  if (on === slot.box.hasAttribute('aria-busy')) return;
+  if (on) slot.box.setAttribute('aria-busy', 'true');
+  else slot.box.removeAttribute('aria-busy');
 }
 
 /** A page not yet read, and not found unreadable. */

@@ -98,6 +98,34 @@ describe('pdf-preview with a password', () => {
     expect(rootOf(el).innerHTML).not.toContain('open-sesame');
   });
 
+  it('keeps a focus that was in the form in the element as the form goes', async () => {
+    const el = await asking();
+    const task = taskFor(SRC)!;
+    const frame = rootOf(el).querySelector<HTMLElement>('.pdf-preview')!;
+    fieldOf(el).focus();
+
+    send(el, 'open-sesame', 'enter');
+
+    expect(formOf(el)).toBeNull();
+    expect(rootOf(el).activeElement).toBe(frame);
+    task.open(new FakeDocument(1));
+    await el.whenReady();
+    expect(rootOf(el).activeElement).toBe(frame);
+
+    // Out of the frame it is an ordinary block again, never in the order of Tab.
+    frame.blur();
+    expect(frame.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('takes no focus as the form goes when the focus was not in it', async () => {
+    const el = await asking();
+
+    send(el, 'open-sesame');
+
+    expect(rootOf(el).activeElement).toBeNull();
+    expect(rootOf(el).querySelector('[tabindex]')).toBeNull();
+  });
+
   it('takes Enter in the field as Open', async () => {
     const el = await asking();
     send(el, 'open-sesame', 'enter');

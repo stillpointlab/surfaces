@@ -1,7 +1,7 @@
 import { cpSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { splitPackage } from '../../../tooling/tsup';
+import { inOutput, splitPackage } from '../../../tooling/tsup';
 
 import type { Options, Plugin } from 'tsup';
 
@@ -45,12 +45,14 @@ export const hookedWorkerOutside: NonNullable<Options['esbuildPlugins']>[number]
  * them: `./pdfjs/…` relative to `dist/preview.js` and `dist/worker.js`. So a host
  * that builds from the package's `dist/` (Context Manager) emits each file.
  * A split file in `dist/chunks/` that names `./pdfjs/` would name a folder that
- * does not exist, so the build fails rather than ship it.
+ * does not exist, so the ESM build fails rather than ship it. The path is read
+ * from the output folder, so a checkout under a folder named `chunks` is no chunk.
  */
 export const copiedFiles: Plugin = {
   name: 'pdfjs-files',
   renderChunk(code, chunk) {
-    if (/(^|[\\/])chunks[\\/]/.test(chunk.path) && /new URL\(\s*[`'"]\.\/pdfjs\//.test(code)) {
+    const path = inOutput(chunk.path, this.options.outDir);
+    if (/^chunks\//.test(path) && /new URL\(\s*[`'"]\.\/pdfjs\//.test(code)) {
       throw new Error(
         `${chunk.path} names ./pdfjs/, which from dist/chunks/ is not where the files are: ` +
           'name them in a module one entry imports, statically.'

@@ -28,4 +28,11 @@ describeUrlPreviewContract<AudioPreview>('audio-preview', {
     expect(el.shadowRoot?.querySelector('.audio-preview__name')?.textContent).toBe(name);
   },
   empty: (el) => expect(mediaOf(el)).toBeNull(),
+  hold: (el) => {
+    const media = mediaOf(el);
+    return {
+      load: () => media?.dispatchEvent(new Event('loadedmetadata')),
+      fail: () => media?.dispatchEvent(new Event('error')),
+    };
+  },
 });

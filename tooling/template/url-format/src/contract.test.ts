@@ -23,4 +23,11 @@ describeUrlPreviewContract<SamplePreview>('sample-url-preview', {
     expect(mediaOf(el)?.getAttribute('alt')).toBe(name);
   },
   empty: (el) => expect(mediaOf(el)).toBeNull(),
+  hold: (el) => {
+    const media = mediaOf(el);
+    return {
+      load: () => media?.dispatchEvent(new Event('load')),
+      fail: () => media?.dispatchEvent(new Event('error')),
+    };
+  },
 });

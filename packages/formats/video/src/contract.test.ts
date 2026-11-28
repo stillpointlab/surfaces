@@ -27,4 +27,11 @@ describeUrlPreviewContract<VideoPreview>('video-preview', {
     expect(mediaOf(el)?.getAttribute('aria-label')).toBe(name);
   },
   empty: (el) => expect(mediaOf(el)).toBeNull(),
+  hold: (el) => {
+    const media = mediaOf(el);
+    return {
+      load: () => media?.dispatchEvent(new Event('loadedmetadata')),
+      fail: () => media?.dispatchEvent(new Event('error')),
+    };
+  },
 });

@@ -1,3 +1,5 @@
+import { resolve, win32 } from 'node:path';
+
 import { defineConfig, type Options, type Plugin } from 'tsup';
 
 // A format's worker is its `./worker` entry, built to `dist/worker.js` from
@@ -15,11 +17,13 @@ export const WORKER_ADDRESS = /new URL\(\s*["'`]\.\/worker\.js["'`]\s*,\s*import
 
 // A split file sits in `dist/chunks/`, where `./worker.js` names a file that does
 // not exist, so the build fails rather than ship it: the module that starts the
-// worker must be one entry's alone, imported statically.
+// worker must be one entry's alone, imported statically. The path is read from
+// the output folder, so a checkout under a folder named `chunks` is no chunk.
 export const workerAddressInEntries: Plugin = {
   name: 'worker-address-in-entries',
   renderChunk(code, chunk) {
-    if (/(^|[\\/])chunks[\\/]/.test(chunk.path) && WORKER_ADDRESS.test(code)) {
+    const path = inOutput(chunk.path, this.options.outDir);
+    if (/^chunks\//.test(path) && WORKER_ADDRESS.test(code)) {
       throw new Error(
         `${chunk.path} names ./worker.js, which from dist/chunks/ is not the package's ` +
           'worker: start the worker in a module one entry imports, statically.'
@@ -27,6 +31,14 @@ export const workerAddressInEntries: Plugin = {
     }
   },
 };
+
+/** `file`'s path from `outDir` (the working folder's own when relative), with `/` between. */
+export function inOutput(file: string, outDir: string): string {
+  const slashed = (path: string) => path.replaceAll('\\', '/');
+  const dir = slashed(win32.isAbsolute(outDir) ? outDir : resolve(outDir)).replace(/\/*$/, '/');
+  const path = slashed(file);
+  return path.startsWith(dir) ? path.slice(dir.length) : path;
+}
 
 // Shared build for one package: ESM-primary + CJS fallback + d.ts per entry, no
 // splitting. Packages name their entries and externals, nothing else. `shims`

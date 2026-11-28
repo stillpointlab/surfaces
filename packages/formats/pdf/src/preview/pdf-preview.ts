@@ -12,7 +12,7 @@ import {
 
 import { failureOf, type PdfFailure } from './failure';
 import { PackageFiles } from './files';
-import { pageWorker, type PageWorker } from './page-worker';
+import { letDocumentGo, pageWorker, type PageWorker } from './page-worker';
 import { PageColumn } from './pages';
 import { previewStyles } from './preview.styles';
 import { Unlock } from './unlock';
@@ -49,6 +49,8 @@ type Engine = Awaited<ReturnType<typeof loadEngine>>;
 /** One source, from the moment it is set until it is let go. */
 interface Opened {
   readonly src: string;
+  /** Its worker, its own: started as it opens, ended as it is let go. */
+  worker: PageWorker | null;
   task: PDFDocumentLoadingTask | null;
   column: PageColumn | null;
   /** pdf.js's function to hand it a password, while it waits for one. */
@@ -58,7 +60,7 @@ interface Opened {
 /**
  * Read-only view of the PDF at a URL the host gives it: its pages one under
  * another in a column that scrolls, each as wide as the element allows up to its
- * size at 100%, on a quiet ground, drawn by pdf.js in the page's one worker,
+ * size at 100%, on a quiet ground, drawn by pdf.js in a worker of its own,
  * with its text laid over it to be selected, found and read aloud. The file's
  * name labels the whole; each page is labelled "Page 3 of 12", a group holding
  * its text, or a picture when it has none (a scan). The source and its name are
@@ -69,7 +71,9 @@ interface Opened {
  * their text. Ready is pending until the first page is drawn (not its text) or
  * the load has failed, and settles at once when there is nothing to show. A
  * failure is said in one of three sentences in place of the pages and reported
- * once; a page that cannot be drawn says so in its own place.
+ * once; a page that cannot be drawn says so in its own place. A file that says
+ * it has no pages cannot be read; one that says it has more than `MAX_PAGES`
+ * shows that many and says so.
  *
  * A PDF that needs a password asks for it in place of the pages (see `Unlock`),
  * as often as pdf.js asks, with no limit on tries. Asking is settled: nothing
@@ -77,9 +81,11 @@ interface Opened {
  * password is handed to pdf.js as it is sent and kept nowhere here, so a new
  * source or a new element asks again.
  *
- * A new source lets the old one go: its document is destroyed and its download
- * ended. Leaving the page's tree stops drawing and keeps the document, so put
- * back it draws again where it was.
+ * A new source lets the old one go: its document is destroyed, its download
+ * ended and its worker ended, in the page or out of it (the empty source a host
+ * gives to let a file go); out of it the new one loads once the element is back.
+ * Leaving the page's tree stops drawing and keeps the document, so put back it
+ * draws again where it was.
  */
 export class PdfPreview extends HTMLElement implements PdfPreviewElement {
   private readonly root: ShadowRoot;
@@ -130,6 +136,9 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
     // A new name for the same source relabels it; nothing reloads.
     if (name === 'name') this.label();
     else if (this.isConnected) this.update();
+    // Out of the page a new source, the empty one among them, lets the old one go
+    // now; the new one loads once the element is back.
+    else if (this.opened && this.src !== this.opened.src) this.release();
   }
 
   whenReady(): Promise<void> {
@@ -155,7 +164,7 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
     const src = this.src;
     if (src !== (this.opened?.src ?? '')) {
       this.letGo();
-      this.opened = src ? { src, task: null, column: null, answer: null } : null;
+      this.opened = src ? { src, worker: null, task: null, column: null, answer: null } : null;
       this.state = src ? 'loading' : 'empty';
       if (this.opened) void this.load(this.opened);
     }
@@ -175,36 +184,56 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
       engine = await loadEngine();
       if (!live()) return;
       worker = pageWorker();
+      opened.worker = worker;
     } catch {
       // pdf.js or its worker did not arrive (or there is no `Worker` here).
       if (live()) this.failWith('load');
       return;
     }
-    const task = engine.openPdf(opened.src, worker.worker, PackageFiles);
-    opened.task = task;
-    // pdf.js asks here, and again after each wrong one, with no limit on tries.
-    // Unanswered, it waits until the task is destroyed; `task.promise` then
-    // rejects with a `PasswordException`, which `live()` leaves unheard.
-    task.onPassword = (answer: (password: string) => void, reason: number) => {
-      if (!live()) return;
-      opened.answer = answer;
-      this.state = 'asking';
-      this.render();
-      this.unlock().ask(reason === INCORRECT_PASSWORD);
-      // Nothing more comes until a person answers. Detached, the reconnect settles it.
-      if (this.isConnected) this.ready.settle();
-    };
     let doc: PDFDocumentProxy;
     try {
+      // pdf.js throws here, not in its promise, on a source it cannot read as an address.
+      const task = engine.openPdf(opened.src, worker.worker, PackageFiles);
+      opened.task = task;
+      // pdf.js asks here, and again after each wrong one, with no limit on tries.
+      // Unanswered, it waits until the task is destroyed; `task.promise` then
+      // rejects with a `PasswordException`, which `live()` leaves unheard.
+      task.onPassword = (answer: (password: string) => void, reason: number) => {
+        if (!live()) return;
+        opened.answer = answer;
+        this.state = 'asking';
+        this.render();
+        this.unlock().ask(reason === INCORRECT_PASSWORD);
+        // Nothing more comes until a person answers. Detached, the reconnect settles it.
+        if (this.isConnected) this.ready.settle();
+      };
       doc = await Promise.race([task.promise, worker.failed]);
     } catch (error) {
       if (live()) this.failWith(failureOf(error));
       return;
     }
     if (!live()) return;
+    try {
+      await this.layOut(opened, doc, engine);
+    } catch {
+      // The file opened and what it says of itself cannot be laid out.
+      if (live()) this.failWith('read');
+    }
+  }
+
+  /**
+   * Lay out the pages of `opened`'s open `doc`, and settle once one is drawn. A
+   * file that says it has no pages cannot be read as a PDF.
+   */
+  private async layOut(opened: Opened, doc: PDFDocumentProxy, engine: Engine): Promise<void> {
+    const live = () => this.opened === opened;
+    const count = doc.numPages;
+    if (!(Number.isSafeInteger(count) && count >= 1)) {
+      this.failWith('read');
+      return;
+    }
     // The first page's size alone before any is drawn; the column reads the others.
-    const first: PDFPageProxy | null =
-      doc.numPages > 0 ? await doc.getPage(1).catch(() => null) : null;
+    const first: PDFPageProxy | null = await doc.getPage(1).catch(() => null);
     if (!live()) return;
     const column = new PageColumn(doc, first, engine.TextLayer);
     opened.column = column;
@@ -214,15 +243,27 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
     if (live() && this.state === 'loading') this.settle('loaded');
   }
 
-  /** Let the source go: its document destroyed, its download ended, its canvases given back. */
+  /** Out of the page: let the source go and show nothing. Ready waits for the reconnect. */
+  private release(): void {
+    this.letGo();
+    this.opened = null;
+    this.state = 'empty';
+    this.render();
+  }
+
+  /**
+   * Let the source go: its document destroyed, its download ended, its worker
+   * ended, its canvases given back.
+   */
   private letGo(): void {
     const opened = this.opened;
     if (!opened) return;
     opened.column?.destroy();
     opened.column = null;
-    // A task whose worker never started never finishes setting up; nothing waits on it.
-    void opened.task?.destroy().catch(() => undefined);
+    // Its worker is ended with it, so the next document waits for none of its work.
+    letDocumentGo(opened.task, opened.worker);
     opened.task = null;
+    opened.worker = null;
     opened.answer = null;
     this.form?.clear();
   }
@@ -240,9 +281,23 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
     const answer = opened.answer;
     opened.answer = null;
     this.state = 'loading';
+    // The form goes now; a focus that was in it stays in the element.
+    if (this.form?.element.contains(this.root.activeElement)) this.holdFocus();
     this.render();
     this.ready.begin();
     answer(password);
+  }
+
+  /**
+   * Put the focus on the frame, which holds the pages next, for as long as it
+   * stays there: Tab goes on from inside the element, not from the page's top.
+   */
+  private holdFocus(): void {
+    this.frame.tabIndex = -1;
+    this.frame.addEventListener('blur', () => this.frame.removeAttribute('tabindex'), {
+      once: true,
+    });
+    this.frame.focus({ preventScroll: true });
   }
 
   private failWith(failure: PdfFailure): void {

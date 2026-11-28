@@ -164,6 +164,11 @@ export class FakeDocument {
   readonly asked: number[] = [];
   /** Answer every read at once, as it is asked for; when false, `answerReads` answers them. */
   readAtOnce = true;
+  /**
+   * The count of pages the file says it has, when it is not the pages it holds:
+   * pdf.js believes the file, and a page past those it holds cannot be read.
+   */
+  claims: number | null = null;
   private readonly waiting: (() => void)[] = [];
 
   constructor(
@@ -174,7 +179,7 @@ export class FakeDocument {
   }
 
   get numPages(): number {
-    return this.pages.length;
+    return this.claims ?? this.pages.length;
   }
 
   /** How many reads wait for `answerReads`. */
@@ -184,10 +189,11 @@ export class FakeDocument {
 
   getPage(number: number): Promise<FakePage> {
     this.asked.push(number);
+    const page = this.pages[number - 1];
     const read = () =>
-      this.unreadable.includes(number)
+      this.unreadable.includes(number) || !page
         ? Promise.reject(new Error('Bad page tree'))
-        : Promise.resolve(this.pages[number - 1]);
+        : Promise.resolve(page);
     if (this.readAtOnce) return read();
     return new Promise((resolve, reject) => this.waiting.push(() => read().then(resolve, reject)));
   }
@@ -205,6 +211,13 @@ export interface FakeTask {
   readonly files: unknown;
   readonly promise: Promise<FakeDocument>;
   destroyed: boolean;
+  /**
+   * Its worker is busy with work it cannot leave (a huge image): a destroy is
+   * not answered until the test says, as pdf.js's is not until the work is done.
+   */
+  busy: boolean;
+  /** Answer a destroy that waited on a busy worker. */
+  finishWork(): void;
   /** Set by the element, as on pdf.js's loading task. */
   onPassword: ((answer: (password: string) => void, reason: number) => void) | null;
   /** The passwords the element handed back, in order. */
@@ -248,15 +261,20 @@ export function resetEngine(): void {
 export const fakeEngine = {
   TextLayer: FakeTextLayer,
   openPdf(url: string, worker: Worker, files: unknown): FakeTask {
+    // pdf.js reads the source as an address first, and throws on one it cannot.
+    new URL(url, document.baseURI);
     const done = deferred<FakeDocument>();
     // Raced by the element; a test that never answers leaves it unheard.
     done.promise.catch(() => undefined);
+    const work = deferred<void>();
     const task: FakeTask = {
       url,
       worker,
       files,
       promise: done.promise,
       destroyed: false,
+      busy: false,
+      finishWork: () => work.resolve(),
       onPassword: null,
       passwords: [],
       ask: (reason = 1) =>
@@ -269,6 +287,7 @@ export const fakeEngine = {
       destroy: async () => {
         task.destroyed = true;
         done.reject(pdfjsError('AbortException', 'Loading aborted'));
+        if (task.busy) await work.promise;
       },
       open: (doc) => done.resolve(doc),
       fail: (error) => done.reject(error),

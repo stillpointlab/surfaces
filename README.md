@@ -92,7 +92,7 @@ npm run dev                 # the harness opened on this package
 npm test                    # that package only
 
 npm run new-format -- notes        # a text format with an editor, from tooling/template/format
-npm run new-format -- video --url  # a preview given a URL, from tooling/template/url-format
+npm run new-format -- clips --url  # a preview given a URL, from tooling/template/url-format
                                    # then npm install, and add its row above
 ```
 
@@ -138,13 +138,13 @@ cd tooling/template/url-format && npm run test:browser                # the same
 
 When they run:
 
-| When                     | What runs                                                                                                                                                                                                                                                |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A pull request           | The browser tests of each package it changes, in CI's `browser` job beside `check` (`tooling/browser-projects.ts` chooses them). A pull request that changes no such package starts no browser; one that changes only `common` or the tooling runs none. |
-| A push to `main`         | None: the pull request ran them.                                                                                                                                                                                                                         |
-| By hand                  | All of them: Actions → CI → Run workflow, or `gh workflow run CI --ref main`.                                                                                                                                                                            |
-| A stage's close          | All of them, by hand, beside the release walk ([milestones](docs/devlogs/README.md#milestones)).                                                                                                                                                         |
-| An agent building a spec | Its own package's, locally, before it reports.                                                                                                                                                                                                           |
+| When                           | What runs                                                                                                                                                                                                                                                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A pull request                 | The browser tests of each package it changes, in CI's `browser` job beside `check` (`tooling/browser-projects.ts` chooses them). One that changes no such package runs none: a change only to `common`, the tooling or `package-lock.json` (a new hls.js, pdf.js, Playwright or vitest) is tested in no browser here. |
+| A push to `main`               | None. For a pull request that changed a package with browser tests, it ran them; for one that changed only `common`, the tooling or `package-lock.json`, nothing has, until the run by hand.                                                                                                                          |
+| By hand                        | All of them: Actions → CI → Run workflow, or `gh workflow run CI --ref main`.                                                                                                                                                                                                                                         |
+| A release, and a stage's close | All of them, by hand: a gate of each, since a change beside the three elements runs none before it. At a stage's close it is beside the release walk ([milestones](docs/devlogs/README.md#milestones)).                                                                                                               |
+| An agent building a spec       | Its own package's, locally, before it reports.                                                                                                                                                                                                                                                                        |
 
 ## The harness
 
@@ -226,8 +226,8 @@ Formats may add subpaths of their own (`md` has `./markdown` and `./document`, `
 one, its elements' types, and the logging setters. An element's class is exported from the root as
 a type only; the class itself is its entry's. So a host that wants an element imports that
 element's entry, and importing a root loads no editor, no engine and nothing a bundler must keep:
-no root is in a package's `sideEffects`. In `md`, `code`, `sheet`, `xmdl` and `image`, whose roots
-once registered their elements, `src/index.test.ts` holds this.
+no root is in a package's `sideEffects`. In every format and both templates, `src/index.test.ts`
+holds this, so a format made with `new-format` starts with it.
 
 `packages/common` (`@stillpointlab/common-format`) holds what every surface shares and nothing
 else: the injectable logging (`setErrorHandler`, `setReporter`; one instance for all formats, which
@@ -377,13 +377,16 @@ it is `<format>-worker`.
 
 - The starter is one entry's alone, imported statically: the preview's element imports
   `startWorker`. Imported by two entries, or loaded with `import()`, it is built into
-  `dist/chunks/`, where `./worker.js` names nothing, and `splitPackage` fails the build. A library
-  loaded on demand is handed the started worker (pdf.js: as the `port` of a `PDFWorker`, which
-  every document is given, so destroying one never touches the worker another uses).
+  `dist/chunks/`, where `./worker.js` names nothing, and `splitPackage` fails the ESM build. A
+  library loaded on demand is handed the started worker (pdf.js: as the `port` of a `PDFWorker`,
+  one worker for each document, ended by the element as it lets the document go, since a worker
+  busy with a page cannot be interrupted).
 - jsdom has no `Worker`: an element that starts one on connect keeps the throw from escaping, or
   its tests mock `startWorker`.
-- The CJS build parses, but the worker's address there is not the worker's; both hosts load the
-  ESM build.
+- The rule holds for the ESM build alone. The CJS build parses, but the worker's address there
+  resolves against `dist/chunks/`, and the build does not fail. Both hosts load the ESM build:
+  the CJS build of the PDF preview is not a supported way to load its worker, or the files it
+  fetches by name.
 
 No worker is a way too: where a library runs without its worker, the format ships without one and
 says so in its README (hls.js does).
@@ -404,7 +407,8 @@ folder exists unless the host copies one, and neither host has a line for a form
   the worker's starter is: one `new URL('<literal>', import.meta.url)` a file, or one template
   (``new URL(`./pdfjs/cmaps/${name}.bcmap`, import.meta.url)``) for a folder, its ending fixed so
   a host emits those files and not what lies beside them. A host's Vite build emits each as a file
-  of its own; in `dist/chunks/` the address would name nothing, and the build fails.
+  of its own; in `dist/chunks/` the address would name nothing, and the build fails. The CJS
+  build is not a supported way to load them (see the worker's last point above).
 - **They are handed to the library through a function** that maps a kind and a name to an
   address and fetches it (pdf.js: its `BinaryDataFactory`), so only what a document needs is
   fetched.
@@ -508,7 +512,8 @@ stylesheet.
 `describeDiffContract`: vitest `describe` blocks a format runs in `src/contract.test.ts` for each
 element it ships. They prove readiness, set and read back, `content-change` on user edits and never
 on `setContent`, `readonly`, keymap modes and focus, settling after a DOM move and after a
-reconnect, and take hooks for what only the format knows (how to tell content reached the DOM, how
+reconnect, a URL preview letting its source go for the empty one in the page and out of it, and
+take hooks for what only the format knows (how to tell content reached the DOM, how
 to perform one edit, how its media is told it loaded or failed). They use no fake timers, private fields or jsdom-specific stubs, so they run
 unchanged under vitest browser mode. What needs a real browser (a clip that plays, a page that is
 drawn) is a package's `*.browser.test.ts`, run by `browserTest()` and not by `npm test`: see

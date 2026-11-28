@@ -27,7 +27,9 @@ type SampleState = 'empty' | 'loading' | 'loaded' | 'failed';
  * source and its name are the `src` and `name` attributes, which `setSource`
  * sets. Ready is pending while the source loads and settles once it has loaded
  * or failed, or when there is nothing to show; a failure is said in words and
- * reported once. As the template left it, it shows its source as an image:
+ * reported once. A new source lets the old media go, in the page or out of it
+ * (the empty source a host gives to let a file go); out of it the new one loads
+ * once the element is back. As the template left it, it shows its source as an image:
  * put this format's own media element where the `<img>` is and listen to that
  * element's events.
  */
@@ -69,6 +71,9 @@ export class SamplePreview extends HTMLElement implements SamplePreviewElement {
     // A new name for the same source labels the media it shows; nothing reloads.
     if (name === 'name') this.media?.setAttribute('alt', this.sourceName);
     else if (this.isConnected) this.update();
+    // Out of the page a new source, the empty one among them, lets the old one go
+    // now; the new one loads once the element is back.
+    else if (this.media && this.src !== this.shown) this.release();
   }
 
   whenReady(): Promise<void> {
@@ -101,6 +106,14 @@ export class SamplePreview extends HTMLElement implements SamplePreviewElement {
     // A reconnect keeps media that has loaded or failed, so it settles at once.
     if (this.state === 'loading') this.ready.begin();
     else this.ready.settle();
+  }
+
+  /** Out of the page: let the media go and show nothing. Ready waits for the reconnect. */
+  private release(): void {
+    this.media = null;
+    this.shown = '';
+    this.state = 'empty';
+    this.render();
   }
 
   private createMedia(src: string): HTMLImageElement {

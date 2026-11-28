@@ -43,16 +43,25 @@ with the name for a screen reader. It never starts by itself: the person presses
 
 - **Two failures, two sentences.** A file that did not arrive (missing, refused, the connection
   lost): "Couldn't load this audio." A file that arrived and that the browser has no decoder for:
-  "This browser can't play this audio." Either is reported once through `reportError`. Which it
-  was is `mediaFailureOf` from `common`: the player's `MediaError` code when that says, and
-  otherwise one request to the address, since a 404 and a file of noise give the same code in
-  Chromium and Firefox.
+  "This browser can't play this audio." Either is reported once through `reportError`, with
+  `{ src, cause }`. Which it was is `explainMediaFailure` from `common`: the player's
+  `MediaError` code when that says, and otherwise one request to the address, since a 404 and a
+  file of noise give the same code in Chromium and Firefox. The `cause` says how it was told, in
+  words: the player's own error code, the server's status, a network error with no answer, or
+  no answer in time.
+- **An address that does not answer** that request within 30 s is a file that did not arrive,
+  said as "Couldn't load this audio. The server didn't answer in time." The limit is generous
+  on purpose: a slow disk or a far server is not called a failure early, and it is there only so
+  that ready settles at all.
 - **Ready** is pending until the browser knows the file's length (`loadedmetadata`) or the load
   has failed, and settles at once when there is nothing to show. It never settles on a time.
 - **A new source lets the old one go** (`releaseMedia` from `common`: paused, `src` taken away,
   then `load()`), so a file switched away from stops sounding and stops arriving. Only the
   player in the element is heard: what the one let go says late is about a source no longer
-  shown. A new name relabels the player and loads nothing.
+  shown. A new name relabels the player and loads nothing. This holds out of the page too: a
+  host lets a file go by giving the empty source, often from its own `disconnectedCallback`,
+  when the element is already out, and the player goes then. A new source given out of the page
+  loads once the element is back.
 - **Leaving the page's tree pauses it.** The element keeps its player, so put back it is where it
   stopped, and it does not start again by itself. A move (out and back in one task) does not
   pause it, as a browser does not pause a moved media element.

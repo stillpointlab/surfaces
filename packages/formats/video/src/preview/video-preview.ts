@@ -6,8 +6,8 @@ import {
   createReadyGate,
   createStatus,
   defineElement,
+  explainMediaFailure,
   type MediaFailure,
-  mediaFailureOf,
   type ReadyGate,
   releaseMedia,
   reportError,
@@ -34,6 +34,9 @@ const FAILED: Record<MediaFailure, string> = {
   load: "Couldn't load this video.",
   decode: "This browser can't play this video.",
 };
+
+/** What it says for a file whose server gave no answer to the question of which failure it was. */
+const TIMED_OUT = "Couldn't load this video. The server didn't answer in time.";
 
 /** What it says above a player whose picture the browser cannot show. */
 const NO_PICTURE = "This browser can't show this video's picture. Its sound plays.";
@@ -65,9 +68,10 @@ const loadHls = createLazyLoader(async () => (await import('./hls-engine')).star
  * known, the element says so above the player.
  *
  * A new source lets the old one go (paused, its download ended, its engine
- * with it), so a file switched away from stops sounding and stops arriving.
- * Leaving the page's tree pauses it and keeps the media, so put back it is
- * where it stopped.
+ * with it), so a file switched away from stops sounding and stops arriving, in
+ * the page or out of it (the empty source a host gives to let a file go); out
+ * of it the new one loads once the element is back. Leaving the page's tree
+ * pauses it and keeps the media, so put back it is where it stopped.
  */
 export class VideoPreview extends HTMLElement implements VideoPreviewElement {
   private readonly root: ShadowRoot;
@@ -80,6 +84,9 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
   private readonly ready: ReadyGate = createReadyGate(this);
   private state: VideoState = 'empty';
   private failure: MediaFailure = 'load';
+  // How it failed, for the report; and whether the server gave no answer in time.
+  private cause = '';
+  private timedOut = false;
   // The media playing `shown`; null while there is no source.
   private media: HTMLVideoElement | null = null;
   // The engine feeding `media` a stream; null for a file, and until it has loaded.
@@ -127,6 +134,9 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
     // A new name for the same source relabels the player; nothing reloads.
     if (name === 'name') this.label();
     else if (this.isConnected) this.update();
+    // Out of the page a new source, the empty one among them, lets the old one go
+    // now; the new one loads once the element is back.
+    else if (this.media && this.src !== this.shown) this.release();
   }
 
   whenReady(): Promise<void> {
@@ -194,7 +204,9 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
       start = await loadHls();
     } catch {
       // The engine did not arrive, and so nor did the stream.
-      if (this.media === media && this.state !== 'failed') this.failWith('load');
+      if (this.media === media && this.state !== 'failed') {
+        this.failWith('load', 'the stream engine (hls.js) did not arrive');
+      }
       return;
     }
     if (this.media !== media) return;
@@ -204,9 +216,18 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
       return;
     }
     this.engine = engine;
-    engine.attach(media, src, (failure) => {
-      if (this.media === media && this.state !== 'failed') this.failWith(failure);
+    engine.attach(media, src, (failure, cause) => {
+      if (this.media === media && this.state !== 'failed') this.failWith(failure, cause);
     });
+  }
+
+  /** Out of the page: let the media go and show nothing. Ready waits for the reconnect. */
+  private release(): void {
+    this.letGo();
+    this.media = null;
+    this.shown = '';
+    this.state = 'empty';
+    this.render();
   }
 
   /** Let the media go, and the engine feeding it first. */
@@ -216,21 +237,28 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
     if (this.media) releaseMedia(this.media);
   }
 
-  /** Which failure it was takes a moment to learn (see `mediaFailureOf`); ready waits for it. */
+  /**
+   * Which failure it was, and how it was told, takes a moment to learn (see
+   * `explainMediaFailure`, at most its time limit); ready waits for it.
+   */
   private async fail(media: HTMLVideoElement): Promise<void> {
-    const failure = await mediaFailureOf(media);
+    const { failure, cause, timedOut } = await explainMediaFailure(media);
     if (this.media !== media || this.state === 'failed') return;
-    this.failWith(failure);
+    this.failWith(failure, cause, timedOut);
   }
 
-  private failWith(failure: MediaFailure): void {
+  private failWith(failure: MediaFailure, cause: string, timedOut = false): void {
     this.failure = failure;
+    this.cause = cause;
+    this.timedOut = timedOut;
     this.settle('failed');
   }
 
   private settle(state: 'loaded' | 'failed'): void {
     this.state = state;
-    if (state === 'failed') reportError('Video preview failed to load', { src: this.shown });
+    if (state === 'failed') {
+      reportError('Video preview failed to load', { src: this.shown, cause: this.cause });
+    }
     this.render();
     // Loaded while detached: the reconnect settles it.
     if (this.isConnected) this.ready.settle();
@@ -253,7 +281,8 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
       return;
     }
     if (this.state === 'failed') {
-      this.frame.replaceChildren(createStatus('error', FAILED[this.failure]));
+      const words = this.timedOut ? TIMED_OUT : FAILED[this.failure];
+      this.frame.replaceChildren(createStatus('error', words));
       return;
     }
     this.label();

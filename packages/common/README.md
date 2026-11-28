@@ -18,7 +18,13 @@ What every surface shares. No elements of its own.
   `error` event: `'load'` when the file did not arrive, `'decode'` when it arrived and the browser
   has no decoder for it. `MediaError.code` decides it when it can; for
   `MEDIA_ERR_SRC_NOT_SUPPORTED`, which Chromium and Firefox give a 404 and a file of noise alike,
-  it asks the address once (`fetch`, the body let go, no cache). `releaseMedia(media)` lets a
+  it asks the address once (`fetch`, the body let go, no cache), and an address that gives no
+  answer within 30 s is `'load'`. The limit is generous on purpose: a slow disk or a far server
+  is not called a failure early, and it is there only so that `ready` settles at all.
+  `explainMediaFailure(media)` is the same question with how it was told
+  (`MediaFailureReport`): `failure`, `cause` in words for the host's error handler (the
+  player's own error code, the server's status, a network error with no answer, or no answer in
+  time), and `timedOut`. `releaseMedia(media)` lets a
   media element go: paused, its `src` taken away, then `load()`, so it stops sounding and its
   download ends.
 - **The format descriptor** (`@stillpointlab/common-format/format`), a light entry that touches no

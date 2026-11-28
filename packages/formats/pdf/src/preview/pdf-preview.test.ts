@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   answer,
   FakeDocument,
+  type FakeWorker,
   opened,
   pdfjsError,
   resetEngine,
@@ -19,6 +20,8 @@ import {
 } from '../testing/fake-pdfjs';
 
 import { PackageFiles } from './files';
+import { MAX_PAGES } from './layout';
+import { LET_GO_MS, runningWorkers } from './page-worker';
 import { PdfPreview } from './pdf-preview';
 
 vi.mock('./engine', async () => (await import('../testing/fake-pdfjs')).fakeEngine);
@@ -180,10 +183,97 @@ describe('pdf-preview', () => {
     }
   );
 
+  it('says the first sentence for a source pdf.js cannot read as an address, and reports it', async () => {
+    const handler = vi.fn();
+    setErrorHandler(handler);
+    // pdf.js throws on it at once, not in its promise.
+    const el = shown('http://[');
+    await el.whenReady();
+
+    expect(statusOf(el)?.textContent).toBe(LOAD);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith('PDF preview failed to load', { src: 'http://[' });
+  });
+
+  it.each([0, -1, Number.NaN])(
+    'says a file whose count of pages is %s cannot be read, and reports it',
+    async (count) => {
+      const handler = vi.fn();
+      setErrorHandler(handler);
+      const doc = new FakeDocument(1);
+      doc.claims = count;
+      const el = shown('/files/a.pdf');
+
+      answer('/files/a.pdf', doc);
+      await el.whenReady();
+
+      expect(statusOf(el)?.textContent).toBe(READ);
+      expect(pagesOf(el)).toHaveLength(0);
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+    }
+  );
+
+  it('says a file it cannot lay out cannot be read, and reports it', async () => {
+    const handler = vi.fn();
+    setErrorHandler(handler);
+    const doc = new FakeDocument(2);
+    // pdf.js read the first page, and its size cannot be had: the column throws.
+    doc.pages[0].getViewport = () => {
+      throw new TypeError('Bad MediaBox');
+    };
+    const el = shown('/files/a.pdf');
+
+    answer('/files/a.pdf', doc);
+    await el.whenReady();
+
+    expect(statusOf(el)?.textContent).toBe(READ);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+  });
+
+  it('lays out the first pages, up to the bound, of a file that says it has more, and says so', async () => {
+    const doc = new FakeDocument(2);
+    doc.claims = 2 ** 32;
+    // The first page's size alone is answered; the others' wait, as a worker's would.
+    doc.readAtOnce = false;
+    const el = shown('/files/a.pdf');
+
+    answer('/files/a.pdf', doc);
+    await tick();
+    doc.answerReads();
+    await el.whenReady();
+
+    const pages = pagesOf(el);
+    expect(pages).toHaveLength(MAX_PAGES);
+    expect(pages[0].getAttribute('aria-label')).toBe('Page 1 of 4294967296');
+    const more = el.shadowRoot!.querySelector('.pdf-preview__pages > .spl-notice')!;
+    expect(more.textContent).toBe(
+      'This PDF says it has 4,294,967,296 pages. Only the first 10,000 are shown.'
+    );
+    // Above the first page, so it is read and seen first.
+    expect(more.nextElementSibling).toBe(pages[0]);
+    expect(pages[0].querySelector('canvas')).not.toBeNull();
+    expect(statusOf(el)).toBeNull();
+  });
+
+  it('lays out every page, and says nothing more, of a file at the bound', async () => {
+    const doc = new FakeDocument(MAX_PAGES);
+    doc.readAtOnce = false;
+    const el = shown('/files/a.pdf');
+    answer('/files/a.pdf', doc);
+    await tick();
+    doc.answerReads();
+    await el.whenReady();
+
+    expect(pagesOf(el)).toHaveLength(MAX_PAGES);
+    expect(el.shadowRoot!.querySelector('.spl-notice')).toBeNull();
+  });
+
   it('says the first sentence for a worker that fails to load, and starts another for the next PDF', async () => {
     const handler = vi.fn();
     setErrorHandler(handler);
-    // The worker an earlier test started has not said it started: it is the one to fail.
+    // The document's own worker, which has not said it started.
     const el = shown('/files/a.pdf');
     await tick();
     const worker = workers.at(-1)!;
@@ -205,7 +295,7 @@ describe('pdf-preview', () => {
 
   it('says the first sentence where no worker can start', async () => {
     const { startWorker } = await import('../worker/start');
-    // The page's worker has not said it started: failing to load, it is replaced.
+    // A document whose worker failed to load: the next one starts another.
     const el = shown('/files/a.pdf');
     await tick();
     workers.at(-1)!.dispatchEvent(new Event('error'));
@@ -220,17 +310,130 @@ describe('pdf-preview', () => {
     expect(statusOf(next)?.textContent).toBe(LOAD);
   });
 
-  it('shares one worker between elements, and takes an error after it started as no failure of a load', async () => {
+  it('gives each document a worker of its own, and takes an error after it started as no failure of a load', async () => {
+    const before = runningWorkers();
     const first = await opens('/files/a.pdf');
     const worker = workers.at(-1)!;
     worker.start();
     worker.failToLoad();
     const second = await opens('/files/b.pdf');
 
-    expect(taskFor('/files/b.pdf')?.worker).toBe(worker);
+    expect(taskFor('/files/a.pdf')?.worker).toBe(worker);
+    expect(taskFor('/files/b.pdf')?.worker).not.toBe(worker);
     expect(worker.terminated).toBe(false);
+    expect(runningWorkers()).toBe(before + 2);
     expect(statusOf(first)).toBeNull();
     expect(statusOf(second)).toBeNull();
+  });
+
+  it('ends the worker of a document let go once pdf.js has let it go', async () => {
+    const el = await opens('/files/a.pdf');
+    const worker = workers.at(-1)!;
+
+    el.setSource('/files/b.pdf');
+    expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+    await tick();
+
+    expect(worker.terminated).toBe(true);
+    expect(taskFor('/files/b.pdf')?.worker).not.toBe(worker);
+  });
+
+  it('ends a busy worker a moment after its document is let go, and the next document waits for none of it', async () => {
+    vi.useFakeTimers();
+    try {
+      const el = shown('/files/a.pdf');
+      await vi.advanceTimersByTimeAsync(0);
+      const busy = taskFor('/files/a.pdf')!;
+      busy.busy = true;
+      const worker = workers.at(-1)!;
+
+      el.setSource('/files/b.pdf');
+      await vi.advanceTimersByTimeAsync(0);
+      // The next document opens in a worker of its own at once.
+      const next = taskFor('/files/b.pdf')!;
+      expect(next.worker).not.toBe(worker);
+      answer('/files/b.pdf', new FakeDocument(1));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(el.hasAttribute('ready')).toBe(true);
+      expect(worker.terminated).toBe(false);
+
+      // pdf.js would answer only once its work is done: the time ends it.
+      await vi.advanceTimersByTimeAsync(LET_GO_MS);
+      expect(worker.terminated).toBe(true);
+      busy.finishWork();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    [
+      'a failure',
+      async (el: PdfPreview) => {
+        answer('/files/a.pdf', pdfjsError('InvalidPDFException', 'Invalid PDF structure.'));
+        await el.whenReady();
+      },
+    ],
+    [
+      'a password asked for, then the empty source',
+      async (el: PdfPreview) => {
+        void taskFor('/files/a.pdf')!.ask();
+        await el.whenReady();
+        el.setSource('');
+      },
+    ],
+    [
+      'a quick run of new sources, then the empty one',
+      async (el: PdfPreview) => {
+        el.setSource('/files/b.pdf');
+        await tick();
+        el.setSource('/files/c.pdf');
+        el.setSource('/files/d.pdf');
+        await tick();
+        el.setSource('');
+      },
+    ],
+    [
+      'the empty source out of the page',
+      async (el: PdfPreview) => {
+        answer('/files/a.pdf', new FakeDocument(1));
+        await el.whenReady();
+        el.remove();
+        el.setSource('');
+      },
+    ],
+  ])('leaves no worker running after %s', async (_, act) => {
+    const before = runningWorkers();
+    const from = workers.length;
+    const el = shown('/files/a.pdf');
+    await tick();
+    expect(runningWorkers()).toBe(before + 1);
+
+    await act(el);
+    await tick();
+
+    expect(runningWorkers()).toBe(before);
+    expect(workers.slice(from).filter((worker) => !worker.terminated)).toEqual([]);
+  });
+
+  it('opens two elements side by side, each in its own worker, and ends each as it lets go', async () => {
+    const before = runningWorkers();
+    const a = await opens('/files/a.pdf');
+    const b = await opens('/files/b.pdf');
+    const [first, second] = [taskFor('/files/a.pdf')!.worker, taskFor('/files/b.pdf')!.worker];
+
+    expect(first).not.toBe(second);
+    expect(a.shadowRoot!.querySelector('canvas')).not.toBeNull();
+    expect(b.shadowRoot!.querySelector('canvas')).not.toBeNull();
+
+    a.setSource('');
+    await tick();
+    expect((first as unknown as FakeWorker).terminated).toBe(true);
+    expect((second as unknown as FakeWorker).terminated).toBe(false);
+    expect(b.shadowRoot!.querySelector('canvas')).not.toBeNull();
+    b.setSource('');
+    await tick();
+    expect(runningWorkers()).toBe(before);
   });
 
   it('says a page that cannot be drawn in its own place, and draws the others', async () => {
@@ -300,6 +503,43 @@ describe('pdf-preview', () => {
     expect(statusOf(el)?.textContent).toBe('No PDF selected.');
     expect(frameOf(el).hasAttribute('aria-label')).toBe(false);
     expect(el.hasAttribute('ready')).toBe(true);
+  });
+
+  it('lets the source go when it is taken away out of the page, and loads nothing there', async () => {
+    const el = await opens('/files/a.pdf', new FakeDocument(2));
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    el.remove();
+
+    // A host lets a file go so from its own disconnectedCallback.
+    el.setSource('');
+
+    expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+    expect(canvas.width).toBe(0);
+    expect(canvasesOf(el)).toBe(0);
+    expect(statusOf(el)?.textContent).toBe('No PDF selected.');
+    expect(el.hasAttribute('ready')).toBe(false);
+
+    document.body.append(el);
+    await el.whenReady();
+    expect(statusOf(el)?.textContent).toBe('No PDF selected.');
+    expect(opened).toHaveLength(1);
+  });
+
+  it('lets the old source go for a new one out of the page, and opens the new one once back', async () => {
+    const el = await opens('/files/a.pdf');
+    el.remove();
+
+    el.setSource('/files/b.pdf', 'b.pdf');
+    await tick();
+
+    expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+    expect(taskFor('/files/b.pdf')).toBeUndefined();
+
+    document.body.append(el);
+    answer('/files/b.pdf', new FakeDocument(1));
+    await el.whenReady();
+    expect(pagesOf(el)).toHaveLength(1);
+    expect(frameOf(el).getAttribute('aria-label')).toBe('b.pdf');
   });
 
   it('relabels the pages for a new name, without opening again', async () => {
@@ -449,6 +689,60 @@ describe('pdf-preview near view', () => {
 
     expect(drawing.cancelled).toBe(true);
     expect(drawn(el)).toEqual([1, 2, 3]);
+  });
+
+  const busy = (el: PdfPreview) =>
+    pagesOf(el)
+      .filter((page) => page.getAttribute('aria-busy') === 'true')
+      .map((page) => Number(page.dataset.page));
+
+  it('marks a page near view as being drawn until it is drawn or cannot be, and no page far off', async () => {
+    const doc = new FakeDocument(50);
+    const el = await opens('/files/long.pdf', doc);
+    scrollTo(1);
+    await tick();
+    expect(busy(el)).toEqual([]);
+    for (const page of doc.pages) page.drawAtOnce = false;
+
+    scrollTo(30);
+    await tick();
+    // The five near view, none drawn yet; the pages left behind are far off.
+    expect(busy(el)).toEqual([28, 29, 30, 31, 32]);
+    expect(pagesOf(el)[0].hasAttribute('aria-busy')).toBe(false);
+
+    doc.pages[29].renders[0].draw();
+    await tick();
+    expect(busy(el)).not.toContain(30);
+    expect(drawn(el)).toContain(30);
+
+    const next = doc.pages.find(
+      (page) => page.number >= 28 && page.number !== 30 && page.renders.length > 0
+    )!;
+    next.renders[0].fail(new Error('Invalid content stream'));
+    await tick();
+    expect(busy(el)).not.toContain(next.number);
+    expect(pagesOf(el)[next.number - 1].textContent).toBe("This page couldn't be drawn.");
+
+    // Scrolled back: the pages there are drawn, and those left are far off again.
+    for (const page of doc.pages) page.drawAtOnce = true;
+    scrollTo(1);
+    await tick();
+    expect(busy(el)).toEqual([]);
+  });
+
+  it('takes the marks away when drawing stops, out of the page', async () => {
+    const doc = new FakeDocument(5);
+    for (const page of doc.pages) page.drawAtOnce = false;
+    const el = shown('/files/a.pdf');
+    answer('/files/a.pdf', doc);
+    await tick();
+    scrollTo(1);
+    await tick();
+    expect(busy(el)).toEqual([1, 2, 3]);
+
+    el.remove();
+    await tick();
+    expect(busy(el)).toEqual([]);
   });
 });
 

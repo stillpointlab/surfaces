@@ -46,6 +46,13 @@ export function describeImagePreviewContract<T extends ImagePreviewElement = Ima
       expect(imageOf(el)?.getAttribute('alt')).toBe(shownAlt);
     },
     empty: (el) => expect(imageOf(el)).toBeNull(),
+    hold: (el) => {
+      const image = imageOf(el);
+      return {
+        load: () => image?.dispatchEvent(new Event('load')),
+        fail: () => image?.dispatchEvent(new Event('error')),
+      };
+    },
     prepare,
   });
 }

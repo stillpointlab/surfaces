@@ -3,7 +3,7 @@
 // object written as text, the page contents compressed with zlib. Nothing is
 // downloaded. Run in the package's folder:
 //
-//   node dev/make-pdfs.ts                 dev/media/: text, pages, sizes, cjk, jpx, dense, not-a-pdf
+//   node dev/make-pdfs.ts                 dev/media/: text, pages, sizes, cjk, jpx, dense, not-a-pdf, count
 //   node dev/make-pdfs.ts --pages 200 <folder>   a long PDF, <folder>/pages-200.pdf, made
 //                                         outside the package (it is too large for it)
 //   node dev/make-pdfs.ts --dense 200 <folder>   a long PDF of dense text, <folder>/dense-200.pdf
@@ -158,6 +158,27 @@ function pagesPdf(count: number): Buffer {
 }
 
 /**
+ * count.pdf: a page tree that says it has 4,294,967,296 pages and holds one,
+ * reached by two paths, since pdf.js checks only that the last page it counts
+ * can be fetched. For the bound on the pages a preview lays out.
+ */
+function countPdf(): Buffer {
+  const pdf = new Pdf();
+  const font = helvetica(pdf);
+  const tree = pdf.reserve();
+  const inner = pdf.reserve();
+  const { content, resources } = numberedPage(pdf, font, 1, 1);
+  const contents = pdf.stream('', Buffer.from(content, 'latin1'), true);
+  const page = pdf.add(
+    `<< /Type /Page /Parent ${inner} 0 R /MediaBox [0 0 612 792] ` +
+      `/Resources ${resources} /Contents ${contents} 0 R >>`
+  );
+  pdf.set(tree, `<< /Type /Pages /Kids [${inner} 0 R ${page} 0 R] /Count 4294967296 >>`);
+  pdf.set(inner, `<< /Type /Pages /Parent ${tree} 0 R /Kids [${page} 0 R] /Count 4294967295 >>`);
+  return pdf.bytes(pdf.add(`<< /Type /Catalog /Pages ${tree} 0 R >>`));
+}
+
+/**
  * sizes.pdf: 30 numbered pages, the first twice as tall as the others, so the
  * pages laid out at the first page's size shrink as their own sizes are read.
  */
@@ -280,4 +301,5 @@ if (args[0] === '--pages' || args[0] === '--dense') {
   write(media, 'jpx.pdf', jpxPdf());
   write(media, 'dense.pdf', densePdf(1));
   write(media, 'not-a-pdf.pdf', 'This is a plain text file with a .pdf name.\n');
+  write(media, 'count.pdf', countPdf());
 }

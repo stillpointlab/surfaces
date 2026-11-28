@@ -55,6 +55,7 @@ describe('video-preview', () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     document.body.replaceChildren();
     // The pause for leaving the page runs a microtask later, still stood in for.
     await tick();
@@ -180,6 +181,7 @@ describe('video-preview', () => {
     expect(handler).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith('Video preview failed to load', {
       src: '/files/missing.mp4',
+      cause: 'the server answered 404',
     });
   });
 
@@ -215,6 +217,79 @@ describe('video-preview', () => {
     expect(statusOf(decoded)?.textContent).toBe("This browser can't play this video.");
     expect(statusOf(dropped)?.textContent).toBe("Couldn't load this video.");
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('reports how it failed: the player’s own code, or what the address answered', async () => {
+    const handler = vi.fn();
+    setErrorHandler(handler);
+    const answers = [
+      async () => new Response(new Uint8Array(8), { status: 200 }),
+      async () => {
+        throw new TypeError('Failed to fetch');
+      },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => answers.shift()!())
+    );
+    const decoded = create();
+    decoded.setSource('/files/a.mp4');
+    const noise = create();
+    noise.setSource('/files/b.mp4');
+    const gone = create();
+    gone.setSource('/files/c.mp4');
+    document.body.append(decoded, noise, gone);
+
+    failWith(mediaOf(decoded)!, 3);
+    await decoded.whenReady();
+    failWith(mediaOf(noise)!, 4);
+    await noise.whenReady();
+    failWith(mediaOf(gone)!, 4);
+    await gone.whenReady();
+
+    expect(handler.mock.calls).toEqual([
+      [
+        'Video preview failed to load',
+        { src: '/files/a.mp4', cause: "the player's own error, MEDIA_ERR_DECODE (3)" },
+      ],
+      ['Video preview failed to load', { src: '/files/b.mp4', cause: 'the server answered 200' }],
+      [
+        'Video preview failed to load',
+        { src: '/files/c.mp4', cause: 'no answer: a network error' },
+      ],
+    ]);
+  });
+
+  it('says the server did not answer in time, settles, and reports it, once the generous limit has passed', async () => {
+    vi.useFakeTimers();
+    const handler = vi.fn();
+    setErrorHandler(handler);
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise<Response>((_, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        })
+    );
+    const el = create();
+    el.setSource('/files/slow.mp4', 'slow.mp4');
+    document.body.append(el);
+
+    failWith(mediaOf(el)!, 4);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(el.hasAttribute('ready')).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await el.whenReady();
+    vi.useRealTimers();
+
+    expect(statusOf(el)?.textContent).toBe(
+      "Couldn't load this video. The server didn't answer in time."
+    );
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith('Video preview failed to load', {
+      src: '/files/slow.mp4',
+      cause: 'the server gave no answer within 30 s',
+    });
   });
 
   it('says a failure after the length was known, once, however often the player says it', async () => {
@@ -287,6 +362,47 @@ describe('video-preview', () => {
     expect(media.hasAttribute('src')).toBe(false);
     expect(mediaOf(el)).toBeNull();
     expect(statusOf(el)?.textContent).toBe('No video selected.');
+  });
+
+  it('lets the source go when it is taken away out of the page, and loads nothing there', async () => {
+    const el = create();
+    el.setSource('/files/clip.webm', 'clip.webm');
+    document.body.append(el);
+    const media = mediaOf(el)!;
+    media.dispatchEvent(new Event('loadedmetadata'));
+    await el.whenReady();
+    el.remove();
+    load.mockClear();
+
+    // A host lets a file go so from its own disconnectedCallback.
+    el.setSource('');
+
+    expect(media.hasAttribute('src')).toBe(false);
+    expect(load.mock.contexts).toEqual([media]);
+    expect(mediaOf(el)).toBeNull();
+    expect(el.hasAttribute('ready')).toBe(false);
+
+    document.body.append(el);
+    await el.whenReady();
+    expect(statusOf(el)?.textContent).toBe('No video selected.');
+  });
+
+  it('lets the old source go for a new one out of the page, and loads the new one once back', async () => {
+    const el = create();
+    el.setSource('/files/first.webm', 'first.webm');
+    document.body.append(el);
+    const first = mediaOf(el)!;
+    el.remove();
+
+    el.setSource('/files/second.webm', 'second.webm');
+
+    expect(first.hasAttribute('src')).toBe(false);
+    expect(mediaOf(el)).toBeNull();
+
+    document.body.append(el);
+    expect(mediaOf(el)?.getAttribute('src')).toBe('/files/second.webm');
+    mediaOf(el)!.dispatchEvent(new Event('loadedmetadata'));
+    await el.whenReady();
   });
 
   it('relabels the player for a new name, without loading again', async () => {
