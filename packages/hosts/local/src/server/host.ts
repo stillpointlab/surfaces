@@ -63,7 +63,7 @@ import { noneMatch, rangeStillValid, validatorOf } from './conditional';
 import { createJournal } from './journal/journal';
 import { labelFor } from './journal/labels';
 import { LIST_LIMIT } from './limits';
-import { intoGit, isInside, locate, outsideRoot, pathRefusal } from './paths';
+import { intoGit, isInside, locate, outsideRoot, pathRefusal, whereOpened } from './paths';
 import { createNodePort } from './port';
 import { rangeOf } from './range';
 import {
@@ -677,6 +677,15 @@ export function createHost(options: HostOptions): LocalHost {
     try {
       // Non-blocking, so a pipe swapped in after the check cannot hang the read.
       handle = await open(at.real, constants.O_RDONLY | constants.O_NONBLOCK);
+      // The open follows links again: one swapped in since `locate` is caught here,
+      // where the platform can say (`whereOpened`).
+      const where = await whereOpened(root, handle.fd);
+      if (where === 'outside' || where === 'git') {
+        await handle.close();
+        return where === 'git'
+          ? refusal(intoGit(path))
+          : refusal(outsideRoot(path, 'a symbolic link on the path leads out of it.'));
+      }
       const info = await handle.stat({ bigint: true });
       if (!info.isFile()) throw new Error('not a file');
       size = Number(info.size);
