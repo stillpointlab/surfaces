@@ -1,5 +1,7 @@
 ---
-column: todo
+column: done
+pr: 215
+completed: 2026-11-28
 created: 2026-11-26T00:10:00-07:00
 tags: [formats, host-contract, code]
 ---
@@ -50,3 +52,9 @@ stage's close (phase 6), before the release review:
 - Context Manager's imports from a root move in the pin the close makes anyway, after the
   review's fixes, and the walks at that pin cover it. No pin is made for this alone.
 - If the close runs short, it is the first thing to go to the next stage, said to Jamie then.
+
+## Built
+
+2026-11-28, by the [spec](../specs/root-entries-register-nothing.md)
+([#215](https://github.com/stillpointlab/surfaces/pull/215)). Context Manager's three lines
+move in the close's pin.

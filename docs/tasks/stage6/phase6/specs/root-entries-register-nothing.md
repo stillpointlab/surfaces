@@ -1,5 +1,7 @@
 ---
-column: review
+column: done
+pr: 215
+completed: 2026-11-28
 created: 2026-11-28T02:55:00-07:00
 tags: [formats, host-contract, code]
 ---
@@ -110,17 +112,15 @@ Jamie, 2026-11-28:
    "will this change the initial size of ./editor ?" It would have. `./editor` today defines the
    element and loads ProseMirror, the parser and the serializer on the first connect; exporting
    them from it would put them in what a page loads at once, and the package has a test to stop
-   exactly that. So they get an entry of their own. **The name `./document` is the agent's, not
-   yet his.**
+   exactly that. So they get an entry of their own, `./document`. Told what the four functions
+   are, who calls them and the other name considered: "./document sounds fine as described".
 2. **No deprecation step:** "that is fine".
 3. **Built first in phase 6:** "yes, build before stage close reviews both for adversarial
    review and user validation".
 
 ## Clarifications
 
-1. **The new entry's name.** `./document`, after sheet's entry of the same job (text to a
-   document and back). The other name considered is `./prosemirror`, which says what it loads
-   and not what it is for. The build uses `./document`; a rename before the merge is small.
+None open. The entry's name was the last.
 
 ## Non-goals
 
@@ -131,7 +131,7 @@ Jamie, 2026-11-28:
 
 ## Acceptance / completion checklist
 
-- [ ] The Clarification is ruled.
+- [x] The Clarification is ruled.
 - [x] Importing each of the five roots defines no element, by test, in source.
 - [x] No root is in a `sideEffects` list.
 - [x] The local host and the harness, built, open a file of each of the five formats in Chromium
