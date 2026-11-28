@@ -8,7 +8,8 @@
 // - the worker is a file of its own, `worker.js`, and keeps its import of the
 //   copy of pdf.js's worker, which is beside it with its one change in place;
 // - the files pdf.js fetches by name are where the built modules name them, so
-//   a host that builds from `dist/` (Context Manager) emits each; no `.wasm`.
+//   a host that builds from `dist/` (Context Manager) emits each; no `.wasm`;
+// - and it builds in a folder named `chunks`, which is no split file.
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -26,12 +27,16 @@ import {
 } from '../../../../tooling/gen-pdfjs';
 import config from '../tsup.config';
 
+let made = '';
 let out = '';
 const pkg = fileURLToPath(new URL('..', import.meta.url));
 const files = new Map<string, string>();
 
 beforeAll(async () => {
-  out = await mkdtemp(join(tmpdir(), 'pdf-format-build-'));
+  made = await mkdtemp(join(tmpdir(), 'pdf-format-build-'));
+  // Under a folder named `chunks`, as a checkout may be: the build's guards on
+  // what a split file names read a file's path from the output folder.
+  out = join(made, 'chunks', 'dist');
   // From the package's folder, as `npm run build` runs it: tsup reads the
   // package's dependencies (what it leaves external) from there, and the copied
   // folders are named from there. The entries are named by their whole path,
@@ -67,7 +72,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  if (out) await rm(out, { recursive: true, force: true });
+  if (made) await rm(made, { recursive: true, force: true });
 });
 
 /** Where `specifier`, imported by `file`, points: a file of the build, or a package's name. */

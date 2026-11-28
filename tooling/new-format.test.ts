@@ -90,6 +90,37 @@ describe.each([
     expect(() => scaffold(name, { url, into })).toThrow(/already exists/);
     expect(() => scaffold('Trial', { url, into })).toThrow(/kebab-case/);
   });
+
+  it.each([
+    ['sample-x', 'sampleX', 'SampleX'],
+    ['sampler', 'sampler', 'Sampler'],
+    ['x-sample', 'xSample', 'XSample'],
+  ])('renames a name that holds sample once: %s', (held, camel, pascal) => {
+    const dest = scaffold(held, { url, into });
+
+    const manifest = JSON.parse(readFileSync(join(dest, 'package.json'), 'utf8')) as {
+      name: string;
+    };
+    expect(manifest.name).toBe(`@stillpointlab/${held}-format`);
+    const format = readFileSync(join(dest, 'src/format.ts'), 'utf8');
+    expect(format).toContain(`export const ${camel}Format: FormatDescriptor`);
+    expect(format).toContain(`id: '${held}',`);
+    expect(filesUnder(dest)).toContain(`src/preview/${held}-preview.ts`);
+    const preview = readFileSync(join(dest, `src/preview/${held}-preview.ts`), 'utf8');
+    expect(preview).toContain(`export class ${pascal}Preview`);
+  });
+
+  it.each([
+    ['common', 'packages/common'],
+    ['sample', 'tooling/template/format'],
+    ['sample-url', 'tooling/template/url-format'],
+    ['video', 'packages/formats/video'],
+  ])('refuses %s, a package name a workspace already has', (taken, dir) => {
+    expect(() => scaffold(taken, { url, into })).toThrow(
+      `@stillpointlab/${taken}-format is already the name of ${dir}: choose another name`
+    );
+    expect(readdirSync(into)).toEqual([]);
+  });
 });
 
 describe('new-format --url', () => {

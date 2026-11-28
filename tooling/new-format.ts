@@ -27,6 +27,11 @@ const SKIPPED_FILES = /\.styles\.ts$|\.tsbuildinfo$/;
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
+// What `scaffold` renames, longest first: the URL template's kebab name, then
+// `sample` (a camelCase identifier's head when a capital follows, as in
+// `sampleFormat`), then PascalCase.
+const SAMPLE = /sample-url|sample|Sample/g;
+
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
 /** The file's text, or null when its bytes are not UTF-8 (media under dev/media). */
@@ -39,9 +44,36 @@ function asText(bytes: Uint8Array): string | null {
 }
 
 /**
+ * The folder, relative to the root, of the repository's workspace whose package
+ * is called `packageName`, or null when none is. The templates are workspaces
+ * too (`sample`, `sample-url`), and so is `common` (`@stillpointlab/common-format`).
+ */
+export function workspaceNamed(packageName: string): string | null {
+  const { workspaces } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+    workspaces: string[];
+  };
+  for (const pattern of workspaces) {
+    // Each is a folder, or the folders in one (`packages/formats/*`).
+    const dirs = pattern.endsWith('/*')
+      ? readdirSync(join(root, pattern.slice(0, -2)), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => join(pattern.slice(0, -2), entry.name))
+      : [pattern];
+    for (const dir of dirs) {
+      const manifest = join(root, dir, 'package.json');
+      if (!existsSync(manifest)) continue;
+      const { name } = JSON.parse(readFileSync(manifest, 'utf8')) as { name?: string };
+      if (name === packageName) return dir;
+    }
+  }
+  return null;
+}
+
+/**
  * Write the template (the URL one with `url`) to `<into>/<name>` and return that
  * folder. `into` is packages/formats unless a test says otherwise. Throws on a
- * name that is not kebab-case or a folder that already exists.
+ * name that is not kebab-case, a folder that already exists, or a package name
+ * a workspace of the repository already has.
  */
 export function scaffold(
   name: string,
@@ -55,16 +87,23 @@ export function scaffold(
   const camel = pascal[0].toLowerCase() + pascal.slice(1);
   const dest = join(into, name);
   if (existsSync(dest)) throw new Error(`${dest} already exists`);
+  const taken = workspaceNamed(`@stillpointlab/${name}-format`);
+  if (taken) {
+    throw new Error(
+      `@stillpointlab/${name}-format is already the name of ${taken}: choose another name`
+    );
+  }
 
   // The URL template's kebab names (its package, tag, id and extension) are
   // `sample-url`, so the two templates share the workspace and the harness; they
-  // fold into the one name first. Then camelCase, kebab-case and PascalCase.
+  // fold into the one name. Then camelCase, kebab-case and PascalCase. One pass,
+  // so a name that holds `sample` is never renamed again.
   const rename = (text: string): string =>
-    text
-      .replaceAll('sample-url', 'sample')
-      .replace(/sample(?=[A-Z])/g, camel)
-      .replaceAll('sample', name)
-      .replaceAll('Sample', pascal);
+    text.replace(SAMPLE, (found: string, at: number) => {
+      if (found === 'Sample') return pascal;
+      if (found === 'sample' && /[A-Z]/.test(text[at + found.length] ?? '')) return camel;
+      return name;
+    });
 
   const copy = (from: string, to: string): void => {
     mkdirSync(to, { recursive: true });

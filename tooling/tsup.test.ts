@@ -1,16 +1,19 @@
 // The shared build's worker guard: a split file in `dist/chunks/` may not name
 // `./worker.js`, since from there it is not the package's worker; an entry's own
 // file may. Proved in builds by hand (the worker spec's proof); held here.
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { WORKER_ADDRESS, workerAddressInEntries } from './tsup';
 
 const START = "new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });";
 
-/** The guard as tsup calls it on one written file. */
-function render(path: string, code: string): unknown {
-  // The guard reads only the file's path and code, not tsup's context.
-  return workerAddressInEntries.renderChunk?.call(undefined as never, code, {
+/** The guard as tsup calls it on one written file, of a build into `outDir`. */
+function render(path: string, code: string, outDir = '/repo/packages/formats/pdf/dist'): unknown {
+  // The guard reads the file's path and code, and of tsup's context the output folder.
+  const context = { options: { outDir } } as never;
+  return workerAddressInEntries.renderChunk?.call(context, code, {
     type: 'chunk',
     code,
     path,
@@ -27,7 +30,20 @@ describe('workerAddressInEntries', () => {
   });
 
   it('fails a chunk under a Windows path too', () => {
-    expect(() => render('C:\\repo\\dist\\chunks\\start-3PUWD2KM.js', START)).toThrow(
+    expect(() =>
+      render('C:\\repo\\dist\\chunks\\start-3PUWD2KM.js', START, 'C:\\repo\\dist')
+    ).toThrow(/names \.\/worker\.js/);
+  });
+
+  it('fails a chunk of an output folder named as tsup has it, from the working folder', () => {
+    const path = join(process.cwd(), 'dist', 'chunks', 'start-3PUWD2KM.js');
+    expect(() => render(path, START, 'dist')).toThrow(/names \.\/worker\.js/);
+  });
+
+  it('passes an entry of a checkout under a folder named chunks', () => {
+    const outDir = '/home/someone/chunks/surfaces/packages/formats/pdf/dist';
+    expect(render(`${outDir}/preview.js`, START, outDir)).toBeUndefined();
+    expect(() => render(`${outDir}/chunks/start-3PUWD2KM.js`, START, outDir)).toThrow(
       /names \.\/worker\.js/
     );
   });
