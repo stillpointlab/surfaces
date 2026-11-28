@@ -298,3 +298,25 @@ Manager's own to mend are here so the drain sees them; a seed or a fix for one l
   own tests and a script. Offered to Jamie as a shared test a host can run; not built.
   - Jamie, 2026-11-28: "seed is fine". The seed is
     [a test a host runs against its own URL](../../tasks/unassigned/seeds/a-test-a-host-runs-against-its-own-url.md).
+
+## Phase 6
+
+The stage's close. Entries from the root-entries build
+([#215](https://github.com/stillpointlab/surfaces/pull/215)) first; the release review's and
+the walk's follow.
+
+- 2026-11-28 (md, package): `sideEffects` names `./src/editor/md-toggle.ts`, a file that does
+  not exist. Older than the build that noticed it.
+- 2026-11-28 (md, build): `w3c-keyname` is built into a chunk of md's own and not left to the
+  host, as the package's other dependencies are. Older than the build that noticed it; why was
+  not looked into.
+
+Owed to Context Manager in the close's pin, written here so the pin's PR has the list:
+
+- `rawView.ts` imports `@stillpointlab/code-format/editor`, with a test that `<code-editor>` is
+  defined after `registerRawSourceEditor()`.
+- `frontmatterNative.test.ts` imports the parser and serializer from
+  `@stillpointlab/md-format/document`.
+- The image preview moves to the bytes route (phase 5's log, "build it").
+- The message of Firefox's "Error loading header viewer data" is read at the walk (phase 5's
+  log).
