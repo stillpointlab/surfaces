@@ -2,15 +2,21 @@
 // with `import()` the first time it is given a playlist, so hls.js is a file of
 // its own in every build and loads for a playlist alone, never for a file.
 
-import Hls, { ErrorDetails, ErrorTypes, type ErrorData, type LoadPolicy } from 'hls.js';
+import Hls, {
+  ErrorDetails,
+  ErrorTypes,
+  type ErrorData,
+  type HlsConfig,
+  type LoadPolicy,
+} from 'hls.js';
 
 import type { StartEngine, StreamEngine } from './stream';
 import type { MediaFailure } from '@stillpointlab/common-format';
 
 /**
- * How many times hls.js asks again for a segment or a playlist that failed with
- * an answer other than a 4xx: no status at all (the page's policy refused the
- * request, the connection dropped) or a server error. Left to itself it asks for
+ * How many times hls.js asks again for a segment, a playlist or a key that
+ * failed with an answer other than a 4xx: no status at all (the page's policy
+ * refused the request, the connection dropped) or a server error. Left to itself it asks for
  * a segment six times more, waiting up to 8 s between, so a playlist whose
  * segments name another server said its sentence after 31.6 s and 14 policy
  * reports. Two more tries, after 1 s and 2 s, say it in about 3 s. The cost: a
@@ -69,9 +75,32 @@ function refused(data: ErrorData): boolean {
 }
 
 /**
- * hls.js feeding one `<video>` through Media Source Extensions. No worker
- * (`enableWorker: false`): the host's policy refuses a `blob:` worker, and hls.js
- * runs on the page's own thread without one.
+ * What hls.js is made with; each policy given replaces hls.js's whole default,
+ * so each is its default capped.
+ *
+ * - No worker (`enableWorker: false`): the host's policy refuses a `blob:`
+ *   worker, and hls.js runs on the page's own thread without one.
+ * - No content steering (`contentSteeringController: null`). A playlist with
+ *   `#EXT-X-CONTENT-STEERING` names a steering file that hls.js asks for again
+ *   after its `TTL` in seconds, which it takes unchecked: a file with no `TTL`
+ *   was asked for 4,154 times in six seconds in Chromium. A preview plays one
+ *   stream from one host and has nothing to steer between.
+ * - A segment, a playlist and a key: at most `RETRIES` retries.
+ */
+export function engineConfig(): Partial<HlsConfig> {
+  return {
+    enableWorker: false,
+    // hls.js's types leave null out; its own code takes it as no controller.
+    contentSteeringController: null as unknown as HlsConfig['contentSteeringController'],
+    fragLoadPolicy: capped(Hls.DefaultConfig.fragLoadPolicy),
+    playlistLoadPolicy: capped(Hls.DefaultConfig.playlistLoadPolicy),
+    keyLoadPolicy: capped(Hls.DefaultConfig.keyLoadPolicy),
+  };
+}
+
+/**
+ * hls.js feeding one `<video>` through Media Source Extensions, made with
+ * `engineConfig()`.
  *
  * hls.js retries what it can by itself, at most `RETRIES` times after an error,
  * and says `fatal` when it has given up. A fatal media error is recovered once,
@@ -85,11 +114,7 @@ class HlsEngine implements StreamEngine {
 
   attach(media: HTMLVideoElement, src: string, failed: (failure: MediaFailure) => void): void {
     // A policy given replaces hls.js's whole default, so each is its default capped.
-    const hls = new Hls({
-      enableWorker: false,
-      fragLoadPolicy: capped(Hls.DefaultConfig.fragLoadPolicy),
-      playlistLoadPolicy: capped(Hls.DefaultConfig.playlistLoadPolicy),
-    });
+    const hls = new Hls(engineConfig());
     this.hls = hls;
     let recovered = false;
     hls.on(Hls.Events.ERROR, (_event, data) => {

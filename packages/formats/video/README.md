@@ -100,6 +100,13 @@ does not hide it) is an HLS playlist, and plays through [hls.js](https://github.
   the browser lacks) is "This browser can't play this video." A fatal media error is first
   recovered once (`recoverMediaError()`), as hls.js's documentation gives; a second is the
   failure.
+- **No content steering** (`contentSteeringController: null`). A playlist with
+  `#EXT-X-CONTENT-STEERING` names a steering file, which hls.js 1.7 asks for again after the
+  file's `TTL` in seconds, taken unchecked: a steering file with no `TTL` was asked for 4,154
+  times in six seconds in Chromium and 2,495 in Firefox. A preview plays one stream from one host
+  and has nothing to steer between, so the tag is not heard and the file is never asked for.
+- **Retries are capped** at two for a segment, a playlist and a key (an `#EXT-X-KEY` on another
+  server among them), where hls.js would ask a segment six times more over half a minute.
 - **A browser with no Media Source Extensions** (Safari on an iPhone) is given the playlist's
   address as the `<video>`'s own `src`, and plays HLS itself; its failures are a file's. This
   path follows hls.js's documentation and has run in jsdom alone: no such browser is here.
