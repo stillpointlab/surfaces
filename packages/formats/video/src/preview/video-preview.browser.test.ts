@@ -25,6 +25,9 @@ const ranges = new URL('../../dev/media/hls-ranges/index.m3u8', import.meta.url)
 // A playlist whose segments are not there.
 const missing = new URL('../../dev/media/hls-missing/index.m3u8', import.meta.url).href;
 
+// How a file of noise is told: the player's own code, or the address answering with its bytes.
+const NOISE_CAUSE = /^(the server answered 20[06]|the player's own error, MEDIA_ERR_DECODE \(3\))$/;
+
 const create = (): VideoPreview => document.createElement('video-preview') as VideoPreview;
 const mediaOf = (el: VideoPreview) => el.shadowRoot!.querySelector('video');
 const statusOf = (el: VideoPreview) => el.shadowRoot!.querySelector('.spl-status');
@@ -113,7 +116,10 @@ describe('video-preview in a browser', () => {
     expect(statusOf(el)?.textContent).toBe("This browser can't play this video.");
     expect(mediaOf(el)).toBeNull();
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler).toHaveBeenCalledWith('Video preview failed to load', { src: noise });
+    expect(handler).toHaveBeenCalledWith('Video preview failed to load', {
+      src: noise,
+      cause: expect.stringMatching(NOISE_CAUSE),
+    });
   });
 
   // hls.js feeds the player: its source is a `blob:` of hls.js's making.
@@ -150,6 +156,9 @@ describe('video-preview in a browser', () => {
     expect(statusOf(el)?.textContent).toBe("Couldn't load this video.");
     expect(mediaOf(el)).toBeNull();
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler).toHaveBeenCalledWith('Video preview failed to load', { src: missing });
+    expect(handler).toHaveBeenCalledWith('Video preview failed to load', {
+      src: missing,
+      cause: expect.stringMatching(/^hls\.js networkError: \w+, the server answered 404$/),
+    });
   });
 });

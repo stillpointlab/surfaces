@@ -11,9 +11,14 @@ export interface StreamEngine {
    * Play the playlist at `src` through `media`, which has no source of its own.
    * A failure it cannot recover from is told to `failed`, as one of the
    * element's two: a playlist or segment that did not arrive is `load`, a stream
-   * with nothing the browser can decode is `decode`.
+   * with nothing the browser can decode is `decode`. With it comes how it
+   * failed, in words, for the host's error handler.
    */
-  attach(media: HTMLVideoElement, src: string, failed: (failure: MediaFailure) => void): void;
+  attach(
+    media: HTMLVideoElement,
+    src: string,
+    failed: (failure: MediaFailure, cause: string) => void
+  ): void;
   /** Let go: stop loading, and leave the media with no source. */
   release(): void;
 }

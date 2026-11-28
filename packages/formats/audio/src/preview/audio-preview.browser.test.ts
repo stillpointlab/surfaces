@@ -14,6 +14,9 @@ const tone = new URL('../../dev/media/tone.mp3', import.meta.url).href;
 // Bytes of noise under an audio ending: it arrives, and nothing decodes it.
 const noise = new URL('../../dev/media/noise.mp3', import.meta.url).href;
 
+// How a file of noise is told: the player's own code, or the address answering with its bytes.
+const NOISE_CAUSE = /^(the server answered 20[06]|the player's own error, MEDIA_ERR_DECODE \(3\))$/;
+
 const create = (): AudioPreview => document.createElement('audio-preview') as AudioPreview;
 const mediaOf = (el: AudioPreview) => el.shadowRoot!.querySelector('audio');
 const statusOf = (el: AudioPreview) => el.shadowRoot!.querySelector('.spl-status');
@@ -83,7 +86,10 @@ describe('audio-preview in a browser', () => {
     expect(statusOf(el)?.textContent).toBe("This browser can't play this audio.");
     expect(mediaOf(el)).toBeNull();
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler).toHaveBeenCalledWith('Audio preview failed to load', { src: noise });
+    expect(handler).toHaveBeenCalledWith('Audio preview failed to load', {
+      src: noise,
+      cause: expect.stringMatching(NOISE_CAUSE),
+    });
   });
 
   it('says a missing file did not load, and reports it once', async () => {
@@ -95,6 +101,9 @@ describe('audio-preview in a browser', () => {
     expect(statusOf(el)?.textContent).toBe("Couldn't load this audio.");
     expect(mediaOf(el)).toBeNull();
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler).toHaveBeenCalledWith('Audio preview failed to load', { src: missing });
+    expect(handler).toHaveBeenCalledWith('Audio preview failed to load', {
+      src: missing,
+      cause: 'the server answered 404',
+    });
   });
 });

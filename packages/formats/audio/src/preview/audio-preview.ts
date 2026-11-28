@@ -4,8 +4,8 @@ import {
   createReadyGate,
   createStatus,
   defineElement,
+  explainMediaFailure,
   type MediaFailure,
-  mediaFailureOf,
   type ReadyGate,
   releaseMedia,
   reportError,
@@ -30,6 +30,9 @@ const FAILED: Record<MediaFailure, string> = {
   load: "Couldn't load this audio.",
   decode: "This browser can't play this audio.",
 };
+
+/** What it says for a file whose server gave no answer to the question of which failure it was. */
+const TIMED_OUT = "Couldn't load this audio. The server didn't answer in time.";
 
 /**
  * Read-only player for the audio file at a URL the host gives it: the file's
@@ -57,6 +60,9 @@ export class AudioPreview extends HTMLElement implements AudioPreviewElement {
   private readonly ready: ReadyGate = createReadyGate(this);
   private state: AudioState = 'empty';
   private failure: MediaFailure = 'load';
+  // How it failed, for the report; and whether the server gave no answer in time.
+  private cause = '';
+  private timedOut = false;
   // The media playing `shown`; null while there is no source.
   private media: HTMLAudioElement | null = null;
   private shown = '';
@@ -167,17 +173,24 @@ export class AudioPreview extends HTMLElement implements AudioPreviewElement {
     return media;
   }
 
-  /** Which failure it was takes a moment to learn (see `mediaFailureOf`); ready waits for it. */
+  /**
+   * Which failure it was, and how it was told, takes a moment to learn (see
+   * `explainMediaFailure`, at most its time limit); ready waits for it.
+   */
   private async fail(media: HTMLAudioElement): Promise<void> {
-    const failure = await mediaFailureOf(media);
+    const { failure, cause, timedOut } = await explainMediaFailure(media);
     if (this.media !== media || this.state === 'failed') return;
     this.failure = failure;
+    this.cause = cause;
+    this.timedOut = timedOut;
     this.settle('failed');
   }
 
   private settle(state: 'loaded' | 'failed'): void {
     this.state = state;
-    if (state === 'failed') reportError('Audio preview failed to load', { src: this.shown });
+    if (state === 'failed') {
+      reportError('Audio preview failed to load', { src: this.shown, cause: this.cause });
+    }
     this.render();
     // Loaded while detached: the reconnect settles it.
     if (this.isConnected) this.ready.settle();
@@ -201,7 +214,8 @@ export class AudioPreview extends HTMLElement implements AudioPreviewElement {
     this.label();
     if (this.player.parentNode !== this.frame) this.frame.replaceChildren(this.player);
     if (this.state === 'failed') {
-      this.show(this.nameLine, createStatus('error', FAILED[this.failure]));
+      const words = this.timedOut ? TIMED_OUT : FAILED[this.failure];
+      this.show(this.nameLine, createStatus('error', words));
     } else if (this.state === 'loading') {
       this.show(this.nameLine, this.media, this.cover);
     } else {

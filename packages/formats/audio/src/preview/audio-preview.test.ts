@@ -37,6 +37,7 @@ describe('audio-preview', () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     document.body.replaceChildren();
     // The pause for leaving the page runs a microtask later, still stood in for.
     await tick();
@@ -118,6 +119,7 @@ describe('audio-preview', () => {
     expect(handler).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith('Audio preview failed to load', {
       src: '/files/missing.mp3',
+      cause: 'the server answered 404',
     });
   });
 
@@ -153,6 +155,79 @@ describe('audio-preview', () => {
     expect(statusOf(decoded)?.textContent).toBe("This browser can't play this audio.");
     expect(statusOf(dropped)?.textContent).toBe("Couldn't load this audio.");
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('reports how it failed: the player’s own code, or what the address answered', async () => {
+    const handler = vi.fn();
+    setErrorHandler(handler);
+    const answers = [
+      async () => new Response(new Uint8Array(8), { status: 200 }),
+      async () => {
+        throw new TypeError('Failed to fetch');
+      },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => answers.shift()!())
+    );
+    const decoded = create();
+    decoded.setSource('/files/a.mp3');
+    const noise = create();
+    noise.setSource('/files/b.mp3');
+    const gone = create();
+    gone.setSource('/files/c.mp3');
+    document.body.append(decoded, noise, gone);
+
+    failWith(mediaOf(decoded)!, 3);
+    await decoded.whenReady();
+    failWith(mediaOf(noise)!, 4);
+    await noise.whenReady();
+    failWith(mediaOf(gone)!, 4);
+    await gone.whenReady();
+
+    expect(handler.mock.calls).toEqual([
+      [
+        'Audio preview failed to load',
+        { src: '/files/a.mp3', cause: "the player's own error, MEDIA_ERR_DECODE (3)" },
+      ],
+      ['Audio preview failed to load', { src: '/files/b.mp3', cause: 'the server answered 200' }],
+      [
+        'Audio preview failed to load',
+        { src: '/files/c.mp3', cause: 'no answer: a network error' },
+      ],
+    ]);
+  });
+
+  it('says the server did not answer in time, settles, and reports it, once the generous limit has passed', async () => {
+    vi.useFakeTimers();
+    const handler = vi.fn();
+    setErrorHandler(handler);
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise<Response>((_, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        })
+    );
+    const el = create();
+    el.setSource('/files/slow.mp3', 'slow.mp3');
+    document.body.append(el);
+
+    failWith(mediaOf(el)!, 4);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(el.hasAttribute('ready')).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await el.whenReady();
+    vi.useRealTimers();
+
+    expect(statusOf(el)?.textContent).toBe(
+      "Couldn't load this audio. The server didn't answer in time."
+    );
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith('Audio preview failed to load', {
+      src: '/files/slow.mp3',
+      cause: 'the server gave no answer within 30 s',
+    });
   });
 
   it('says a failure after the length was known, once, however often the player says it', async () => {

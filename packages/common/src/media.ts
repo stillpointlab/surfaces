@@ -13,6 +13,33 @@ export type MediaFailure = 'load' | 'decode';
 // `MediaError` to name them by.
 const MEDIA_ERR_DECODE = 3;
 const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
+const MEDIA_ERRORS: Record<number, string> = {
+  1: 'MEDIA_ERR_ABORTED',
+  2: 'MEDIA_ERR_NETWORK',
+  [MEDIA_ERR_DECODE]: 'MEDIA_ERR_DECODE',
+  [MEDIA_ERR_SRC_NOT_SUPPORTED]: 'MEDIA_ERR_SRC_NOT_SUPPORTED',
+};
+
+/**
+ * How long the question to the address may wait for an answer, in ms. It is
+ * generous on purpose: a slow disk or a far server is not to be called a
+ * failure early, since the answer only tells two failures apart. The limit is
+ * there so that `ready` settles at all when a server never answers.
+ */
+export const MEDIA_PROBE_TIMEOUT_MS = 30_000;
+
+/** Which failure a media element met, and how that was told, for the host's error handler. */
+export interface MediaFailureReport {
+  failure: MediaFailure;
+  /**
+   * How it failed, in words: the media element's own error when no question was
+   * asked, or what the question to the address found (the server's status, a
+   * network error with no answer, or no answer in time).
+   */
+  cause: string;
+  /** The address gave no answer within `MEDIA_PROBE_TIMEOUT_MS`: a `load` failure. */
+  timedOut: boolean;
+}
 
 /**
  * Which of the two failures `media` met, once its `error` event has fired.
@@ -28,20 +55,57 @@ const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
  * unread is still sent in part before the cancel lands (half a megabyte of a
  * long one, measured on the local host's probe). A file with no first byte
  * (`416`) is there all the same, and no decoder reads nothing, so `decode`.
- * The browser's cache is neither read nor filled by the question.
+ * The browser's cache is neither read nor filled by the question. An address
+ * that does not answer within `MEDIA_PROBE_TIMEOUT_MS` is `load`.
  */
 export async function mediaFailureOf(media: HTMLMediaElement): Promise<MediaFailure> {
+  return (await explainMediaFailure(media)).failure;
+}
+
+/** `mediaFailureOf`, with how the failure was told, for a report to the host. */
+export async function explainMediaFailure(media: HTMLMediaElement): Promise<MediaFailureReport> {
   const code = media.error?.code;
-  if (code === MEDIA_ERR_DECODE) return 'decode';
-  if (code !== MEDIA_ERR_SRC_NOT_SUPPORTED) return 'load';
+  const own = (failure: MediaFailure): MediaFailureReport => ({
+    failure,
+    cause:
+      code === undefined || code === null
+        ? 'the player gave no error code'
+        : `the player's own error, ${MEDIA_ERRORS[code] ?? 'code'} (${code})`,
+    timedOut: false,
+  });
+  if (code === MEDIA_ERR_DECODE) return own('decode');
+  if (code !== MEDIA_ERR_SRC_NOT_SUPPORTED) return own('load');
   const src = media.currentSrc || media.getAttribute('src') || '';
-  if (!src) return 'load';
+  if (!src) return { failure: 'load', cause: 'the player had no address to ask', timedOut: false };
+  const asking = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    asking.abort();
+  }, MEDIA_PROBE_TIMEOUT_MS);
   try {
-    const response = await fetch(src, { cache: 'no-store', headers: { range: 'bytes=0-0' } });
+    const response = await fetch(src, {
+      cache: 'no-store',
+      headers: { range: 'bytes=0-0' },
+      signal: asking.signal,
+    });
     void response.body?.cancel().catch(() => undefined);
-    return response.ok || response.status === 416 ? 'decode' : 'load';
+    const arrived = response.ok || response.status === 416;
+    return {
+      failure: arrived ? 'decode' : 'load',
+      cause: `the server answered ${response.status}`,
+      timedOut: false,
+    };
   } catch {
-    return 'load';
+    return timedOut
+      ? {
+          failure: 'load',
+          cause: `the server gave no answer within ${MEDIA_PROBE_TIMEOUT_MS / 1000} s`,
+          timedOut: true,
+        }
+      : { failure: 'load', cause: 'no answer: a network error', timedOut: false };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

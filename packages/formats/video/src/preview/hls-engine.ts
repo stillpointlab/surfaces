@@ -63,6 +63,13 @@ function failureOf(data: ErrorData): MediaFailure {
   return data.type === ErrorTypes.NETWORK_ERROR && !ARRIVED.has(data.details) ? 'load' : 'decode';
 }
 
+/** How a fatal error of hls.js's failed, in words, for the host's error handler. */
+function causeOf(data: ErrorData): string {
+  const code = data.response?.code ?? 0;
+  const answer = code > 0 ? `, the server answered ${code}` : '';
+  return `hls.js ${data.type}: ${data.details}${answer}`;
+}
+
 /**
  * A request the server refused (`4xx`): a file the folder does not have. hls.js
  * does not retry such an answer, but for a segment of a stream with no other
@@ -112,7 +119,11 @@ export function engineConfig(): Partial<HlsConfig> {
 class HlsEngine implements StreamEngine {
   private hls: Hls | null = null;
 
-  attach(media: HTMLVideoElement, src: string, failed: (failure: MediaFailure) => void): void {
+  attach(
+    media: HTMLVideoElement,
+    src: string,
+    failed: (failure: MediaFailure, cause: string) => void
+  ): void {
     // A policy given replaces hls.js's whole default, so each is its default capped.
     const hls = new Hls(engineConfig());
     this.hls = hls;
@@ -127,7 +138,7 @@ class HlsEngine implements StreamEngine {
       }
       // A fatal error has stopped loading already; a refusal would ask again.
       hls.stopLoad();
-      failed(failureOf(data));
+      failed(failureOf(data), causeOf(data));
     });
     hls.loadSource(src);
     hls.attachMedia(media);

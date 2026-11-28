@@ -16,7 +16,7 @@ import type { MediaFailure } from '@stillpointlab/common-format';
 interface FakeEngine extends StreamEngine {
   media: HTMLVideoElement | null;
   src: string | null;
-  failed: ((failure: MediaFailure) => void) | null;
+  failed: ((failure: MediaFailure, cause: string) => void) | null;
   release: ReturnType<typeof vi.fn<() => void>>;
 }
 
@@ -189,7 +189,7 @@ describe('video-preview with a stream', () => {
     expect(mediaOf(el)?.getAttribute('src')).toBe('/api/raw/films/clip.mp4');
 
     // What the engine let go says late is about a source no longer shown.
-    engine.failed?.('load');
+    engine.failed?.('load', 'hls.js networkError: manifestLoadError');
     await loadedEngine();
     expect(handler).not.toHaveBeenCalled();
     expect(mediaOf(el)?.getAttribute('src')).toBe('/api/raw/films/clip.mp4');
@@ -270,14 +270,15 @@ describe('video-preview with a stream', () => {
       const el = await shown(src);
       const [engine] = engines.started;
 
-      engine.failed?.(failure);
-      engine.failed?.(failure);
+      const cause = 'hls.js networkError: fragLoadError, the server answered 404';
+      engine.failed?.(failure, cause);
+      engine.failed?.(failure, cause);
       await el.whenReady();
 
       expect(statusOf(el)?.textContent).toBe(words);
       expect(mediaOf(el)).toBeNull();
       expect(handler).toHaveBeenCalledTimes(1);
-      expect(handler).toHaveBeenCalledWith('Video preview failed to load', { src });
+      expect(handler).toHaveBeenCalledWith('Video preview failed to load', { src, cause });
       // The engine said which: the address is not asked.
       expect(fetch).not.toHaveBeenCalled();
     }

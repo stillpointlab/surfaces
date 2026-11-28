@@ -46,10 +46,16 @@ name for a screen reader. It never starts by itself: the person presses play.
 
 - **Two failures, two sentences.** A file that did not arrive (missing, refused, the connection
   lost): "Couldn't load this video." A file that arrived and that the browser has no decoder for:
-  "This browser can't play this video." Either is reported once through `reportError`. Which it
-  was is `mediaFailureOf` from `common`: the player's `MediaError` code when that says, and
-  otherwise one request to the address, since a 404 and a file of noise give the same code in
-  Chromium and Firefox.
+  "This browser can't play this video." Either is reported once through `reportError`, with
+  `{ src, cause }`. Which it was is `explainMediaFailure` from `common`: the player's
+  `MediaError` code when that says, and otherwise one request to the address, since a 404 and a
+  file of noise give the same code in Chromium and Firefox. The `cause` says how it was told, in
+  words: the player's own error code, the server's status, a network error with no answer, or
+  no answer in time.
+- **An address that does not answer** that request within 30 s is a file that did not arrive,
+  said as "Couldn't load this video. The server didn't answer in time." The limit is generous
+  on purpose: a slow disk or a far server is not called a failure early, and it is there only so
+  that ready settles at all.
 - **A picture the browser cannot show.** A file can hold a sound track the browser plays and a
   picture it has no decoder for (Theora, MPEG-4 Part 2, Motion JPEG, ProRes or FFV1 in Chromium
   158 and Firefox 159; H.265 is the likely case on other machines, and was not tried). The
@@ -99,7 +105,9 @@ does not hide it) is an HLS playlist, and plays through [hls.js](https://github.
   nothing the browser decodes (a playlist that does not parse, segments no demuxer reads, codecs
   the browser lacks) is "This browser can't play this video." A fatal media error is first
   recovered once (`recoverMediaError()`), as hls.js's documentation gives; a second is the
-  failure.
+  failure. The report's `cause` is hls.js's own type and detail of the error, with the server's
+  status when it answered (`hls.js networkError: fragLoadError, the server answered 404`). hls.js
+  has time limits of its own on each request, so a stream needs none of the file's 30 s.
 - **No content steering** (`contentSteeringController: null`). A playlist with
   `#EXT-X-CONTENT-STEERING` names a steering file, which hls.js 1.7 asks for again after the
   file's `TTL` in seconds, taken unchecked: a steering file with no `TTL` was asked for 4,154
