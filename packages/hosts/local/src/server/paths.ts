@@ -237,3 +237,34 @@ export async function locate(root: string, path: string): Promise<Location> {
   }
   return { kind: 'missing', base: root, rest: segments };
 }
+
+/** Where Linux says each of the process's open files is, one link per descriptor. */
+const FD_LINKS = '/proc/self/fd';
+
+/**
+ * The second check again, on a file the caller has opened at what `locate` found:
+ * where the open descriptor really is, by `/proc/self/fd/<fd>`. Between `locate`
+ * and the open, a name on the path may have been swapped for a symbolic link,
+ * which the open follows; this finds where it led. `'unknown'` where there is no
+ * `/proc/self/fd` (macOS, and Linux without `/proc`): there such a swap is not
+ * caught, and the file it leads to is read, outside the root or in git's folder.
+ */
+export async function whereOpened(
+  root: string,
+  fd: number
+): Promise<'inside' | 'outside' | 'git' | 'unknown'> {
+  let at: string;
+  try {
+    at = await readlink(`${FD_LINKS}/${fd}`);
+  } catch {
+    const linux = await stat(FD_LINKS).then(
+      (info) => info.isDirectory(),
+      () => false
+    );
+    // With `/proc/self/fd` there and the descriptor's link not read, nothing says where it is.
+    return linux ? 'outside' : 'unknown';
+  }
+  // A file deleted since it was opened reads as `<path> (deleted)`, still under its folder.
+  if (!isInside(root, at)) return 'outside';
+  return isInGit(root, at) ? 'git' : 'inside';
+}

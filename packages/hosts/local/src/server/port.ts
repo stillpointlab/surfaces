@@ -46,7 +46,7 @@ import { fail, ok } from '@stillpointlab/common-format/app';
 import { createGit } from './git/repository';
 import { MAX_TEXT_BYTES } from './limits';
 import { gitPaths, toNodes, walkPaths } from './listing';
-import { intoGit, isInside, locate, outsideRoot, pathRefusal } from './paths';
+import { intoGit, isInside, locate, outsideRoot, pathRefusal, whereOpened } from './paths';
 import { decodeText } from './text';
 
 import type { HostGitAccess } from './git/repository';
@@ -285,6 +285,13 @@ export function createNodePort(options: NodePortOptions): NodePort {
       // Non-blocking, so a pipe swapped in after the check cannot hang the read.
       const handle = await open(placed.at.real, constants.O_RDONLY | constants.O_NONBLOCK);
       try {
+        // The open follows links again: one swapped in since `locate` is caught
+        // here, where the platform can say (`whereOpened`).
+        const where = await whereOpened(root, handle.fd);
+        if (where === 'outside') {
+          return outsideRoot(path, 'a symbolic link on the path leads out of it.');
+        }
+        if (where === 'git') return intoGit(path);
         const info = await handle.stat();
         if (!info.isFile()) return notFound(path);
         if (info.size > MAX_TEXT_BYTES) return tooLarge(path);

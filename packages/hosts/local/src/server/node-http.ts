@@ -50,6 +50,13 @@ async function answer(
   });
 
   const response = await fetch(request);
+  // The client may have gone during the await. Its `close` has been and gone, so
+  // the listener below would never hear it, and a file's stream would stay open
+  // until the garbage collector closed it.
+  if (res.destroyed || aborted.signal.aborted) {
+    await response.body?.cancel().catch(() => undefined);
+    return;
+  }
   const out: Record<string, string> = {};
   response.headers.forEach((value, name) => {
     out[name] = value;

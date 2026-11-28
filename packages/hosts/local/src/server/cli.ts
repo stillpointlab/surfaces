@@ -3,18 +3,22 @@
 // client in `dist/client`; development mode (`npm run serve`, through `dev.ts`)
 // serves it from Vite instead, loaded only then.
 //
-// Each start makes a new token (32 random bytes, base64url), and the address it
-// prints carries it: only someone who has read the terminal can open the page,
-// and a page left open across a restart holds the old run's cookie, which the
-// new run refuses (the page says so).
+// Each start makes a new token, the run's secret (32 random bytes, base64url),
+// and new one-time codes (`codes.ts`). The address it prints carries a code, never
+// the token: only someone who has read the terminal can open the page, the code
+// is spent when the page is first opened, and a page left open across a restart
+// holds the old run's cookie, which the new run refuses (the page says so). When
+// stdin is a terminal, Enter prints a new address with a new code. A script that
+// runs the command and must call it chooses the token with `SURFACES_TOKEN`.
 
-import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 
 import { CLIENT_DIST } from './client-build';
-import { createHost } from './host';
+import { createOneTimeCodes, randomSecret, SECRET_VARIABLE, secretProblem } from './codes';
+import { CODE_PARAM, createHost } from './host';
 import { nodeListener } from './node-http';
 import { createStaticPage } from './page';
 
@@ -30,7 +34,41 @@ export interface CliIo {
   cwd: string;
   out(line: string): void;
   err(line: string): void;
+  /**
+   * The environment: `git` runs in it, and `SURFACES_TOKEN` is read from it (and
+   * taken out of what `git` is given). The process's own by default.
+   */
   env?: NodeJS.ProcessEnv;
+  /**
+   * The terminal's input. When it is a terminal (`isTTY`), each Enter prints a
+   * new address; anything else is never read.
+   */
+  stdin?: NodeJS.ReadableStream & { isTTY?: boolean };
+  /**
+   * Whether this process is in its terminal's foreground, where it may read it
+   * (`inForeground`). Asked at the start and on each `SIGCONT` (`fg`, `bg`) when
+   * given; without it the terminal is read throughout.
+   */
+  foreground?(): boolean;
+}
+
+/**
+ * Whether this process is in its terminal's foreground process group, from
+ * `/proc/self/stat` (its group, and the terminal's foreground group). A process
+ * in the background that reads its terminal is stopped (`SIGTTIN`), so
+ * `surfaces &` reads it only once it is brought back with `fg`. Where there is no
+ * `/proc` (macOS) this says yes: there a `surfaces &` is stopped the first time
+ * anyone types in that terminal, until `fg`.
+ */
+export function inForeground(): boolean {
+  try {
+    const stat = readFileSync('/proc/self/stat', 'utf8');
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+    // After the name: state, ppid, pgrp, session, tty_nr, tpgid.
+    return fields[2] === fields[5];
+  } catch {
+    return true;
+  }
 }
 
 export interface CliOptions {
@@ -45,8 +83,15 @@ export interface CliOptions {
 }
 
 export interface Serving {
-  /** The printed address: the page's, with the run's token in its query. */
+  /** The first printed address: the page's, with a one-time code in its query. */
   url: string;
+  /**
+   * The run's token: the cookie's value, and what a program sends as
+   * `Authorization: Bearer`. Never printed, and in no address.
+   */
+  token: string;
+  /** A new address with a new one-time code, as Enter prints; earlier ones still work. */
+  newAddress(): string;
   host: LocalHost;
   server: Server;
   close(): Promise<void>;
@@ -89,6 +134,16 @@ export async function runCli(
     }
   }
 
+  const env = io.env ?? process.env;
+  const chosen = env[SECRET_VARIABLE];
+  if (chosen !== undefined) {
+    const problem = secretProblem(chosen);
+    if (problem !== null) {
+      io.err(`surfaces: ${problem}`);
+      return 2;
+    }
+  }
+
   const root = resolve(io.cwd, path ?? '.');
   try {
     if (!(await stat(root)).isDirectory()) {
@@ -124,12 +179,20 @@ export async function runCli(
   const address = server.address();
   const actual = typeof address === 'object' && address ? address.port : port;
   base = `http://127.0.0.1:${actual}`;
-  const token = randomBytes(32).toString('base64url');
+  const token = chosen ?? randomSecret();
+  const codes = createOneTimeCodes();
+  // `git` runs the repository's hooks, which have no need of the run's secret.
+  let gitEnv = io.env;
+  if (chosen !== undefined) {
+    gitEnv = { ...env };
+    delete gitEnv[SECRET_VARIABLE];
+  }
   const host = createHost({
     root,
     origin: base,
     token,
-    env: io.env,
+    codes,
+    env: gitEnv,
     warn: (message) => io.err(`surfaces: ${message}`),
     page: options.dev ? undefined : createStaticPage(options.clientDir ?? CLIENT_DIST),
   });
@@ -141,7 +204,7 @@ export async function runCli(
   if (options.dev) {
     try {
       const { createDevPage } = await import('./dev-page');
-      const page = await createDevPage({ server, origin: base, token, api });
+      const page = await createDevPage({ server, origin: base, token, codes, api });
       handle = page.handle;
       closePage = page.close;
     } catch (error) {
@@ -158,14 +221,53 @@ export async function runCli(
   if (!start.gitFound && start.looksLikeRepository) {
     io.err('surfaces: git was not found; listing every file');
   }
-  const url = `${base}/?token=${token}`;
+  if (chosen !== undefined) io.err(`surfaces: the run's secret is ${SECRET_VARIABLE}'s value.`);
+  const newAddress = (): string => `${base}/?${CODE_PARAM}=${codes.issue()}`;
+  const url = newAddress();
   io.out(`Serving ${host.port.root} at ${url}`);
+
+  // Enter, in the terminal, for another address: a second browser, or one whose
+  // address was used. Not read at all when stdin is not a terminal, nor while the
+  // process is in the background (`surfaces &`, or after Ctrl+Z and `bg`).
+  let stopReading = (): void => undefined;
+  const input = io.stdin;
+  if (input?.isTTY) {
+    const onData = (chunk: string | Buffer): void => {
+      if (!/[\r\n]/.test(String(chunk))) return;
+      io.out(`Serving ${host.port.root} at ${newAddress()}`);
+    };
+    let reading = false;
+    const follow = (): void => {
+      const wanted = io.foreground?.() ?? true;
+      // A stream once paused stays paused when a listener is added: resumed here.
+      if (wanted && !reading) input.on('data', onData).resume();
+      if (!wanted && reading) {
+        input.off('data', onData);
+        input.pause();
+      }
+      reading = wanted;
+    };
+    follow();
+    if (io.foreground) process.on('SIGCONT', follow);
+    stopReading = () => {
+      process.off('SIGCONT', follow);
+      if (reading) {
+        input.off('data', onData);
+        input.pause();
+      }
+      reading = false;
+    };
+    io.out('Each address opens the page once. Press Enter here for a new one.');
+  }
 
   return {
     url,
+    token,
+    newAddress,
     host,
     server,
     async close() {
+      stopReading();
       await closePage();
       await host.close();
       server.closeAllConnections();

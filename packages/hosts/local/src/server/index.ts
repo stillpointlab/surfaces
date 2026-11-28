@@ -3,6 +3,8 @@
 
 export { createHost, createRequestCheck, statusFor } from './host';
 export type { CheckedRequest, Host, HostOptions, LocalHost } from './host';
+export { createOneTimeCodes } from './codes';
+export type { OneTimeCodes } from './codes';
 export { DEFAULT_APPS, DEFAULT_HOST_OPS } from './apps/registry';
 export { nothingToResolve, readFile, scanReferences } from './apps/host-ops';
 export type { HostOpContext, ServerHostOp, ServerHostOps } from './apps/host-ops';

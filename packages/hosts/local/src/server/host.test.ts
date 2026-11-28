@@ -12,13 +12,15 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createOneTimeCodes } from './codes';
 import { createHost, statusFor } from './host';
-import { LIST_LIMIT } from './limits';
+import { LIST_LIMIT, MAX_UNSPENT_CODES } from './limits';
 import { createStaticPage } from './page';
 import { versionOf } from './port';
 import { refusal } from './respond';
 import { eventReader, git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
 
+import type { OneTimeCodes } from './codes';
 import type { LocalHost } from './host';
 
 const origin = 'http://127.0.0.1:5199';
@@ -897,9 +899,15 @@ describe('the token', () => {
   // As `runCli` makes it: 32 random bytes, base64url.
   const token = 'Zm9yIHRoZSBydW4sIGFuZCBmb3Igbm90aGluZyBlbHNl';
   const words = 'Open the address the `surfaces` command printed in its terminal.';
+  const used =
+    'This address has been used, or it is from an earlier run. Each address the `surfaces` ' +
+    'command prints opens the page once. For a new one, press Enter in the terminal where it ' +
+    'runs, or start it again.\n';
   const cookie = `surfaces-5199=${token}`;
+  const setCookie = `${cookie}; HttpOnly; SameSite=Strict; Path=/`;
   let repo: string;
   let env: NodeJS.ProcessEnv;
+  let codes: OneTimeCodes;
 
   beforeEach(() => {
     env = gitEnv(folder.path);
@@ -909,10 +917,12 @@ describe('the token', () => {
       'client/index.html': '<!doctype html><title>the page</title>',
       'client/assets/index-abc.js': 'console.log(1)',
     });
+    codes = createOneTimeCodes();
     host = createHost({
       root: repo,
       origin,
       token,
+      codes,
       env,
       warn: () => undefined,
       page: createStaticPage(join(folder.path, 'client')),
@@ -994,13 +1004,13 @@ describe('the token', () => {
     expect(await response.json()).toMatchObject({ code: 'HOST_TOKEN_REQUIRED' });
   });
 
-  it('exchanges the printed address for the cookie, and redirects to it without the token', async () => {
-    const response = await request(`/?token=${token}`);
+  it('exchanges a printed address’s code for the cookie, and redirects without it', async () => {
+    const code = codes.issue();
+    expect(code).not.toBe(token);
+    const response = await request(`/?code=${code}`);
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/');
-    expect(response.headers.get('set-cookie')).toBe(
-      `surfaces-5199=${token}; HttpOnly; SameSite=Strict; Path=/`
-    );
+    expect(response.headers.get('set-cookie')).toBe(setCookie);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('referrer-policy')).toBe('no-referrer');
     // The cookie it set opens the page.
@@ -1008,39 +1018,124 @@ describe('the token', () => {
     expect(await page.text()).toContain('<title>the page</title>');
   });
 
+  it('takes a code once: the second time, without the cookie, it is refused and sets nothing', async () => {
+    const code = codes.issue();
+    expect((await request(`/?code=${code}`)).status).toBe(303);
+    for (const method of ['GET', 'HEAD']) {
+      // A request that is not a GET carries the page's Origin, as the checks ask.
+      const again = await request(`/?code=${code}`, { method, headers: { origin } });
+      expect(again.status).toBe(403);
+      expect(again.headers.get('set-cookie')).toBeNull();
+      expect(again.headers.get('location')).toBeNull();
+      expect(again.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      if (method === 'GET') expect(await again.text()).toBe(used);
+    }
+  });
+
+  it('redirects a used code that comes with the token (a reload), and sets nothing new', async () => {
+    const code = codes.issue();
+    expect((await request(`/?code=${code}`)).status).toBe(303);
+    const carried: Record<string, string>[] = [{ cookie }, { authorization: `Bearer ${token}` }];
+    for (const headers of carried) {
+      const reload = await request(`/?code=${code}&a=1`, { headers });
+      expect(reload.status).toBe(303);
+      expect(reload.headers.get('location')).toBe('/?a=1');
+      expect(reload.headers.get('set-cookie')).toBeNull();
+    }
+    // A wrong cookie is no cookie.
+    const wrong = await request(`/?code=${code}`, {
+      headers: { cookie: 'surfaces-5199=not-the-token' },
+    });
+    expect(wrong.status).toBe(403);
+    expect(await wrong.text()).toBe(used);
+  });
+
+  it('refuses a code it never issued as it refuses a used one', async () => {
+    for (const sent of ['wrong', '', token]) {
+      const response = await request(`/?code=${encodeURIComponent(sent)}`);
+      expect(response.status).toBe(403);
+      expect(response.headers.get('set-cookie')).toBeNull();
+      expect(await response.text()).toBe(used);
+    }
+  });
+
+  it('spends a code as it answers, a code issued since the last one included', async () => {
+    const first = codes.issue();
+    const second = codes.issue();
+    expect((await request(`/?code=${second}`)).status).toBe(303);
+    expect((await request(`/?code=${second}`)).status).toBe(403);
+    // Earlier codes stay good until they are used.
+    expect((await request(`/?code=${first}`)).headers.get('set-cookie')).toBe(setCookie);
+    expect((await request(`/?code=${first}`)).status).toBe(403);
+  });
+
+  it(`keeps at most ${MAX_UNSPENT_CODES} codes unspent, dropping the oldest`, async () => {
+    const issued = Array.from({ length: MAX_UNSPENT_CODES + 1 }, () => codes.issue());
+    expect(new Set(issued).size).toBe(issued.length);
+    expect((await request(`/?code=${issued[0]}`)).status).toBe(403);
+    for (const code of issued.slice(1)) {
+      expect((await request(`/?code=${code}`)).status).toBe(303);
+    }
+  });
+
   it('keeps the rest of the address, as sent, and takes a HEAD too', async () => {
-    const response = await request(`/assets/index-abc.js?a=1&token=${token}&b=x%20y+z&token=2`);
+    const code = codes.issue();
+    const response = await request(`/assets/index-abc.js?a=1&code=${code}&b=x%20y+z&code=2`);
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/assets/index-abc.js?a=1&b=x%20y+z');
-    const head = await request(`/?token=${token}`, { method: 'HEAD', headers: { origin } });
+    const head = await request(`/?code=${codes.issue()}`, { method: 'HEAD', headers: { origin } });
     expect(head.status).toBe(303);
-    expect(head.headers.get('set-cookie')).toContain(`surfaces-5199=${token};`);
+    expect(head.headers.get('set-cookie')).toBe(setCookie);
   });
 
   it('redirects to a path of this host, however many slashes the address began with', async () => {
-    const response = await request(`//elsewhere.example/?token=${token}`);
+    const response = await request(`//elsewhere.example/?code=${codes.issue()}`);
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/elsewhere.example/');
   });
 
-  it('refuses a wrong token in the address and sets nothing, a cookie or not', async () => {
-    const carried: Record<string, string>[] = [{}, { cookie }];
-    for (const headers of carried) {
-      const response = await request('/?token=wrong', { headers });
+  it('takes a code only for the page: under /api/ it is not read, and stays unspent', async () => {
+    const code = codes.issue();
+    for (const path of [`/api/list?code=${code}`, `/api/raw/a.md?code=${code}`]) {
+      const response = await request(path);
       expect(response.status).toBe(403);
       expect(response.headers.get('set-cookie')).toBeNull();
-      expect(await response.text()).toBe(`${words}\n`);
+      expect(await response.json()).toMatchObject({ code: 'HOST_TOKEN_REQUIRED' });
+    }
+    expect((await request(`/?code=${code}`)).headers.get('set-cookie')).toBe(setCookie);
+  });
+
+  it('takes the token in no address: ?token= is no exchange, and the token is no code', async () => {
+    const carried: Record<string, string>[] = [{}, { cookie: 'surfaces-5199=not-the-token' }];
+    for (const headers of carried) {
+      const old = await request(`/?token=${token}`, { headers });
+      expect(old.status).toBe(403);
+      expect(old.headers.get('set-cookie')).toBeNull();
+      expect(await old.text()).toBe(`${words}\n`);
+    }
+    const asCode = await request(`/?code=${token}`);
+    expect(asCode.status).toBe(403);
+    expect(asCode.headers.get('set-cookie')).toBeNull();
+    const api = await request(`/api/list?token=${token}`);
+    expect(api.status).toBe(403);
+    expect(await api.json()).toMatchObject({ code: 'HOST_TOKEN_REQUIRED' });
+  });
+
+  it('takes a code for no token: as Bearer or as the cookie it is refused', async () => {
+    const code = codes.issue();
+    const carried: Record<string, string>[] = [
+      { authorization: `Bearer ${code}` },
+      { cookie: `surfaces-5199=${code}` },
+    ];
+    for (const headers of carried) {
+      const response = await request('/api/list', { headers });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: 'HOST_TOKEN_REQUIRED' });
     }
   });
 
-  it('takes the token in the address only for the page: the API is not an exchange', async () => {
-    const response = await request(`/api/list?token=${token}`);
-    expect(response.status).toBe(403);
-    expect(response.headers.get('set-cookie')).toBeNull();
-    expect(await response.json()).toMatchObject({ code: 'HOST_TOKEN_REQUIRED' });
-  });
-
   it('runs the Host, Origin and Sec-Fetch-Site checks first, with the token or without', async () => {
+    const code = codes.issue();
     const tokens: Record<string, string>[] = [{}, { cookie }, { authorization: `Bearer ${token}` }];
     for (const carried of tokens) {
       for (const response of [
@@ -1052,21 +1147,41 @@ describe('the token', () => {
           headers: { ...carried, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors' },
         }),
         await put([{ kind: 'write', path: 'a.md', content: 'x' }], carried),
-        await request(`/?token=${token}`, { headers: { ...carried, host: 'evil.example' } }),
+        await request(`/?code=${code}`, { headers: { ...carried, host: 'evil.example' } }),
       ]) {
         expect(response.status).toBe(403);
         expect(await response.json()).toMatchObject({ code: 'HOST_FORBIDDEN' });
       }
     }
     expect(readFileSync(join(repo, 'a.md'), 'utf8')).toBe('# A\n');
+    // A code a refused request carried is still unspent.
+    expect((await request(`/?code=${code}`)).headers.get('set-cookie')).toBe(setCookie);
   });
 
   it('createHost({ token: null }) answers with no token, and has no exchange', async () => {
     await host.close();
-    host = createHost({ root: repo, origin, token: null, env, warn: () => undefined });
+    host = createHost({ root: repo, origin, token: null, codes, env, warn: () => undefined });
     expect((await request('/api/list')).status).toBe(200);
-    const page = await request(`/?token=${token}`);
+    const page = await request(`/?code=${codes.issue()}`);
     expect(page.status).toBe(404);
+    expect(page.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('has no exchange without codes: the token is asked as it is everywhere else', async () => {
+    await host.close();
+    host = createHost({
+      root: repo,
+      origin,
+      token,
+      env,
+      warn: () => undefined,
+      page: createStaticPage(join(folder.path, 'client')),
+    });
+    const refused = await request('/?code=anything');
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toBe(`${words}\n`);
+    const page = await request('/?code=anything', { headers: { cookie } });
+    expect(page.status).toBe(200);
     expect(page.headers.get('set-cookie')).toBeNull();
   });
 });

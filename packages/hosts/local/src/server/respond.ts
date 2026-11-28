@@ -110,6 +110,24 @@ export function tokenRequired(api: boolean): Response {
   });
 }
 
+/** What a printed address says once its one-time code is spent, or was never this run's. */
+export const ADDRESS_USED =
+  'This address has been used, or it is from an earlier run. Each address the `surfaces` ' +
+  'command prints opens the page once. For a new one, press Enter in the terminal where it ' +
+  'runs, or start it again.';
+
+/**
+ * The refusal of a printed address whose code is spent or unknown: a plain page,
+ * as for a request without the token, with what to do. It is only ever for the
+ * page, never under `/api/`, so it has no JSON form and no code.
+ */
+export function addressUsed(): Response {
+  return new Response(`${ADDRESS_USED}\n`, {
+    status: 403,
+    headers: { 'content-type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS },
+  });
+}
+
 /** A request's body as text, refused past `MAX_BODY_BYTES`. */
 export async function readBody(request: Request): Promise<string | Response> {
   if (!request.body) return '';
