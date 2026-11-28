@@ -35,5 +35,8 @@ describeUrlPreviewContract<PdfPreview>('pdf-preview', {
   empty: (el) => {
     expect(frameOf(el)?.textContent).toBe('No PDF selected.');
     expect(el.shadowRoot?.querySelector('canvas')).toBeNull();
+    // A document it had is let go: destroyed, its download ended.
+    const task = taskFor(src);
+    if (task) expect(task.destroyed).toBe(true);
   },
 });

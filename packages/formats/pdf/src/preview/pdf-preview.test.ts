@@ -390,6 +390,43 @@ describe('pdf-preview', () => {
     expect(el.hasAttribute('ready')).toBe(true);
   });
 
+  it('lets the source go when it is taken away out of the page, and loads nothing there', async () => {
+    const el = await opens('/files/a.pdf', new FakeDocument(2));
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    el.remove();
+
+    // A host lets a file go so from its own disconnectedCallback.
+    el.setSource('');
+
+    expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+    expect(canvas.width).toBe(0);
+    expect(canvasesOf(el)).toBe(0);
+    expect(statusOf(el)?.textContent).toBe('No PDF selected.');
+    expect(el.hasAttribute('ready')).toBe(false);
+
+    document.body.append(el);
+    await el.whenReady();
+    expect(statusOf(el)?.textContent).toBe('No PDF selected.');
+    expect(opened).toHaveLength(1);
+  });
+
+  it('lets the old source go for a new one out of the page, and opens the new one once back', async () => {
+    const el = await opens('/files/a.pdf');
+    el.remove();
+
+    el.setSource('/files/b.pdf', 'b.pdf');
+    await tick();
+
+    expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+    expect(taskFor('/files/b.pdf')).toBeUndefined();
+
+    document.body.append(el);
+    answer('/files/b.pdf', new FakeDocument(1));
+    await el.whenReady();
+    expect(pagesOf(el)).toHaveLength(1);
+    expect(frameOf(el).getAttribute('aria-label')).toBe('b.pdf');
+  });
+
   it('relabels the pages for a new name, without opening again', async () => {
     const el = await opens('/files/a.pdf', new FakeDocument(1), 'old name');
     const count = opened.length;

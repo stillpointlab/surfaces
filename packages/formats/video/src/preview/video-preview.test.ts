@@ -289,6 +289,47 @@ describe('video-preview', () => {
     expect(statusOf(el)?.textContent).toBe('No video selected.');
   });
 
+  it('lets the source go when it is taken away out of the page, and loads nothing there', async () => {
+    const el = create();
+    el.setSource('/files/clip.webm', 'clip.webm');
+    document.body.append(el);
+    const media = mediaOf(el)!;
+    media.dispatchEvent(new Event('loadedmetadata'));
+    await el.whenReady();
+    el.remove();
+    load.mockClear();
+
+    // A host lets a file go so from its own disconnectedCallback.
+    el.setSource('');
+
+    expect(media.hasAttribute('src')).toBe(false);
+    expect(load.mock.contexts).toEqual([media]);
+    expect(mediaOf(el)).toBeNull();
+    expect(el.hasAttribute('ready')).toBe(false);
+
+    document.body.append(el);
+    await el.whenReady();
+    expect(statusOf(el)?.textContent).toBe('No video selected.');
+  });
+
+  it('lets the old source go for a new one out of the page, and loads the new one once back', async () => {
+    const el = create();
+    el.setSource('/files/first.webm', 'first.webm');
+    document.body.append(el);
+    const first = mediaOf(el)!;
+    el.remove();
+
+    el.setSource('/files/second.webm', 'second.webm');
+
+    expect(first.hasAttribute('src')).toBe(false);
+    expect(mediaOf(el)).toBeNull();
+
+    document.body.append(el);
+    expect(mediaOf(el)?.getAttribute('src')).toBe('/files/second.webm');
+    mediaOf(el)!.dispatchEvent(new Event('loadedmetadata'));
+    await el.whenReady();
+  });
+
   it('relabels the player for a new name, without loading again', async () => {
     const el = create();
     el.setSource('/files/clip.webm', 'old name');

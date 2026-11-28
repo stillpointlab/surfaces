@@ -20,7 +20,10 @@ export interface UrlPreviewContractOptions<T extends UrlPreviewElement = UrlPrev
   fail: (el: T) => void;
   /** Assert the element shows `src` under `name`. Default: no check beyond readiness. */
   shows?: (el: T, src: string, name: string) => void;
-  /** Assert the element shows no source. Default: no check beyond readiness. */
+  /**
+   * Assert the element shows no source and holds none: no media with the source,
+   * nothing loading. Default: no check beyond readiness.
+   */
   empty?: (el: T) => void;
   /** Runs on each created element before it is connected. */
   prepare?: (el: T) => void;
@@ -104,6 +107,32 @@ export function describeUrlPreviewContract<T extends UrlPreviewElement = UrlPrev
       load(el);
       await settled(el);
       shows(el, src, name);
+    });
+
+    it('lets its source go for the empty one, in the page and out of it', async () => {
+      const el = mount<T>(tag, prepare);
+      el.setSource(src, name);
+      load(el);
+      await settled(el);
+
+      el.setSource('');
+      await settled(el);
+      empty(el);
+
+      el.setSource(src, name);
+      load(el);
+      await settled(el);
+
+      // A host lets a file go so from its own disconnectedCallback, with the
+      // element already out of the page: it is let go there, not on return.
+      el.remove();
+      el.setSource('');
+      pending(el);
+      empty(el);
+
+      document.body.append(el);
+      await settled(el);
+      empty(el);
     });
 
     it('is pending while disconnected and settles again on reconnect', async () => {

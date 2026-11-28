@@ -62,9 +62,11 @@ name for a screen reader. It never starts by itself: the person presses play.
   A stream is ready the same way.
 - **A new source lets the old one go** (`releaseMedia` from `common`: paused, `src` taken away,
   then `load()`; a stream's engine is let go first), so a file switched away from stops playing
-  and stops arriving. Only the player
-  in the element is heard: what the one let go says late is about a source no longer shown. A
-  new name relabels the player and loads nothing.
+  and stops arriving. Only the player in the element is heard: what the one let go says late is
+  about a source no longer shown. A new name relabels the player and loads nothing. This holds
+  out of the page too: a host lets a file go by giving the empty source, often from its own
+  `disconnectedCallback`, when the element is already out, and the player and its engine go
+  then. A new source given out of the page loads once the element is back.
 - **Leaving the page's tree pauses it.** The element keeps its player, so put back it is where it
   stopped, and it does not start again by itself. A move (out and back in one task) does not
   pause it, as a browser does not pause a moved media element.

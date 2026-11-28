@@ -100,7 +100,9 @@ screen reader "Page 3 of 12": a group holding its text (`role="group"`), or a pi
   is nothing to show. It never settles on a time.
 - **A new source lets the old one go:** its document is destroyed, which ends its download, and
   its canvases are given back. Only the document in the element is heard. A new name relabels it
-  and loads nothing.
+  and loads nothing. This holds out of the page too: a host lets a file go by giving the empty
+  source, often from its own `disconnectedCallback`, when the element is already out, and the
+  document goes then. A new source given out of the page loads once the element is back.
 - **Leaving the page's tree stops drawing** (what is drawing is cancelled) and keeps the
   document and what is drawn, so put back it draws again where it was. A move (out and back in
   one task) does not stop it.
@@ -225,9 +227,9 @@ is what a person sees; the text is there to be selected, found and read.
   whenever a document is destroyed (`TextLayer.cleanup()`, which pdf.js's `WorkerTransport.destroy`
   calls once the worker has let the document go), unless some page's text is being laid at that
   moment, and makes another for the next text laid. So none is left once the last PDF is let go:
-  a new source, or the empty one a host gives a preview it lets go. The preview does not call it
-  itself. An element taken out of the page with its source kept keeps its document, and the
-  canvas may stay until another document is destroyed.
+  a new source, or the empty one a host gives a preview it lets go, in the page or out of it.
+  The preview does not call it itself. An element taken out of the page with its source kept
+  keeps its document, and the canvas may stay until another document is destroyed.
 
 ### The files pdf.js fetches by name
 

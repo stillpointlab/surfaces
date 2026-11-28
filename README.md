@@ -508,7 +508,8 @@ stylesheet.
 `describeDiffContract`: vitest `describe` blocks a format runs in `src/contract.test.ts` for each
 element it ships. They prove readiness, set and read back, `content-change` on user edits and never
 on `setContent`, `readonly`, keymap modes and focus, settling after a DOM move and after a
-reconnect, and take hooks for what only the format knows (how to tell content reached the DOM, how
+reconnect, a URL preview letting its source go for the empty one in the page and out of it, and
+take hooks for what only the format knows (how to tell content reached the DOM, how
 to perform one edit, how its media is told it loaded or failed). They use no fake timers, private fields or jsdom-specific stubs, so they run
 unchanged under vitest browser mode. What needs a real browser (a clip that plays, a page that is
 drawn) is a package's `*.browser.test.ts`, run by `browserTest()` and not by `npm test`: see

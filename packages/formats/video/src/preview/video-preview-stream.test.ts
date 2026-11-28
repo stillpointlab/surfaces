@@ -206,6 +206,39 @@ describe('video-preview with a stream', () => {
     expect(statusOf(el)?.textContent).toBe('No video selected.');
   });
 
+  it('lets the engine go when the source is taken away out of the page, as a host does from its disconnectedCallback', async () => {
+    const el = await shown('/api/raw/talk/index.m3u8');
+    const [engine] = engines.started;
+    el.remove();
+
+    el.setSource('');
+
+    expect(engine.release).toHaveBeenCalledTimes(1);
+    expect(mediaOf(el)).toBeNull();
+
+    document.body.append(el);
+    await el.whenReady();
+    expect(engines.started).toHaveLength(1);
+    expect(statusOf(el)?.textContent).toBe('No video selected.');
+  });
+
+  it('starts no engine for a playlist given out of the page until it is back', async () => {
+    const el = await shown('/api/raw/one/index.m3u8');
+    const [first] = engines.started;
+    el.remove();
+
+    el.setSource('/api/raw/two/index.m3u8');
+    await loadedEngine();
+
+    expect(first.release).toHaveBeenCalledTimes(1);
+    expect(engines.started).toHaveLength(1);
+
+    document.body.append(el);
+    await loadedEngine();
+    expect(engines.started).toHaveLength(2);
+    expect(engines.started[1].src).toBe('/api/raw/two/index.m3u8');
+  });
+
   it('starts a new engine for another playlist, and keeps its engine through a reconnect', async () => {
     const el = await shown('/api/raw/one/index.m3u8');
     const [first] = engines.started;

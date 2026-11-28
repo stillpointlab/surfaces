@@ -132,6 +132,9 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
     // A new name for the same source relabels it; nothing reloads.
     if (name === 'name') this.label();
     else if (this.isConnected) this.update();
+    // Out of the page a new source, the empty one among them, lets the old one go
+    // now; the new one loads once the element is back.
+    else if (this.opened && this.src !== this.opened.src) this.release();
   }
 
   whenReady(): Promise<void> {
@@ -233,6 +236,14 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
     if (this.isConnected) column.start();
     await column.firstDrawn();
     if (live() && this.state === 'loading') this.settle('loaded');
+  }
+
+  /** Out of the page: let the source go and show nothing. Ready waits for the reconnect. */
+  private release(): void {
+    this.letGo();
+    this.opened = null;
+    this.state = 'empty';
+    this.render();
   }
 
   /** Let the source go: its document destroyed, its download ended, its canvases given back. */

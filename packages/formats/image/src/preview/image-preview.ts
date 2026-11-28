@@ -52,6 +52,9 @@ export class ImagePreview extends HTMLElement implements ImagePreviewElement {
       this.syncStateFromSource();
     }
     if (this.isConnected) this.render();
+    // Out of the page a new source, the empty one among them, lets the image go
+    // now; the new one loads once the element is back.
+    else if (name === 'src') this.root.querySelector('img')?.remove();
   }
 
   setSource(src: string, alt?: string): void {

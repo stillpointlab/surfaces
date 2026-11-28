@@ -65,9 +65,10 @@ const loadHls = createLazyLoader(async () => (await import('./hls-engine')).star
  * known, the element says so above the player.
  *
  * A new source lets the old one go (paused, its download ended, its engine
- * with it), so a file switched away from stops sounding and stops arriving.
- * Leaving the page's tree pauses it and keeps the media, so put back it is
- * where it stopped.
+ * with it), so a file switched away from stops sounding and stops arriving, in
+ * the page or out of it (the empty source a host gives to let a file go); out
+ * of it the new one loads once the element is back. Leaving the page's tree
+ * pauses it and keeps the media, so put back it is where it stopped.
  */
 export class VideoPreview extends HTMLElement implements VideoPreviewElement {
   private readonly root: ShadowRoot;
@@ -127,6 +128,9 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
     // A new name for the same source relabels the player; nothing reloads.
     if (name === 'name') this.label();
     else if (this.isConnected) this.update();
+    // Out of the page a new source, the empty one among them, lets the old one go
+    // now; the new one loads once the element is back.
+    else if (this.media && this.src !== this.shown) this.release();
   }
 
   whenReady(): Promise<void> {
@@ -207,6 +211,15 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
     engine.attach(media, src, (failure) => {
       if (this.media === media && this.state !== 'failed') this.failWith(failure);
     });
+  }
+
+  /** Out of the page: let the media go and show nothing. Ready waits for the reconnect. */
+  private release(): void {
+    this.letGo();
+    this.media = null;
+    this.shown = '';
+    this.state = 'empty';
+    this.render();
   }
 
   /** Let the media go, and the engine feeding it first. */
