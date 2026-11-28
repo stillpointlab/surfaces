@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   answer,
   FakeDocument,
+  type FakeWorker,
   opened,
   pdfjsError,
   resetEngine,
@@ -20,6 +21,7 @@ import {
 
 import { PackageFiles } from './files';
 import { MAX_PAGES } from './layout';
+import { LET_GO_MS, runningWorkers } from './page-worker';
 import { PdfPreview } from './pdf-preview';
 
 vi.mock('./engine', async () => (await import('../testing/fake-pdfjs')).fakeEngine);
@@ -271,7 +273,7 @@ describe('pdf-preview', () => {
   it('says the first sentence for a worker that fails to load, and starts another for the next PDF', async () => {
     const handler = vi.fn();
     setErrorHandler(handler);
-    // The worker an earlier test started has not said it started: it is the one to fail.
+    // The document's own worker, which has not said it started.
     const el = shown('/files/a.pdf');
     await tick();
     const worker = workers.at(-1)!;
@@ -293,7 +295,7 @@ describe('pdf-preview', () => {
 
   it('says the first sentence where no worker can start', async () => {
     const { startWorker } = await import('../worker/start');
-    // The page's worker has not said it started: failing to load, it is replaced.
+    // A document whose worker failed to load: the next one starts another.
     const el = shown('/files/a.pdf');
     await tick();
     workers.at(-1)!.dispatchEvent(new Event('error'));
@@ -308,17 +310,130 @@ describe('pdf-preview', () => {
     expect(statusOf(next)?.textContent).toBe(LOAD);
   });
 
-  it('shares one worker between elements, and takes an error after it started as no failure of a load', async () => {
+  it('gives each document a worker of its own, and takes an error after it started as no failure of a load', async () => {
+    const before = runningWorkers();
     const first = await opens('/files/a.pdf');
     const worker = workers.at(-1)!;
     worker.start();
     worker.failToLoad();
     const second = await opens('/files/b.pdf');
 
-    expect(taskFor('/files/b.pdf')?.worker).toBe(worker);
+    expect(taskFor('/files/a.pdf')?.worker).toBe(worker);
+    expect(taskFor('/files/b.pdf')?.worker).not.toBe(worker);
     expect(worker.terminated).toBe(false);
+    expect(runningWorkers()).toBe(before + 2);
     expect(statusOf(first)).toBeNull();
     expect(statusOf(second)).toBeNull();
+  });
+
+  it('ends the worker of a document let go once pdf.js has let it go', async () => {
+    const el = await opens('/files/a.pdf');
+    const worker = workers.at(-1)!;
+
+    el.setSource('/files/b.pdf');
+    expect(taskFor('/files/a.pdf')?.destroyed).toBe(true);
+    await tick();
+
+    expect(worker.terminated).toBe(true);
+    expect(taskFor('/files/b.pdf')?.worker).not.toBe(worker);
+  });
+
+  it('ends a busy worker a moment after its document is let go, and the next document waits for none of it', async () => {
+    vi.useFakeTimers();
+    try {
+      const el = shown('/files/a.pdf');
+      await vi.advanceTimersByTimeAsync(0);
+      const busy = taskFor('/files/a.pdf')!;
+      busy.busy = true;
+      const worker = workers.at(-1)!;
+
+      el.setSource('/files/b.pdf');
+      await vi.advanceTimersByTimeAsync(0);
+      // The next document opens in a worker of its own at once.
+      const next = taskFor('/files/b.pdf')!;
+      expect(next.worker).not.toBe(worker);
+      answer('/files/b.pdf', new FakeDocument(1));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(el.hasAttribute('ready')).toBe(true);
+      expect(worker.terminated).toBe(false);
+
+      // pdf.js would answer only once its work is done: the time ends it.
+      await vi.advanceTimersByTimeAsync(LET_GO_MS);
+      expect(worker.terminated).toBe(true);
+      busy.finishWork();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    [
+      'a failure',
+      async (el: PdfPreview) => {
+        answer('/files/a.pdf', pdfjsError('InvalidPDFException', 'Invalid PDF structure.'));
+        await el.whenReady();
+      },
+    ],
+    [
+      'a password asked for, then the empty source',
+      async (el: PdfPreview) => {
+        void taskFor('/files/a.pdf')!.ask();
+        await el.whenReady();
+        el.setSource('');
+      },
+    ],
+    [
+      'a quick run of new sources, then the empty one',
+      async (el: PdfPreview) => {
+        el.setSource('/files/b.pdf');
+        await tick();
+        el.setSource('/files/c.pdf');
+        el.setSource('/files/d.pdf');
+        await tick();
+        el.setSource('');
+      },
+    ],
+    [
+      'the empty source out of the page',
+      async (el: PdfPreview) => {
+        answer('/files/a.pdf', new FakeDocument(1));
+        await el.whenReady();
+        el.remove();
+        el.setSource('');
+      },
+    ],
+  ])('leaves no worker running after %s', async (_, act) => {
+    const before = runningWorkers();
+    const from = workers.length;
+    const el = shown('/files/a.pdf');
+    await tick();
+    expect(runningWorkers()).toBe(before + 1);
+
+    await act(el);
+    await tick();
+
+    expect(runningWorkers()).toBe(before);
+    expect(workers.slice(from).filter((worker) => !worker.terminated)).toEqual([]);
+  });
+
+  it('opens two elements side by side, each in its own worker, and ends each as it lets go', async () => {
+    const before = runningWorkers();
+    const a = await opens('/files/a.pdf');
+    const b = await opens('/files/b.pdf');
+    const [first, second] = [taskFor('/files/a.pdf')!.worker, taskFor('/files/b.pdf')!.worker];
+
+    expect(first).not.toBe(second);
+    expect(a.shadowRoot!.querySelector('canvas')).not.toBeNull();
+    expect(b.shadowRoot!.querySelector('canvas')).not.toBeNull();
+
+    a.setSource('');
+    await tick();
+    expect((first as unknown as FakeWorker).terminated).toBe(true);
+    expect((second as unknown as FakeWorker).terminated).toBe(false);
+    expect(b.shadowRoot!.querySelector('canvas')).not.toBeNull();
+    b.setSource('');
+    await tick();
+    expect(runningWorkers()).toBe(before);
   });
 
   it('says a page that cannot be drawn in its own place, and draws the others', async () => {

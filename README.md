@@ -377,9 +377,10 @@ it is `<format>-worker`.
 
 - The starter is one entry's alone, imported statically: the preview's element imports
   `startWorker`. Imported by two entries, or loaded with `import()`, it is built into
-  `dist/chunks/`, where `./worker.js` names nothing, and `splitPackage` fails the build. A library
-  loaded on demand is handed the started worker (pdf.js: as the `port` of a `PDFWorker`, which
-  every document is given, so destroying one never touches the worker another uses).
+  `dist/chunks/`, where `./worker.js` names nothing, and `splitPackage` fails the ESM build. A
+  library loaded on demand is handed the started worker (pdf.js: as the `port` of a `PDFWorker`,
+  one worker for each document, ended by the element as it lets the document go, since a worker
+  busy with a page cannot be interrupted).
 - jsdom has no `Worker`: an element that starts one on connect keeps the throw from escaping, or
   its tests mock `startWorker`.
 - The CJS build parses, but the worker's address there is not the worker's; both hosts load the

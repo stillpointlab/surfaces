@@ -166,10 +166,19 @@ makes it files of its own, as with any dependency.
   `import()` (through `createLazyLoader`) when a PDF opens, so pdf.js's main module is a file of
   its own that a text file or an image never fetches: 443 kB, 131 kB gzipped, in the local host.
   `src/build.test.ts` builds the package and holds that no entry reaches it.
-- **One worker serves the page,** started when the first PDF opens, by `src/worker/start.ts` as
-  the root README's convention has it, and given to pdf.js as the port of a `PDFWorker` every
-  document shares, so destroying one document never touches the worker another is using. It is
-  1.2 MB, 371 kB gzipped, in the local host.
+- **Each document has a worker of its own,** started as it opens, by `src/worker/start.ts` as
+  the root README's convention has it, and given to pdf.js as the port of a `PDFWorker`
+  (`src/preview/page-worker.ts`). It is 1.2 MB, 371 kB gzipped, in the local host, fetched once
+  and then from the browser's cache. pdf.js never ends a worker it was handed, so the element
+  ends it as it lets the document go: once pdf.js has let the document go (which also ends its
+  download), or after 1 s (`LET_GO_MS`) if the worker has not answered by then. A worker busy
+  with a page cannot be interrupted and answers only when the page is done, and one page holding
+  a 30,000 × 30,000 image took 7 to 15 s: with one worker for the page, the next PDF waited that
+  long at "Loading…"; now it shows its first page in 143 ms in Chromium and 169 ms in Firefox.
+  No worker is left once every document is let go. The cost is a worker started for each PDF
+  opened: a PDF opened straight after another showed its first page in 134 ms in Firefox where
+  it took 85, and in 140 ms in Chromium where it took 133 (the middle of three, in the local
+  host). The first PDF on a page starts a worker either way.
 - **A worker that fails to load is the element's to hear.** Handed a port, pdf.js sends its
   request and waits for ever. The element listens for the worker's `error` until its first
   message (pdf.js's worker says "ready" as soon as it runs), and fails with the first sentence;

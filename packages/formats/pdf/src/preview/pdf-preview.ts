@@ -12,7 +12,7 @@ import {
 
 import { failureOf, type PdfFailure } from './failure';
 import { PackageFiles } from './files';
-import { pageWorker, type PageWorker } from './page-worker';
+import { letDocumentGo, pageWorker, type PageWorker } from './page-worker';
 import { PageColumn } from './pages';
 import { previewStyles } from './preview.styles';
 import { Unlock } from './unlock';
@@ -49,6 +49,8 @@ type Engine = Awaited<ReturnType<typeof loadEngine>>;
 /** One source, from the moment it is set until it is let go. */
 interface Opened {
   readonly src: string;
+  /** Its worker, its own: started as it opens, ended as it is let go. */
+  worker: PageWorker | null;
   task: PDFDocumentLoadingTask | null;
   column: PageColumn | null;
   /** pdf.js's function to hand it a password, while it waits for one. */
@@ -58,7 +60,7 @@ interface Opened {
 /**
  * Read-only view of the PDF at a URL the host gives it: its pages one under
  * another in a column that scrolls, each as wide as the element allows up to its
- * size at 100%, on a quiet ground, drawn by pdf.js in the page's one worker,
+ * size at 100%, on a quiet ground, drawn by pdf.js in a worker of its own,
  * with its text laid over it to be selected, found and read aloud. The file's
  * name labels the whole; each page is labelled "Page 3 of 12", a group holding
  * its text, or a picture when it has none (a scan). The source and its name are
@@ -79,9 +81,11 @@ interface Opened {
  * password is handed to pdf.js as it is sent and kept nowhere here, so a new
  * source or a new element asks again.
  *
- * A new source lets the old one go: its document is destroyed and its download
- * ended. Leaving the page's tree stops drawing and keeps the document, so put
- * back it draws again where it was.
+ * A new source lets the old one go: its document is destroyed, its download
+ * ended and its worker ended, in the page or out of it (the empty source a host
+ * gives to let a file go); out of it the new one loads once the element is back.
+ * Leaving the page's tree stops drawing and keeps the document, so put back it
+ * draws again where it was.
  */
 export class PdfPreview extends HTMLElement implements PdfPreviewElement {
   private readonly root: ShadowRoot;
@@ -160,7 +164,7 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
     const src = this.src;
     if (src !== (this.opened?.src ?? '')) {
       this.letGo();
-      this.opened = src ? { src, task: null, column: null, answer: null } : null;
+      this.opened = src ? { src, worker: null, task: null, column: null, answer: null } : null;
       this.state = src ? 'loading' : 'empty';
       if (this.opened) void this.load(this.opened);
     }
@@ -180,6 +184,7 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
       engine = await loadEngine();
       if (!live()) return;
       worker = pageWorker();
+      opened.worker = worker;
     } catch {
       // pdf.js or its worker did not arrive (or there is no `Worker` here).
       if (live()) this.failWith('load');
@@ -246,15 +251,19 @@ export class PdfPreview extends HTMLElement implements PdfPreviewElement {
     this.render();
   }
 
-  /** Let the source go: its document destroyed, its download ended, its canvases given back. */
+  /**
+   * Let the source go: its document destroyed, its download ended, its worker
+   * ended, its canvases given back.
+   */
   private letGo(): void {
     const opened = this.opened;
     if (!opened) return;
     opened.column?.destroy();
     opened.column = null;
-    // A task whose worker never started never finishes setting up; nothing waits on it.
-    void opened.task?.destroy().catch(() => undefined);
+    // Its worker is ended with it, so the next document waits for none of its work.
+    letDocumentGo(opened.task, opened.worker);
     opened.task = null;
+    opened.worker = null;
     opened.answer = null;
     this.form?.clear();
   }
