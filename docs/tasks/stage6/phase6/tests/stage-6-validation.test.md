@@ -65,8 +65,9 @@ tags: [apps, formats]
 - [ ] `cjk.pdf` → the Japanese line drawn, not blank or boxes.
 - [ ] `password.pdf` → asked for a password in place of the pages; "wrong" → asked again;
       "secret" → its page.
-- [ ] `count.pdf` → one page under "This PDF says it has 4,294,967,296 pages. Only the first
-      10,000 are shown.", at once.
+- [ ] `count.pdf` → its first page under "This PDF says it has 4,294,967,296 pages. Only the first
+      10,000 are shown.", at once. Scrolled down, the pages after say "This page couldn't be
+      drawn.": the file holds one page.
 - [ ] **Carried (phase 4):** `pages-3000.pdf` → its first page at once; drag the scroll bar to
       the middle and the end, scroll by wheel, make the window narrower and wider. Is it as
       quick as a short PDF, and does anything stutter? All 3,000 page boxes are made at once;
@@ -84,8 +85,8 @@ Run the same host on a Mac, or the harness (`npm run dev` in a format's package)
 
 ## 5. Context Manager, once the stage's pin is released
 
-In a project with a repository that holds a sound, a film and a PDF (the scratch repository's
-`media-previews/` folder has them).
+In a project with a repository that holds a sound, a film and a PDF (`stillpointlab/scratch`
+has them in its `media-previews/` folder, `cjk.pdf` among them).
 
 - [ ] **Carried (phase 5):** on production, each opens as a preview in the repository's tree; a
       seek in the film plays from there; `cjk.pdf` shows its Japanese line (its character maps

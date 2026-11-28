@@ -33,14 +33,16 @@ above for what each part once found.
       the video format opens (`.mp4`, `.m4v`, `.webm`, `.mov`, `.mkv`:
       `packages/formats/video/dev/media/` has them, and its `no-picture.mkv`, sound with a picture
       no browser here shows), a long one (a minute or more, made the same way from a test
-      picture), and a file of noise under a video ending; the four streams in `packages/formats/video/dev/media/hls-*/`, each its folder
+      picture), and a file of noise under a video ending; the four streams in
+      `packages/formats/video/dev/media/hls-*/`, each its folder
       (fMP4, MPEG-TS, byte ranges of one file, and a playlist whose segments are missing), and
       the MPEG-TS stream again with `.ts` segments, and a long one (two minutes) of them (the
       package's README says how, in prose; `-t 120` for the long one); a copy of the fMP4
       stream under a top playlist that names a steering file
       (`#EXT-X-CONTENT-STEERING:SERVER-URI="steer.json"`), with a `steer.json` of
-      `{"VERSION":1}` beside it; and a top playlist of two variants, the first a file that is
-      not there and of the lower `BANDWIDTH`, the second the fMP4 stream; the PDFs in
+      `{"VERSION":1}` beside it; and a top playlist of two variants, the first a file that is not
+      there at a low `BANDWIDTH`, the second the fMP4 stream at `BANDWIDTH=5000000` (so hls.js tries
+      the missing one first); the PDFs in
       `packages/formats/pdf/dev/media/` (text, twelve pages, Japanese text through a character
       map, a JPEG 2000 image, fonts embedded, dense text, a password, a file that is not a PDF,
       and `count.pdf`, which says it has four thousand million pages and holds one), a 200-page
@@ -212,7 +214,8 @@ above for what each part once found.
 - [ ] The playlist whose segments are missing → "Couldn't load this video.", after about three
       seconds (hls.js asks twice more first).
 - [ ] The playlist with a steering file → it plays; the network panel shows `steer.json` asked
-      for not at all. The playlist of two variants, the first missing → it plays the second.
+      for not at all. The playlist of two variants → the missing one is asked for and refused (the
+      network panel), and the second plays.
 - [ ] The long stream playing, opened again with the browser's cache off and its network slowed
       (the network panel), then another file opened while its segments still arrive → it falls
       silent, and the network panel asks for no more of them.
@@ -235,8 +238,10 @@ above for what each part once found.
 - [ ] The 3,000-page PDF → its first page shows at once; dragged to its middle and its end,
       each page drawn, and the page in view not jumping as the others' sizes arrive. A page
       near view not yet drawn carries a quiet moving band until it is.
-- [ ] `count.pdf` → its one page drawn under "This PDF says it has 4,294,967,296 pages. Only the
-      first 10,000 are shown.", within a second, and the page still answers at once.
+- [ ] `count.pdf` → its first page drawn under "This PDF says it has 4,294,967,296 pages. Only the
+      first 10,000 are shown.", within a second, and the page still answers at once. The column
+      holds 10,000 page boxes, labelled by the file's own count; those after the first few say "This
+      page couldn't be drawn." as they come into view.
 - [ ] `packages/formats/pdf/dev/media/text.pdf`: a fast drag across its first line and on past
       its end → "A text PDF, its fonts not embedded", its last letter too. (A script's coarse
       drag selected "…embedde"; a hand's was not tried. Jamie's to try in his validation.)
