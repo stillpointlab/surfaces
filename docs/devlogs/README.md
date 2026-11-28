@@ -43,9 +43,10 @@ holds what is deferred in this repository.
   build's context, as a `review` card; the
   [release walk](../tasks/unassigned/tests/local-host-release-walk.test.md) run against the built
   local host; every package's browser tests, run by hand in CI on the stage's last commit
-  (`gh workflow run CI --ref main`; a pull request runs only those of the packages it changes, so
-  a change to `common` or the tooling is tested in every package only here), its run named in the
-  walk's card; and Jamie's own validation. What they find is fixed or logged before the tags.
+  (`gh workflow run CI --ref main`; a pull request runs only those of the packages it changes,
+  and a push to `main` none, so a change to `common`, the tooling or `package-lock.json` is
+  tested in a browser only here, and before a release), its run named in the walk's card; and
+  Jamie's own validation. What they find is fixed or logged before the tags.
 - Stage close: the changelog covers every phase and names the stage tag; `reflections.md` written;
   the devlog PR reviewed and merged; then `stage<N>-complete` tagged on that merge and pushed. The
   next stage opens with its board and reviews the WAL.

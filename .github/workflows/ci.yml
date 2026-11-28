@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
   # By hand (Actions → CI → Run workflow, or `gh workflow run CI --ref main`):
-  # every package's browser tests, as at a stage's close.
+  # every package's browser tests, as before a release and at a stage's close.
   workflow_dispatch:
 
 jobs:
@@ -27,7 +27,9 @@ jobs:
 
   # Which packages' browser tests this run starts, decided by
   # tooling/browser-projects.ts: those a pull request changes, every one by
-  # hand, none on a push to main (the pull request ran them).
+  # hand, none on a push to main. A pull request that changes only common, the
+  # tooling or package-lock.json runs none, here or on its push: the run by hand
+  # is a gate of a release and of a stage's close.
   browser-projects:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
