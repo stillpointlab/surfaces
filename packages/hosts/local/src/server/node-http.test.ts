@@ -158,6 +158,42 @@ describe('a body that ends short of its Content-Length', () => {
   });
 });
 
+describe('a client that goes while the host is still answering', () => {
+  it('has the body cancelled, so a file read for it is let go at once', async () => {
+    let arrived!: (request: Request) => void;
+    const asked = new Promise<Request>((resolve) => (arrived = resolve));
+    let answer!: (response: Response) => void;
+    const answered = new Promise<Response>((resolve) => (answer = resolve));
+    let cancelled!: () => void;
+    const wasCancelled = new Promise<void>((resolve) => (cancelled = resolve));
+    const base = await listen(async (request) => {
+      arrived(request);
+      return answered;
+    });
+    const req = httpRequest(`${base}/slow`, { agent });
+    req.on('error', () => undefined);
+    req.end();
+    const request = await asked;
+    // The client leaves during the route's await, and the server sees it go.
+    const gone = new Promise((resolve) => request.signal.addEventListener('abort', resolve));
+    req.destroy();
+    await gone;
+    answer(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            controller.enqueue(new Uint8Array(1024));
+          },
+          cancel() {
+            cancelled();
+          },
+        })
+      )
+    );
+    await wasCancelled;
+  });
+});
+
 describe('a raw file that shrinks after its size is read', () => {
   const SIZE = 4 * 1024 * 1024;
 
