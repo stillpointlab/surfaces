@@ -382,6 +382,12 @@ turned up beside them:
 - 2026-11-28 (walk, second run; PDF): leaving `count.pdf`, with its 10,000 page boxes, for
   another file takes 0.9 to 1.2 s, where leaving `text.pdf` takes 0.1 to 0.2 s. Not looked into;
   a busy worker is given one second to let go before it is ended (#220).
+  - Jamie, 2026-12-02: "closing for hostile file is fine -- let's be sure for big files".
+    Measured on the built host, three runs each, the click on another file to that file shown:
+    `text.pdf` (1 page) 0.09 to 0.22 s; `pages-200.pdf` 0.11 to 0.23 s; `pages-3000.pdf` 0.12 to
+    0.21 s; `count.pdf` 1.19 to 1.24 s in Chromium and 0.81 to 0.94 s in Firefox. The page is
+    not held meanwhile (a 10 ms timer was at most 85 ms late). So the number of pages is not
+    the cost, and an honest large file leaves as a small one does. Closed.
 - 2026-11-28 (walk, second run; PDF): a script's imitation of a change of pixel ratio redrew the
   pages in 0.1 to 0.2 s by itself, and not within 6 s after the step that resizes the window;
   the media query the element listens to did not fire in a probe. Read as the imitation's own
@@ -391,6 +397,8 @@ turned up beside them:
   the picture beside it is still a broken image. The editor draws each image from the address
   as the note wrote it, so `/pic.png` is asked for and answered 404 (run, Chromium). An `https:`
   image is asked for there as in the preview.
+  - Jamie, 2026-12-02: "yes, seed is right for this". It is
+    [a picture beside a note, in the editor](../../tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md).
 
 Owed to Context Manager in the close's pin, written here so the pin's PR has the list:
 
