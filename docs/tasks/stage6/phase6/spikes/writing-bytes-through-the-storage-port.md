@@ -310,10 +310,10 @@ All run against the built host unless marked.
 Read only, from `origin/main` at `cc139f30`, in the files named.
 
 - **Its spike** ([#1322](https://github.com/stillpointlab/context-manager/pull/1322),
-  `docs/tasks/unassigned/spikes/binary-digital-goods.md`) is open and not run. Its first reading:
-  the read side of an image good exists (whole files from a `Buffer`), nothing makes one, and its
-  question 8 asks "what Context Manager must have before an editor can save", which is this
-  finding.
+  `docs/tasks/unassigned/spikes/binary-digital-goods.md`) is a card on its `main`, not run. Its
+  first reading: the read side of an image good exists (whole files from a `Buffer`), nothing
+  makes one, and its question 8 asks "what Context Manager must have before an editor can save",
+  which is this finding.
 - **No `StoragePort` there.** Its apps read files through `AppFilesService`
   (`src/services/apps/appFiles.service.ts`): each file draft-first, as
   `{ content: string | null, version }`. A draft is a string kept in Redis
