@@ -422,8 +422,9 @@ and trades for the cookie.
   the token and of a code, takes the same time whatever was sent (`timingSafeEqual` over
   SHA-256 digests). A code is not a token: as `Bearer` or as the cookie it is refused.
 - **Without it** a request is refused with `403`: under `/api/` the JSON refusal
-  `HOST_TOKEN_REQUIRED`, "Open the address the `surfaces` command printed in its terminal.";
-  for the page a plain page with the same words and nothing about the folder served. The three
+  `HOST_TOKEN_REQUIRED`, "Open the address the `surfaces` command printed in its terminal. Each
+  address opens the page once: for a new one, press Enter in that terminal, or start the command
+  again."; for the page a plain page with the same words and nothing about the folder served. The three
   checks above run first, so a request another site started is refused by them, with the token
   or without, and a code it carried is not spent.
 - **A script that runs the command** and must call it sets `SURFACES_TOKEN` to a secret of its

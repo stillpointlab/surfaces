@@ -163,8 +163,9 @@ above for what each part once found.
 ## 10. Who the host answers
 
 - [ ] The address without a code, in a browser that has no cookie for it (a private window)
-      → refused (403) with "Open the address the `surfaces` command printed in its terminal.",
-      and nothing about the folder.
+      → refused (403) with "Open the address the `surfaces` command printed in its terminal.
+      Each address opens the page once: for a new one, press Enter in that terminal, or start
+      the command again.", and nothing about the folder.
 - [ ] The printed address, once it has opened the page, opened again in the private window →
       refused (403) with "This address has been used, or it is from an earlier run. …", no
       cookie set, and nothing about the folder. Reloaded in the first browser, and opened

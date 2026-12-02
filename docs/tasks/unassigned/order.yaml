@@ -103,6 +103,7 @@
 - docs/tasks/unassigned/seeds/followups-view.md
 - docs/tasks/unassigned/seeds/changelog-view.md
 - docs/tasks/unassigned/seeds/feature-board.md
+- docs/tasks/unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md
 - docs/tasks/unassigned/seeds/roadmap-view.md
 - docs/tasks/unassigned/seeds/inventory-view.md
 
@@ -124,6 +125,7 @@
 - docs/tasks/unassigned/seeds/spritesheet-editor.md
 - docs/tasks/unassigned/seeds/a-test-a-host-runs-against-its-own-url.md
 - docs/tasks/unassigned/seeds/a-swapped-link-where-there-is-no-proc.md
+- docs/tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md
 
 # Test plans moved from Context Manager (2026-11-14). Each is rewritten for the
 # local host or the harness before it is walked.

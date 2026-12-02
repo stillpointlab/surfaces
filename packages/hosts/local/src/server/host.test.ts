@@ -898,7 +898,9 @@ describe('git', () => {
 describe('the token', () => {
   // As `runCli` makes it: 32 random bytes, base64url.
   const token = 'Zm9yIHRoZSBydW4sIGFuZCBmb3Igbm90aGluZyBlbHNl';
-  const words = 'Open the address the `surfaces` command printed in its terminal.';
+  const words =
+    'Open the address the `surfaces` command printed in its terminal. Each address opens the ' +
+    'page once: for a new one, press Enter in that terminal, or start the command again.';
   const used =
     'This address has been used, or it is from an earlier run. Each address the `surfaces` ' +
     'command prints opens the page once. For a new one, press Enter in the terminal where it ' +

@@ -322,8 +322,13 @@ turned up beside them:
   more places can be steered by a link swapped in after the check, on every platform: the
   version check before a save reads a located path by name, and a write renames its temporary
   file into a located folder. Both need the run's secret and a hand in the folder.
+  - Jamie, 2026-12-02: "move to seed". They are in
+    [a swapped link where there is no `/proc`](../../tasks/unassigned/seeds/a-swapped-link-where-there-is-no-proc.md),
+    under a heading of their own, at its low priority.
 - 2026-11-28 (local host, from #218): the page a request without the secret is given still says
   to open the printed address, which may be spent. Its words were ruled in phase 1.
+  - Jamie, 2026-12-02: "fix". Built: the words go on, "Each address opens the page once: for a
+    new one, press Enter in that terminal, or start the command again."
 - 2026-11-28 (walk, 1.1): a remote image in a markdown file is kept by the sanitizer and refused
   by the page's policy, so the page reports a refusal where the walk's card expects none. The
   card and the renderer disagree.
@@ -357,11 +362,16 @@ turned up beside them:
     server was started again".
 - 2026-11-28 (walk, 5.1 to 5.3): the tasks app asks whether to update links to a moved card
   with the browser's own confirm box. Older than this stage.
+  - Jamie, 2026-12-02: "let's move into a seed if one doesn't exist". None did; it is
+    [the board asks about moved links in its own dialog](../../tasks/unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md).
 - 2026-11-28 (walk, 5.3): a new card's file is named with underscores, so a card whose file has
   hyphens cannot be made again at its old path from the board; and the check-in review called
   both rows "content edited", where the card expects a move and a new file.
+  - Jamie, 2026-12-02: "underscore is fine, content edited is fine for now". Closed.
 - 2026-11-28 (PDF): a fraction of a PDF's download in the loading cover, which pdf.js can
   report. Offered to Jamie as a seed when he asked about progress; not ruled.
+  - Jamie, 2026-12-02: "seed is fine". It is
+    [how much of a PDF has arrived](../../tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md).
 - 2026-11-28 (walk, second run; audio and video): a file that arrives and cannot be decoded is
   reported to the host with `cause: the server answered 206`, which reads as the cause of the
   failure and is a success. The words are from the review's L6
@@ -376,6 +386,11 @@ turned up beside them:
   pages in 0.1 to 0.2 s by itself, and not within 6 s after the step that resizes the window;
   the media query the element listens to did not fire in a probe. Read as the imitation's own
   failing, not shown either way. A real second screen is in Jamie's validation.
+  - Jamie, 2026-12-02: "close". Closed; the check is his validation's.
+- 2026-12-02 (local host, from the fix for a picture beside a note): in the Edit view of a note
+  the picture beside it is still a broken image. The editor draws each image from the address
+  as the note wrote it, so `/pic.png` is asked for and answered 404 (run, Chromium). An `https:`
+  image is asked for there as in the preview.
 
 Owed to Context Manager in the close's pin, written here so the pin's PR has the list:
 
