@@ -8,6 +8,10 @@ Preview-only image web components for Stillpoint Lab editor surfaces.
   `alt` draws a new image, and only the image it shows is heard: a load or a failure that
   arrives late from the one before is about a source no longer shown, so a failure is reported
   once, for the source on screen.
+- An SVG with no fixed `width` and `height` fills the frame; one with both keeps its own size.
+  The two are read from the root tag in the file's text. The file is not parsed as a document
+  for it: Chromium compiles a root's `onload` at such a parse, and a page's content security
+  policy reports that, though nothing runs.
 
 ```ts
 import '@stillpointlab/image-format/preview';

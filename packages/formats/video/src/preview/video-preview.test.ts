@@ -252,7 +252,13 @@ describe('video-preview', () => {
         'Video preview failed to load',
         { src: '/files/a.mp4', cause: "the player's own error, MEDIA_ERR_DECODE (3)" },
       ],
-      ['Video preview failed to load', { src: '/files/b.mp4', cause: 'the server answered 200' }],
+      [
+        'Video preview failed to load',
+        {
+          src: '/files/b.mp4',
+          cause: 'the file arrived (the server answered 200) and the player cannot read it',
+        },
+      ],
       [
         'Video preview failed to load',
         { src: '/files/c.mp4', cause: 'no answer: a network error' },

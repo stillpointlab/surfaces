@@ -47,8 +47,8 @@ with the name for a screen reader. It never starts by itself: the person presses
   `{ src, cause }`. Which it was is `explainMediaFailure` from `common`: the player's
   `MediaError` code when that says, and otherwise one request to the address, since a 404 and a
   file of noise give the same code in Chromium and Firefox. The `cause` says how it was told, in
-  words: the player's own error code, the server's status, a network error with no answer, or
-  no answer in time.
+  words: the player's own error code, the server's status when it refused, a network error with
+  no answer, no answer in time, or that the file arrived and the player cannot read it.
 - **An address that does not answer** that request within 30 s is a file that did not arrive,
   said as "Couldn't load this audio. The server didn't answer in time." The limit is generous
   on purpose: a slow disk or a far server is not called a failure early, and it is there only so

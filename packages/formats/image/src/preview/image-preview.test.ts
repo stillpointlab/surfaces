@@ -60,6 +60,31 @@ describe('image-preview', () => {
     expect(el.shadowRoot?.querySelector('img')?.className).toBe('image-preview__image');
   });
 
+  // Chromium compiles a root handler when an SVG is parsed as a document, and a
+  // page's policy reports it. The size is read from the text instead.
+  it('reads an svg’s size without parsing it as a document', async () => {
+    const parse = vi.spyOn(DOMParser.prototype, 'parseFromString');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        text: async () => '<svg onload="bad()" viewBox="0 0 320 180"></svg>',
+      }))
+    );
+    const el = create();
+    el.setSource('/diagram.svg', 'Diagram');
+    document.body.appendChild(el);
+
+    el.shadowRoot?.querySelector('img')?.dispatchEvent(new Event('load'));
+    await el.whenReady();
+
+    expect(
+      el.shadowRoot?.querySelector('img')?.classList.contains('image-preview__image--scalable')
+    ).toBe(true);
+    expect(parse).not.toHaveBeenCalled();
+    parse.mockRestore();
+  });
+
   it('allows svgs without fixed dimensions to scale inside the preview frame', async () => {
     vi.stubGlobal(
       'fetch',

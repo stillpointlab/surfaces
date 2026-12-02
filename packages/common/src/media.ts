@@ -33,8 +33,9 @@ export interface MediaFailureReport {
   failure: MediaFailure;
   /**
    * How it failed, in words: the media element's own error when no question was
-   * asked, or what the question to the address found (the server's status, a
-   * network error with no answer, or no answer in time).
+   * asked, or what the question to the address found (a status that is not a
+   * success, a network error with no answer, no answer in time, or a file that
+   * arrived and the player cannot read, with the status it arrived under).
    */
   cause: string;
   /** The address gave no answer within `MEDIA_PROBE_TIMEOUT_MS`: a `load` failure. */
@@ -90,12 +91,18 @@ export async function explainMediaFailure(media: HTMLMediaElement): Promise<Medi
       signal: asking.signal,
     });
     void response.body?.cancel().catch(() => undefined);
-    const arrived = response.ok || response.status === 416;
-    return {
-      failure: arrived ? 'decode' : 'load',
-      cause: `the server answered ${response.status}`,
-      timedOut: false,
-    };
+    const answered = `the server answered ${response.status}`;
+    // A success is no cause by itself: what failed then is the reading of the file.
+    if (response.status === 416) {
+      return { failure: 'decode', cause: `the file is empty (${answered})`, timedOut: false };
+    }
+    return response.ok
+      ? {
+          failure: 'decode',
+          cause: `the file arrived (${answered}) and the player cannot read it`,
+          timedOut: false,
+        }
+      : { failure: 'load', cause: answered, timedOut: false };
   } catch {
     return timedOut
       ? {
