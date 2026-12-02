@@ -332,11 +332,17 @@ turned up beside them:
     nothing else, written before any ruling weighed a picture from elsewhere. Stage 5's review
     then held "no request left the origin" as something the walk checks. What it buys: a note
     in a folder someone else wrote cannot tell a server that it was opened. Context Manager
-    lets `https:` images through. Not ruled yet.
+    lets `https:` images through.
+  - Jamie, 2026-12-02: "I agree on https images, let's support those and update docs/policies to
+    reflect that". Built: `img-src` takes `https:`, in the header and the page's `<meta>`; the
+    local host's README says what that gives up; the walk's card expects the one request.
 - 2026-12-02 (local host, found answering the question above): a picture beside a note
   (`![](pic.png)`) does not show either. The address is read against the page's own, so
   `/pic.png` is asked for and answered 404. Context Manager reads such an address against the
   note's folder and serves it through its bytes route (`repoLinks.ts`).
+  - Jamie, 2026-12-02: "fix". Built for the preview (`client/note-images.ts`): an address beside
+    the note, above it, or from the served folder is pointed at the raw route once the preview
+    has rendered. The editor's own view of a picture is as it was.
 - 2026-11-28 (walk, 1.1): an SVG with an `onload` handler, opened in the image preview, brings a
   policy report of an inline handler in Chromium. Nothing runs. The cause, shown by a probe at
   the second run: the preview's sizing check parses the file's text with `DOMParser` as
@@ -347,6 +353,8 @@ turned up beside them:
     file's text and nothing is parsed as a document (`image/src/preview/svg-root.ts`).
 - 2026-11-28 (walk, 10.4): after a restart the disabled Commit button reads "Commit: 2 changed
   files" and its title gives no reason. Undo's and Redo's do, as the README says all three do.
+  - Jamie, 2026-12-02: "fix". Built: its title and name then read "Commit is off: this page's
+    server was started again".
 - 2026-11-28 (walk, 5.1 to 5.3): the tasks app asks whether to update links to a moved card
   with the browser's own confirm box. Older than this stage.
 - 2026-11-28 (walk, 5.3): a new card's file is named with underscores, so a card whose file has

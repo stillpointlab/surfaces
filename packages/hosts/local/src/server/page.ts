@@ -12,9 +12,13 @@
 // stylesheets into their shadow roots at run time (CodeMirror, ProseMirror and
 // each element's generated styles), and no element can carry a nonce. Media may
 // be a `blob:` URL: a streaming library feeds a `<video>` through one of its own
-// making (a `MediaSource`), and Chromium holds that URL to `media-src`. The same
-// policy is a `<meta>` in `src/client/index.html`, so the built files carry it
-// wherever they are loaded from; a test holds the two equal.
+// making (a `MediaSource`), and Chromium holds that URL to `media-src`. An image
+// may come from any `https:` address, so a picture a note names from elsewhere
+// shows, as it does in Context Manager; it is the one thing the page loads from
+// another origin, and it is asked for with no referrer. The same policy is a
+// `<meta>` in `src/client/index.html`, with the referrer rule beside it, so the
+// built files carry both wherever they are loaded from; a test holds the two
+// policies equal.
 
 import { constants, open, readdir } from 'node:fs/promises';
 import { extname, join } from 'node:path';
@@ -26,7 +30,7 @@ export const PAGE_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "media-src 'self' blob:",

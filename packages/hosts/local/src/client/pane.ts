@@ -41,6 +41,7 @@ import {
   whitespaceAttributes,
   whitespaceNote,
 } from './diff-whitespace';
+import { resolveNoteImages } from './note-images';
 import { cannotOpen, words } from './words';
 
 import type { View } from './address';
@@ -194,6 +195,12 @@ export class FilePane {
       const view = (event.target as Element).closest<HTMLElement>('[data-view]')?.dataset.view;
       const known = VIEWS.find((v) => v === view);
       if (known && known !== this.session?.view) this.options.onViewRequest?.(known);
+    });
+    // A note's pictures: once `<md-preview>` has rendered, an address beside the
+    // note is pointed at the file (`note-images.ts`).
+    this.body.addEventListener('md-preview-rendered', (event) => {
+      const root = (event as CustomEvent<{ root?: ParentNode }>).detail?.root;
+      if (root && this.session) resolveNoteImages(root, this.session.path);
     });
     this.saveButton.addEventListener('click', () => void this.save());
     this.reloadButton.addEventListener('click', () => void this.reload());
@@ -454,6 +461,8 @@ export class FilePane {
       // edits it keeps them, and takes what the path alone implies.
       if (!s.dirty) this.apply(s.format, s.element, to, s.text, s.validator);
       else s.format.applyPath?.(s.element, to);
+      // A note that moved reads its pictures' addresses from where it is now.
+      if (s.element.shadowRoot) resolveNoteImages(s.element.shadowRoot, to);
     } else if (!s.dirty) {
       // Another format, or a message: open the file again where it is now.
       void this.open(to, s.view, { force: true });

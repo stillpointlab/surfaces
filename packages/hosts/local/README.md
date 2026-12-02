@@ -41,6 +41,7 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 | `pane.ts`        | `FilePane`: what is open, opening, saving, a change on disk, and the Changes view        |
 | `registry.ts`    | md, xmdl, sheet, image, audio, video, pdf and code, in that order, code the fallback     |
 | `markdown.ts`    | The renderer `<md-preview>` is given: markdown-it, then DOMPurify                        |
+| `note-images.ts` | A picture beside a note: its address read against the note's folder, at the raw route    |
 | `confirm.ts`     | One confirmation helper over `<modal-dialog>`                                            |
 | `address.ts`     | `#/file/<path>`, `#/edit/<path>`, `#/diff/<path>` and `#/app/<manifestPath>…`            |
 | `stored.ts`      | The open folders in `localStorage`, by the root's id                                     |
@@ -159,7 +160,16 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   `src/client/index.html`) lets scripts come from the page's own origin alone. Styles may also be
   inline, because the elements write their stylesheets into their shadow roots at run time.
   Images may be `data:` and `blob:` URLs as well, and media `blob:` URLs, through which a
-  streaming library feeds a `<video>`; nothing loads from another origin.
+  streaming library feeds a `<video>`. An image may also come from any `https:` address, so a
+  picture a note names from elsewhere shows, as it does in Context Manager. It is the one thing
+  the page loads from another origin, and it is asked for with no referrer (`Referrer-Policy`,
+  and the same `<meta>`). What that gives up: a note in a folder someone else wrote can tell a
+  server that it was opened. An `http:` image is refused.
+- **A picture beside a note** (`![](pic.png)`, `![](../art/a.svg)`, or `/art/a.svg` from the
+  served folder) shows in the preview: once `<md-preview>` has rendered, the pane reads each
+  image's address against the note's folder and points it at the raw route (`note-images.ts`).
+  An address that climbs out of the folder is left as written and shows as a broken image. The
+  editor's own view of a picture is not resolved this way.
 - **The workspace packages** resolve to their sources in the build and in development mode
   (`workspaceAliases`), so each module exists once and the client needs no other package built.
 

@@ -68,10 +68,17 @@ above for what each part once found.
 ## 1. Hostile names and content
 
 - [ ] A file and a folder named as markup (`<img onerror>`, `<svg onload>`); markdown holding
-      script, handlers, `javascript:` links, an iframe, a form and a remote image; a card and an
-      item with markup in every field; an SVG with script; a branch named as markup. Open every
-      view, the row's menu, the rename and delete dialogs, the commit review, the notice, and
-      `/api/raw` as a page → no script runs, no policy violation, no request leaves the origin.
+      script, handlers, `javascript:` links, an iframe, a form and a remote `https:` image; a
+      card and an item with markup in every field; an SVG with script; a branch named as markup.
+      Open every view, the row's menu, the rename and delete dialogs, the commit review, the
+      notice, and `/api/raw` as a page → no script runs and no policy violation. One request
+      leaves the origin, for the remote image, which the page's policy lets load: it carries no
+      referrer and no cookie. The walk does not need it answered.
+- [ ] A note with a picture beside it (`![](pic.png)`), one in the folder above (`../`), one
+      named from the served folder (`/art/a.png`) and one that climbs out of it → the first
+      three show in the preview, each asked for at `/api/raw/…`; the last shows as a broken
+      image and nothing outside the folder is asked for. Move the note to another folder → its
+      pictures are asked for from there.
 - [ ] A repository's `.js` asked for through `/api/raw` by a `<script>` added from the console →
       refused (403), and nothing runs.
 
