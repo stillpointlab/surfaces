@@ -132,6 +132,24 @@ describe('the policy', () => {
     expect(PAGE_POLICY).toContain("media-src 'self' blob:;");
   });
 
+  it('lets an image come from an https: address, and nothing else from another origin', () => {
+    const rules = new Map(
+      PAGE_POLICY.split('; ').map((rule) => {
+        const [name, ...sources] = rule.split(' ');
+        return [name, sources] as const;
+      })
+    );
+    expect(rules.get('img-src')).toEqual(["'self'", 'data:', 'blob:', 'https:']);
+    const elsewhere = [...rules].filter(([, sources]) =>
+      sources.some((source) => /^(https?|wss?):|^\*/.test(source))
+    );
+    expect(elsewhere.map(([name]) => name)).toEqual(['img-src']);
+    // It is asked for with no referrer, by the header and in the built page alike.
+    expect(PAGE_HEADERS['referrer-policy']).toBe('no-referrer');
+    const html = readFileSync(join(CLIENT_ROOT, 'index.html'), 'utf8');
+    expect(html).toContain('<meta name="referrer" content="no-referrer" />');
+  });
+
   it('lets scripts come from the page alone', () => {
     expect(PAGE_POLICY).toContain("script-src 'self'");
     expect(PAGE_POLICY).not.toMatch(/script-src[^;]*'unsafe/);

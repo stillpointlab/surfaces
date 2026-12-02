@@ -25,6 +25,18 @@ at all.
 - On macOS, `fcntl(fd, F_GETPATH)` says where an open file is. Node does not offer it, so it is
   a small native piece, or a different shape: open each folder of the path in turn without
   following links (`O_NOFOLLOW`, `openat`), which Node does not offer either.
-- Two more places have the same gap on every platform, found by the build of #218 and left: the
-  version check before a save reads a located path by name, and a write renames its temporary
-  file into a located folder. They are in the stage's log.
+
+## Two more places, on every platform
+
+The build of #218 found two more places with the same gap, Linux included, and left them. Jamie,
+2026-12-02: "move to seed". They are here, with the same low priority:
+
+- **The version check before a save** reads a located path by name
+  (`packages/hosts/local/src/server/port.ts`), so a link swapped in after the check has another
+  file's version read.
+- **A write** renames its temporary file into a located folder, so a folder swapped for a link
+  after the check has the file land where the link points.
+
+Both need the run's secret and a hand in the folder, as the reads did. The reads' remedy (ask
+where the open descriptor really is) fits the first. The second has no descriptor to ask about:
+it needs the folder opened first and the rename made relative to it, which Node does not offer.

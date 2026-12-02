@@ -272,6 +272,8 @@ export const words = {
       count === 0
         ? 'Commit: nothing has changed'
         : `Commit: ${count} changed ${count === 1 ? 'file' : 'files'}`,
+    /** The button's title and name once the server was started again, whatever has changed. */
+    offAfterRestart: 'Commit is off: this page’s server was started again',
     title: 'Commit',
     readFailed: (message: string) => `The changes could not be read. ${message}`,
     nothing: 'Nothing has changed since the last commit.',

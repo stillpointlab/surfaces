@@ -307,9 +307,12 @@ the walk's follow.
 
 - 2026-11-28 (md, package): `sideEffects` names `./src/editor/md-toggle.ts`, a file that does
   not exist. Older than the build that noticed it.
+  - Built in [#220](https://github.com/stillpointlab/surfaces/pull/220): the line is gone.
 - 2026-11-28 (md, build): `w3c-keyname` is built into a chunk of md's own and not left to the
   host, as the package's other dependencies are. Older than the build that noticed it; why was
   not looked into.
+  - Built in #220: `prosemirror-keymap`, which brings it, was not among md's declared
+    dependencies, so the build took it in. It is declared now.
 
 From the release review ([card](../../tasks/stage6/phase6/reviews/stage-6-release-review.md)):
 its findings and Jamie's rulings on each are on the card, not here. What the fixes and the walk
@@ -319,37 +322,83 @@ turned up beside them:
   more places can be steered by a link swapped in after the check, on every platform: the
   version check before a save reads a located path by name, and a write renames its temporary
   file into a located folder. Both need the run's secret and a hand in the folder.
+  - Jamie, 2026-12-02: "move to seed". They are in
+    [a swapped link where there is no `/proc`](../../tasks/unassigned/seeds/a-swapped-link-where-there-is-no-proc.md),
+    under a heading of their own, at its low priority.
 - 2026-11-28 (local host, from #218): the page a request without the secret is given still says
   to open the printed address, which may be spent. Its words were ruled in phase 1.
+  - Jamie, 2026-12-02: "fix". Built: the words go on, "Each address opens the page once: for a
+    new one, press Enter in that terminal, or start the command again."
 - 2026-11-28 (walk, 1.1): a remote image in a markdown file is kept by the sanitizer and refused
   by the page's policy, so the page reports a refusal where the walk's card expects none. The
   card and the renderer disagree.
+  - Jamie, 2026-12-02: "I think supporting remote images is worth doing, why is our policy
+    strict here?" The policy is the page's first (2026-11-14, stage 4): its own origin and
+    nothing else, written before any ruling weighed a picture from elsewhere. Stage 5's review
+    then held "no request left the origin" as something the walk checks. What it buys: a note
+    in a folder someone else wrote cannot tell a server that it was opened. Context Manager
+    lets `https:` images through.
+  - Jamie, 2026-12-02: "I agree on https images, let's support those and update docs/policies to
+    reflect that". Built: `img-src` takes `https:`, in the header and the page's `<meta>`; the
+    local host's README says what that gives up; the walk's card expects the one request.
+- 2026-12-02 (local host, found answering the question above): a picture beside a note
+  (`![](pic.png)`) does not show either. The address is read against the page's own, so
+  `/pic.png` is asked for and answered 404. Context Manager reads such an address against the
+  note's folder and serves it through its bytes route (`repoLinks.ts`).
+  - Jamie, 2026-12-02: "fix". Built for the preview (`client/note-images.ts`): an address beside
+    the note, above it, or from the served folder is pointed at the raw route once the preview
+    has rendered. The editor's own view of a picture is as it was.
 - 2026-11-28 (walk, 1.1): an SVG with an `onload` handler, opened in the image preview, brings a
   policy report of an inline handler in Chromium. Nothing runs. The cause, shown by a probe at
   the second run: the preview's sizing check parses the file's text with `DOMParser` as
   `image/svg+xml`, and Chromium reports a root's inline handler twice at each such parse. With
   the parse stubbed there is no report; as a plain `<img>` there is none; Firefox reports none.
   Context Manager shows repository images with the same element.
+  - Jamie, 2026-12-02: "fix". Built: the root tag's `width` and `height` are read from the
+    file's text and nothing is parsed as a document (`image/src/preview/svg-root.ts`).
 - 2026-11-28 (walk, 10.4): after a restart the disabled Commit button reads "Commit: 2 changed
   files" and its title gives no reason. Undo's and Redo's do, as the README says all three do.
+  - Jamie, 2026-12-02: "fix". Built: its title and name then read "Commit is off: this page's
+    server was started again".
 - 2026-11-28 (walk, 5.1 to 5.3): the tasks app asks whether to update links to a moved card
   with the browser's own confirm box. Older than this stage.
+  - Jamie, 2026-12-02: "let's move into a seed if one doesn't exist". None did; it is
+    [the board asks about moved links in its own dialog](../../tasks/unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md).
 - 2026-11-28 (walk, 5.3): a new card's file is named with underscores, so a card whose file has
   hyphens cannot be made again at its old path from the board; and the check-in review called
   both rows "content edited", where the card expects a move and a new file.
+  - Jamie, 2026-12-02: "underscore is fine, content edited is fine for now". Closed.
 - 2026-11-28 (PDF): a fraction of a PDF's download in the loading cover, which pdf.js can
   report. Offered to Jamie as a seed when he asked about progress; not ruled.
+  - Jamie, 2026-12-02: "seed is fine". It is
+    [how much of a PDF has arrived](../../tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md).
 - 2026-11-28 (walk, second run; audio and video): a file that arrives and cannot be decoded is
   reported to the host with `cause: the server answered 206`, which reads as the cause of the
   failure and is a success. The words are from the review's L6
   ([#220](https://github.com/stillpointlab/surfaces/pull/220)).
+  - Jamie, 2026-12-02: "fix". Built: the cause then reads "the file arrived (the server
+    answered 206) and the player cannot read it", and "the file is empty (the server answered
+    416)" for a file with no first byte. A refusal reads as before.
 - 2026-11-28 (walk, second run; PDF): leaving `count.pdf`, with its 10,000 page boxes, for
   another file takes 0.9 to 1.2 s, where leaving `text.pdf` takes 0.1 to 0.2 s. Not looked into;
   a busy worker is given one second to let go before it is ended (#220).
+  - Jamie, 2026-12-02: "closing for hostile file is fine -- let's be sure for big files".
+    Measured on the built host, three runs each, the click on another file to that file shown:
+    `text.pdf` (1 page) 0.09 to 0.22 s; `pages-200.pdf` 0.11 to 0.23 s; `pages-3000.pdf` 0.12 to
+    0.21 s; `count.pdf` 1.19 to 1.24 s in Chromium and 0.81 to 0.94 s in Firefox. The page is
+    not held meanwhile (a 10 ms timer was at most 85 ms late). So the number of pages is not
+    the cost, and an honest large file leaves as a small one does. Closed.
 - 2026-11-28 (walk, second run; PDF): a script's imitation of a change of pixel ratio redrew the
   pages in 0.1 to 0.2 s by itself, and not within 6 s after the step that resizes the window;
   the media query the element listens to did not fire in a probe. Read as the imitation's own
   failing, not shown either way. A real second screen is in Jamie's validation.
+  - Jamie, 2026-12-02: "close". Closed; the check is his validation's.
+- 2026-12-02 (local host, from the fix for a picture beside a note): in the Edit view of a note
+  the picture beside it is still a broken image. The editor draws each image from the address
+  as the note wrote it, so `/pic.png` is asked for and answered 404 (run, Chromium). An `https:`
+  image is asked for there as in the preview.
+  - Jamie, 2026-12-02: "yes, seed is right for this". It is
+    [a picture beside a note, in the editor](../../tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md).
 
 Owed to Context Manager in the close's pin, written here so the pin's PR has the list:
 
