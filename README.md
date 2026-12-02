@@ -531,8 +531,8 @@ build those two first (`npm run build:deps`). Inside one package, run that once 
 it to `build:deps`.
 
 Dependencies: there is one `package-lock.json`. Refresh with `npm outdated` → update → `npm run
-check`. The `glob` and `minimatch` overrides and the `eslint-plugin-import-x/rules/order` import
-mirror Context Manager's dependency policy and go away together when upstream ranges catch up.
+check`. The `minimatch` override and the `eslint-plugin-import-x/rules/order` import mirror
+Context Manager's dependency policy. Revisit each when its upstream dependencies change.
 
 ## Process
 

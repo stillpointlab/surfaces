@@ -61,7 +61,6 @@
     "unrs-resolver@1.12.2": true
   },
   "overrides": {
-    "glob": "^14.0.3",
     "minimatch": "^11.0.3"
   }
 }
