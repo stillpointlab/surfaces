@@ -323,3 +323,25 @@ fixes, and that run is the ticked copy in this phase's `tests/`.
 - **Seen beside it:** after a restart the disabled Commit button gives no reason in its title;
   the tasks app asks about links with the browser's own confirm box; several of the card's
   lines are stale. These are in the [stage's log](../../../../devlogs/stage6/followups.md#phase-6).
+
+## The walk, second run
+
+On 2026-11-28 at `bccae36`, with the fixes merged, the card brought up to date for them, and
+Jamie's validation card driven beside it. It is the ticked copy in this phase's
+[tests](../tests/local-host-release-walk.test.md). A full run took 14.6 minutes.
+
+- **Section 0:** [CI run 46196821853](https://github.com/stillpointlab/surfaces/actions/runs/46196821853)
+  on `main`, started on Jamie's word: every package's browser tests, 32, in 75 s.
+- **Sections 2 to 12:** every step passed, the new ones among them: an address that opens once,
+  the used-address page, Enter for a new address through a pseudo-terminal, `SURFACES_TOKEN`,
+  the steering playlist asked for nothing, a missing variant passed over.
+- **1.1:** the two policy reports of the first run are still there, and the SVG's cause is now
+  shown (the image preview's sizing check; the log has it).
+- **13.7,** the fast drag, as before, and Jamie's.
+- **The validation card:** every step of its sections 1 to 3 that a script can drive passed in
+  both browsers. Its 3,000-page PDF showed its first page in 0.4 s and drew the pages in view
+  within 0.14 s of a jump or a wheel, with no long task. A hand's drag, the find bar, a second
+  screen, Safari, VoiceOver, an iPhone and production are left to him.
+- **Three things beside it,** in the log: a decode failure's reported cause reads wrongly;
+  leaving the page-count PDF takes about a second; the imitation of a second screen proved
+  nothing.

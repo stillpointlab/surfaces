@@ -20,27 +20,39 @@ above for what each part once found.
 
 - [ ] `npm ci && npm run build`, then `node packages/hosts/local/bin/surfaces.js <folder>`: the
       built page with its content security policy, not the dev mode. Open the address it
-      prints, with its `?token=`.
+      prints, with its `?code=`. An address opens the page once; Enter in the command's
+      terminal prints another, for a second browser or a private window.
 - [ ] `<folder>` is a scratch git repository holding: three markdown notes; a CRLF file; a file
       with no final newline; a markdown file with links whose text is code, a table, a bare URL
       and an autolink; a code file; a `.csv`; an image; a `755` script; two inventories; a tasks
       board with a pool (a copy of this repository's `docs/tasks` at `docs/tasks` serves); one
       audio file of each ending the audio format opens (`.mp3`, `.wav`, `.flac`, `.ogg`, `.oga`,
       `.opus`, `.m4a`, `.aac`, `.weba`: `packages/formats/audio/dev/media/` has them), a long one
-      (a few minutes), and a file of noise under an audio ending; one video file of each ending
+      (a few minutes; `ffmpeg` makes one from a tone, and no README has the line), and a file of
+      noise under an audio ending; one video file of each ending
       the video format opens (`.mp4`, `.m4v`, `.webm`, `.mov`, `.mkv`:
       `packages/formats/video/dev/media/` has them, and its `no-picture.mkv`, sound with a picture
-      no browser here shows), a long one (a minute or more), and a file of noise under a video
-      ending; the four streams in `packages/formats/video/dev/media/hls-*/`, each its folder
+      no browser here shows), a long one (a minute or more, made the same way from a test
+      picture), and a file of noise under a video ending; the four streams in
+      `packages/formats/video/dev/media/hls-*/`, each its folder
       (fMP4, MPEG-TS, byte ranges of one file, and a playlist whose segments are missing), and
       the MPEG-TS stream again with `.ts` segments, and a long one (two minutes) of them (the
-      package's README has the line; `-t 120` for the long one); the PDFs in
+      package's README says how, in prose; `-t 120` for the long one); a copy of the fMP4
+      stream under a top playlist that names a steering file
+      (`#EXT-X-CONTENT-STEERING:SERVER-URI="steer.json"`), with a `steer.json` of
+      `{"VERSION":1}` beside it; and a top playlist of two variants, the first a file that is not
+      there at a low `BANDWIDTH`, the second the fMP4 stream at `BANDWIDTH=5000000` (so hls.js tries
+      the missing one first); the PDFs in
       `packages/formats/pdf/dev/media/` (text, twelve pages, Japanese text through a character
-      map, a JPEG 2000 image, fonts embedded, dense text, a password, a file that is not a PDF), a
-      200-page one, a 200-page one of dense text and a fax scan (the PDF package's README has the
-      three lines).
+      map, a JPEG 2000 image, fonts embedded, dense text, a password, a file that is not a PDF,
+      and `count.pdf`, which says it has four thousand million pages and holds one), a 200-page
+      one, a 200-page one of dense text and a fax scan (the PDF package's README has the three
+      lines), and one of 3,000 pages (`node dev/make-pdfs.ts --pages 3000 <folder>`).
 - [ ] Chromium, by hand or driven by Playwright. Driver scripts stay in scratch: the repository
-      keeps no walk of the host (its browser tests are packages' unit tests, section 0).
+      keeps no walk of the host (its browser tests are packages' unit tests, section 0). A
+      script starts the command with `SURFACES_TOKEN` set to 32 random characters or more, and
+      sends that as `Authorization: Bearer`, or sets it as the cookie `surfaces-<port>` in each
+      browser context: a printed address serves one context only.
 - [ ] Nothing here touches a remote but section 0's run: no push, no pull request.
 
 ## 0. Every package's browser tests
@@ -74,8 +86,8 @@ above for what each part once found.
       and the open file follows a rename with its edits.
 - [ ] "Delete…" chosen with Enter held down, on a text file and on an image → nothing is
       deleted; the question is open with the focus on Cancel.
-- [ ] A link in the folder to `.git/config`, opened and saved → refused, and git's config is as
-      it was.
+- [ ] A link in the folder to `.git/config`, opened → refused, with no editor; the page's own
+      write sent to that path from the console → refused, and git's config is as it was.
 
 ## 3. Undo and redo
 
@@ -99,8 +111,10 @@ above for what each part once found.
       redo.
 - [ ] A pool card moved onto the board → the count says two changes, and the review lists the
       move and the pool's order file.
-- [ ] A card sent to the pool, then a new card of the same name made on the board → the new card
-      shows, the review has a row for each, and checking in one commits that one.
+- [ ] A card sent to the pool, then a new card of the same name made on the board (a card whose
+      file is named with underscores: a new card's file is, so one with hyphens cannot be made
+      again at its old path) → the new card shows, the review has a row for each, and checking
+      in one commits that one.
 
 ## 6. Commit
 
@@ -141,17 +155,28 @@ above for what each part once found.
 
 ## 10. Who the host answers
 
-- [ ] The address without the token, in a browser that has no cookie for it (a private window)
+- [ ] The address without a code, in a browser that has no cookie for it (a private window)
       → refused (403) with "Open the address the `surfaces` command printed in its terminal.",
       and nothing about the folder.
-- [ ] `curl -i http://127.0.0.1:<port>/api/list` without the token → 403
-      `HOST_TOKEN_REQUIRED`; with `-H "Authorization: Bearer <token>"` → the list.
-- [ ] A second tab opened at the address without the token → it loads, lists its rows and opens
+- [ ] The printed address, once it has opened the page, opened again in the private window →
+      refused (403) with "This address has been used, or it is from an earlier run. …", no
+      cookie set, and nothing about the folder. Reloaded in the first browser, and opened
+      there again → the page. The address bar never shows the code.
+- [ ] Enter in the command's terminal → a new "Serving … at …" line, whose address opens the
+      page in the private window. `surfaces … &` in the background, then anything typed at the
+      shell → the job still runs (Linux); brought back with `fg`, Enter prints an address.
+- [ ] `curl -i http://127.0.0.1:<port>/api/list` with nothing → 403 `HOST_TOKEN_REQUIRED`; with
+      a printed code as `Authorization: Bearer`, and as `/api/list?code=<code>` → 403, and that
+      address still opens the page after; `/?token=<anything>` → 403.
+- [ ] The command started with `SURFACES_TOKEN` set to 32 random characters or more → `curl`
+      with `-H "Authorization: Bearer $SURFACES_TOKEN"` gets the list; the value is in none of
+      the command's output. Set to something short → the command says why and does not start.
+- [ ] A second tab opened at the address without a code → it loads, lists its rows and opens
       a file.
 - [ ] A page left open while the server is stopped and started again → "This page’s server was
       started again. Open the address its terminal printed." stays, with no close button;
       Undo, Redo and Commit are disabled; the event stream is not tried again (the network
-      panel); the new printed address opens.
+      panel); the old printed address gets the used-address page; the new one opens.
 
 ## 11. Audio
 
@@ -186,7 +211,11 @@ above for what each part once found.
       network panel: the playlist and then each segment asked for by its path beside it (for the
       byte ranges, each a `Range` of the one file, answered `206`); one file of hls.js, the first
       time a stream opens and not for a file; no policy report in the console.
-- [ ] The playlist whose segments are missing → "Couldn't load this video."
+- [ ] The playlist whose segments are missing → "Couldn't load this video.", after about three
+      seconds (hls.js asks twice more first).
+- [ ] The playlist with a steering file → it plays; the network panel shows `steer.json` asked
+      for not at all. The playlist of two variants → the missing one is asked for and refused (the
+      network panel), and the second plays.
 - [ ] The long stream playing, opened again with the browser's cache off and its network slowed
       (the network panel), then another file opened while its segments still arrive → it falls
       silent, and the network panel asks for no more of them.
@@ -206,9 +235,13 @@ above for what each part once found.
 - [ ] With two screens of different pixel density: the window moved from one to the other → the
       pages drawn sharp again within a moment, with no change of width. (A script could only
       imitate the change; no real screen was tried.)
-- [ ] A PDF of thousands of pages, if one is at hand → its first page shows at once; dragged to
-      its middle and its end, each page drawn at its own size, and the page in view not jumping
-      as the others' sizes arrive.
+- [ ] The 3,000-page PDF → its first page shows at once; dragged to its middle and its end,
+      each page drawn, and the page in view not jumping as the others' sizes arrive. A page
+      near view not yet drawn carries a quiet moving band until it is.
+- [ ] `count.pdf` → its first page drawn under "This PDF says it has 4,294,967,296 pages. Only the
+      first 10,000 are shown.", within a second, and the page still answers at once. The column
+      holds 10,000 page boxes, labelled by the file's own count; those after the first few say "This
+      page couldn't be drawn." as they come into view.
 - [ ] `packages/formats/pdf/dev/media/text.pdf`: a fast drag across its first line and on past
       its end → "A text PDF, its fonts not embedded", its last letter too. (A script's coarse
       drag selected "…embedde"; a hand's was not tried. Jamie's to try in his validation.)
