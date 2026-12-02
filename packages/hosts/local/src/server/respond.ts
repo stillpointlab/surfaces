@@ -93,8 +93,13 @@ export function refuse(
   return json({ ok: false, code, message }, status, headers);
 }
 
-/** What every request without the run's token is told, on every route. */
-export const TOKEN_REQUIRED = 'Open the address the `surfaces` command printed in its terminal.';
+/**
+ * What every request without the run's token is told, on every route. The
+ * address it names may be spent already, so it says how to get another.
+ */
+export const TOKEN_REQUIRED =
+  'Open the address the `surfaces` command printed in its terminal. Each address opens the ' +
+  'page once: for a new one, press Enter in that terminal, or start the command again.';
 
 /**
  * The refusal of a request without the run's token: under `/api/` the JSON

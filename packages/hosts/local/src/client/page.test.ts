@@ -113,6 +113,20 @@ describe('opening', () => {
     expect(prepared).toEqual(['text']);
   });
 
+  it('points a note’s picture at the file beside it, once the preview has rendered', async () => {
+    start('#/file/docs/b.md');
+    await page.ready;
+    const root = document.createElement('div');
+    root.innerHTML = '<img src="pic.png"><img src="https://example.com/x.png">';
+    shown().dispatchEvent(
+      new CustomEvent('md-preview-rendered', { detail: { root }, bubbles: true, composed: true })
+    );
+    expect([...root.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual([
+      '/api/raw/docs/pic.png',
+      'https://example.com/x.png',
+    ]);
+  });
+
   it('opens on tree-select in the preview and on tree-activate in the editor', async () => {
     start();
     await page.ready;
@@ -549,12 +563,15 @@ describe('a server started again', () => {
       'Redo is off: this page’s server was started again',
     ]);
     expect(undo.getAttribute('aria-label')).toBe(undo.title);
+    expect(commit.title).toBe('Commit is off: this page’s server was started again');
+    expect(commit.getAttribute('aria-label')).toBe(commit.title);
     // The fake still answers the journal and the statuses: read again, they leave the buttons so.
     host.emit({ type: 'journal' });
     host.emit({ type: 'status' });
     await settle();
     expect([undo.disabled, redo.disabled, commit.disabled]).toEqual([true, true, true]);
     expect(undo.title).toBe('Undo is off: this page’s server was started again');
+    expect(commit.title).toBe('Commit is off: this page’s server was started again');
     // Nothing reaches the host: not a click, the key, or the page's own calls.
     const steps = [host.steps.length, host.undone.length];
     undo.click();

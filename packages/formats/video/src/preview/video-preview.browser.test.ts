@@ -26,7 +26,8 @@ const ranges = new URL('../../dev/media/hls-ranges/index.m3u8', import.meta.url)
 const missing = new URL('../../dev/media/hls-missing/index.m3u8', import.meta.url).href;
 
 // How a file of noise is told: the player's own code, or the address answering with its bytes.
-const NOISE_CAUSE = /^(the server answered 20[06]|the player's own error, MEDIA_ERR_DECODE \(3\))$/;
+const NOISE_CAUSE =
+  /^(the file arrived \(the server answered 20[06]\) and the player cannot read it|the player's own error, MEDIA_ERR_DECODE \(3\))$/;
 
 const create = (): VideoPreview => document.createElement('video-preview') as VideoPreview;
 const mediaOf = (el: VideoPreview) => el.shadowRoot!.querySelector('video');

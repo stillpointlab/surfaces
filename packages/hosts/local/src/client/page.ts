@@ -311,7 +311,13 @@ export function startPage(options: PageOptions): HostPage {
     const count = Object.keys(statuses).length;
     commitButton.disabled = count === 0 || restarted;
     commitCount.textContent = count === 0 ? '' : String(count);
-    commitButton.setAttribute('aria-label', words.commit.buttonLabel(count));
+    // Off after a restart, its title and name say why, as Undo's and Redo's do.
+    if (restarted) commitButton.title = words.commit.offAfterRestart;
+    else commitButton.removeAttribute('title');
+    commitButton.setAttribute(
+      'aria-label',
+      restarted ? words.commit.offAfterRestart : words.commit.buttonLabel(count)
+    );
   }
 
   /**

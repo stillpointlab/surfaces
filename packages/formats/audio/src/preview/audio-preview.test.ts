@@ -190,7 +190,13 @@ describe('audio-preview', () => {
         'Audio preview failed to load',
         { src: '/files/a.mp3', cause: "the player's own error, MEDIA_ERR_DECODE (3)" },
       ],
-      ['Audio preview failed to load', { src: '/files/b.mp3', cause: 'the server answered 200' }],
+      [
+        'Audio preview failed to load',
+        {
+          src: '/files/b.mp3',
+          cause: 'the file arrived (the server answered 200) and the player cannot read it',
+        },
+      ],
       [
         'Audio preview failed to load',
         { src: '/files/c.mp3', cause: 'no answer: a network error' },

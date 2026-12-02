@@ -23,8 +23,8 @@ What every surface shares. No elements of its own.
   is not called a failure early, and it is there only so that `ready` settles at all.
   `explainMediaFailure(media)` is the same question with how it was told
   (`MediaFailureReport`): `failure`, `cause` in words for the host's error handler (the
-  player's own error code, the server's status, a network error with no answer, or no answer in
-  time), and `timedOut`. `releaseMedia(media)` lets a
+  player's own error code, the server's status when it refused, a network error with no answer,
+  no answer in time, or that the file arrived and the player cannot read it), and `timedOut`. `releaseMedia(media)` lets a
   media element go: paused, its `src` taken away, then `load()`, so it stops sounding and its
   download ends.
 - **The format descriptor** (`@stillpointlab/common-format/format`), a light entry that touches no

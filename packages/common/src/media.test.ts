@@ -146,17 +146,29 @@ describe('explainMediaFailure', () => {
   });
 
   it.each([
-    [206, 'decode'],
-    [200, 'decode'],
-    [416, 'decode'],
-    [404, 'load'],
-    [500, 'load'],
-  ])('says the server’s status, %s', async (status, failure) => {
+    [404, 'the server answered 404'],
+    [500, 'the server answered 500'],
+  ])('says the server’s status when it is a refusal, %s', async (status, cause) => {
     vi.stubGlobal('fetch', async () => new Response(null, { status }));
 
     expect(await explainMediaFailure(failed(4))).toEqual({
-      failure,
-      cause: `the server answered ${status}`,
+      failure: 'load',
+      cause,
+      timedOut: false,
+    });
+  });
+
+  // A success is not a cause: the file is there, and what failed is reading it.
+  it.each([
+    [206, 'the file arrived (the server answered 206) and the player cannot read it'],
+    [200, 'the file arrived (the server answered 200) and the player cannot read it'],
+    [416, 'the file is empty (the server answered 416)'],
+  ])('says the file arrived when the server answered %s', async (status, cause) => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status }));
+
+    expect(await explainMediaFailure(failed(4))).toEqual({
+      failure: 'decode',
+      cause,
       timedOut: false,
     });
   });

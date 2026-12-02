@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { runCli } from './cli';
 import { PAGE_POLICY } from './page';
+import { TOKEN_REQUIRED } from './respond';
 import { tempFolder, writeFiles } from './test-support';
 
 import type { Serving } from './cli';
@@ -134,9 +135,7 @@ describe('development mode', () => {
       for (const path of ['/', '/main.ts', '/@vite/client']) {
         const refused = await raw(path, { host: `127.0.0.1:${port}`, ...headers });
         expect(refused.status).toBe(403);
-        expect(refused.body).toBe(
-          'Open the address the `surfaces` command printed in its terminal.\n'
-        );
+        expect(refused.body).toBe(`${TOKEN_REQUIRED}\n`);
       }
     }
     const api = await raw('/api/list', { host: `127.0.0.1:${port}` });

@@ -10,6 +10,7 @@ import {
 } from '@stillpointlab/common-format';
 
 import { previewStyles } from './preview.styles';
+import { svgRootAttributes } from './svg-root';
 
 import type { ImagePreviewElement } from '@stillpointlab/common-format';
 
@@ -165,12 +166,12 @@ async function classifySvgSizing(src: string): Promise<SvgSizing> {
   try {
     const response = await fetch(src);
     if (!response.ok) return 'fixed';
-    const doc = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
-    const svg = doc.documentElement;
-    if (svg.nodeName.toLowerCase() !== 'svg') return 'fixed';
+    // Read as text, not parsed as a document: see `svg-root.ts`.
+    const root = svgRootAttributes(await response.text());
+    if (!root) return 'fixed';
 
-    const width = svg.getAttribute('width');
-    const height = svg.getAttribute('height');
+    const width = root.get('width') ?? null;
+    const height = root.get('height') ?? null;
     return hasFixedSvgLength(width) && hasFixedSvgLength(height) ? 'fixed' : 'scalable';
   } catch {
     return 'fixed';
