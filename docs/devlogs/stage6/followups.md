@@ -400,6 +400,21 @@ turned up beside them:
   - Jamie, 2026-12-02: "yes, seed is right for this". It is
     [a picture beside a note, in the editor](../../tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md).
 
+From Context Manager's hardening
+([context-manager#1351](https://github.com/stillpointlab/context-manager/pull/1351)), which
+Jamie merged in a batch and asked to go over again. Its five choices and the two things it left,
+each ruled on 2026-12-02:
+
+- A missing "no such file" is not remembered in Redis. "keep".
+- Only GitHub's silence counts toward the 60 s idle limit; a paused player is never cut. "keep".
+- The idle limit is a setting in the config file with no environment name. "keep".
+- `WORKER_BASE_URL` unset takes the default; set to blank is refused in production. "keep".
+- An image over 50 MB inside markdown shows as a broken image. "keep".
+- A `HEAD`, a `416` and range clamping use the tree's size. "leave".
+- The load balancer's idle timeout (120 s) was longer than the app's keep-alive (5 s). "fix".
+  Built on its own, apart from the pin:
+  [context-manager#1368](https://github.com/stillpointlab/context-manager/pull/1368).
+
 Owed to Context Manager in the close's pin, written here so the pin's PR has the list:
 
 - `rawView.ts` imports `@stillpointlab/code-format/editor`, with a test that `<code-editor>` is
