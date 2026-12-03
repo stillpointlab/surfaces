@@ -1,5 +1,5 @@
 ---
-column: review
+column: in-progress
 created: 2026-12-03T11:00:00-07:00
 tags: [formats, image, spike]
 ---

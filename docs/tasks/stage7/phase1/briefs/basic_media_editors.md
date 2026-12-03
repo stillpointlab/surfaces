@@ -145,7 +145,7 @@ Jamie's answers on 2026-12-03 to the first draft's six questions:
    of doc on what is supported (view vs. save) and we can aim for a minial easy set for now as
    long as we don't lock out ability to add new types later. no animated image types expected at
    this stage". For a format that is shown and cannot be saved, the Edit view offers a copy in one
-   that can. The spike on the image editor in the page says which are which.
+   that can. The [spike](../spikes/the-image-editor-in-the-page.md) on the image editor in the page says which are which.
 4. **One JPEG profile.** "a single JPEG profile is fine for now, but let's add a spike to give
    some export controls at a later date (e.g. instead of Save we could have Export As that
    triggers a config dialog)". What a save loses and drops is said in the README. The later spike
@@ -160,4 +160,5 @@ Jamie's answers on 2026-12-03 to the first draft's six questions:
 
 ## Open questions
 
-None. The spike on the image editor in the page may bring its own.
+None here. The [spike on the image editor in the page](../spikes/the-image-editor-in-the-page.md)
+has seven of its own, under "For Jamie".

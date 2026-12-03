@@ -15,7 +15,8 @@ So this is a spike, not yet a build. What it would ask, in the claude agent's re
 design Jamie has agreed:
 
 - **Which settings each browser's own encoders honour:** a quality for JPEG and WebP, and anything
-  else. The spike on the image editor in the page (stage 7, phase 1) lists what it saw, as this one's starting point.
+  else. The [spike on the image editor in the page](../../stage7/phase1/spikes/the-image-editor-in-the-page.md)
+  (its finding 2) lists what it saw, as this one's starting point.
 - **Which settings need an encoder of our own** (a format the browser cannot write, a JPEG kept
   progressive, what a camera wrote kept beside the picture), and what such an encoder costs.
 - **Where the dialog lives.** "Save a copy" already writes beside the file; Export As may be that
