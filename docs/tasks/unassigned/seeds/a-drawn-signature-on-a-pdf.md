@@ -27,6 +27,16 @@ lose it". This is that capture. A signature a reader can verify is
 - **The signed copy is saved beside the original,** never over it.
 - **Nothing is remembered** in a first version.
 
+## Its place, changed
+
+Jamie, 2026-12-02 and 2026-12-03, at the
+[bytes-write spike](../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md)'s
+ruling: "signature seems like it comes in pdf editor later", and "image editor first sounds
+correct". So the signature does not begin as a mode of `<pdf-preview>`: it is part of the PDF
+editor, after the image editor and after sound and film, and it hands its file over through the
+editor's contract for bytes. The rest of "What is decided" stands. The contract must let an editor
+save to a new path beside the original.
+
 ## What it waits for
 
 - **The spike on writing bytes,** at stage 6's close. Until a host can write bytes a signed copy

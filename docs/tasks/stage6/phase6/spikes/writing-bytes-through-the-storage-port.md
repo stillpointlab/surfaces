@@ -1,5 +1,5 @@
 ---
-column: review
+column: done
 created: 2026-11-27T18:40:00-07:00
 tags: [common, hosts, host-contract, spike]
 ---
@@ -498,13 +498,23 @@ first editor's spec starts from.
    by hand.
 7. **Undo of a saved picture: none.** "Undo feels editor specific here, agree".
 8. **The journal keeping bytes by link:** "yes".
-9. **Base64 as a stopgap:** not ruled ("I don't understand this issue"). It was a way to save a
-   signed PDF before the raw `PUT` existed. If the signature follows the editors, nothing asks it.
+9. **Base64 as a stopgap: no.** It was a way to save a signed PDF before the raw `PUT` existed
+   (Jamie first: "I don't understand this issue"). With the signature after the editors, nothing
+   asks it.
 10. **Context Manager:** "fine". The four asks are a comment on
     [its spike's pull request](https://github.com/stillpointlab/context-manager/pull/1322#issuecomment-7364848733).
 
-**The order is not settled.** Jamie: "not sure signature first, give me some idea of scope. for me,
-image, sound and video are more important. signature seems like it comes in pdf editor later".
+**The order: the image editor first.** Jamie: "not sure signature first, give me some idea of
+scope. for me, image, sound and video are more important. signature seems like it comes in pdf
+editor later", and, given the sizes, "yes, image editor first sounds correct". So:
+
+1. **The basic image editor,** which needs the bytes write, the editor's contract and the pane's
+   Save, dirty and banner for a URL format: all of what the editors share.
+2. **Sound and film,** on the same write. What an editor does in the page (decoding, cutting,
+   encoding) is a spike of its own, not run.
+3. **The signature, in the PDF editor.** It hands its file over through the editor's contract, so
+   the `save-copy` event of question 5 is not needed. What the contract must then allow is a save
+   to a new path beside the original, never over it.
 
 ## References
 
