@@ -14,8 +14,8 @@ tags: [formats, common, host-contract, feature, major-feature]
 
 _Drafted by the claude agent on 2026-12-03, at stage 7's opening, from Jamie's rulings on the
 [spike on writing bytes](../../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md),
-and amended the same day with his answers to its six questions ("Decided", below). The phases and
-the one constraint marked "proposed" are the agent's draft._
+and amended the same day with his answers to its six questions ("Decided", below). The phases are
+the agent's draft._
 
 ## High-level goal
 
@@ -96,6 +96,8 @@ what the editors share; the image editor itself has no estimate yet).
 After this stage (Jamie, 2026-12-03, answer 6 below): a stage for Context Manager, end to end with
 bytes on images, and only then the editors of sound and film. The spike on cutting sound and film
 in the page, which the first draft put in this phase beside the image editor's, moves with them.
+Jamie, the same day: "yes, defering spikes on other editors makes sense; we'll have info on both
+the image build and the integration to help shape them better later".
 
 ## How the stage runs
 
@@ -129,8 +131,9 @@ time, in Jamie's order.
   shape built around today's set (answer 3).
 - **The local host alone.** Nothing in Context Manager changes in this stage but its pin (answer
   6).
-- **Proposed: no new dependency for the image editor,** a canvas and the browser's own encoders,
-  unless its spike shows a need.
+- **No new dependency for the image editor, ideally.** A canvas and the browser's own encoders.
+  Jamie, 2026-12-03: "ideally no dependencies, the place I would let this slide is if it gains
+  import/export options, although we might just defer that kind of support for later".
 
 ## Decided
 
@@ -145,7 +148,7 @@ Jamie's answers on 2026-12-03 to the first draft's six questions:
    of doc on what is supported (view vs. save) and we can aim for a minial easy set for now as
    long as we don't lock out ability to add new types later. no animated image types expected at
    this stage". For a format that is shown and cannot be saved, the Edit view offers a copy in one
-   that can. The spike on the image editor in the page says which are which.
+   that can. The [spike](../spikes/the-image-editor-in-the-page.md) on the image editor in the page says which are which.
 4. **One JPEG profile.** "a single JPEG profile is fine for now, but let's add a spike to give
    some export controls at a later date (e.g. instead of Save we could have Export As that
    triggers a config dialog)". What a save loses and drops is said in the README. The later spike
@@ -160,4 +163,5 @@ Jamie's answers on 2026-12-03 to the first draft's six questions:
 
 ## Open questions
 
-None. The spike on the image editor in the page may bring its own.
+None. The [spike on the image editor in the page](../spikes/the-image-editor-in-the-page.md)
+had seven of its own, answered on its card under "Decided".
