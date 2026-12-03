@@ -34,7 +34,6 @@ import {
 } from './render.js';
 import { CHECKIN_REQUEST_EVENT, RELOAD_REQUEST_EVENT } from './types.js';
 
-import type { InventoryItemChanges, InventoryItemInput, InventoryOps } from './types.js';
 import type {
   SharedInventoryFieldV2,
   SharedInventoryItem,
@@ -42,6 +41,7 @@ import type {
   SharedInventoryZoneState,
   SharedInventoryScalar,
 } from '../types.js';
+import type { InventoryItemChanges, InventoryItemInput, InventoryOps } from './types.js';
 import type { AppElement, Result } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 import type { ModalDialog } from '@stillpointlab/modal-dialog-component';

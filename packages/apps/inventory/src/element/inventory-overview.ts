@@ -21,8 +21,8 @@ import {
 } from './render.js';
 import { CHECKIN_REQUEST_EVENT } from './types.js';
 
-import type { InventoryOps } from './types.js';
 import type { SharedInventoryDirtyFile, SharedInventorySpace } from '../types.js';
+import type { InventoryOps } from './types.js';
 import type { AppElement } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 

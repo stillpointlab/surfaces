@@ -9,8 +9,8 @@ import { BUILTIN_TASK_KINDS } from '../types.js';
 
 import { TaskBoard } from './task-board.js';
 
-import type { TaskBoardOps } from './task-board.js';
 import type { SharedTaskBoardState, SharedTaskCard } from '../types.js';
+import type { TaskBoardOps } from './task-board.js';
 import type { AppOp, Result } from '@stillpointlab/common-format/app';
 
 const INSTANCE_PUBLIC_ID = 'view_board00000001';

@@ -26,6 +26,15 @@ import {
 } from './app-checks';
 
 import type {
+  AnyAppModule,
+  AppBounds,
+  AppCore,
+  AppModule,
+  AppPage,
+  AppSnapshot,
+  Result,
+} from '../app';
+import type {
   AppChangesCase,
   AppCoreOptions,
   AppCoreRewrite,
@@ -35,15 +44,6 @@ import type {
   AppModuleOptions,
   AppMountResult,
 } from './app';
-import type {
-  AnyAppModule,
-  AppBounds,
-  AppCore,
-  AppModule,
-  AppPage,
-  AppSnapshot,
-  Result,
-} from '../app';
 
 // A sample app core: line-based `key: value` files under a `kv.app` manifest that
 // says `kind: kv`. `#` lines are comments; blank lines are allowed.

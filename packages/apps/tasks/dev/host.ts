@@ -16,7 +16,6 @@ import { projectResolvedCard, referencesTo, resolveTasks, tasksModule } from '..
 
 import { boardOf, fixedPath, knowOf, navOf, read, stageOf } from './workspace.js';
 
-import type { Workspace } from './workspace.js';
 import type {
   TaskBoard,
   TaskBoardOps,
@@ -25,6 +24,7 @@ import type {
   TasksNavState,
 } from '../src/element/index.js';
 import type { SharedTaskCard } from '../src/index.js';
+import type { Workspace } from './workspace.js';
 import type { AppOp, Result } from '@stillpointlab/common-format/app';
 
 /** What the board shows: one board by path, or one stage's phases. */

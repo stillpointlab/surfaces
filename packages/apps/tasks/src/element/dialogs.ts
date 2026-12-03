@@ -14,12 +14,12 @@ import { html, render } from '@stillpointlab/common-format/html';
 
 import { slugifyTaskId, TASKS_ID_MAX_LENGTH } from '../paths.js';
 
-import type { TaskBoardOps } from './task-board.js';
 import type {
   SharedTaskKindDescriptor,
   SharedTaskManifestEditOp,
   SharedTasksManifestColumn,
 } from '../types.js';
+import type { TaskBoardOps } from './task-board.js';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 

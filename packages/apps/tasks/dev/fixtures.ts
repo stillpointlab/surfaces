@@ -34,12 +34,12 @@ import {
 import { emptyWorkshop, WORKSHOP_BOARD, workshop } from './workshop.js';
 import { navOf, workspace } from './workspace.js';
 
-import type { HarnessHost, HarnessView } from './host.js';
-import type { Workspace } from './workspace.js';
 import type { HarnessElements, HarnessFormat } from '../../../../tooling/harness/types';
 import type { TasksCreateFields } from '../src/createRules.js';
 import type { TasksCreate } from '../src/element/create.js';
 import type { TaskBoard, TasksNav, TasksNavLinks } from '../src/element/index.js';
+import type { HarnessHost, HarnessView } from './host.js';
+import type { Workspace } from './workspace.js';
 
 const TAG = 'spl-task-board';
 const NAV_TAG = 'spl-tasks-nav';

@@ -14,9 +14,9 @@ import { inventoryModule } from '../module.js';
 
 import { INVENTORY_CHECKIN_WORDS as CHECKIN_WORDS } from './checkin.js';
 
-import type { InventoryApp } from './inventory-app.js';
 import type { InventoryOps } from '../element/types.js';
 import type { SharedInventorySpace, SharedInventoryZoneState } from '../types.js';
+import type { InventoryApp } from './inventory-app.js';
 import type { CheckinReview } from '@stillpointlab/checkin-review-component';
 import type { AppOp, AppShellInput, AppShellOps, Result } from '@stillpointlab/common-format/app';
 

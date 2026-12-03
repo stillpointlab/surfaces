@@ -24,12 +24,12 @@ import { tasksPages } from '../pages.js';
 
 import { TASKS_CHECKIN_WORDS } from './checkin.js';
 
-import type { TasksApp } from './tasks-app.js';
 import type { TaskBoard } from '../element/task-board.js';
 import type { TasksNav } from '../element/tasks-nav.js';
 import type { TasksElementOps } from '../module.js';
 import type { TasksNavProjection, TasksSnapshot } from '../projection.js';
 import type { SharedTaskBoardState, SharedTaskStageState } from '../types.js';
+import type { TasksApp } from './tasks-app.js';
 import type { CheckinReview } from '@stillpointlab/checkin-review-component';
 import type {
   AppOp,

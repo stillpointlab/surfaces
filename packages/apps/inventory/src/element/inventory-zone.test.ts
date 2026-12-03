@@ -12,9 +12,9 @@ import './inventory-zone.js';
 import { ATTRIBUTE_PAYLOADS, CONFIGURED_ZONE, LEGACY_ZONE } from './inventory.fixtures.js';
 import { INVENTORY_BASE, LINKS, linkedEditors, mountInventory } from './inventory.testing.js';
 
+import type { SharedInventoryZoneState } from '../types.js';
 import type { InventoryZone } from './inventory-zone.js';
 import type { Answer } from './inventory.testing.js';
-import type { SharedInventoryZoneState } from '../types.js';
 
 /** The discriminants the zone switches on, kept intact in hostile states. */
 const HOSTILE_EXCEPT = ['mode', 'type', 'state', 'kind', 'id', 'fieldId', 'field', 'multiplyBy'];

@@ -7,13 +7,13 @@
 import { html } from '@stillpointlab/common-format/html';
 import { formatSheetCellValue } from '@stillpointlab/sheet-format/presentation';
 
-import type { InventoryLinks } from './types.js';
 import type {
   SharedInventoryDirtyFile,
   SharedInventoryFieldV2,
   SharedInventorySchema,
   SharedInventoryTotals,
 } from '../types.js';
+import type { InventoryLinks } from './types.js';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 
 /** `1 item`, `2 items`. */
