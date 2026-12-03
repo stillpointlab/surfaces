@@ -22,3 +22,17 @@ design Jamie has agreed:
 - **Where the dialog lives.** "Save a copy" already writes beside the file; Export As may be that
   with a format and its settings chosen first.
 - **Whether sound and film want the same dialog** when they have editors.
+
+From the image spike's rulings (Jamie, 2026-12-03), two settings he placed here:
+
+- **Keep the metadata.** The first editor drops what a camera wrote beside the picture, its GPS
+  position among it. "dropped is fine, perhaps that can go into Export As as a configurable
+  'retain metadata' or whatever". The spike did not try copying EXIF or XMP into a saved file.
+- **Colour beyond sRGB.** The first editor saves sRGB in both browsers. "sRGB is fine, again
+  outside of that feels like Export As territory". Chromium can keep Display P3 on a canvas made
+  for it; Firefox cannot (the spike's finding 4).
+
+And on dependencies, from the brief's constraint: "ideally no dependencies, the place I would let
+this slide is if it gains import/export options, although we might just defer that kind of support
+for later". So an encoder of our own for a format no browser writes is weighed here, not in the
+first editor.

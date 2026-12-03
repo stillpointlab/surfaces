@@ -1,5 +1,7 @@
 ---
-column: in-progress
+column: done
+pr: 229
+completed: 2026-12-03
 created: 2026-12-03T11:00:00-07:00
 tags: [formats, image, spike]
 ---
@@ -515,6 +517,38 @@ Choices the findings raise that the rulings above do not settle.
    format the browser cannot write.
 7. **A lossless WebP stays lossless** (written at quality 1, several times larger than lossy).
    Lean: yes; keep the kind the file has.
+
+## Decided
+
+Jamie, 2026-12-03, on the seven questions above. The image editor's spec starts from these and
+from the table under "Recommendation".
+
+1. **A lossless turn and flip for a JPEG:** "yes, when possible lossless". Where the only edits
+   are turns and flips, the file is saved by its orientation tag. Whether that is in the first
+   editor or a spec straight after it is for the editor's spec to say; the card's lean was after.
+2. **The largest picture: 100 megapixels.** "max limit looks fine". Checked from the file's
+   header and refused in words.
+3. **A worker: deferred.** "is a bg worker an eventuality? is it something to prove out before
+   audio/video? I'm fine to defer until later". Answered the same day:
+   - It is likely to come: sound and film will need work off the page's main thread, and a large
+     picture already freezes the page for about a second at Save (finding 6).
+   - It does not need proving before them. This spike ran the image work in a worker served from
+     the page's own origin, under the page policy, in both browsers (findings 6 and 11), and the
+     PDF preview already ships a worker file through a package's build to both hosts.
+   - What is left unproven is small: `ImageDecoder` in place of `createImageBitmap` for Firefox,
+     which was run here at two sizes only.
+   - Kept as the seed
+     [the image editor works off the page's main thread](../../../unassigned/seeds/the-image-editor-works-off-the-main-thread.md).
+4. **Metadata: dropped,** and said in the README. "dropped is fine, perhaps that can go into
+   Export As as a configurable 'retain metadata' or whatever". Added to
+   [that seed](../../../unassigned/seeds/export-as-with-its-settings.md).
+5. **Colour: sRGB in both browsers.** "sRGB is fine, again outside of that feels like Export As
+   territory". Added to the same seed.
+6. **A 16-bit PNG: Save a copy only.** "Save a copy is fine here, perhaps we have a list of
+   changes that trigger Save a copy and document them". So the README's table is joined by a list
+   of every case where Save over the file is not offered and Save a copy is: a format the browsers
+   cannot write, a 16-bit PNG, and whatever the build adds. The editor reads the same list.
+7. **A lossless WebP stays lossless:** "yes, retain lossless when possible".
 
 ## References
 
