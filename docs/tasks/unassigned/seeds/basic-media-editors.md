@@ -15,8 +15,8 @@ What the pool already holds:
   source view for SVG.
 - [Video editor](video-editor.md): a title and no more.
 - Nothing for audio. The [dictation editor](dictation-editor.md) records; it does not edit.
-- For a PDF: [a drawn signature](a-drawn-signature-on-a-pdf.md), decided and waiting on bytes
-  (Jamie, 2026-11-27), which begins as a mode of the preview and moves to a PDF editor.
+- For a PDF: [a drawn signature](a-drawn-signature-on-a-pdf.md), decided (Jamie, 2026-11-27) and
+  placed in a PDF editor, after the image editor and sound and film (Jamie, 2026-12-03).
 
 What stands in the way today, in both hosts' shared parts:
 
@@ -30,5 +30,7 @@ What stands in the way today, in both hosts' shared parts:
 - **A format that `needs: 'url'` is given a URL and nothing to write with.** Its descriptor has
   no editor entry today.
 
-The [stage 6 brief](../../stage6/phase1/briefs/media_previews.md) proposes a spike on writing
-bytes at that stage's close, so this work can start from an answer.
+The [spike on writing bytes](../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md)
+was run at stage 6's close and ruled on, 2026-12-03: a raw `PUT` of one file, the raw route's
+validator as its version, the read by the URL, an editor's contract for bytes, and the image
+editor first.
