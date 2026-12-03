@@ -472,6 +472,40 @@ the contract and its suite, 200 to 300. Each first user's own element is on top.
 10. **Context Manager:** the four asks of finding 7 go to its binary goods spike as surfaces'
     input. Lean: yes, as a comment there, not a design.
 
+## Decided
+
+Jamie, 2026-12-02, on the ten questions above. Nothing here is built by this card; it is what the
+first editor's spec starts from.
+
+1. **The write's shape: the raw `PUT`.** "raw PUT is fine for now, maybe we have a stream input
+   later".
+2. **The version: the validator, for now.** "can we do size and time for now, is there any value in
+   the hash we lose? like, even md5 checksum or something? Can we offload to bg process for
+   eventual hashs?" What the hash would add, answered the same day: a file touched and not changed
+   would not be reported as changed, which the validator does report; and the file that differs
+   with the same size and time would be caught, but only by hashing at the moment of the check,
+   which is the cost being avoided. A hash made in the background and kept by validator gives the
+   first and not the second. So the version is an opaque string to the pane and the editor, and a
+   host may change what it is made of later without a change to the contract.
+3. **The read: the URL.** "sounds fine".
+4. **The editor's contract: as proposed,** its names chosen in the spec. "sounds fine".
+5. **The signature's handover: an event.** "event is fine, do we document? That is a kind of
+   contract". It is, and it would be documented as one: in the PDF package's README, as an
+   exported type, and under a test. See the order below, which may leave it unneeded.
+6. **The bound: 2 GiB, enforced.** "2 Gb is fine, are we enforcing limit or just testing up to?"
+   Enforced: a declared length over it is refused before a byte is read, and the bytes are counted
+   as they arrive. Sent in the spike: 400 MiB at most. The first build sends one file at the bound
+   by hand.
+7. **Undo of a saved picture: none.** "Undo feels editor specific here, agree".
+8. **The journal keeping bytes by link:** "yes".
+9. **Base64 as a stopgap:** not ruled ("I don't understand this issue"). It was a way to save a
+   signed PDF before the raw `PUT` existed. If the signature follows the editors, nothing asks it.
+10. **Context Manager:** "fine". The four asks are a comment on
+    [its spike's pull request](https://github.com/stillpointlab/context-manager/pull/1322#issuecomment-7364848733).
+
+**The order is not settled.** Jamie: "not sure signature first, give me some idea of scope. for me,
+image, sound and video are more important. signature seems like it comes in pdf editor later".
+
 ## References
 
 - `packages/common/src/host/index.ts` (`StoragePort`, `PortChange`, the refusal codes),
