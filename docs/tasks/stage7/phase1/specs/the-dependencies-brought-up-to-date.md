@@ -1,5 +1,6 @@
 ---
 column: done
+pr: 228
 completed: 2026-12-03
 created: 2026-12-03T10:30:00-07:00
 tags: [dev-tooling, code]
@@ -81,3 +82,9 @@ passes.
 - `npm ci` from the new lockfile, then `npm run check` (lint, format, typecheck, 4,314 tests, the
   build of every package): passes.
 - `npm run test:browser`, every package's browser tests in the new Chromium: 32 pass.
+- The automated release walk against this build, in Chromium and Firefox: 115 steps pass, 3 fail
+  and 14 cannot be driven by a script, the same counts as the walk of 2026-11-28 before the
+  update. The three are not from this change: step 1.1, whose script still expects no outside
+  request where [#223](https://github.com/stillpointlab/surfaces/pull/223) allowed `https:`
+  images, and step 13.7 in each browser, the scripted fast drag already carried on the validation
+  card. The scripts follow the card as it was before #223, so its new steps were not walked.
