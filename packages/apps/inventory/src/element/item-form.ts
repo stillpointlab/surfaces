@@ -15,7 +15,6 @@ import {
 
 import { editorRecoveryHtml } from './render.js';
 
-import type { InventoryItemChanges, InventoryLinks } from './types.js';
 import type {
   SharedInventoryExtraField,
   SharedInventoryFieldV2,
@@ -25,6 +24,7 @@ import type {
   SharedInventoryScalar,
   SharedInventorySchema,
 } from '../types.js';
+import type { InventoryItemChanges, InventoryLinks } from './types.js';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 
 export type ConfiguredSchema = Extract<SharedInventorySchema, { mode: 'configured' }>;

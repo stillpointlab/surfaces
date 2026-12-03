@@ -27,10 +27,10 @@ import {
 
 import { fixedPath, knowOf, read } from './workspace.js';
 
-import type { Workspace } from './workspace.js';
 import type { HarnessElements } from '../../../../tooling/harness/types';
 import type { TasksElementOps, TasksViews } from '../src/index.js';
 import type { TasksApp } from '../src/shell/index.js';
+import type { Workspace } from './workspace.js';
 import type {
   AppOp,
   AppShellInput,

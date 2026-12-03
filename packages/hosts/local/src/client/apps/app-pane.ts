@@ -48,10 +48,10 @@ import { formatAddress } from '../address';
 import { checkinOpFrom, COMMIT_WORDS, commitRequestOf } from '../commit/rows';
 import { words } from '../words';
 
+import type { FoundInstance } from '../../shared/apps';
 import type { AppAddress } from '../address';
 import type { HostClient, HostEvent } from '../host-client';
 import type { ClientApp, ClientApps } from './registry';
-import type { FoundInstance } from '../../shared/apps';
 import type { AppShellElement, AppShellInput, Result } from '@stillpointlab/common-format/app';
 import type { HostCommit, HostCommitRequest, HostGit } from '@stillpointlab/common-format/host';
 

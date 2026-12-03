@@ -66,10 +66,10 @@ import {
 } from './links.js';
 import { shellStyles } from './shell.styles';
 
-import type { TasksShellView } from './links.js';
 import type { TaskBoard, TaskBoardCheckinRequest } from '../element/task-board.js';
 import type { TasksNav } from '../element/tasks-nav.js';
 import type { SharedTaskBoardState, SharedTaskStageState } from '../types.js';
+import type { TasksShellView } from './links.js';
 import type { CheckinAccepted, CheckinReview } from '@stillpointlab/checkin-review-component';
 import type {
   AppOpDetail,
