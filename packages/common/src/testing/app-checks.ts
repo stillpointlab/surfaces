@@ -4,6 +4,16 @@ import { matchAppPage } from '../app';
 import { withLineBreak } from '../line-endings';
 
 import type {
+  AnyAppModule,
+  AppKnown,
+  AppLifecycle,
+  AppPageResolution,
+  AppSnapshot,
+  FileChange,
+  FolderNode,
+  Result,
+} from '../app';
+import type {
   AppChangesCase,
   AppCoreOptions,
   AppCoreRewrite,
@@ -14,16 +24,6 @@ import type {
   AppModuleOptions,
   AppPageCase,
 } from './app';
-import type {
-  AnyAppModule,
-  AppKnown,
-  AppLifecycle,
-  AppPageResolution,
-  AppSnapshot,
-  FileChange,
-  FolderNode,
-  Result,
-} from '../app';
 
 // The checks describeAppCore runs, one function per `it`, so common's own tests
 // can show each one failing against a broken sample core.

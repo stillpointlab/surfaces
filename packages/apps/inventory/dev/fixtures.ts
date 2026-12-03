@@ -44,7 +44,6 @@ import {
   readOnlyZone,
 } from './states.js';
 
-import type { HarnessHost, Workspace } from './host.js';
 import type {
   HarnessElements,
   HarnessFixture,
@@ -55,6 +54,7 @@ import type { InventoryCreate } from '../src/element/create.js';
 import type { InventoryLinks, InventoryOverview, InventoryZone } from '../src/element/index.js';
 import type { InventoryApp, InventoryExports } from '../src/shell/index.js';
 import type { SharedInventoryZoneState, SharedInventorySpace } from '../src/types.js';
+import type { HarnessHost, Workspace } from './host.js';
 import type { AppShellInput } from '@stillpointlab/common-format/app';
 
 const OVERVIEW = 'spl-inventory-overview';

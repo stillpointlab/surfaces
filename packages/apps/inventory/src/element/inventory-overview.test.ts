@@ -12,9 +12,9 @@ import './inventory-overview.js';
 import { JUST_CREATED, SEEDED, SPACE } from './inventory.fixtures.js';
 import { INVENTORY_BASE, LINKS, linkedEditors, mountInventory } from './inventory.testing.js';
 
+import type { SharedInventorySpace } from '../types.js';
 import type { InventoryOverview } from './inventory-overview.js';
 import type { Answer } from './inventory.testing.js';
-import type { SharedInventorySpace } from '../types.js';
 
 const mountOverview = (space: SharedInventorySpace | null, answer?: Answer, links?: null) =>
   mountInventory<InventoryOverview, SharedInventorySpace | null>(

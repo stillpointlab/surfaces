@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import './task-board.js';
 import { BUILTIN_TASK_KINDS } from '../types.js';
 
-import type { TaskBoard, TaskBoardOps } from './task-board.js';
 import type { SharedTaskBoardState, SharedTaskStageState, SharedTasksManifest } from '../types.js';
+import type { TaskBoard, TaskBoardOps } from './task-board.js';
 import type { AppOp, Result } from '@stillpointlab/common-format/app';
 
 // The board's dialogs (spec board-dialogs). The settings cases moved from
