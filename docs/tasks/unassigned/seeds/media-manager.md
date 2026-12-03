@@ -9,7 +9,7 @@ Jamie's [stage 5 reflections](../../../devlogs/stage5/reflections.md) name two n
 on: a character creator and a media manager. On 2026-11-25, at stage 6's opening, he made the
 media manager the likely theme of stage 7, to be looked at again when stage 6 closes. It would
 sit on the previews stage 6 builds (PDF, audio and video, beside image). He also said that
-[very basic media editors](basic-media-editors.md) might come before it.
+[very basic media editors](../../stage7/phase1/seeds/basic-media-editors.md) might come before it.
 
 What it does is not written yet. This seed holds the place and what is known around it:
 

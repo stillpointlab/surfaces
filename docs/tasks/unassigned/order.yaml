@@ -1,13 +1,16 @@
 # Backlog pool priority order: top = highest priority. One flat ranking;
 # comments are grouping hints only.
 
-# Candidates for stage 7 (Jamie, 2026-11-25, at stage 6's opening), to be looked at
-# again when stage 6 closes: a media manager, or very basic media editors first.
-- docs/tasks/unassigned/seeds/basic-media-editors.md
+# The other candidate for stage 7 (Jamie, 2026-11-25). Stage 7 opened on very basic
+# media editors, 2026-12-03; the media manager would sit on them.
 - docs/tasks/unassigned/seeds/media-manager.md
 
+# From the media editors brief's fourth answer (Jamie, 2026-12-03): one JPEG profile
+# for now, and a spike later on export controls.
+- docs/tasks/unassigned/seeds/export-as-with-its-settings.md
+
 # From the spike on signing a PDF (Jamie's rulings, 2026-11-27): the build, which
-# waits for the spike on writing bytes, and what a PDF editor would add.
+# Jamie placed in a PDF editor, after the image editor and sound and film (2026-12-03).
 - docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md
 
 # From stage 6's streaming spike (Jamie's rulings, 2026-11-25): what the video
@@ -118,7 +121,6 @@
 - docs/tasks/unassigned/seeds/webcam-editor.md
 - docs/tasks/unassigned/seeds/video-editor.md
 - docs/tasks/unassigned/seeds/captions-editor.md
-- docs/tasks/unassigned/seeds/image-editor-basic.md
 - docs/tasks/unassigned/seeds/image-editor-intermediate.md
 - docs/tasks/unassigned/seeds/mermaid-editor.md
 - docs/tasks/unassigned/seeds/slide-editor.md

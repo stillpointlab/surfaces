@@ -49,7 +49,7 @@ To answer:
    signing needs of it, and whether a first version could hand the person a download instead.
 6. **Where it belongs.** A preview does not write. Is signing an editor for the PDF format
    (`<pdf-editor>`, with the preview as it is), a mode of the preview, or a step of its own in a
-   host? It is nearer the [basic media editors](../../../unassigned/seeds/basic-media-editors.md)
+   host? It is nearer the [basic media editors](../../../stage7/phase1/seeds/basic-media-editors.md)
    than this stage's previews.
 7. **What it must not do:** send the signature anywhere, or leave it where the next person at
    the machine finds it without the first having chosen that.

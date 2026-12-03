@@ -13,7 +13,7 @@ tags: [common, hosts, host-contract, spike]
 ## Question
 
 The [media previews brief](../../phase1/briefs/media_previews.md) put this spike in the stage's
-close (ruling 7), "so [very basic media editors](../../../unassigned/seeds/basic-media-editors.md)
+close (ruling 7), "so [very basic media editors](../../../stage7/phase1/seeds/basic-media-editors.md)
 can start from an answer". The storage port (`packages/common/src/host/index.ts`) reads and writes
 text: `get` answers `{ text, version }` and refuses a file that is not UTF-8 or is over 2 MiB;
 `put` writes text, or moves and deletes a file whole. What would it take for an editor to read
@@ -196,7 +196,7 @@ where the copy went or why it did not. The mode becomes a `<pdf-editor>` under t
 later.
 
 One case sits across both contracts: an SVG is an image (a URL format) and text. The
-[basic image editor](../../../unassigned/seeds/image-editor-basic.md) asks for a source view for
+[basic image editor](../../../stage7/phase1/seeds/image-editor-basic.md) asks for a source view for
 it. Not settled here.
 
 ### 4. Size
@@ -516,6 +516,10 @@ editor later", and, given the sizes, "yes, image editor first sounds correct". S
    the `save-copy` event of question 5 is not needed. What the contract must then allow is a save
    to a new path beside the original, never over it.
 
+Amended 2026-12-03, by Jamie's sixth answer on the
+[media editors brief](../../../stage7/phase1/briefs/basic_media_editors.md): between 1 and 2 comes
+Context Manager, end to end with bytes on images, as a stage of its own.
+
 ## References
 
 - `packages/common/src/host/index.ts` (`StoragePort`, `PortChange`, the refusal codes),
@@ -528,7 +532,7 @@ editor later", and, given the sizes, "yes, image editor first sounds correct". S
   `urlFor`, `put`) and `pane.ts` (`open`, `save`, `check`, `canDiff`); its README's routes, "Undo
   and redo" and the pane.
 - The root README's "What a host's URL owes such a format".
-- [Very basic media editors](../../../unassigned/seeds/basic-media-editors.md), "What stands in
+- [Very basic media editors](../../../stage7/phase1/seeds/basic-media-editors.md), "What stands in
   the way today";
   [a drawn signature on a PDF](../../../unassigned/seeds/a-drawn-signature-on-a-pdf.md);
   the [signing spike](../../phase4/spikes/signing-a-pdf.md), findings 4–6 and "Decided"; the

@@ -111,7 +111,7 @@ None of these holds a phase up:
 - **A seed for the character creator,** in Jamie's words, and his words for the
   [media manager](../../../unassigned/seeds/media-manager.md).
 - **A spike on writing bytes** through the storage port, at the stage's close, so
-  [very basic media editors](../../../unassigned/seeds/basic-media-editors.md) can start from an
+  [very basic media editors](../../../stage7/phase1/seeds/basic-media-editors.md) can start from an
   answer.
 
 ## Constraints
@@ -138,7 +138,7 @@ Jamie's answers on 2026-11-25 to this brief's first draft:
 3. **pdf.js** for PDF. Its spec still opens with the checks the seed left: the worker as a built
    file of its own, and what a JPEG 2000 image does under each host's policy.
 4. **Image gains nothing in this stage.** A source view for SVG goes with the image editor, and
-   is noted in [its seed](../../../unassigned/seeds/image-editor-basic.md).
+   is noted in [its seed](../../../stage7/phase1/seeds/image-editor-basic.md).
 5. **Every common ending the browsers play.** The spike played one file of each in Chromium and
    Firefox: its list is the specs' starting point, and WAV and MP3 are on it.
 6. **Context Manager may limit a file's size for now,** and serves audio and video as a stream a
