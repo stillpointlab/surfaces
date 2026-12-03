@@ -66,5 +66,5 @@ Jamie, on a remembered signature: "no memory is fine (let's capture for pdf edit
 ## Read with
 
 - The [spike](../../stage6/phase4/spikes/signing-a-pdf.md), its findings and "Decided".
-- [Very basic media editors](basic-media-editors.md), where an editor's contract for bytes is
+- [Very basic media editors](../../stage7/phase1/seeds/basic-media-editors.md), where an editor's contract for bytes is
   asked.
