@@ -1,5 +1,7 @@
 ---
-column: in-progress
+column: done
+pr: 226
+completed: 2026-12-03
 created: 2026-12-03T10:30:00-07:00
 tags: [formats, common, host-contract, feature, major-feature]
 ---
@@ -11,15 +13,16 @@ tags: [formats, common, host-contract, feature, major-feature]
 # Brief: very basic media editors, the image editor first
 
 _Drafted by the claude agent on 2026-12-03, at stage 7's opening, from Jamie's rulings on the
-[spike on writing bytes](../../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md).
-The phases, the constraints marked "proposed" and the open questions are the agent's draft and
-wait for his word._
+[spike on writing bytes](../../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md),
+and amended the same day with his answers to its six questions ("Decided", below). The phases and
+the one constraint marked "proposed" are the agent's draft._
 
 ## High-level goal
 
 A person opens a picture in the local host, crops it, resizes it, turns or flips it, and saves
-it. To do that a host can write a file that is not text, and a format that is given a URL can
-have an editor. Sound and film follow on the same write.
+it, or brings a new picture into the folder. To do that a host can write a file that is not text,
+and a format that is given a URL can have an editor. Context Manager follows in the next stage,
+and sound and film after that.
 
 ## Background
 
@@ -66,8 +69,11 @@ not change in what is said here up to `ddfb990`.
 ## Desired outcome
 
 - In the local host a picture has an Edit view. Crop, resize, rotate and flip change what is
-  shown; Save writes the file; the tree and the commit dialog show it changed, as they do for any
-  file.
+  shown. Save writes over the file, and "Save a copy" writes beside it. The tree and the commit
+  dialog show it changed, as they do for any file.
+- A picture is brought into the folder by dropping it on the tree, pasting it or picking it.
+- The image package's README says, format by format, what is shown and what can be saved. The
+  first set that can be saved is small, and a format is added to it later without a new design.
 - Unsaved edits are guarded as a text file's are: leaving asks first, and a change on disk under
   them raises the banner.
 - An SVG has a source view, its text in the code editor.
@@ -76,17 +82,20 @@ not change in what is said here up to `ddfb990`.
 - `common` has an editor's contract for bytes with a conformance suite, so the next editor of
   bytes is an element and a descriptor entry.
 
-Proposed, in order. Phases 2 to 4 follow the spike's sizes (1,000 to 1,600 lines with tests for
+Proposed, in order. Phases 2 and 3 follow the spike's sizes (1,000 to 1,600 lines with tests for
 what the editors share; the image editor itself has no estimate yet).
 
-| Phase | What                                                                                                                                                                                                                     |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1     | The dependencies brought up to date; this brief; a spike on the image editor in the page (what each browser reads, changes and writes back); a spike on cutting sound and film in the page; the specs for phases 2 and 3 |
-| 2     | The bytes write: a bytes change in `common`'s port and its suite, the local host's port, `PUT /api/raw/<path>` with its bound and its check of free space, the client's `putBytes`; the journal keeps bytes by link      |
-| 3     | The editor's contract for bytes in `common` and its conformance suite; a URL format's descriptor may name an editor; the pane's Save, "unsaved" and banner for one                                                       |
-| 4     | The image editor: crop, resize, rotate and flip; the source view for SVG                                                                                                                                                 |
-| 5     | Sound and film, planned after their spike                                                                                                                                                                                |
-| Last  | The close: release review, release walk, Jamie's validation; Context Manager's pin                                                                                                                                       |
+| Phase | What                                                                                                                                                                                                                 |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | The dependencies brought up to date; this brief; a spike on the image editor in the page (what each browser reads, changes and writes back); the specs for phases 2 and 3                                            |
+| 2     | The bytes write: a bytes change in `common`'s port and its suite, the local host's port, `PUT /api/raw/<path>` with its bound and its check of free space, the client's `putBytes`; the journal keeps bytes by link  |
+| 3     | The editor's contract for bytes in `common` and its conformance suite; a URL format's descriptor may name an editor; the pane's Save, "Save a copy", "unsaved" and banner for one; a picture brought into the folder |
+| 4     | The image editor: crop, resize, rotate and flip; the table of what is shown and saved; the source view for SVG                                                                                                       |
+| 5     | The close: release review, release walk, Jamie's validation; Context Manager's pin, its previews unchanged                                                                                                           |
+
+After this stage (Jamie, 2026-12-03, answer 6 below): a stage for Context Manager, end to end with
+bytes on images, and only then the editors of sound and film. The spike on cutting sound and film
+in the page, which the first draft put in this phase beside the image editor's, moves with them.
 
 ## How the stage runs
 
@@ -115,29 +124,40 @@ time, in Jamie's order.
   host's own origin.
 - **Browser tests do not slow CI** (Jamie's standing rule). A file at the bound is sent by hand
   once, not in CI.
+- **No animated picture is edited,** and none is expected at this stage (answer 3).
+- **Nothing shuts a format out later.** What can be saved is a list the editor reads, not a
+  shape built around today's set (answer 3).
+- **The local host alone.** Nothing in Context Manager changes in this stage but its pin (answer
+  6).
 - **Proposed: no new dependency for the image editor,** a canvas and the browser's own encoders,
   unless its spike shows a need.
 
+## Decided
+
+Jamie's answers on 2026-12-03 to the first draft's six questions:
+
+1. **Bringing a picture into the folder is the host's work, and in this stage.** "agree - that is
+   the host not the editor, but let's plan to support in this stage". Dropped on the tree, pasted
+   or picked; a create through the bytes write, with a spec of its own.
+2. **Save, and Save a copy.** "yes on save + save a copy". Save writes over the file, as a text
+   editor's does; "Save a copy" writes beside it.
+3. **A small set that can be saved, written down, and open to more.** "yes, let's keep some kind
+   of doc on what is supported (view vs. save) and we can aim for a minial easy set for now as
+   long as we don't lock out ability to add new types later. no animated image types expected at
+   this stage". For a format that is shown and cannot be saved, the Edit view offers a copy in one
+   that can. The spike on the image editor in the page says which are which.
+4. **One JPEG profile.** "a single JPEG profile is fine for now, but let's add a spike to give
+   some export controls at a later date (e.g. instead of Save we could have Export As that
+   triggers a config dialog)". What a save loses and drops is said in the README. The later spike
+   is the seed [Export As, with its settings](../../../unassigned/seeds/export-as-with-its-settings.md).
+5. **An SVG has a source view and no more.** "I agree on defer SVG for full editing". It is the
+   one format that is a URL to its preview and text to its editor; phase 3's spec says how a
+   descriptor names both.
+6. **The local host alone, and Context Manager before any other editor of bytes.** "Localhost ok,
+   but that suggests we add another stage before we get to the other editors. I want end-to-end in
+   CM with bytes on images before we add bytes editors". So the stage after this one is Context
+   Manager's, and sound and film wait for it.
+
 ## Open questions
 
-For Jamie. The first spike can answer parts of 3 and 4 with what it sees; the choices are still
-his.
-
-1. **What "import" means** in the image editor's seed. Lean: bringing a picture into the folder
-   (dropped on the tree, pasted, or picked), which is the explorer's work and a create through
-   the bytes write. A small spec of its own once the write exists, not part of the editor.
-2. **Save over the file, or a copy beside it.** A save is not undone, and for a picture git does
-   not track nothing else brings the original back. Lean: Save writes over the file, as a text
-   editor's does, and "Save a copy" writes beside it; the signature will need the second.
-3. **What it writes.** Lean: the format it opened, where the browser can write that format. For
-   a format it can show and not write (to be seen in the spike; AVIF, BMP and GIF are the likely
-   ones), the Edit view offers a copy as PNG and no save over the file. A moving picture (a GIF,
-   an animated WebP) is not edited in a first version.
-4. **A JPEG loses a little at every save,** and a canvas drops what a camera wrote beside the
-   picture (its settings, the place, the colour profile). Lean: accepted and said in the README,
-   with the quality fixed high; the spike measures the loss and says what is dropped.
-5. **An SVG.** Lean: the source view alone in a first version, and no crop or turn of one. It is
-   the one format that is a URL to its preview and text to its editor, which the spike on bytes
-   left unsettled; phase 3's spec has to say how a descriptor names both.
-6. **Context Manager in this stage.** Lean: the local host alone. Context Manager takes the pin
-   with its previews unchanged, and an editor of bytes there waits for its own spike.
+None. The spike on the image editor in the page may bring its own.

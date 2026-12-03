@@ -5,6 +5,10 @@
 # media editors, 2026-12-03; the media manager would sit on them.
 - docs/tasks/unassigned/seeds/media-manager.md
 
+# From the media editors brief's fourth answer (Jamie, 2026-12-03): one JPEG profile
+# for now, and a spike later on export controls.
+- docs/tasks/unassigned/seeds/export-as-with-its-settings.md
+
 # From the spike on signing a PDF (Jamie's rulings, 2026-11-27): the build, which
 # Jamie placed in a PDF editor, after the image editor and sound and film (2026-12-03).
 - docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md

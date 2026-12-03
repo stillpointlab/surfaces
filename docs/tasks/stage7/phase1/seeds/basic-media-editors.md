@@ -17,6 +17,8 @@ What the pool already holds:
 - Nothing for audio. The [dictation editor](../../../unassigned/seeds/dictation-editor.md) records; it does not edit.
 - For a PDF: [a drawn signature](../../../unassigned/seeds/a-drawn-signature-on-a-pdf.md), decided (Jamie, 2026-11-27) and
   placed in a PDF editor, after the image editor and sound and film (Jamie, 2026-12-03).
+  Context Manager, end to end with bytes on images, comes before sound and film (the brief,
+  answer 6).
 
 What stands in the way today, in both hosts' shared parts:
 

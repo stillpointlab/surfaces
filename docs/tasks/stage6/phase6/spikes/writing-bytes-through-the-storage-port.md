@@ -516,6 +516,10 @@ editor later", and, given the sizes, "yes, image editor first sounds correct". S
    the `save-copy` event of question 5 is not needed. What the contract must then allow is a save
    to a new path beside the original, never over it.
 
+Amended 2026-12-03, by Jamie's sixth answer on the
+[media editors brief](../../../stage7/phase1/briefs/basic_media_editors.md): between 1 and 2 comes
+Context Manager, end to end with bytes on images, as a stage of its own.
+
 ## References
 
 - `packages/common/src/host/index.ts` (`StoragePort`, `PortChange`, the refusal codes),
