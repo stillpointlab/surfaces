@@ -593,3 +593,156 @@ at a time:
   which this close adds.
 - The tag is on the merge of this close: the phase has no code in surfaces.
 - Phase 4's transcript was backed up after its close; phase 5's follows this one.
+
+---
+
+## Phase 6: The close: the release review and its fixes, the walk, and the spike on writing bytes (`stage6-phase6-complete`)
+
+Range: `stage6-phase5-complete..stage6-phase6-complete`, 2026-11-28 – 2026-12-03. In surfaces'
+packages and tooling: 129 files, +3,937/−470, the lockfile aside. In Context Manager: the
+hardening the review asked for (+1,477/−261), the app's keep-alive, and the pin. The range also
+holds the first three pull requests of stage 7, which opened before this tag (see "At the
+phase's close").
+
+### Shipped
+
+- A format's root entry registers nothing
+  ([spec](../../tasks/stage6/phase6/specs/root-entries-register-nothing.md),
+  [#215](https://github.com/stillpointlab/surfaces/pull/215)): the seed Jamie moved into the
+  stage's close. Importing a package's root defines no element, and md gains a `./document`
+  entry for its parser and serializer.
+- The release review
+  ([card](../../tasks/stage6/phase6/reviews/stage-6-release-review.md),
+  [#217](https://github.com/stillpointlab/surfaces/pull/217),
+  [#219](https://github.com/stillpointlab/surfaces/pull/219)): everything the stage added, and
+  for the first time Context Manager's own two pull requests. Nothing Critical, one High, four
+  Medium, 22 Low.
+- A one-time code in the printed address
+  ([#218](https://github.com/stillpointlab/surfaces/pull/218), the review's M2): the address the
+  command prints opens the page once and carries a code, not the run's secret. Enter in the
+  terminal prints another. `SURFACES_TOKEN` gives a script a secret of its own. A used address
+  is refused in words.
+- The review's fixes in the formats
+  ([#220](https://github.com/stillpointlab/surfaces/pull/220)):
+  - a PDF preview lays out at most 10,000 pages, whatever the file says of itself (H1);
+  - a playlist's steering file is not asked for (M1);
+  - a preview lets its file go when it leaves the page, and each PDF has a worker of its own,
+    ended when the file is let go (M3, L1);
+  - a stream's refused request is left to hls.js's own retries (L5);
+  - a media file that never arrives fails after a time limit, with words that say how (L6);
+  - the README names the full browser run as a gate of a release and of a stage's close (M4).
+- Six from the walk's log, built
+  ([#223](https://github.com/stillpointlab/surfaces/pull/223)):
+  - a note's `https:` images load, and the page's policy and the README say what that gives up;
+  - a picture beside a note, above it, or named from the served folder shows in the preview;
+  - an SVG's size is read from its root tag as text, so nothing is parsed and Chromium reports
+    no handler;
+  - a file that arrives and cannot be played says so, where it named the server's answer as
+    the cause;
+  - the Commit button says why it is off after a restart;
+  - the refusal without the secret says how to get a new address.
+- The spike on writing bytes through the storage port
+  ([card](../../tasks/stage6/phase6/spikes/writing-bytes-through-the-storage-port.md),
+  [#222](https://github.com/stillpointlab/surfaces/pull/222)), run and ruled: the answer stage 7
+  starts from.
+- The walk's card brought up to date, and Jamie's validation card
+  ([#221](https://github.com/stillpointlab/surfaces/pull/221)).
+- Dependencies: Jamie's removal of an unused `glob` override
+  ([#224](https://github.com/stillpointlab/surfaces/pull/224)) and jsdom 31
+  ([#225](https://github.com/stillpointlab/surfaces/pull/225)).
+- In Context Manager:
+  - the media bytes route after the review
+    ([context-manager#1351](https://github.com/stillpointlab/context-manager/pull/1351)):
+    `WORKER_BASE_URL` judged as a browser resolves it; no tree read per range; a length that
+    differs from the tree's served up to 25% over; a 60 s idle limit on GitHub's body; and
+    repository images moved to the bytes route, with the old image route removed;
+  - the app's keep-alive set above the load balancer's idle timeout
+    ([context-manager#1368](https://github.com/stillpointlab/context-manager/pull/1368));
+  - the pin moved to surfaces `30a22bc` ([context-manager#1377](https://github.com/stillpointlab/context-manager/pull/1377)).
+
+### Decisions
+
+Jamie's, each in his words on the card or in the log it is recorded on:
+
+- **On the review's High and Mediums, 2026-11-28:** "1. agree on fixes 2. let's support click with
+  one time code 3. I lean not running and state in README that this is a release and stage close
+  gate 4. let's tackle the cheap lows and agree on bring the rest 3 at a time". Every Low then
+  has a ruling on the [card](../../tasks/stage6/phase6/reviews/stage-6-release-review.md#decided).
+- **A note may show an `https:` image,** 2026-12-02: "I agree on https images, let's support those
+  and update docs/policies to reflect that". The policy had been the page's first, its own origin
+  and nothing else, and nobody had weighed a picture from elsewhere. `http:` is still refused.
+- **Threads are closed one at a time,** 2026-12-02: "we are getting into several open threads and
+  I want to close them rather than divide my attention between them".
+- **Context Manager's hardening, gone over again** after he had merged it in a batch: five of its
+  choices kept, one thing left as it is, and the keep-alive fixed
+  ([log](followups.md#phase-6)).
+- **The spike's ten questions,** 2026-12-02 and 2026-12-03
+  ([card](../../tasks/stage6/phase6/spikes/writing-bytes-through-the-storage-port.md#decided)):
+  one file per request as a raw `PUT`; size and time as the version, opaque to the editor; the
+  read by the URL; an editor's contract for bytes; 2 GiB, enforced; no undo of a saved picture;
+  the journal keeps bytes by link; no base64 stopgap.
+- **The image editor first,** then Context Manager end to end with bytes on images, then sound
+  and film; the signature in a PDF editor: "for me, image, sound and video are more important.
+  signature seems like it comes in pdf editor later".
+
+### Testing & review
+
+- The review: five Opus 5.5 readers, one area each, with none of the build's context; then every
+  High and Medium, and the Lows that could be, run again by the orchestrating agent in Chromium
+  and Firefox, by script, with `curl`, or against the source.
+- The release walk of the built local host, three times, by Playwright scripts over a scratch
+  repository: at `840ba8b` before the fixes; at `bccae36` with them, the
+  [ticked copy](../../tasks/stage6/phase6/tests/local-host-release-walk.test.md); and on
+  2026-12-03 at the code `30a22bc` holds, in Chromium 159 and Firefox 159, with the scripts
+  brought up to #223's steps. At the third, every step a script can drive passed but one: a
+  scripted fast drag over a PDF's text, which is carried to Jamie's validation. A note moved
+  while it is open was walked for the first time.
+- Section 0, every package's browser tests in CI: run on Jamie's word at `bccae36`, 32 tests in
+  75 s. SECTION0
+- In Context Manager, at the pin, on 2026-12-03 with Jamie's word, on the built E2E server after
+  `e2e:reset`, in Chromium 159 and Firefox 159:
+  - the media previews, a script of 23 checks: 23 of 23 in both;
+  - the same with scripts and styles from a second port: 24 of 25, the one failure the
+    imitation's own, as in phase 5;
+  - repository images on the bytes route, which the hardening moved and no browser had shown:
+    10 of 10 in both, a PNG and an SVG in the tree's preview and inside a note;
+  - the inventory walk suite, 38 of 38; the tasks walk suite, steps 01 to 27, 29 and 30.
+- Firefox's "Error loading header viewer data", left by phase 5 to be read here: its message is
+  "Network request failed", and it comes only when a page is left before its header's request
+  has answered. A request cancelled by leaving, and no failure of the server.
+- Not timed: a seek on a large repository, after the hardening's "no tree read per range". The
+  scratch repository is too small to say.
+- Not run in this phase: Safari, VoiceOver, an iPhone, a real second screen, macOS and Windows,
+  and production with `ASSET_BASE_URL` set or behind CloudFront.
+
+### Deferred
+
+Fifteen entries in the [log](followups.md#phase-6), each ruled by Jamie on 2026-12-02:
+
+- **Built, eight:** two in #220 (a `sideEffects` line naming no file; `prosemirror-keymap`
+  declared) and the six of #223 above.
+- **Seeds, four:**
+  [the board asks about moved links in its own dialog](../../tasks/unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md);
+  [how much of a PDF has arrived](../../tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md);
+  [a picture beside a note, in the editor](../../tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md);
+  and two more places a swapped link can steer, added to
+  [a swapped link where there is no `/proc`](../../tasks/unassigned/seeds/a-swapped-link-where-there-is-no-proc.md).
+- **Closed, three:** a new card's file named with underscores ("underscore is fine, content
+  edited is fine for now"); leaving the PDF that claims 10,000 pages, which takes about a second
+  where an honest file of 3,000 pages leaves in 0.2 s ("closing for hostile file is fine -- let's
+  be sure for big files", then measured); and a script's imitation of a second screen, whose
+  check is his validation's.
+
+### At the phase's close
+
+VALIDATION
+
+- **Stage 7 opened before this tag,** on Jamie's word ("we can make that a part of phase 1 of the
+  next phase that we can start now"). Its opening
+  ([#226](https://github.com/stillpointlab/surfaces/pull/226)), the dependencies brought up to
+  date ([#228](https://github.com/stillpointlab/surfaces/pull/228)) and the spike on the image
+  editor in the page ([#229](https://github.com/stillpointlab/surfaces/pull/229)) are in this
+  range by their dates and belong to stage 7's first phase. He then asked for this close before
+  any build in it.
+- The tag is on the merge of this close.
+- Phase 5's transcript was backed up after its close; phase 6's follows this one.

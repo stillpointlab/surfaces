@@ -1,6 +1,6 @@
 ---
 column: done
-completed: 2026-11-28
+completed: 2026-12-03
 created: 2026-11-22T20:20:00-07:00
 tags: [local-host, apps]
 ---
@@ -21,6 +21,15 @@ tags: [local-host, apps]
 > **Two steps did not pass** (1.1 and 13.7) and **two were not driven** (13.4 and 13.10). An
 > earlier run at `840ba8b`, before the fixes, is on the
 > [review's card](../reviews/stage-6-release-review.md#the-walk-first-run).
+>
+> **Walked again on 2026-12-03,** at the code of `main` after
+> [#223](https://github.com/stillpointlab/surfaces/pull/223) (the walk's own log, built) and
+> [#228](https://github.com/stillpointlab/surfaces/pull/228) (the dependencies), which
+> `30a22bc` holds: the same scripts, brought up to the card as #223 changed it, in Chromium
+> 159.0.8154.6, which Playwright 1.65.2 brings, and Firefox 159 for sections 11 to 13. A full run
+> took 14.3 minutes. **1.1 passes now, and so does the new step after it. 13.7 did not pass, as
+> before, and the same two were not driven.** The notes below say "third run" where that run
+> differs from the second.
 
 ## Setup (once)
 
@@ -70,21 +79,38 @@ tags: [local-host, apps]
       them all. Run: `<link>`; `browser` job: `<time>`.
       _Run: [46196821853](https://github.com/stillpointlab/surfaces/actions/runs/46196821853) on
       `main` at `bccae36`, started on Jamie's word; `browser` job: 32 tests, 75 s._
+      _Third run: SECTION0_
 
 ---
 
 ## 1. Hostile names and content
 
-- [ ] A file and a folder named as markup (`<img onerror>`, `<svg onload>`); markdown holding
-      script, handlers, `javascript:` links, an iframe, a form and a remote image; a card and an
-      item with markup in every field; an SVG with script; a branch named as markup. Open every
-      view, the row's menu, the rename and delete dialogs, the commit review, the notice, and
-      `/api/raw` as a page → no script runs, no policy violation, no request leaves the origin.
-      _**Not passed.** Nothing ran and nothing left the page, but the page reported two refusals by
-      its policy: the remote image in the markdown file (kept by the sanitizer, refused by
-      `img-src`), and the SVG with an `onload` handler in the image preview (Chromium reports the
-      handler when the preview's sizing check parses the file with `DOMParser`; shown by a probe,
-      Firefox reports none). Both are in the stage's log._
+- [x] A file and a folder named as markup (`<img onerror>`, `<svg onload>`); markdown holding
+      script, handlers, `javascript:` links, an iframe, a form and a remote `https:` image; a
+      card and an item with markup in every field; an SVG with script; a branch named as markup.
+      Open every view, the row's menu, the rename and delete dialogs, the commit review, the
+      notice, and `/api/raw` as a page → no script runs and no policy violation. One request
+      leaves the origin, for the remote image, which the page's policy lets load: it carries no
+      referrer and no cookie. The walk does not need it answered.
+      _Third run: passed, the step as #223 rewrote it. Over 22 views nothing ran and the page
+      reported nothing. The remote image was asked for once, with no referrer and no cookie; the
+      walk answered that request itself, so nothing left the machine. At the second run the
+      step, as it then read, did not pass: the page reported two refusals by its policy, the
+      remote image (refused by `img-src`, which now allows `https:`) and the SVG with an `onload`
+      handler (Chromium reported it when the preview's sizing check parsed the file; the check
+      now reads the root tag as text)._
+- [x] A note with a picture beside it (`![](pic.png)`), one in the folder above (`../`), one
+      named from the served folder (`/art/a.png`) and one that climbs out of it → the first
+      three show in the preview, each asked for at `/api/raw/…`; the last shows as a broken
+      image and nothing outside the folder is asked for. Move the note to another folder → its
+      pictures are asked for from there.
+      _Third run, the step's first: passed. The three drew, each asked for once at its
+      `/api/raw/…` address and never at the address as written. The fourth is a broken image:
+      the host answered 404 at its own `/out.png`, and the raw route was asked for nothing
+      outside. Renamed into another folder with the note open, the pane followed and the two
+      pictures named from the note's folder were asked for from the new one. The folder moved to
+      is as deep as the first: from a deeper one the fourth address no longer climbs out, and
+      is asked for inside the served folder._
 - [x] A repository's `.js` asked for through `/api/raw` by a `<script>` added from the console →
       refused (403), and nothing runs.
 
@@ -169,8 +195,10 @@ tags: [local-host, apps]
 ## 10. Who the host answers
 
 - [x] The address without a code, in a browser that has no cookie for it (a private window)
-      → refused (403) with "Open the address the `surfaces` command printed in its terminal.",
-      and nothing about the folder.
+      → refused (403) with "Open the address the `surfaces` command printed in its terminal.
+      Each address opens the page once: for a new one, press Enter in that terminal, or start
+      the command again.", and nothing about the folder.
+      _Third run: the longer words, which #223 gave it._
 - [x] The printed address, once it has opened the page, opened again in the private window →
       refused (403) with "This address has been used, or it is from an earlier run. …", no
       cookie set, and nothing about the folder. Reloaded in the first browser, and opened
