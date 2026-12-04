@@ -25,6 +25,8 @@
     | 5 (Context Manager adopts)             | 9       | 1      | 5      | 0                      | 2           | 1       |
     | 6 (the close: review, walk, the spike) | 15      | 8      | 3      | 0                      | 4           | 0       |
     | **Total**                              | **69**  | **29** | **26** | **2**                  | **6**       | **6**   |
+    - Counted before the validation's own three entries were logged on 2026-12-04; those are
+      not ruled yet.
     - 63 of the 69 were ruled at the close of the phase that raised them. Stage 5's close had 72 to
       drain.
     - Of the six carried, phase 2's was built in phase 3. The other five went to the validation

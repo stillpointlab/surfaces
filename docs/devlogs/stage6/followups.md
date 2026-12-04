@@ -426,3 +426,23 @@ Owed to Context Manager in the close's pin, written here so the pin's PR has the
   move are built in Context Manager ahead of the pin, as a pull request of their own.
 - The message of Firefox's "Error loading header viewer data" is read at the walk (phase 5's
   log).
+
+From Jamie's validation
+([card](../../tasks/stage6/phase6/tests/stage-6-validation.test.md)), its results merged on
+2026-12-04. None is ruled yet:
+
+- 2026-12-03 (validation, 3; PDF): `count.pdf`'s second page looks the same as its first, "Page 1
+  of 1" over a blue rectangle. The pages after it say "This page couldn't be drawn.", as far as
+  the scroll bar goes. The step said the file holds one page and that every page after the first
+  says it couldn't be drawn, so it is left unticked. The walk's script looked at the first page
+  and the notice and no further. The cause is not looked into.
+- 2026-12-03 (validation, 3; PDF): a drag over a PDF's text that passes through empty space takes
+  only the letters the pointer passes over. Jamie: "I start selection on the first line and
+  character ("A text ..") and then drag so the mouse is under the word "embedded" from the first
+  row and in the row "Courier" -- the selection doesn't select all of the text and rows up to
+  Courier". A drag that stays over the letters takes every line. The carried step, a fast drag
+  that keeps a line's last letter, passes by hand.
+- 2026-12-04 (validation, 3 and 5): two steps are not run. A window moved between two screens of
+  different pixel density: "screens with different pixel density not available, we can note this
+  as untested but not blocking". An iPhone, carried from phase 3: "the iPhone testing will come
+  later and shouldn't block this".
