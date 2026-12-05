@@ -429,20 +429,46 @@ Owed to Context Manager in the close's pin, written here so the pin's PR has the
 
 From Jamie's validation
 ([card](../../tasks/stage6/phase6/tests/stage-6-validation.test.md)), its results merged on
-2026-12-04. None is ruled yet:
+2026-12-04, each ruled that day:
 
 - 2026-12-03 (validation, 3; PDF): `count.pdf`'s second page looks the same as its first, "Page 1
   of 1" over a blue rectangle. The pages after it say "This page couldn't be drawn.", as far as
   the scroll bar goes. The step said the file holds one page and that every page after the first
   says it couldn't be drawn, so it is left unticked. The walk's script looked at the first page
   and the notice and no further. The cause is not looked into.
+  - Looked into, 2026-12-04 (Jamie: "the first two we need to scope/understand"): the preview is
+    right and the step's words were wrong. The file's one page object is named twice in its page
+    tree, once under an inner node and once by the root, since pdf.js takes the count only if the
+    last page it counts can be fetched (`countPdf` in `dev/make-pdfs.ts`: "holds one, reached by
+    two paths"). Asked in Node, pdf.js 6.5.438 gives the same object for pages 1 and 2 and "Page
+    index 2 not found" from page 3 on. What is wrong is the words "one page" in the package's
+    README and on the two cards.
+  - Jamie, 2026-12-04: "update the text, except leave leave the test as unchecked as a record of
+    what I expected and what I saw". The README and the walk's card say the page is named twice;
+    the validation's step keeps its words and stays unticked, with a note under his.
 - 2026-12-03 (validation, 3; PDF): a drag over a PDF's text that passes through empty space takes
   only the letters the pointer passes over. Jamie: "I start selection on the first line and
   character ("A text ..") and then drag so the mouse is under the word "embedded" from the first
   row and in the row "Courier" -- the selection doesn't select all of the text and rows up to
   Courier". A drag that stays over the letters takes every line. The carried step, a fast drag
   that keeps a line's last letter, passes by hand.
+  - Looked into, 2026-12-04: it is pdf.js's viewer's behaviour, and the preview's is the same.
+    The drag was run by script in the preview and in pdf.js's own viewer component (pdfjs-dist
+    6.5.438, `web/pdf_viewer.mjs`) on `text.pdf`, in Chromium 159 and Firefox 159, five paths in
+    each. Every selection was the same in the two, letter for letter. Straight from the first
+    letter to the empty spot in the "Courier" row took "A te" (Chromium) and "A tex" (Firefox);
+    along the first line and then down took the first line less its last letter; down over the
+    start of each line and then across took the three lines whole. Both keep the selection to
+    the text the pointer crossed: while the mouse is down an element that cannot be selected
+    covers the page under the text, and pdf.js 6.5 does no more than that in Firefox and in
+    Chromium 148 or later. Doing better would be code of our own that finds the nearest line to
+    the pointer and extends the selection to it.
+  - Jamie, 2026-12-04: "I checked a test pdf on mozilla's demo page and verified the same drag to
+    select behaviour. we can close "as designed" since that is literally how it is designed".
+    Closed, with a sentence in the package's README.
 - 2026-12-04 (validation, 3 and 5): two steps are not run. A window moved between two screens of
   different pixel density: "screens with different pixel density not available, we can note this
   as untested but not blocking". An iPhone, carried from phase 3: "the iPhone testing will come
   later and shouldn't block this".
+  - Jamie, 2026-12-04: "the 3rd we can close". Closed. The iPhone's step stays unticked on the
+    card for when he runs it.
