@@ -1,6 +1,6 @@
 # Stage 6: Media Previews Changelog
 
-- **Dates:** 2026-11-25 – 2026-12-04
+- **Dates:** 2026-11-25 – 2026-12-05
 - **Stage Tag:** `stage6-complete`, on the merge of the stage's close, which follows Jamie's
   validation and his reflections
 
@@ -599,7 +599,7 @@ at a time:
 
 ## Phase 6: The close: the release review and its fixes, the walk, and the spike on writing bytes (`stage6-phase6-complete`)
 
-Range: `stage6-phase5-complete..stage6-phase6-complete`, 2026-11-28 – 2026-12-04. In surfaces'
+Range: `stage6-phase5-complete..stage6-phase6-complete`, 2026-11-28 – 2026-12-05. In surfaces'
 packages and tooling: 129 files, +3,937/−470, the lockfile aside. In Context Manager: the
 hardening the review asked for (+1,477/−261), the app's keep-alive, and the pin. The range also
 holds the first three pull requests of stage 7, which opened before this tag (see "At the
