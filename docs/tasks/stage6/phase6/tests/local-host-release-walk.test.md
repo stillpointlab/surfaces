@@ -80,8 +80,9 @@ tags: [local-host, apps]
       them all. Run: `<link>`; `browser` job: `<time>`.
       _Run: [46196821853](https://github.com/stillpointlab/surfaces/actions/runs/46196821853) on
       `main` at `bccae36`, started on Jamie's word; `browser` job: 32 tests, 75 s._
-      _Third run, 2026-12-03: not run again on GitHub. The same 32 tests pass on this machine in
-      Chromium 159._
+      _Third run, 2026-12-03: the full run was not started again on GitHub. The same 32 tests pass
+      on this machine in Chromium 159, and the pdf package's 17 ran on GitHub on the close's pull
+      request._
 
 ---
 

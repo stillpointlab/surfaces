@@ -701,9 +701,11 @@ Jamie's, each in his words on the card or in the log it is recorded on:
   scripted fast drag over a PDF's text, which is carried to Jamie's validation. A note moved
   while it is open was walked for the first time.
 - Section 0, every package's browser tests in CI: run on Jamie's word at `bccae36`, 32 tests in
-  75 s. Not run again on GitHub after it. The dependencies' pull request (#228), which brought
-  Playwright 1.65 and Chromium 159, skipped the `browser` job, as a pull request that changes no
-  package's browser tests does. The same 32 tests pass on this machine in Chromium 159.
+  75 s. The full run was not started again on GitHub after it. The dependencies'
+  pull request (#228), which brought Playwright 1.65 and Chromium 159, skipped the `browser` job:
+  CI's filter found none of its changes in a package with browser tests. This close's own pull request changes the pdf
+  package's README, so CI ran that package's 17 browser tests on GitHub in Chromium 159, and
+  they pass. All 32 pass on this machine in Chromium 159.
 - In Context Manager, at the pin, on 2026-12-03 with Jamie's word, on the built E2E server after
   `e2e:reset`, in Chromium 159 and Firefox 159:
   - the media previews, a script of 23 checks: 23 of 23 in both;
