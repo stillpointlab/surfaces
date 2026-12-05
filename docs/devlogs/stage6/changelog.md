@@ -1,7 +1,8 @@
 # Stage 6: Media Previews Changelog
 
-- **Dates:** 2026-11-25 –
-- **Stage Tag:** TBD _(filled with `stage6-complete` at stage close)_
+- **Dates:** 2026-11-25 – 2026-12-04
+- **Stage Tag:** `stage6-complete`, on the merge of the stage's close, which follows Jamie's
+  validation and his reflections
 
 > Agent-drafted from evidence (merged PRs, git history, task cards). Appended per phase at phase
 > close. Regenerable at any time; see [devlogs](../README.md). Reflections do NOT belong here — they
@@ -598,7 +599,7 @@ at a time:
 
 ## Phase 6: The close: the release review and its fixes, the walk, and the spike on writing bytes (`stage6-phase6-complete`)
 
-Range: `stage6-phase5-complete..stage6-phase6-complete`, 2026-11-28 – 2026-12-03. In surfaces'
+Range: `stage6-phase5-complete..stage6-phase6-complete`, 2026-11-28 – 2026-12-04. In surfaces'
 packages and tooling: 129 files, +3,937/−470, the lockfile aside. In Context Manager: the
 hardening the review asked for (+1,477/−261), the app's keep-alive, and the pin. The range also
 holds the first three pull requests of stage 7, which opened before this tag (see "At the
@@ -658,7 +659,9 @@ phase's close").
     repository images moved to the bytes route, with the old image route removed;
   - the app's keep-alive set above the load balancer's idle timeout
     ([context-manager#1368](https://github.com/stillpointlab/context-manager/pull/1368));
-  - the pin moved to surfaces `30a22bc` ([context-manager#1377](https://github.com/stillpointlab/context-manager/pull/1377)).
+  - the pin moved to surfaces `30a22bc`
+    ([context-manager#1377](https://github.com/stillpointlab/context-manager/pull/1377), merged
+    2026-12-03).
 
 ### Decisions
 
@@ -698,7 +701,9 @@ Jamie's, each in his words on the card or in the log it is recorded on:
   scripted fast drag over a PDF's text, which is carried to Jamie's validation. A note moved
   while it is open was walked for the first time.
 - Section 0, every package's browser tests in CI: run on Jamie's word at `bccae36`, 32 tests in
-  75 s. SECTION0
+  75 s. Not run again on GitHub after it. The dependencies' pull request (#228), which brought
+  Playwright 1.65 and Chromium 159, skipped the `browser` job, as a pull request that changes no
+  package's browser tests does. The same 32 tests pass on this machine in Chromium 159.
 - In Context Manager, at the pin, on 2026-12-03 with Jamie's word, on the built E2E server after
   `e2e:reset`, in Chromium 159 and Firefox 159:
   - the media previews, a script of 23 checks: 23 of 23 in both;
@@ -717,25 +722,46 @@ Jamie's, each in his words on the card or in the log it is recorded on:
 
 ### Deferred
 
-Fifteen entries in the [log](followups.md#phase-6), each ruled by Jamie on 2026-12-02:
+Eighteen entries in the [log](followups.md#phase-6): fifteen ruled by Jamie on 2026-12-02, and
+three from his validation, ruled on 2026-12-04:
 
-- **Built, eight:** two in #220 (a `sideEffects` line naming no file; `prosemirror-keymap`
-  declared) and the six of #223 above.
+- **Built, nine:** two in #220 (a `sideEffects` line naming no file; `prosemirror-keymap`
+  declared), the six of #223 above, and one in words alone, from the validation: `count.pdf`
+  names its one page twice, so its second page is its first again, and the README and the cards
+  said it holds one.
 - **Seeds, four:**
   [the board asks about moved links in its own dialog](../../tasks/unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md);
   [how much of a PDF has arrived](../../tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md);
   [a picture beside a note, in the editor](../../tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md);
   and two more places a swapped link can steer, added to
   [a swapped link where there is no `/proc`](../../tasks/unassigned/seeds/a-swapped-link-where-there-is-no-proc.md).
-- **Closed, three:** a new card's file named with underscores ("underscore is fine, content
+- **Closed, five:** a new card's file named with underscores ("underscore is fine, content
   edited is fine for now"); leaving the PDF that claims 10,000 pages, which takes about a second
   where an honest file of 3,000 pages leaves in 0.2 s ("closing for hostile file is fine -- let's
-  be sure for big files", then measured); and a script's imitation of a second screen, whose
-  check is his validation's.
+  be sure for big files", then measured); a script's imitation of a second screen, whose
+  check is his validation's; and two from the validation: a drag through empty space over a
+  PDF's text takes only the letters the pointer passes over, as pdf.js's own viewer does ("we
+  can close "as designed" since that is literally how it is designed"); and the two steps he did
+  not run.
 
 ### At the phase's close
 
-VALIDATION
+- **Jamie's validation** ([card](../../tasks/stage6/phase6/tests/stage-6-validation.test.md),
+  [#231](https://github.com/stillpointlab/surfaces/pull/231)), on Linux, on a Mac in Safari and
+  with VoiceOver, and in Context Manager:
+  - every step passes but three;
+  - `count.pdf`'s step is left unticked on his word, "as a record of what I expected and what I
+    saw": the step's words were wrong, and the preview is right;
+  - not run: a window moved between two screens of different pixel density ("not available, we
+    can note this as untested but not blocking"), and an iPhone ("will come later and shouldn't
+    block this");
+  - of the five entries carried to it, four are ticked: the browser's find bar, a hand's fast
+    drag, the cost of 3,000 page boxes ("well within performance expectation"), and Context
+    Manager's previews. For the last, the agent served an instance at the pin from this machine
+    for his Mac; the card does not say whether production, behind CloudFront, was run too. The
+    iPhone is the fifth.
+- **His reflections** ([#233](https://github.com/stillpointlab/surfaces/pull/233)), with the
+  follow-up log counted by phase and the agent's observations.
 
 - **Stage 7 opened before this tag,** on Jamie's word ("we can make that a part of phase 1 of the
   next phase that we can start now"). Its opening

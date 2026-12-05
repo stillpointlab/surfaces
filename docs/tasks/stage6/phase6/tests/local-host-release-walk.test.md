@@ -60,7 +60,8 @@ tags: [local-host, apps]
       the missing one first); the PDFs in
       `packages/formats/pdf/dev/media/` (text, twelve pages, Japanese text through a character
       map, a JPEG 2000 image, fonts embedded, dense text, a password, a file that is not a PDF,
-      and `count.pdf`, which says it has four thousand million pages and holds one), a 200-page
+      and `count.pdf`, which says it has four thousand million pages and holds one, named twice
+      in its page tree), a 200-page
       one, a 200-page one of dense text and a fax scan (the PDF package's README has the three
       lines), and one of 3,000 pages (`node dev/make-pdfs.ts --pages 3000 <folder>`).
 - [x] Chromium, by hand or driven by Playwright. Driver scripts stay in scratch: the repository
@@ -79,7 +80,8 @@ tags: [local-host, apps]
       them all. Run: `<link>`; `browser` job: `<time>`.
       _Run: [46196821853](https://github.com/stillpointlab/surfaces/actions/runs/46196821853) on
       `main` at `bccae36`, started on Jamie's word; `browser` job: 32 tests, 75 s._
-      _Third run: SECTION0_
+      _Third run, 2026-12-03: not run again on GitHub. The same 32 tests pass on this machine in
+      Chromium 159._
 
 ---
 

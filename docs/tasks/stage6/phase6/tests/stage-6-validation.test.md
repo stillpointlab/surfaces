@@ -86,6 +86,10 @@ tags: [apps, formats]
   - The only reason I don't mark this as done is the final clause of the test "the file holds one
     page" since there are at least two pages (the first and it's duplicate) and then the 10k
     (probably) pages of "This page couldn't be drawn"
+  - (claude) 2026-12-04: the step's words were wrong and the preview is right. The file names its
+    one page twice in its page tree, so pages 1 and 2 are the same page. The step is left
+    unticked, on Jamie's word, "as a record of what I expected and what I saw"
+    ([log](../../../../devlogs/stage6/followups.md#phase-6)).
 - [x] **Carried (phase 4):** `pages-3000.pdf` → its first page at once; drag the scroll bar to the
       middle and the end, scroll by wheel, make the window narrower and wider. Is it as quick as a
       short PDF, and does anything stutter? All 3,000 page boxes are made at once; this entry stays
