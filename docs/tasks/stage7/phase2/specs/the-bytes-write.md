@@ -1,0 +1,201 @@
+---
+column: todo
+created: 2026-12-05T14:30:00-07:00
+tags: [common, local-host, host-contract, code]
+---
+
+# Spec: the bytes write
+
+_From the [media editors brief](../../phase1/briefs/basic_media_editors.md), phase 2, and the
+[spike on writing bytes](../../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md),
+whose "Decided" this builds as ruled. One PR here. Drafted by the claude agent on 2026-12-05; the
+three questions at the end are open._
+
+## High-level goal
+
+A host can write a file that is not text: one file's bytes, against the version its reader was
+given, all or none, at any size up to 2 GiB without holding the file in memory. Nothing uses it
+yet. Phase 3's pane and the image editor do.
+
+## Related context
+
+- Decided on the spike's card: one file per request as a raw `PUT` to the address it is read
+  from; the version of a bytes file is the raw route's validator, opaque to whoever holds it; the
+  read is the URL; 2 GiB, enforced; no base64.
+- Main files: `packages/common/src/host/index.ts` (`PortChange`, `StoragePort`),
+  `host/memory-port.ts`, `testing/host.ts` (`describeStoragePort`) and the package's README;
+  `packages/hosts/local/src/server/host.ts` (the routes, `writeFiles`), `port.ts` (`put`),
+  `respond.ts`, `limits.ts`, `conditional.ts` (`validatorOf`); `src/client/host-client.ts`
+  (`probe`, `put`); the local host's README.
+- What is there (the spike, findings 1 and 6): below its shape check the node port already
+  writes a `Buffer` to a temporary file beside the target and renames it into place, keeping the
+  replaced file's permission bits. `PUT /api/files` takes JSON, read whole, of at most 64 MiB.
+  The raw route reads and does not write.
+- After it: [the journal keeps bytes by link](the-journal-keeps-bytes-by-link.md), which makes a
+  bytes `create` a step.
+
+## Technical requirement
+
+### 1. The change, in `common`
+
+- `PortChange`'s `write` and `create` may carry `bytes: Blob` in place of `content`: exactly
+  one of the two, and a change with both or neither is `HOST_BAD_REQUEST`. `FileChange`, which an
+  app's core answers, stays text.
+- `put` answers a bytes change's new version in `versions`, as for text. All the changes or
+  none still holds when a call mixes bytes and text.
+- **There are now two kinds of version:** the one `get` answers for a text, and the one a bytes
+  `put` answers, which a host may also give by another way (the local host's `probe`). Both are
+  opaque strings. **A `base` may be either kind, on any change, and the port checks it as the
+  kind it is.** So a `delete` or a `move` of a picture can name the version its reader holds,
+  and a file written as bytes whose bytes are text is read by `get` as any text file is. Absent
+  still means "do not check".
+- `get` is unchanged, and no method reads bytes: a bytes read is the URL.
+- **The memory port** takes a bytes change. Its version for one is a digest of the bytes,
+  marked so that the port can tell it from a text's. `files()` keeps its type and answers the text
+  files; a new `bytes(path)` answers any file's bytes, or `null`. `changes()` lists a changed
+  file that is not text without a `base`.
+- **The suite** (`describeStoragePort`) is given a way to read a file's bytes by whoever runs
+  it, and gains: a bytes `create` and its version; a bytes `write` at that version, and without
+  one; a stale `base` refused with the bytes left as they were; a `delete` and a `move` at a
+  bytes version, fresh and stale; a text `write` at a bytes version, fresh and stale; a `get`
+  of bytes that are text, and of bytes that are not (`HOST_NOT_TEXT`); a call with one bytes
+  change and one text change where one is stale, and nothing is written; a `create` where a
+  file is (`HOST_PATH_EXISTS`); a `write` where none is (`HOST_FILE_NOT_FOUND`).
+
+### 2. The node port
+
+- A bytes version is the raw route's validator. A `base` of that form, on any change, is
+  compared with the file's validator, read by one `stat` under the write lock, and the file is
+  not hashed. A `base` of the other form is compared as today, by hashing the file.
+- The version answered is the validator of the file as written: the string the raw route sends
+  as its `ETag`, and the one `probe` answers.
+- The bytes reach the port as a `Blob` (the suite, or a caller in Node), which it streams to a
+  temporary file beside the target, or as a file the route already wrote there (requirement 3).
+  That second way is the node port's own and is not in `common`'s type.
+- Under the lock a bytes change is a check and a rename. A `write` keeps the replaced file's
+  permission bits; a `create` makes the folders it needs. Both as for text.
+
+### 3. The route
+
+`PUT /api/raw/<path>`, the body the file's bytes. Any `Content-Type` is taken and none is read.
+
+- **Which change it is:** `If-Match: <validator>` is a `write` at that `base`;
+  `If-None-Match: *` is a `create`. A request with both, with neither, or with any other value of
+  `If-None-Match` is refused, `HOST_BAD_REQUEST` (question 3).
+- **The answer** is `put`'s: `{ ok: true, versions: { "<path>": "<validator>" } }`, or a refusal
+  with the port's code and today's status for it.
+- **The bound:** `MAX_BYTES_BODY`, 2 GiB, in `limits.ts`. A declared `Content-Length` over it is
+  refused with `HOST_BODY_TOO_LARGE` (413) before a byte is read. A body with no declared length
+  is counted as it arrives and refused the same way when it passes the bound.
+- **Room on the disk:** a declared length over the free space of the target folder's file system
+  is refused before a byte is read, and so is a write that runs out of room on the way. A new
+  code, `HOST_NO_SPACE` (507), which `common`'s `HostRefusalCode` does not gain: it is the local
+  host's own.
+- **The body is streamed** to a temporary file beside the target, under the port's own naming
+  so the listing and the watcher pass over it, outside the write lock and counted as it goes.
+  The server's memory does not grow with the body.
+- **Then it goes where `PUT /api/files` goes:** the app's lock (`apps.checkWrite`), and the
+  port. A bytes change is not a step of the journal here, `write` or `create` (question 1).
+- **Nothing is left behind.** A request that is refused, or whose connection closes before the
+  declared length has arrived, writes nothing and leaves no temporary file.
+- **A refusal reaches the page.** A browser that is still sending when the server answers may
+  report a failed request and not the answer. For each refusal made before the body is read,
+  the page's `fetch` must receive the refusal's code, in Chromium and in Firefox, with a body
+  larger than the socket's buffers. How (draining what is sent, or another way) is the build's to
+  settle and say.
+- The request checks are those of every route: the token, `Host`, `Origin` on a request that is
+  not a `GET`, `Sec-Fetch-Site`. The path's refusals are the port's: outside the root, git's
+  folder, a link that leads out.
+- **An empty file has a validator.** `probe` answers `null` for one today, since its one-byte
+  range is answered `416`. The `416` carries the `ETag` and `probe` reads it, so a file of no
+  bytes can be written against.
+
+### 4. The client
+
+- `putBytes(path, bytes: Blob, how: { base: string } | { create: true })` answers
+  `Result<{ version: string }>`.
+- It refuses a `Blob` over the bound itself, with `HOST_BODY_TOO_LARGE` and no request. The bound
+  is one constant the server and the client both read.
+- A refusal's code and message come through as `put`'s do.
+
+### 5. Words
+
+- `common`'s README: the bytes change, the two kinds of version and that a `base` may be
+  either, and that a bytes read is the URL.
+- The local host's README: the route with its headers and refusals, the two bounds, that a
+  bytes change is not a step, and the limits table.
+
+## Clarifications
+
+1. **Why a `Blob` in the contract and a file in the node port.** `common` loads nothing from
+   Node, and a page makes a `Blob`. The route cannot hold 2 GiB to make one, so the node port
+   takes the file the route streamed.
+2. **Text is as it was.** `get`'s 2 MiB, the JSON `put` and its 64 MiB, and a string in `content`
+   written as text. A string of base64 sent as `content` is still written as that text.
+3. **Who checks the bound.** The client, so the page can say "too large" with no request, and
+   the server, which trusts no client.
+4. **Tests need a small bound.** The host's options take the bound for a bytes body, so a test
+   meets it with a few bytes. The built command uses the constant.
+
+## Non-goals
+
+- A use of it: the pane's Save, "Save a copy" and a picture brought into the folder are phase 3.
+- A bytes change as a step of the journal, and a delete of a file that is not text undone:
+  [the journal keeps bytes by link](the-journal-keeps-bytes-by-link.md).
+- A stream as the body, parts, or an upload that resumes. A hash as the version.
+- Several files in one request.
+- Context Manager.
+
+## Acceptance / completion checklist
+
+- [ ] The storage port suite's new cases pass on the memory port and on the node port.
+- [ ] Tests, the route: a `write` at the validator and its answer; a stale validator; a `create`;
+      a `create` where a file is; neither header, both, and `If-None-Match` with a tag; a path
+      outside the root and one in git's folder; a locked app's file.
+- [ ] Tests, the bounds, with the bound set small: a declared length over it refused with the
+      body unread; a body with no length refused on the way; a declared length over the free
+      space; no temporary file left by any of them, or by a connection closed part-way.
+- [ ] Tests, the client: `putBytes` both ways, and a `Blob` over the bound refused with no
+      request.
+- [ ] A test that the answered version is the `ETag` a `GET` of the file then sends, and what
+      `probe` answers, for a file with bytes and for an empty one.
+- [ ] By hand, on the built host, with `curl`: a PNG replaced at its validator, and
+      `git status` shows it changed; a file of 2 GiB sent once, the server's resident memory
+      before and at its peak written in the PR; a file one byte over refused at once.
+- [ ] By hand, in Chromium and in Firefox, from the built page's console: a `fetch` `PUT` of a
+      `Blob` lands, and each early refusal's code is read by the page with a body of 64 MiB.
+- [ ] `npm run check` passes. No browser test is added to CI.
+
+## Implementation plan
+
+1. `common`: the type, the memory port, the suite, the README.
+2. The node port: the validator as a bytes change's version, a `Blob` streamed, a file taken.
+3. The route, its bounds and what it leaves behind.
+4. The client's `putBytes` and `probe` for an empty file.
+5. The READMEs, and the checks by hand.
+
+### Work package
+
+- **Owns:** `packages/common/src/host/`, `packages/common/src/testing/host.ts`, and in
+  `packages/hosts/local/` the server's `host.ts`, `port.ts`, `respond.ts`, `limits.ts`, the
+  client's `host-client.ts`, and both READMEs.
+- **Must not change:** the journal, the pane, the apps, any format package, `get`, the JSON
+  `put`'s behaviour.
+- **Before:** [the journal keeps bytes by link](the-journal-keeps-bytes-by-link.md), which
+  builds on the bytes change.
+
+## Open questions
+
+For Jamie:
+
+1. **Is a bytes `create` a step?** Today `PUT /api/files` makes a call of creates, moves and
+   deletes one step, and sends a `write` to the port as an editor's save. Here both kinds of
+   bytes change go straight to the port. The [journal's spec](the-journal-keeps-bytes-by-link.md)
+   then makes a bytes `create` a step, so "Save a copy" and a picture dropped into the folder can
+   be undone, and leaves a bytes `write` as a save. Lean: yes, as written.
+2. **`HOST_NO_SPACE` as the local host's own code,** not one of `common`'s. Context Manager has
+   no disk to run out of. Lean: yes.
+3. **No write without a condition.** The JSON `put` takes a `write` with no `base`. The raw `PUT`
+   as written refuses a request that names neither a validator nor "create", so a script cannot
+   replace a file by leaving a header out. Lean: refuse, and add `If-Match: *` later if something
+   asks.
