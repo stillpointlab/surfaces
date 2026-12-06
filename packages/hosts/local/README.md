@@ -48,7 +48,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 | `words.ts`       | Everything the page says                                                                 |
 | `tree/`          | `<host-file-tree>`                                                                       |
 | `menu/`          | `HostMenu`: the page's one options menu, entries opened at a point                       |
-| `file-ops/`      | Create, rename and delete: a row's menu entries, the dialogs, the checks and the writes  |
+| `file-ops/`      | Create, rename and delete: a row's menu entries, the dialogs, the checks and the writes; |
+|                  | files brought into the folder (`bring-in.ts`)                                            |
 | `commit/`        | The commit over `<checkin-review>` (`review.ts`) and its pure parts (`rows.ts`)          |
 | `apps/`          | The apps' registration, the app pane, the tree's view of the apps, the page's host ops   |
 
@@ -149,6 +150,35 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   one, and every folder while the list is cut (`truncated`) cannot be renamed or deleted here.
   Such a folder's row has no chevron, since it would open to nothing, and its name ends in a
   slash.
+- **A file is brought into the folder** (`file-ops/bring-in.ts`, from
+  [a file brought into the folder](../../../docs/tasks/stage7/phase3/specs/a-file-brought-into-the-folder.md))
+  three ways. **Dropped on the tree:** on a folder's row it goes into that folder, on a file's
+  row into that file's folder, and on the space beside the rows into the served folder; while
+  files are dragged over the tree, the folder they would land in is marked. **Pasted** with
+  the focus in the tree (a screenshot, a picture copied in another program): into the selected
+  row's folder, or the served folder when nothing is selected. A paste anywhere else is what
+  has the focus: an editor's or an app's own. **Picked** with **Add files…** on a folder's menu
+  and the space under the rows: the browser's own file dialog, several files allowed, and the
+  way in for a keyboard. Any file comes in; the page does not read what it is. Each file is
+  one `putBytes` create (`PUT /api/raw/<path>` with `If-None-Match: *`), one after another in
+  the order the browser gave them, so several are not all or none. **A name that is taken**
+  gets a free one beside it, `image.png` then `image 2.png`, chosen from the listing, and the
+  next again when the host answers `HOST_PATH_EXISTS` for a file made since: nothing is ever
+  replaced by bringing a file in. **Not sent, and said:** a folder among what was dropped (the
+  files beside it are sent), a name the host would refuse (a backslash, `.` or `..`, git's
+  folder), and a file into an app's locked folder, with the app's name. **Refused, and said,
+  with the rest still sent:** a file over 2 GiB (the client refuses it with no request) and a
+  full disk (`HOST_NO_SPACE`). While it runs the notice says which file is on its way and how
+  many wait behind it, with **Cancel**, which stops that file (the host keeps nothing of it,
+  temporary file included) and sends none after it; what landed stays. A drop, paste or pick
+  made meanwhile waits its turn. After the last, the tree lists again: one file brought in
+  opens, as New file's does (asking first when edits elsewhere would be lost; declined, its
+  row has the focus), and several are shown, the first with the focus. The notice then says
+  how many landed, with a line for each file that did not and why, each name that was
+  changed, and each file whose step the host could not keep ("cannot be undone"). **Each file
+  is one step** of Undo and redo ("Create image.png"): five files dropped are five steps.
+  A drag of files that misses the tree is cancelled, so the browser does not leave the page to
+  show the file; a drag of text is left alone.
 - **The menu** (`page.menu`) is the host's only one: `menu.open({ x, y, entries, label? })`
   shows `{ label, action, danger?, disabled?, title? }` entries at a point in the viewport,
   kept inside it, and replaces anything open. An entry's `title` (why it is disabled) is a line
@@ -178,7 +208,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   offer "Create <noun> here…" for each app with a create form: a dialog with the folder, the
   app's root consent where it asks one, and the app's own form.
 - **The notice** under the explorer's header is the page's one: a commit, an app's
-  notification, or what a lock reports. A page left open while its server started again says
+  notification, what a lock reports, or files being brought in (with Cancel in place of its
+  close button while they are on their way). A page left open while its server started again says
   "This page’s server was started again. Open the address its terminal printed." there, with no
   close button, and nothing replaces it.
 - **Markdown is untrusted:** the page installs a renderer that sanitizes with DOMPurify before any
@@ -408,7 +439,7 @@ memory port.
   changes are all `create`, `move` or `delete`, labelled from them: "Delete notes.md",
   "Rename docs to notes", "Delete 3 files in drafts"), an app's op ("Inventory: add-item") and
   a create ("Tasks: create"), and a `PUT /api/raw` create of a file's bytes ("Create
-  dot.png"). A `PUT /api/files` with a `write` is an editor's save and is not one, and nor is a
+  dot.png"), one for each file brought into the folder. A `PUT /api/files` with a `write` is an editor's save and is not one, and nor is a
   `PUT /api/raw` write of a file's bytes. A commit, a lock and an unlock are not either, and a
   commit does not clear the journal.
 - **Before a step** the journal reads the old text of each `write`, `delete` and `move` with
