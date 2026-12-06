@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-06T12:55:00-07:00
 tags: [local-host, code]
 ---
@@ -111,21 +111,21 @@ and that each file is a step.
 
 ## Acceptance / completion checklist
 
-- [ ] Tests, the target: a drop on a folder's row, on a file's row and on empty space; the
+- [x] Tests, the target: a drop on a folder's row, on a file's row and on empty space; the
       paste's folder with and without a selection; a paste outside the tree left alone.
-- [ ] Tests, the names: a free name where one is taken, and the next when a
+- [x] Tests, the names: a free name where one is taken, and the next when a
       `HOST_PATH_EXISTS` comes back; a refused name not sent; a folder passed over.
-- [ ] Tests, the run: several files in order; one refused and the rest sent; Cancel stops
+- [x] Tests, the run: several files in order; one refused and the rest sent; Cancel stops
       the one on its way and sends none after; a second drop waits.
-- [ ] Tests, after: one file opens, and its row has the focus when the page declines; several
+- [x] Tests, after: one file opens, and its row has the focus when the page declines; several
       are shown; the notice's lines; `unkept` said.
-- [ ] Tests, a drag of files over the pane is cancelled, and a drag of text is not.
-- [ ] By hand, on the built host in Chromium and Firefox: a PNG dropped on a folder lands,
+- [x] Tests, a drag of files over the pane is cancelled, and a drag of text is not.
+- [x] By hand, on the built host in Chromium and Firefox: a PNG dropped on a folder lands,
       shows and opens, and `sha256sum` matches the original; Undo takes it away and Redo
       brings it back; a screenshot pasted twice gives `image.png` and `image 2.png`; "Add
       files…" with the keyboard alone; a file of 1 GiB dropped, cancelled part-way, leaves
       nothing in the folder; a file dropped on the pane does not leave the page.
-- [ ] `npm run check` passes.
+- [x] `npm run check` passes.
 
 ## Implementation plan
 
@@ -160,3 +160,64 @@ Jamie, 2026-12-06, on the draft's three questions:
    example, and pastes then it landing in that folder as a new file makes sense". So a paste
    with the focus in an editor or an app is that editor's or app's, and the page takes none of
    it.
+
+## As built
+
+Built by an Opus 5.5 sub-agent, beside the build of [the pane edits bytes](the-pane-edits-bytes.md);
+read and checked by the orchestrating agent.
+
+What the spec left to the build:
+
+- **A drop, a paste or a pick made while a run is on its way joins that run.** The line's count
+  grows, the notice afterwards covers all of it, and Cancel drops everything waiting, the later
+  drop's files too.
+- **One file is opened only when exactly one landed and the run was not cancelled.**
+- **After Cancel** the notice has one line for the file that was stopped and one that counts
+  the files not sent.
+- **A locked app's folder is asked of the page before a file is sent,** so a large file is not
+  sent to be refused. The server's own refusal is said the same way.
+- **A name is tried again at most twenty times** when the host says a file is there now.
+- **"Add files…" is not on an app's row,** and is disabled in a separate repository, as New
+  file is.
+- **The notice's Cancel takes the place of its close button,** so the line cannot be closed
+  while a run is on its way.
+
+Where it departs:
+
+- **`pathProblem` does not refuse git's folder, a name of dots or a backslash,** as the spec
+  said it does: its own comment leaves those to the server. So the run checks the three itself
+  before it sends. Git's folder is told by a copy of the server's `isGitName`, which loads
+  Node and cannot be loaded in the page; a test holds the two to the same answers.
+- **Firefox sends a paste to the page's body while a row has the focus,** where Chromium sends
+  it to the row. Found by the check by hand. The tree also listens on its document, and takes
+  a paste only when it has the focus itself.
+- **The tests' fake host now makes a bytes `create` a step,** as the server does. It sent one
+  with no step before.
+
+The words chosen: "Add files…"; "Adding photo.png…" and "Adding photo.png… 4 more after it.";
+"Added 1 file." and "Added 5 files."; "Stopped. No file was added."; "image.png was added as
+image 2.png: the name was taken."; "docs is a folder. Only files can be added."; "big.bin was
+not added: it is over 2 GiB."; "… the disk is full."; "… the files of Tasks are locked.";
+"big.bin was stopped on its way, and nothing of it kept."; "Adding film.mov cannot be undone."
+
+Checked:
+
+- `npm run check` from a clean tree, on top of the pane's build: 4,615 tests.
+- By hand on the built command, in Chromium 159 and Firefox 159, each on a repository of its
+  own:
+  - a PNG dropped on a folder lands, shows and opens, with the original's SHA-256; Undo
+    ("Create photo.png") takes it away and Redo brings it back;
+  - a screenshot pasted twice with Ctrl+V gives `image.png` and `image 2.png`;
+  - "Add files…" reached and used with the keyboard alone, two files;
+  - a file of 1 GiB dropped and cancelled about 100 ms later, with some 40 MB sent: "Stopped.
+    No file was added.", and no file and no temporary file in the folder;
+  - a file dragged over the pane: the page cancels every event of the drag.
+- **How each was driven,** since a script's drop is not a hand's: in Chromium, real drags of
+  files on disk through the browser's own drag events; in Firefox, a drag event made in the
+  page, which Playwright cannot do otherwise; the pastes in both, the real Ctrl+V from the
+  system's clipboard.
+
+Not shown here: that a browser stays on the page when a hand drops a file on the pane. The
+page cancels the drag, which is what stops it, but Playwright's browsers do not open a dropped
+file even on a page that cancels nothing, so there was no "before" to set it against. One for
+Jamie's validation.

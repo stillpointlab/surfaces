@@ -45,3 +45,27 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-06 (the journal keeps bytes by link): while its step lives, a file brought back by an
   undo shares its inode with the kept file and has a link count of 2. A program that minds
   the count would see it.
+
+## Phase 3
+
+- 2026-12-06 (the bytes editor contract): `describeFormatDescriptor` decides an editor's content
+  check by the descriptor's `needs`, not the entry's. Nothing runs a descriptor whose editor has
+  its own `needs` through that suite yet; the SVG's is the local host's.
+- 2026-12-06 (the pane edits bytes): Save, "Save a copy" and the banner for an editor of bytes
+  have not been tried in a browser. No format names such an editor until the image editor, in
+  phase 4, where they are tried by hand.
+- 2026-12-06 (the pane edits bytes): after a copy lands, the pane clears "unsaved" before the
+  page opens the copy. If that opening were ever declined, the original would show clean while
+  it still held the edits. Nothing declines it today.
+- 2026-12-06 (the pane edits bytes), older than it: with a dialog open, Ctrl+S still reaches the
+  pane's Save. And the explorer's rename or delete of an open picture sends no `base`, since
+  the pane answers a version for a text session alone.
+- 2026-12-06 (a file brought into the folder): after a cancelled run the Commit count is one too
+  high for about a second. `/api/status` lists the temporary file the server is still removing,
+  where the listing and the watcher pass over it.
+- 2026-12-06 (a file brought into the folder): a name found taken by the host, after the
+  listing said it was free, sends the whole file again under the next name, since an early
+  refusal reads the body away.
+- 2026-12-06 (a file brought into the folder): not shown by any script: that a browser stays on
+  the page when a hand drops a file on the pane, and that a drag ended with Escape clears the
+  folder's mark. For Jamie's validation.
