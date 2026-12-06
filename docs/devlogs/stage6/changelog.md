@@ -1,6 +1,6 @@
 # Stage 6: Media Previews Changelog
 
-- **Dates:** 2026-11-25 – 2026-12-04
+- **Dates:** 2026-11-25 – 2026-12-05
 - **Stage Tag:** `stage6-complete`, on the merge of the stage's close, which follows Jamie's
   validation and his reflections
 
@@ -599,7 +599,7 @@ at a time:
 
 ## Phase 6: The close: the release review and its fixes, the walk, and the spike on writing bytes (`stage6-phase6-complete`)
 
-Range: `stage6-phase5-complete..stage6-phase6-complete`, 2026-11-28 – 2026-12-04. In surfaces'
+Range: `stage6-phase5-complete..stage6-phase6-complete`, 2026-11-28 – 2026-12-05. In surfaces'
 packages and tooling: 129 files, +3,937/−470, the lockfile aside. In Context Manager: the
 hardening the review asked for (+1,477/−261), the app's keep-alive, and the pin. The range also
 holds the first three pull requests of stage 7, which opened before this tag (see "At the
@@ -705,7 +705,10 @@ Jamie's, each in his words on the card or in the log it is recorded on:
   pull request (#228), which brought Playwright 1.65 and Chromium 159, skipped the `browser` job:
   CI's filter found none of its changes in a package with browser tests. This close's own pull request changes the pdf
   package's README, so CI ran that package's 17 browser tests on GitHub in Chromium 159, and
-  they pass. All 32 pass on this machine in Chromium 159.
+  they pass. All 32 pass on this machine in Chromium 159. After the close, on 2026-12-06 and on
+  Jamie's word, the full run was started by hand on GitHub at the close's merge, `251e57b`: 32
+  of 32 in Chromium 159 (Playwright 1.65.2), the `browser` job done in 61 s
+  ([run](https://github.com/stillpointlab/surfaces/actions/runs/47689706063)).
 - In Context Manager, at the pin, on 2026-12-03 with Jamie's word, on the built E2E server after
   `e2e:reset`, in Chromium 159 and Firefox 159:
   - the media previews, a script of 23 checks: 23 of 23 in both;
@@ -760,8 +763,10 @@ three from his validation, ruled on 2026-12-04:
   - of the five entries carried to it, four are ticked: the browser's find bar, a hand's fast
     drag, the cost of 3,000 page boxes ("well within performance expectation"), and Context
     Manager's previews. For the last, the agent served an instance at the pin from this machine
-    for his Mac; the card does not say whether production, behind CloudFront, was run too. The
-    iPhone is the fifth.
+    for his Mac. Production, behind CloudFront, was run too (Jamie, 2026-12-06: "I have run
+    prod behind cloudfront and confirmed I can preview the contents of media-previews folder of
+    the scratch repo"). The iPhone is the fifth, and stays skipped ("let's keep iPhone skipped
+    for now").
 - **His reflections** ([#233](https://github.com/stillpointlab/surfaces/pull/233)), with the
   follow-up log counted by phase and the agent's observations.
 
