@@ -8,8 +8,8 @@ tags: [common, local-host, host-contract, code]
 
 _From the [media editors brief](../../phase1/briefs/basic_media_editors.md), phase 2, and the
 [spike on writing bytes](../../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md),
-whose "Decided" this builds as ruled. One PR here. Drafted by the claude agent on 2026-12-05; the
-three questions at the end are open._
+whose "Decided" this builds as ruled. One PR here. Drafted by the claude agent on 2026-12-05;
+Jamie ruled on its three questions on 2026-12-06 ("Decided", at the end)._
 
 ## High-level goal
 
@@ -81,7 +81,7 @@ yet. Phase 3's pane and the image editor do.
 
 - **Which change it is:** `If-Match: <validator>` is a `write` at that `base`;
   `If-None-Match: *` is a `create`. A request with both, with neither, or with any other value of
-  `If-None-Match` is refused, `HOST_BAD_REQUEST` (question 3).
+  `If-None-Match` is refused, `HOST_BAD_REQUEST` (decided, 3).
 - **The answer** is `put`'s: `{ ok: true, versions: { "<path>": "<validator>" } }`, or a refusal
   with the port's code and today's status for it.
 - **The bound:** `MAX_BYTES_BODY`, 2 GiB, in `limits.ts`. A declared `Content-Length` over it is
@@ -90,7 +90,7 @@ yet. Phase 3's pane and the image editor do.
 - **Room on the disk:** a declared length over the free space of the target folder's file system
   is refused before a byte is read, and so is a write that runs out of room on the way. A new
   code, `HOST_NO_SPACE` (507), which `common`'s `HostRefusalCode` does not gain: it is the local
-  host's own.
+  host's own (decided, 2). It means the disk is full, and not that a person is over a quota.
 - **What the headers and the disk can say is checked before a byte is read,** so a body of
   2 GiB is not sent to learn that it was never going to land. In order: the request checks; the
   two headers' shape; the path's refusals; the bound and the room on the disk, from the declared
@@ -103,7 +103,7 @@ yet. Phase 3's pane and the image editor do.
 - **Then it goes where `PUT /api/files` goes:** the app's lock again, and the port, which checks
   the file again under its write lock. The file may have changed while the body arrived, and
   the early checks are a courtesy, not the guard. A bytes change is not a step of the journal
-  here, `write` or `create` (question 1).
+  here, `write` or `create` (decided, 1).
 - **Nothing is left behind.** A request that is refused, or whose connection closes before the
   declared length has arrived, writes nothing and leaves no temporary file.
 - **A refusal reaches the page.** A browser that is still sending when the server answers may
@@ -197,18 +197,19 @@ yet. Phase 3's pane and the image editor do.
 - **Before:** [the journal keeps bytes by link](the-journal-keeps-bytes-by-link.md), which
   builds on the bytes change.
 
-## Open questions
+## Decided
 
-For Jamie:
+Jamie, 2026-12-06, on the draft's three questions:
 
-1. **Is a bytes `create` a step?** Today `PUT /api/files` makes a call of creates, moves and
-   deletes one step, and sends a `write` to the port as an editor's save. Here both kinds of
-   bytes change go straight to the port. The [journal's spec](the-journal-keeps-bytes-by-link.md)
-   then makes a bytes `create` a step, so "Save a copy" and a picture dropped into the folder can
-   be undone, and leaves a bytes `write` as a save. Lean: yes, as written.
-2. **`HOST_NO_SPACE` as the local host's own code,** not one of `common`'s. Context Manager has
-   no disk to run out of. Lean: yes.
-3. **No write without a condition.** The JSON `put` takes a `write` with no `base`. The raw `PUT`
-   as written refuses a request that names neither a validator nor "create", so a script cannot
-   replace a file by leaving a header out. Lean: refuse, and add `If-Match: *` later if something
-   asks.
+1. **A bytes `create` is a step of the journal, and a bytes `write` is not.** "yes". Here both
+   go straight to the port; the [journal's spec](the-journal-keeps-bytes-by-link.md) makes the
+   `create` a step, so "Save a copy" and a picture dropped into the folder can be undone.
+2. **`HOST_NO_SPACE` is the local host's own code.** "CM will likely gain limits on space sooner
+   or later, although those might want a different error code so we can display a more
+   appropriate message to let the user know they are over their storage quota. But I suppose
+   the idea of the _entire_ host running out of space doesn't make sense with CM, so lean hosts
+   own". So a quota, when Context Manager has one, is a code of its own with its own words, and
+   `common` gains neither now.
+3. **No write without a condition.** "let's refuse for now and see if any issues popup". A raw
+   `PUT` that names neither a validator nor "create" is refused; `If-Match: *` may be added
+   when something asks.

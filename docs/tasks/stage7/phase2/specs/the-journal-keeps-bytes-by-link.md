@@ -9,7 +9,8 @@ tags: [local-host, code]
 _From the [media editors brief](../../phase1/briefs/basic_media_editors.md), phase 2, and the
 [spike on writing bytes](../../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md),
 finding 5 and ruling 8 ("yes"). One PR here, after [the bytes write](the-bytes-write.md). Drafted
-by the claude agent on 2026-12-05; the two questions at the end are open._
+by the claude agent on 2026-12-05; Jamie ruled on its two questions on 2026-12-06 ("Decided", at
+the end)._
 
 ## High-level goal
 
@@ -51,9 +52,21 @@ it, so keeping one costs no time and no memory.
 
 ### 2. Where, and how much
 
-- **The folder** is one of the journal's own for the run, outside the served folder
-  (question 1). It is made when the first file is kept, for the person alone (`0700`), and is
-  emptied and removed when the host stops.
+- **The folder** is one of the journal's own for the run, in the person's cache folder
+  (decided, 1) and so outside the served folder:
+  - on Linux, `$XDG_CACHE_HOME/surfaces/`, or `~/.cache/surfaces/` when that is not set;
+  - on a Mac, `~/Library/Caches/surfaces/`;
+  - on Windows, `%LOCALAPPDATA%\surfaces\Cache\`, or `AppData\Local\surfaces\Cache\` under the
+    person's profile when that is not set.
+
+  It is made when the first file is kept, and emptied and removed when the host stops. On Linux
+  and a Mac it is made for the person alone (`0700`); on Windows it is under the person's
+  profile, and no mode is set.
+
+- **Where a link can be made.** Within one file system: a project under the home folder on
+  Linux and a Mac, but not one on another disk or, on btrfs, in another subvolume. On Windows,
+  within one NTFS volume: a project on the drive the profile is on, and not one on another
+  drive, or on a FAT or exFAT disk, which has no hard links.
 - **A run's folder is told from another's.** Several hosts run at once: two served folders, the
   walk's rig, test files side by side. A run's folder is named with the host's process id and a
   random part. At the start a host removes the folders whose process is no longer running, and
@@ -67,9 +80,9 @@ it, so keeping one costs no time and no memory.
   written with no step, and the answer says so: `unkept`, with the reason, beside `versions`.
   As with any write with no step, the journal is emptied. The same holds for a `create` whose
   one file is over the bound (`too-large`).
-- **The bound** is `JOURNAL_MAX_KEPT_BYTES` (question 2), counted as the sizes of the files
-  kept. Past it the oldest steps are dropped, as for text, and one step over it is not kept at
-  all (`too-large`).
+- **The bound** is `JOURNAL_MAX_KEPT_BYTES`, 2 GiB (decided, 2), counted as the sizes of the
+  files kept. Past it the oldest steps are dropped, as for text, and one step over it is not
+  kept at all (`too-large`).
 - **A dropped step's files are unlinked** when it is dropped: by the bound, by the count of
   steps, by a new step emptying the redo side, or by a write with no step emptying the journal.
 - **What a kept file costs** is its disk until its step is dropped or the host stops. The
@@ -106,6 +119,10 @@ it, so keeping one costs no time and no memory.
 3. **Folders.** The explorer deletes a folder as its files' deletes in one call. A folder with
    pictures in it is then one step, each picture kept by link, where today the whole call is
    refused.
+4. **Windows and a Mac are written for and not run.** Which folder it is comes from the
+   platform and the environment by one function, tested for all three. The host itself has not
+   been run on a Mac or on Windows, and this spec adds no such run: the checks by hand are on
+   Linux.
 
 ## Non-goals
 
@@ -122,6 +139,8 @@ it, so keeping one costs no time and no memory.
       files; one step over the bound is `too-large`; with a capability that cannot keep, a
       delete answers `not-text` as today, and a bytes `create` is written with no step, says
       `unkept` and empties the journal.
+- [ ] Tests, the folder's place: for Linux with and without `XDG_CACHE_HOME`, for a Mac, and for
+      Windows with and without `LOCALAPPDATA`, the platform and the environment given.
 - [ ] Tests, the node port's capability over a temporary folder: a kept file is a second link
       to the same inode; making a file from it reads nothing; dropping it unlinks it; the
       folder is gone after the host stops; a folder whose process is gone is removed at the
@@ -155,22 +174,14 @@ it, so keeping one costs no time and no memory.
   where a `create` is sent and what its answer carries.
 - **After:** [the bytes write](the-bytes-write.md).
 
-## Open questions
+## Decided
 
-For Jamie:
+Jamie, 2026-12-06, on the draft's two questions:
 
-1. **Where the journal's folder is.** A link needs the same file system as the served folder.
-   - **The person's cache folder** (`$XDG_CACHE_HOME/surfaces/` or `~/.cache/surfaces/`; on a
-     Mac `~/Library/Caches/surfaces/`), a folder per run. Nothing is written into the served
-     folder. It is the same file system for a project under the home folder, and not for one
-     on another disk or, on btrfs, in another subvolume; there the delete asks as today.
-   - **Inside git's folder** (`.git/surfaces-journal/`). Always the same file system, never
-     listed and never in `git status`. It writes into the person's repository, a crash leaves
-     deleted files there, and a folder that is not a repository has none.
-   - **A hidden folder in the served folder.** Always the same file system, but git shows it as
-     untracked unless the person ignores it, and a crash leaves it behind.
-
-   Lean: the cache folder.
-
-2. **The bound on what is kept.** Lean: 2 GiB, the same number as a bytes body. A film larger
-   than that asks before it is deleted, as today, and its space is freed at once.
+1. **The journal's folder is in the person's cache folder.** "user cache folder is fine, also
+   consider Windows". Requirement 2 names it on each system. The two other places the draft
+   weighed are not built: inside git's folder (always the same file system, but it writes into
+   the person's repository and a crash leaves deleted files there), and a hidden folder in the
+   served folder (git shows it as untracked).
+2. **The bound on what is kept is 2 GiB.** "2GB makes sense". The same number as a bytes body. A
+   film larger than that asks before it is deleted, as today, and its space is freed at once.
