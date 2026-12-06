@@ -9,6 +9,12 @@
 // (a height, or a flex or grid cell with `min-height: 0`) and it scrolls inside.
 // The list fills it, so the space under the rows is the tree's own to right-click.
 //
+// Files dragged from outside the page over the tree mark the folder they would
+// land in (a folder's row, a file's folder, or the whole tree for the served
+// folder); dropped, or pasted while the focus is in the tree, they raise
+// `tree-files` with the browser's `DataTransfer`, which the listener reads before
+// the event is over. The tree's own rows are not dragged.
+//
 // Rows render with `html` and `render`, and only where they can be seen: a closed
 // folder's children are not in the DOM. Opening a folder renders its group;
 // selecting a row only changes attributes, so the clicked row is never replaced
@@ -49,6 +55,15 @@ export interface TreeMenuDetail extends TreeEventDetail {
   x: number;
   y: number;
 }
+/**
+ * `tree-files`: files dropped on the tree, or pasted into it. `path` is the
+ * folder they go into (`''` for the served folder). `data` is readable only
+ * while the event runs.
+ */
+export interface TreeFilesDetail extends TreeEventDetail {
+  data: DataTransfer;
+  how: 'drop' | 'paste';
+}
 
 const STATUS = new Map<string, readonly [letter: string, word: string]>([
   ['changed', ['M', 'Changed']],
@@ -72,6 +87,8 @@ export class HostFileTree extends HTMLElement implements FileTreeElement {
   private tabbableRow: HTMLElement | null = null;
   /** A menu key raised the menu; the browser's own `contextmenu` for it is dropped. */
   private keyMenu = false;
+  /** What is marked as where files dragged over the tree would land: a row, or the list. */
+  private dropMarked: HTMLElement | null = null;
 
   constructor() {
     super();
@@ -88,6 +105,12 @@ export class HostFileTree extends HTMLElement implements FileTreeElement {
     shadow.addEventListener('contextmenu', this.onContextMenu);
     shadow.addEventListener('keydown', (event) => this.onKeydown(event as KeyboardEvent));
     shadow.addEventListener('pointerdown', () => (this.keyMenu = false));
+    shadow.addEventListener('paste', (event) => this.onPaste(event as ClipboardEvent));
+    // On the element, not its shadow root: the space beside the list is the element's.
+    this.addEventListener('dragenter', this.onDragOver);
+    this.addEventListener('dragover', this.onDragOver);
+    this.addEventListener('dragleave', this.onDragLeave);
+    this.addEventListener('drop', this.onDrop);
   }
 
   // ---- the host's API ----
@@ -339,6 +362,66 @@ export class HostFileTree extends HTMLElement implements FileTreeElement {
     }
   };
 
+  // ---- files from outside ----
+
+  /** The folder a row takes files into: a folder or an app's own, a file's folder. */
+  private folderOf(path: string): string {
+    if (path === '' || this.kind(path) !== 'file') return path;
+    const cut = path.lastIndexOf('/');
+    return cut < 0 ? '' : path.slice(0, cut);
+  }
+
+  /** The folder under a drag: the row's, or the served folder in the space beside the rows. */
+  private folderAt(event: Event): string {
+    const target = event.composedPath()[0];
+    const row = target instanceof Element ? target.closest<HTMLElement>(ITEM) : null;
+    return row ? this.folderOf(row.dataset.path!) : '';
+  }
+
+  /** Mark the folder's row, or the whole list for the served folder; null clears it. */
+  private markDrop(folder: string | null): void {
+    const at = folder === null ? null : folder === '' ? this.list : (this.rows.get(folder) ?? null);
+    if (at === this.dropMarked) return;
+    this.dropMarked?.removeAttribute('data-drop');
+    at?.setAttribute('data-drop', '');
+    this.dropMarked = at;
+  }
+
+  private onDragOver = (event: Event): void => {
+    const data = (event as DragEvent).dataTransfer;
+    if (!carriesFiles(data)) return;
+    event.preventDefault();
+    data.dropEffect = 'copy';
+    this.markDrop(this.folderAt(event));
+  };
+
+  private onDragLeave = (event: Event): void => {
+    // Leaving one row for another inside the tree is no leaving.
+    const to = (event as DragEvent).relatedTarget;
+    if (to instanceof Node && (to === this || this.contains(to) || this.shadowRoot!.contains(to))) {
+      return;
+    }
+    this.markDrop(null);
+  };
+
+  private onDrop = (event: Event): void => {
+    const data = (event as DragEvent).dataTransfer;
+    if (!carriesFiles(data)) return;
+    event.preventDefault();
+    const folder = this.folderAt(event);
+    this.markDrop(null);
+    this.emit('tree-files', folder, { kind: 'folder', data, how: 'drop' });
+  };
+
+  /** A paste of files with the focus in the tree: into the selected row's folder. */
+  private onPaste = (event: ClipboardEvent): void => {
+    const data = event.clipboardData;
+    if (!carriesFiles(data)) return;
+    event.preventDefault();
+    const folder = this.cursor === null ? '' : this.folderOf(this.cursor);
+    this.emit('tree-files', folder, { kind: 'folder', data, how: 'paste' });
+  };
+
   private kind(path: string): RowKind {
     return kindOf(this.model.entries.get(path), this.model.marks.get(path));
   }
@@ -347,6 +430,11 @@ export class HostFileTree extends HTMLElement implements FileTreeElement {
     const detail = { path, kind: this.kind(path), ...extra };
     this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail }));
   }
+}
+
+/** Whether a drag or a paste carries files (not text, not a link). */
+export function carriesFiles(data: DataTransfer | null | undefined): data is DataTransfer {
+  return data != null && Array.from(data.types ?? []).includes('Files');
 }
 
 /** Scroll the row's own line into view, not the open folder below it. */
