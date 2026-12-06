@@ -80,6 +80,66 @@ export interface EditorElement extends PreviewElement {
   setKeymapMode?(mode: EditorKeymapMode): EditorKeymapModeResult | Promise<EditorKeymapModeResult>;
 }
 
+/** What an editor of bytes can save of the source it holds now. */
+export interface BytesSaves {
+  /** Its bytes may replace the file it was given. */
+  over: boolean;
+  /**
+   * The ending, with its dot, of the file a copy would be (`.png`), or `null`
+   * when it can make none. Where `over` is true it is the file's own ending.
+   */
+  copy: string | null;
+}
+
+/** The detail of a bytes editor's `dirty-change` event. */
+export interface DirtyChangeDetail {
+  dirty: boolean;
+}
+
+/**
+ * An editor of a file's bytes: the editor of a format that is given a URL. It
+ * reads its source by the URL a preview is given (`setSource(url, name)`), and
+ * the host saves what it answers. The version the file is saved against is the
+ * host's to keep; the element never sees it.
+ *
+ * - A new source drops the edits and the editor's own history, and is never an
+ *   edit. The empty source lets the file go, as for a preview.
+ * - `dirty-change`, a non-bubbling `CustomEvent<DirtyChangeDetail>`, is sent when
+ *   what the editor holds stops or starts being what it was last given or last
+ *   told was saved: on an edit, on its own undo back to that state, on
+ *   `markSaved`, and on a new source after edits. Never twice running with the
+ *   same value. The host cannot compare two pictures cheaply, so the element says.
+ * - `saves-change`, a non-bubbling `CustomEvent<BytesSaves>`, is sent when
+ *   `getSaves()` would answer otherwise than it last did: once the source has
+ *   loaded and the editor knows what the file is, and on an edit that changes it.
+ * - `edit` counts every change to what the editor holds, its own undo among
+ *   them, and only grows while one source is held. A save takes time and an edit
+ *   may land while it does, so `markSaved(edit)` makes the editor clean only if
+ *   no edit has been made since the `getBytes` that answered that count.
+ * - `readonly="true"` disables editing, as for text; `getBytes` still answers.
+ *
+ * A saved file is not a step to undo: the editor keeps its own history while the
+ * file is open, across saves.
+ */
+export interface BytesEditorElement extends UrlPreviewElement {
+  /** What can be saved now. `{ over: false, copy: null }` until the source has loaded. */
+  getSaves(): BytesSaves;
+  /**
+   * The file as it would be saved now, to replace the file (`over`) or to be a
+   * new file beside it (`copy`), and how many edits that includes. Rejects, with
+   * an `Error` whose message a host may show, for a save `getSaves()` does not
+   * offer or one it cannot make (an encoder that answered nothing, a picture too
+   * large to work on), and changes nothing when it does.
+   */
+  getBytes(as: 'over' | 'copy'): Promise<{ bytes: Blob; edit: number }>;
+  /**
+   * The host saved over the file what `getBytes` answered with `edit`. A count
+   * older than the latest edit is ignored. Not for a copy: a copy is another file.
+   */
+  markSaved(edit: number): void;
+  focus(): void;
+}
+
 /** Which view a text surface shows: its rendered (rich) view or its source as text. */
 export type SurfaceView = 'rich' | 'raw';
 

@@ -6,10 +6,43 @@ What every surface shares. No elements of its own.
   default. One module instance serves every format, so a host configures it once; each format also
   re-exports the setters for callers that configure through the format they load.
 - **Contracts.** `PreviewElement`, `EditorElement`, `UrlPreviewElement` (a preview given a URL;
-  `ImagePreviewElement` is its older name), `DiffElement` and the
+  `ImagePreviewElement` is its older name), `BytesEditorElement` (an editor given a URL, below),
+  `DiffElement` and the
   keymap-mode types: the structural interfaces a host drives a surface through. All extend
   `ReadyElement`: `whenReady()` resolves once the element is hydrated and its latest content is in
   the DOM, mirrored by a `ready` attribute and event.
+- **The bytes editor.** `BytesEditorElement` is the editor of a format that is given a URL: a
+  `UrlPreviewElement` that reads its source by `setSource(url, name)` and answers the file's bytes
+  for the host to save. The version the file is saved against is the host's to keep; the element
+  never sees it.
+  - `getSaves()` answers `BytesSaves`: `over`, whether its bytes may replace the file, and `copy`,
+    the ending (`.png`) of the file a copy would be, or `null` when it can make none. Until the
+    source has loaded it is `{ over: false, copy: null }`. Some files are shown and cannot be
+    saved over (a GIF, a 16-bit PNG), and which they are is partly in the file's content, so the
+    element says, and the host draws Save and "Save a copy" from it.
+  - `getBytes('over' | 'copy')` answers `{ bytes: Blob, edit }`: the file as it would be saved now
+    and the count of edits it includes. It rejects, with an `Error` whose message a host may show,
+    for a save `getSaves()` does not offer or one it cannot make, and changes nothing when it does.
+  - `markSaved(edit)`: the host saved over the file what `getBytes` answered with `edit`. It is for
+    a save over the file alone; a copy is another file.
+  - Two events, neither bubbling. `dirty-change` (`{ dirty }`, `DirtyChangeDetail`) is sent when
+    what the editor holds stops or starts being what it was last given or last told was saved: on
+    an edit, on its own undo back to that state, on `markSaved`, and on a new source after edits;
+    never twice running with the same value. `saves-change` (a `BytesSaves`) is sent when
+    `getSaves()` would answer otherwise than it last did: once the source has loaded, and on an
+    edit that changes what can be saved.
+  - **The count.** `edit` counts every change to what the editor holds, its own undo among them,
+    and only grows while one source is held. `markSaved(edit)` makes the editor clean only if no
+    edit has been made since the `getBytes` that answered that count, so an edit made while a save
+    is on its way stays unsaved, and a stale count is ignored. A save takes time, and comparing
+    two pictures is a read of both, so the count stands where the text pane compares strings.
+  - A new source drops the edits and the editor's own history and is never an edit; the empty one
+    lets the file go. A saved file is not a step to undo: the editor keeps its own history across
+    saves while the file is open. `readonly="true"` disables editing; `getBytes` still answers.
+  - **What a host does, in order:** listen for `dirty-change` and `saves-change`, then set the
+    source; on Save, `getBytes('over')`, write the bytes over the file at the version it read, and
+    when the write lands `markSaved(edit)` with the count that call answered; on "Save a copy",
+    `getBytes('copy')` and write a new file with that ending, with no `markSaved`.
 - **Ready gate.** `createReadyGate(host)` implements that for an element: `begin()` returns a cycle
   token before asynchronous work, `settle(token)` marks the element ready when that cycle lands
   (ignored if a newer cycle began), `settle()` with no token is for synchronous work, and `begin()`
