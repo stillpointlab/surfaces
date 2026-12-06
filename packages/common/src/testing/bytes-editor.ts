@@ -16,7 +16,7 @@ export interface BytesEditorContractOptions<
    */
   undo?: (el: T) => void | Promise<void>;
   /**
-   * What `getSaves()` must answer once `src` has loaded. It offers one save at
+   * What `getSaves()` must answer once `src` (or `second`) has loaded. It offers one save at
    * least: the `getBytes` cases ask for each save it offers, and the refusal case
    * for each it does not. The `markSaved` cases need `over`, and are skipped
    * without it, each saying so.
@@ -35,6 +35,10 @@ export interface BytesEditorContractOptions<
    */
   readonly?: boolean;
 }
+
+const bytesOf = async (blob: Blob): Promise<number[]> => [
+  ...new Uint8Array(await blob.arrayBuffer()),
+];
 
 const NO_SAVES: BytesSaves = { over: false, copy: null };
 
@@ -88,9 +92,12 @@ export function describeBytesEditorContract<T extends BytesEditorElement = Bytes
   describeUrlPreviewContract<T>(tag, options);
 
   /** Mounted, given `src`, and loaded. */
-  const opened = async (setUp: ((el: T) => void) | undefined = prepare): Promise<T> => {
+  const opened = async (
+    setUp: ((el: T) => void) | undefined = prepare,
+    source = src
+  ): Promise<T> => {
     const el = mount<T>(tag, setUp);
-    el.setSource(src, name);
+    el.setSource(source, name);
     load(el);
     await settled(el);
     return el;
@@ -296,6 +303,20 @@ export function describeBytesEditorContract<T extends BytesEditorElement = Bytes
       await settled(el);
       expect(dirty.values).toEqual([true, false]);
       expect(el.getSaves()).toEqual(saves);
+
+      // What it holds is the new file as given: what an editor opened on it holds.
+      const held = await answer(el, offered[0]);
+      const fresh = await answer(await opened(prepare, second), offered[0]);
+      expect(await bytesOf(held.bytes), 'the edit is gone').toEqual(await bytesOf(fresh.bytes));
+
+      if (undo) {
+        // Its history went with the edits: there is nothing to undo.
+        await step(el, undo);
+        expect(dirty.values).toEqual([true, false]);
+        expect((await answer(el, offered[0])).edit, 'an undo of nothing changes nothing').toBe(
+          held.edit
+        );
+      }
 
       await step(el, edit);
       expect(dirty.values, 'clean before this edit').toEqual([true, false, true]);
