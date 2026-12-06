@@ -108,9 +108,9 @@ yet. Phase 3's pane and the image editor do.
   declared length has arrived, writes nothing and leaves no temporary file.
 - **A refusal reaches the page.** A browser that is still sending when the server answers may
   report a failed request and not the answer. For each refusal made before the body is read
-  (the list above), the page's `fetch` must receive the refusal's code, in Chromium and in Firefox, with a body
-  larger than the socket's buffers. How (draining what is sent, or another way) is the build's to
-  settle and say.
+  (the list above), the page's `fetch` must receive the refusal's code, in Chromium and in
+  Firefox, with a body larger than the socket's buffers. How (draining what is sent, or another
+  way) is the build's to settle and say.
 - The request checks are those of every route: the token, `Host`, `Origin` on a request that is
   not a `GET`, `Sec-Fetch-Site`. The path's refusals are the port's: outside the root, git's
   folder, a link that leads out.
