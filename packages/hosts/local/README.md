@@ -183,7 +183,9 @@ beside it: `HostCommitRequest` in, `HostCommit` out, under the port's write lock
 `common`'s storage port suite over a repository in a temporary folder
 (`src/server/port-suite.test.ts`), the same suite the memory port runs, its bytes cases read
 from the disk. `createHost` also takes `maxBytesBody` (the bound on a raw `PUT`, so a test meets
-it with a few bytes) and `freeSpace(folder)` (so a test can play a full disk).
+it with a few bytes), `freeSpace(folder)` (so a test can play a full disk) and `journalFolder`,
+the folder that holds the journal's folders (Undo and redo, below): the command gives the
+person's cache folder, a test a temporary one, and without it nothing is kept by link.
 
 ## Routes
 
@@ -258,9 +260,13 @@ port, which checks the file again under its write lock and renames the received 
 (a write keeps the replaced file's permission bits). The file may have changed while the body
 arrived: the early checks are a courtesy, and the port's is the guard. A refusal, or a
 connection that closes before its declared length, writes nothing and leaves no temporary file.
-A bytes write or create is not a step of the journal, so undo does not take it back. The page's
-client sends it with `putBytes(path, blob, { base } | { create: true })`, which refuses a `Blob`
-over 2 GiB itself, with no request.
+A write (`If-Match`) is an editor's save and not a step of the journal. A create
+(`If-None-Match: *`) is one step, labelled as the explorer's creates ("Create dot.png"), and
+kept by link; one that cannot be kept (another disk, or over the journal's bound) is written all
+the same, since the body cannot be asked for again, and the answer says why beside `versions`:
+`unkept: "not-text"` or `"too-large"`; as any write with no step, it empties the journal. The
+page's client sends it with `putBytes(path, blob, { base } | { create: true })`, which refuses a
+`Blob` over 2 GiB itself, with no request, and answers `{ version, unkept? }`.
 
 **The browser may keep a raw file.** Each answer of the file, whole or in a range, carries its
 validator, `ETag` (its size and the time it was last written, from the `stat` that reads its
@@ -284,6 +290,7 @@ same: an empty file has no first byte for `probe` to ask for, and is written aga
 | The room on the disk for a bytes body   | free space     | `HOST_NO_SPACE`, from its length or when the disk fills |
 | The nodes `GET /api/list` answers       | 20,000         | cut, `truncated: true`                                  |
 | The journal's steps and their text      | 1,000; 256 MiB | the oldest dropped (Undo and redo, below)               |
+| The files the journal keeps by link     | 2 GiB          | the oldest dropped; one step over it not kept           |
 
 **Refusals** are `{ ok: false, code, message }`:
 
@@ -373,8 +380,10 @@ memory port.
 - **What is a step:** the explorer's create, rename and delete (a `PUT /api/files` whose
   changes are all `create`, `move` or `delete`, labelled from them: "Delete notes.md",
   "Rename docs to notes", "Delete 3 files in drafts"), an app's op ("Inventory: add-item") and
-  a create ("Tasks: create"). A `PUT /api/files` with a `write` is an editor's save and is not
-  one, and nor is a `PUT /api/raw` of a file's bytes, write or create. A commit, a lock and an unlock are not either, and a commit does not clear the journal.
+  a create ("Tasks: create"), and a `PUT /api/raw` create of a file's bytes ("Create
+  dot.png"). A `PUT /api/files` with a `write` is an editor's save and is not one, and nor is a
+  `PUT /api/raw` write of a file's bytes. A commit, a lock and an unlock are not either, and a
+  commit does not clear the journal.
 - **Before a step** the journal reads the old text of each `write`, `delete` and `move` with
   content, and the index entries and permission bits of the files it deletes, and sends each change at the version
   it read (a writer's own `base` is kept): a file changed between the read and the write
@@ -385,13 +394,38 @@ memory port.
   `git update-index --index-info`. A file changed since (by anyone) refuses it with
   `HOST_UNDO_CONFLICT`, naming the file; the step stays and nothing is written. **Redo** is the
   same with the step's forward changes. Neither is refused by the lock, and neither adds a step.
-- **A step that cannot be kept:** a delete of a file the port cannot read as text (an image,
-  one over 2 MiB, or one the server has no permission to read), a delete of a symbolic link
-  (nothing the port writes makes a link again), or a step whose text is over 256 MiB. From the explorer it is refused with
+- **A file that is not text is kept by link,** not read, so keeping one costs no time and no
+  memory. A delete of a picture, or of any file the port cannot read as text (one over 2 MiB
+  too): before the delete the journal's folder keeps the file as a hard link, and the delete is
+  sent at the kept file's version, so a file replaced between the two refuses the step; undo
+  makes the file again with the same bytes, permission bits and place in git's index (a link
+  back, nothing read), and redo deletes it again. A bytes create (`PUT /api/raw`): after the
+  write the folder keeps the new file; undo deletes it at the version the step left, and redo
+  makes it again from what was kept. A kept file is the same file as the one in the folder: a
+  program that changes a created file in place changes what was kept, and the undo is then
+  refused as a conflict, so kept bytes are only ever used when they are the step's.
+- **The journal's folder** is the run's own, in the person's cache folder, outside the served
+  one: `$XDG_CACHE_HOME/surfaces/` (or `~/.cache/surfaces/`) on Linux,
+  `~/Library/Caches/surfaces/` on a Mac, `%LOCALAPPDATA%\surfaces\Cache\` on Windows (the
+  last two written for and not run). In it each run makes `journal-<pid>-<random>` (`0700`)
+  with the first file it keeps, and removes it when it stops; at its start a host removes the
+  folders whose process is no longer running, and no other, so several hosts can run at once. A
+  link is made only within one file system: a project under the home folder, not one on
+  another disk (or, on btrfs, in another subvolume; on Windows, another drive or a FAT disk).
+- **What a kept file costs** is its disk, until its step is dropped or the host stops: deleting
+  a film through the explorer does not free its space at once. A dropped step's files are
+  unlinked when it is dropped (by the bounds, the count of steps, a new step emptying the redo
+  side, or a write with no step emptying the journal).
+- **A step that cannot be kept:** a delete of a file the port cannot read as text and the folder
+  cannot keep (on another file system than the cache folder, or one the server has no
+  permission to read), a delete of a symbolic link (nothing the port writes makes a link
+  again), or a step whose text is over 256 MiB or whose kept files are over 2 GiB. From the
+  explorer it is refused with
   `HOST_CANNOT_UNDO`; the page asks, and sends it again with `unjournaled: true`. From an app it
   is written, and the answer carries `notice: { kind: 'cannot-undo', reason }`. Either way the
   journal empties. A rename of an image carries no text, and is kept, as a rename of a link is.
-- **Limits:** 1,000 steps and 256 MiB of kept text (`limits.ts`); past either, the oldest go.
+- **Limits:** 1,000 steps, 256 MiB of kept text and 2 GiB of files kept by link (`limits.ts`);
+  past any, the oldest go. A file kept by link counts nothing against the text.
 - **A commit runs between steps** (`journal.exclusive`): an undo writes its files and then puts
   git's index back, and a commit asked meanwhile waits for both.
 - **The page:** Undo and Redo in the explorer's header (`<spl-icon>`'s `undo` and `redo`), with
