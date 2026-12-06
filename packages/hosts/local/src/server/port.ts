@@ -21,6 +21,19 @@
 //    and deletes left empty. When one fails (a full disk, a folder that cannot be
 //    written), take back the ones written, newest first, and answer
 //    `HOST_WRITE_FAILED`.
+//
+// A bytes change (`bytes` in place of `content`) is in a temporary file beside
+// its target before the lock is taken, so under the lock it is a check and a
+// rename. Its bytes arrive as a `Blob`, which `put` checks the call against
+// first and then streams to that file, or as a file the raw route has already
+// received there (`receive`, answering `ReceivedBytes`), which is the node
+// port's own and not in `common`'s type. Either way `put` takes the file over:
+// it is renamed into place, or removed.
+//
+// Its version is the raw route's validator (`validatorOf`), the file's size and
+// time from one `stat`, so a picture or a film is never hashed. A `base` of that
+// form, on any change, is compared with the file's validator; any other `base`
+// with the SHA-256 of its bytes, as a text's always was.
 
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, realpathSync, statSync } from 'node:fs';
@@ -36,6 +49,7 @@ import {
   rename,
   rmdir,
   stat,
+  statfs,
   unlink,
   writeFile,
 } from 'node:fs/promises';
@@ -43,6 +57,7 @@ import { basename, dirname, join, relative, sep } from 'node:path';
 
 import { fail, ok } from '@stillpointlab/common-format/app';
 
+import { validatorOf } from './conditional';
 import { createGit } from './git/repository';
 import { MAX_TEXT_BYTES } from './limits';
 import { gitPaths, toNodes, walkPaths } from './listing';
@@ -54,6 +69,7 @@ import type { JournalFiles, JournalIndex } from './journal/journal';
 import type { Location } from './paths';
 import type { Failure, FolderNode, Result } from '@stillpointlab/common-format/app';
 import type {
+  BytesChange,
   FileStatus,
   GitState,
   HostCommit,
@@ -61,6 +77,7 @@ import type {
   PortChange,
   StoragePort,
 } from '@stillpointlab/common-format/host';
+import type { FileHandle } from 'node:fs/promises';
 
 /** How the port lists, decided once at start. */
 export interface PortStart {
@@ -76,9 +93,71 @@ export interface PortStart {
   git: GitState;
 }
 
+/**
+ * Bytes already in a temporary file beside where they go, from `receive`: how
+ * the raw route hands the port a body it could not hold in memory. Only
+ * `receive` makes one, so a request body cannot name a file of its choosing.
+ */
+export interface ReceivedBytes {
+  /** The temporary file's path. */
+  readonly file: string;
+  /** How many bytes it holds. */
+  readonly size: number;
+}
+
+/** A bytes change whose bytes `receive` has already put beside its target. */
+type ReceivedChange<C> = C extends BytesChange
+  ? Omit<C, 'bytes'> & { bytes: ReceivedBytes }
+  : never;
+
+/** A change the node port takes: the contract's, or a bytes change already received. */
+export type NodePortChange = PortChange | ReceivedChange<BytesChange>;
+
+/** What `receive` reads a body under. */
+export interface ReceiveOptions {
+  /** Past this many bytes the body is refused, `HOST_BODY_TOO_LARGE`. */
+  limit: number;
+  /** The length the request declared: a body that ends short of it is refused. */
+  length?: number;
+}
+
 export interface NodePort extends StoragePort {
   /** The root's real path. */
   readonly root: string;
+  /**
+   * Write all the changes or none, as `StoragePort.put`; a bytes change may
+   * also carry what `receive` answered.
+   */
+  put(changes: readonly NodePortChange[]): Promise<Result<{ versions: Record<string, string> }>>;
+  /**
+   * Check the changes as `put` would, against the disk as it is, and write
+   * nothing: `null` when `put` would write them now. The raw route asks it
+   * before it reads a body; `put` checks again under the write lock.
+   */
+  check(changes: readonly NodePortChange[]): Promise<Failure | null>;
+  /**
+   * The folder a body for `path` is received in: the real folder its file is
+   * in, or the nearest one that exists. A path the port refuses as written or
+   * by where it leads is refused here, before anything else is asked of it.
+   */
+  receivingFolder(path: string): Promise<Failure | { folder: string }>;
+  /** The bytes free for this account on the file system that holds `folder`. */
+  freeSpace(folder: string): Promise<number>;
+  /**
+   * Stream a body into a temporary file in `folder`, named for `path`'s file
+   * so the listing and the watcher pass over it, counting as it goes and
+   * outside the write lock. `HOST_BODY_TOO_LARGE` past `limit`,
+   * `HOST_NO_SPACE` when the disk fills, `HOST_BAD_REQUEST` when the body
+   * fails or ends short of `length`; a refusal leaves no file. On a refusal
+   * for the size or the space, the rest of the body is left unread, so the
+   * caller may read it away.
+   */
+  receive(
+    folder: string,
+    path: string,
+    body: ReadableStream<Uint8Array>,
+    options: ReceiveOptions
+  ): Promise<Result<{ bytes: ReceivedBytes }>>;
   /** The folder's git: its state, changes, `HEAD` text and staging. */
   readonly git: HostGitAccess;
   /**
@@ -133,6 +212,41 @@ async function versionOfFile(path: string): Promise<string> {
   return hash.digest('hex');
 }
 
+/** The raw route's validator, `"<size>-<mtime in ns>"` as hex with its quotes. */
+const VALIDATOR = /^"[0-9a-f]+-[0-9a-f]+"$/;
+
+/** Whether a version is of the bytes kind: the raw route's validator, not a SHA-256. */
+export function isValidator(version: string): boolean {
+  return VALIDATOR.test(version);
+}
+
+/** A file's validator, as the raw route sends it for the file. */
+async function validatorOfFile(path: string): Promise<string> {
+  return validatorOf(await stat(path, { bigint: true }));
+}
+
+/** Whether the file at `path` is at `base`: by one `stat` for a validator, by its hash otherwise. */
+async function atBase(path: string, base: string): Promise<boolean> {
+  return isValidator(base)
+    ? (await validatorOfFile(path)) === base
+    : (await versionOfFile(path)) === base;
+}
+
+// What `receive` made, so `put` takes no other file as received bytes.
+const issued = new WeakSet<object>();
+
+const isReceived = (value: unknown): value is ReceivedBytes =>
+  typeof value === 'object' && value !== null && issued.has(value);
+
+const isBlob = (value: unknown): value is Blob => value instanceof Blob;
+
+/** The bytes refused for running out of room: the disk is full (`ENOSPC`), not a quota. */
+const noSpace = (path: string): Failure =>
+  fail(
+    'HOST_NO_SPACE',
+    `There is no room left on the disk for ${JSON.stringify(path)}; nothing was written.`
+  );
+
 function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code;
 }
@@ -166,10 +280,22 @@ function shapeProblem(change: unknown, index: number): string | null {
   switch (c.kind) {
     case 'write':
     case 'create':
+      if (c.bytes !== undefined) {
+        if (c.content !== undefined) {
+          return `${at} (${c.kind}) has both content and bytes; send one of the two.`;
+        }
+        if (!isBlob(c.bytes) && !isReceived(c.bytes)) {
+          return `${at} (${c.kind}) has bytes that are not a Blob.`;
+        }
+        return null;
+      }
       if (typeof c.content !== 'string') return `${at} (${c.kind}) has no content.`;
       return null;
     case 'move':
       if (typeof c.from !== 'string') return `${at} (move) has no "from".`;
+      if (c.bytes !== undefined) {
+        return `${at} (move) has bytes; only a write or a create carries bytes.`;
+      }
       if (c.content !== undefined && typeof c.content !== 'string')
         return `${at} (move) has content that is not a string.`;
       return null;
@@ -180,10 +306,16 @@ function shapeProblem(change: unknown, index: number): string | null {
   }
 }
 
+/**
+ * What a write or a create writes: a text's bytes, or a file received beside
+ * the target. A `Blob` is planned only by `check`, and never written.
+ */
+type Payload = Buffer | ReceivedBytes | Blob;
+
 /** One change, checked and ready to write. */
 type Planned =
-  | { kind: 'write'; path: string; real: string; bytes: Buffer; mode: number }
-  | { kind: 'create'; path: string; base: string; rest: string[]; bytes: Buffer }
+  | { kind: 'write'; path: string; real: string; bytes: Payload; mode: number }
+  | { kind: 'create'; path: string; base: string; rest: string[]; bytes: Payload }
   | {
       kind: 'move';
       path: string;
@@ -321,8 +453,8 @@ export function createNodePort(options: NodePortOptions): NodePort {
     );
   }
 
-  /** Step 1: every change checked against the disk, or the first refusal. */
-  async function plan(changes: readonly PortChange[]): Promise<Failure | Planned[]> {
+  /** Step 1: every change checked against the disk, or the first refusal. One planned per change, in order. */
+  async function plan(changes: readonly NodePortChange[]): Promise<Failure | Planned[]> {
     if (!Array.isArray(changes)) return badRequest('The changes must be a list.');
     for (const [index, change] of changes.entries()) {
       const problem = shapeProblem(change, index);
@@ -350,7 +482,12 @@ export function createNodePort(options: NodePortOptions): NodePort {
       const placed = await place(change.path);
       if ('ok' in placed) return placed;
       const { at } = placed;
-      const bytes = change.content === undefined ? null : Buffer.from(change.content, 'utf8');
+      const bytes: Payload | null =
+        change.bytes !== undefined
+          ? change.bytes
+          : change.content === undefined
+            ? null
+            : Buffer.from(change.content, 'utf8');
 
       if (change.kind === 'create' || change.kind === 'move') {
         if (at.kind === 'blocked') return exists(at.at, 'a file where a folder would go,');
@@ -361,7 +498,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
 
       if (change.kind === 'create') {
         const { base, rest } = target;
-        planned.push({ kind: 'create', path: change.path, base, rest, bytes: bytes as Buffer });
+        planned.push({ kind: 'create', path: change.path, base, rest, bytes: bytes as Payload });
         continue;
       }
 
@@ -370,7 +507,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       const file = (source ?? placed).at;
       if (file.kind !== 'file') return notFound(sourcePath);
       const info = await stat(file.real);
-      if (change.base !== undefined && (await versionOfFile(file.real)) !== change.base) {
+      if (change.base !== undefined && !(await atBase(file.real, change.base))) {
         return changed(sourcePath);
       }
 
@@ -379,7 +516,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
           kind: 'write',
           path: change.path,
           real: file.real,
-          bytes: bytes as Buffer,
+          bytes: bytes as Payload,
           mode: info.mode & 0o7777,
         });
       } else if (change.kind === 'move') {
@@ -389,7 +526,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
           entry: file.entry,
           base: target.base,
           rest: target.rest,
-          bytes,
+          bytes: bytes as Buffer | null,
           mode: info.mode & 0o7777,
         });
       } else {
@@ -410,16 +547,152 @@ export function createNodePort(options: NodePortOptions): NodePort {
   }
 
   async function put(
-    changes: readonly PortChange[]
+    changes: readonly NodePortChange[]
   ): Promise<Result<{ versions: Record<string, string> }>> {
-    return exclusive(async () => {
-      const planned = await plan(changes);
-      if (!Array.isArray(planned)) return planned;
-      const written = await write(planned);
-      // Inside the lock, so the next call's staging reads the index this one left.
-      if (written.ok) await stage(changes);
-      return written;
-    });
+    // Every received file the call carries, the ones its Blobs make included:
+    // each is renamed into place by the write, or removed here.
+    const received: ReceivedBytes[] = Array.isArray(changes)
+      ? changes.flatMap((change: unknown) => {
+          const bytes = (change as { bytes?: unknown } | null)?.bytes;
+          return isReceived(bytes) ? [bytes] : [];
+        })
+      : [];
+    try {
+      const streamed = await streamBlobs(changes, received);
+      if (!Array.isArray(streamed)) return streamed;
+      return await exclusive(async () => {
+        const planned = await plan(streamed);
+        if (!Array.isArray(planned)) return planned;
+        const written = await write(planned);
+        // Inside the lock, so the next call's staging reads the index this one left.
+        if (written.ok) await stage(streamed as readonly PortChange[]);
+        return written;
+      });
+    } finally {
+      for (const bytes of received) await unlink(bytes.file).catch(() => undefined);
+    }
+  }
+
+  /**
+   * The changes with each `Blob` streamed to a temporary file beside its
+   * target, outside the write lock: a call with none as it is. The call is
+   * checked first, so one that would be refused streams nothing. Each file
+   * made is added to `received`.
+   */
+  async function streamBlobs(
+    changes: readonly NodePortChange[],
+    received: ReceivedBytes[]
+  ): Promise<Failure | NodePortChange[]> {
+    if (!Array.isArray(changes) || !changes.some((change) => isBlob(change?.bytes))) {
+      return changes as NodePortChange[];
+    }
+    const early = await plan(changes);
+    if (!Array.isArray(early)) return early;
+    const streamed: NodePortChange[] = [];
+    for (const [index, change] of changes.entries()) {
+      if (!isBlob(change.bytes)) {
+        streamed.push(change);
+        continue;
+      }
+      const planned = early[index];
+      const folder =
+        planned.kind === 'write'
+          ? dirname(planned.real)
+          : planned.kind === 'create'
+            ? planned.base
+            : root;
+      const got = await receive(folder, change.path, change.bytes.stream(), {
+        limit: Number.POSITIVE_INFINITY,
+        length: change.bytes.size,
+      });
+      if (!got.ok) return got;
+      received.push(got.bytes);
+      streamed.push({ ...change, bytes: got.bytes } as NodePortChange);
+    }
+    return streamed;
+  }
+
+  async function check(changes: readonly NodePortChange[]): Promise<Failure | null> {
+    const planned = await plan(changes);
+    return Array.isArray(planned) ? null : planned;
+  }
+
+  async function receivingFolder(path: string): Promise<Failure | { folder: string }> {
+    const placed = await place(path);
+    if ('ok' in placed) return placed;
+    const { at } = placed;
+    if (at.kind === 'file') return { folder: dirname(at.real) };
+    if (at.kind === 'missing') return { folder: at.base };
+    if (at.kind === 'other') return { folder: dirname(at.entry) };
+    // Something that is not a folder stands on the way: the write is refused
+    // later, and the root's file system is as good as any to ask about.
+    return { folder: root };
+  }
+
+  async function freeSpace(folder: string): Promise<number> {
+    const info = await statfs(folder);
+    return Number(info.bavail) * Number(info.bsize);
+  }
+
+  async function receive(
+    folder: string,
+    path: string,
+    body: ReadableStream<Uint8Array>,
+    options: ReceiveOptions
+  ): Promise<Result<{ bytes: ReceivedBytes }>> {
+    const file = tempName(folder, basename(path));
+    let handle: FileHandle | null = null;
+    const reader = body.getReader();
+    let size = 0;
+    let kept = false;
+    try {
+      handle = await open(file, 'wx', 0o666);
+      for (;;) {
+        let read: Awaited<ReturnType<typeof reader.read>>;
+        try {
+          read = await reader.read();
+        } catch {
+          return fail(
+            'HOST_BAD_REQUEST',
+            `The body of ${JSON.stringify(path)} stopped before it was whole; nothing was written.`
+          );
+        }
+        if (read.done) break;
+        size += read.value.byteLength;
+        if (size > options.limit) {
+          return fail(
+            'HOST_BODY_TOO_LARGE',
+            `The body is over ${formatBytes(options.limit)}; nothing was written.`
+          );
+        }
+        let at = 0;
+        while (at < read.value.byteLength) {
+          const { bytesWritten } = await handle.write(read.value, at);
+          at += bytesWritten;
+        }
+      }
+      if (options.length !== undefined && size !== options.length) {
+        return fail(
+          'HOST_BAD_REQUEST',
+          `The body of ${JSON.stringify(path)} is ${size} bytes, not the ${options.length} it declared; nothing was written.`
+        );
+      }
+      await handle.sync();
+      await handle.close();
+      handle = null;
+      const bytes: ReceivedBytes = { file, size };
+      issued.add(bytes);
+      kept = true;
+      return ok({ bytes });
+    } catch (error) {
+      if (errorCode(error) === 'ENOSPC') return noSpace(path);
+      throw error;
+    } finally {
+      // The rest of a body refused for its size or the room is left to the caller.
+      reader.releaseLock();
+      await handle?.close().catch(() => undefined);
+      if (!kept) await unlink(file).catch(() => undefined);
+    }
   }
 
   function commit(request: HostCommitRequest): Promise<Result<HostCommit>> {
@@ -453,6 +726,12 @@ export function createNodePort(options: NodePortOptions): NodePort {
       return real;
     }
 
+    /** What a write of received bytes answers: the file's validator, read once it is in place. */
+    const versionAt = (bytes: Payload, at: string): Promise<string> | string => {
+      if (Buffer.isBuffer(bytes)) return versionOf(bytes);
+      return validatorOfFile(at);
+    };
+
     /** Write bytes to a temporary file in `folder`. */
     async function temp(
       folder: string,
@@ -464,6 +743,22 @@ export function createNodePort(options: NodePortOptions): NodePort {
       await writeFile(path, bytes, { flag: 'wx', mode: mode ?? 0o666, flush: true });
       if (mode !== undefined) await chmod(path, mode);
       return path;
+    }
+
+    /**
+     * The file to put in place: a text's bytes written to a temporary file in
+     * `folder`, or the file received for it, given the replaced file's bits.
+     */
+    async function freshFile(
+      folder: string,
+      name: string,
+      bytes: Payload,
+      mode?: number
+    ): Promise<string> {
+      if (Buffer.isBuffer(bytes)) return temp(folder, name, bytes, mode);
+      if (!isReceived(bytes)) throw new Error('a Blob reached the write without being received');
+      if (mode !== undefined) await chmod(bytes.file, mode);
+      return bytes.file;
     }
 
     /** Give `from` the name `to` only if `to` is free; `from` is gone afterwards. */
@@ -519,7 +814,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
             await copyFile(change.real, aside, constants.COPYFILE_EXCL);
           }
           kept.push(aside);
-          const fresh = await temp(folder, basename(change.real), change.bytes, change.mode);
+          const fresh = await freshFile(folder, basename(change.real), change.bytes, change.mode);
           try {
             await rename(fresh, change.real);
           } catch (error) {
@@ -527,11 +822,11 @@ export function createNodePort(options: NodePortOptions): NodePort {
             throw error;
           }
           undo.push(() => rename(aside, change.real));
-          versions[change.path] = versionOf(change.bytes);
+          versions[change.path] = await versionAt(change.bytes, change.real);
         } else if (change.kind === 'create') {
           const folder = await folderFor(change.base, change.rest);
           const target = join(folder, change.rest[change.rest.length - 1]);
-          const fresh = await temp(folder, basename(target), change.bytes);
+          const fresh = await freshFile(folder, basename(target), change.bytes);
           try {
             await placeAt(fresh, target, change.path);
           } catch (error) {
@@ -539,7 +834,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
             throw error;
           }
           undo.push(() => unlink(target));
-          versions[change.path] = versionOf(change.bytes);
+          versions[change.path] = await versionAt(change.bytes, target);
         } else if (change.kind === 'move') {
           const folder = await folderFor(change.base, change.rest);
           const target = join(folder, change.rest[change.rest.length - 1]);
@@ -654,7 +949,30 @@ export function createNodePort(options: NodePortOptions): NodePort {
       }),
   };
 
-  return { root, git, index, files, start, leadsTo, list, get, put, status, commit };
+  return {
+    root,
+    git,
+    index,
+    files,
+    start,
+    leadsTo,
+    list,
+    get,
+    put,
+    check,
+    receivingFolder,
+    freeSpace,
+    receive,
+    status,
+    commit,
+  };
+}
+
+/** A bound in words: whole MiB or GiB, as the refusals say it. */
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1024 ** 3 && bytes % 1024 ** 3 === 0) return `${bytes / 1024 ** 3} GiB`;
+  if (bytes >= 1024 ** 2 && bytes % 1024 ** 2 === 0) return `${bytes / 1024 ** 2} MiB`;
+  return `${bytes} bytes`;
 }
 
 /** Remove `folder` and the folders above it while they are empty, up to the root. */

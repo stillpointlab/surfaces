@@ -6,13 +6,15 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
 } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { validatorOf } from './conditional';
 import { MAX_TEXT_BYTES } from './limits';
-import { createNodePort, versionOf } from './port';
+import { createNodePort, isValidator, versionOf } from './port';
 import { git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
 
 import type { NodePort } from './port';
@@ -422,5 +424,172 @@ describe('put', () => {
   it('status is empty until git arrives', async () => {
     expect(await port(folder.path).status()).toEqual({});
     expect(existsSync(folder.path)).toBe(true);
+  });
+});
+
+describe('bytes', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+  const validator = (path: string) => validatorOf(statSync(path, { bigint: true }));
+
+  /** A body of these chunks, which fails with `error` after them when one is given. */
+  function body(chunks: Uint8Array[], error?: Error): ReadableStream<Uint8Array> {
+    return new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk);
+        if (error) controller.error(error);
+        else controller.close();
+      },
+    });
+  }
+
+  it("answers the file's validator as its version, the raw route's ETag", async () => {
+    const p = port(folder.path);
+    const answer = await p.put([{ kind: 'create', path: 'dot.png', bytes: new Blob([PNG]) }]);
+    expect(answer).toEqual({
+      ok: true,
+      versions: { 'dot.png': validator(join(folder.path, 'dot.png')) },
+    });
+    expect(isValidator(answer.ok ? answer.versions['dot.png'] : '')).toBe(true);
+    expect(isValidator(versionOf(PNG))).toBe(false);
+    expect(everything(folder.path)).toEqual(['dot.png']);
+  });
+
+  it('checks a validator by the size and time alone, without reading the bytes', async () => {
+    writeFiles(folder.path, { 'dot.png': PNG });
+    const file = join(folder.path, 'dot.png');
+    // A time of whole seconds, which `utimes` sets exactly.
+    utimesSync(file, 1_700_000_000, 1_700_000_000);
+    const base = validator(file);
+    // Other bytes of the same size, given the same time back: the hash would
+    // tell them apart, and the validator does not, which says it was not read.
+    writeFiles(folder.path, { 'dot.png': PNG.map((byte) => byte ^ 1) });
+    utimesSync(file, 1_700_000_000, 1_700_000_000);
+    expect(validator(file)).toBe(base);
+    const answer = await port(folder.path).put([
+      { kind: 'write', path: 'dot.png', bytes: new Blob([PNG]), base },
+    ]);
+    expect(answer.ok).toBe(true);
+  });
+
+  it("keeps a replaced file's permission bits", async () => {
+    writeFiles(folder.path, { 'tool.bin': PNG });
+    chmodSync(join(folder.path, 'tool.bin'), 0o750);
+    const answer = await port(folder.path).put([
+      { kind: 'write', path: 'tool.bin', bytes: new Blob([PNG, PNG]) },
+    ]);
+    expect(answer.ok).toBe(true);
+    expect(statSync(join(folder.path, 'tool.bin')).mode & 0o777).toBe(0o750);
+    expect(readFileSync(join(folder.path, 'tool.bin'))).toEqual(Buffer.from([...PNG, ...PNG]));
+  });
+
+  it('leaves no temporary file when a call with a Blob is refused', async () => {
+    writeFiles(folder.path, { 'a.md': 'a', 'dot.png': PNG });
+    const answer = await port(folder.path).put([
+      { kind: 'write', path: 'dot.png', bytes: new Blob([PNG, PNG]) },
+      { kind: 'write', path: 'a.md', content: 'A', base: 'stale' },
+    ]);
+    expect(answer).toMatchObject({ ok: false, code: 'HOST_FILE_CHANGED' });
+    expect(everything(folder.path)).toEqual(['a.md', 'dot.png']);
+  });
+
+  it('receives a body beside its target, and puts it in place', async () => {
+    mkdirSync(join(folder.path, 'pictures'));
+    const p = port(folder.path);
+    const where = await p.receivingFolder('pictures/new/dot.png');
+    expect(where).toEqual({ folder: join(folder.path, 'pictures') });
+    const got = await p.receive(
+      join(folder.path, 'pictures'),
+      'pictures/new/dot.png',
+      body([PNG]),
+      {
+        limit: 100,
+        length: PNG.length,
+      }
+    );
+    if (!got.ok) throw new Error(got.message);
+    expect(got.bytes.size).toBe(PNG.length);
+    expect(everything(folder.path)).toEqual([
+      'pictures',
+      expect.stringMatching(/^pictures\/\.dot\.png\.surfaces-tmp-/),
+    ]);
+    // The listing passes over the file on its way.
+    expect(paths(await p.list())).toEqual([]);
+    const answer = await p.put([
+      { kind: 'create', path: 'pictures/new/dot.png', bytes: got.bytes },
+    ]);
+    expect(answer).toEqual({
+      ok: true,
+      versions: { 'pictures/new/dot.png': validator(join(folder.path, 'pictures/new/dot.png')) },
+    });
+    expect(everything(folder.path)).toEqual(['pictures', 'pictures/new', 'pictures/new/dot.png']);
+  });
+
+  it('removes a received file when the call is refused', async () => {
+    writeFiles(folder.path, { 'dot.png': PNG });
+    const p = port(folder.path);
+    const got = await p.receive(folder.path, 'dot.png', body([PNG]), { limit: 100 });
+    if (!got.ok) throw new Error(got.message);
+    const answer = await p.put([
+      { kind: 'write', path: 'dot.png', bytes: got.bytes, base: '"0-0"' },
+    ]);
+    expect(answer).toMatchObject({ ok: false, code: 'HOST_FILE_CHANGED' });
+    expect(everything(folder.path)).toEqual(['dot.png']);
+  });
+
+  it('takes as received bytes only what `receive` answered', async () => {
+    writeFiles(folder.path, { 'secret.txt': 'not to be moved', 'a.md': 'a' });
+    const forged = { file: join(folder.path, 'secret.txt'), size: 15 };
+    const answer = await port(folder.path).put([
+      { kind: 'write', path: 'a.md', bytes: forged as never },
+    ]);
+    expect(answer).toMatchObject({ ok: false, code: 'HOST_BAD_REQUEST' });
+    expect(read(folder.path, 'secret.txt')).toBe('not to be moved');
+    expect(read(folder.path, 'a.md')).toBe('a');
+  });
+
+  it.each<[string, () => ReadableStream<Uint8Array>, { limit: number; length?: number }, string]>([
+    [
+      'a body past the limit',
+      () => body([PNG, PNG]),
+      { limit: PNG.length + 1 },
+      'HOST_BODY_TOO_LARGE',
+    ],
+    [
+      'a body that fails part-way',
+      () => body([PNG], new Error('closed')),
+      { limit: 100 },
+      'HOST_BAD_REQUEST',
+    ],
+    [
+      'a body short of its length',
+      () => body([PNG]),
+      { limit: 100, length: 13 },
+      'HOST_BAD_REQUEST',
+    ],
+  ])('refuses %s, and leaves no file', async (_what, make, options, code) => {
+    const got = await port(folder.path).receive(folder.path, 'dot.png', make(), options);
+    expect(got).toMatchObject({ ok: false, code });
+    expect(everything(folder.path)).toEqual([]);
+  });
+
+  it('leaves the rest of a body refused for its size unread, for the caller', async () => {
+    const stream = body([PNG, PNG, PNG]);
+    const got = await port(folder.path).receive(folder.path, 'dot.png', stream, { limit: 12 });
+    expect(got).toMatchObject({ ok: false, code: 'HOST_BODY_TOO_LARGE' });
+    const reader = stream.getReader();
+    expect((await reader.read()).value).toEqual(PNG);
+  });
+
+  it("answers the free space of a folder's file system", async () => {
+    const free = await port(folder.path).freeSpace(folder.path);
+    expect(free).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['../out.png', 'HOST_PATH_OUTSIDE_ROOT'],
+    ['.git/x', 'HOST_PATH_INVALID'],
+    ['a//b.png', 'HOST_PATH_INVALID'],
+  ])('refuses to receive for %s', async (path, code) => {
+    expect(await port(folder.path).receivingFolder(path)).toMatchObject({ ok: false, code });
   });
 });
