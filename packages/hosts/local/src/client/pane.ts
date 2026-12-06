@@ -30,9 +30,13 @@
 // its preview where its editor was asked for, with a line that says why, and
 // offers no Edit. The Changes view is unaffected. When the lock changes the
 // switch follows, and an editor whose file was locked asks for the preview.
+//
+// What a view's element is given is its own: an editor entry's `needs` where it
+// has one, the descriptor's otherwise (`needsOf`), so an SVG's preview takes a
+// URL and its editor its text.
 
 import { languageFromPath } from '@stillpointlab/code-format/format';
-import { fileNameOf } from '@stillpointlab/common-format/format';
+import { fileNameOf, needsOf } from '@stillpointlab/common-format/format';
 import { html, render } from '@stillpointlab/common-format/html';
 
 import {
@@ -459,7 +463,7 @@ export class FilePane {
       // The same format: the element stays. With no edits it is handed the new
       // path, which a format may read (code's language, an image's URL). With
       // edits it keeps them, and takes what the path alone implies.
-      if (!s.dirty) this.apply(s.format, s.element, to, s.text, s.validator);
+      if (!s.dirty) this.apply(s.format, s.element, to, s.view, s.text, s.validator);
       else s.format.applyPath?.(s.element, to);
       // A note that moved reads its pictures' addresses from where it is now.
       if (s.element.shadowRoot) resolveNoteImages(s.element.shadowRoot, to);
@@ -507,9 +511,15 @@ export class FilePane {
     let text: string | null = null;
     let version: string | null = null;
     let validator: string | null = null;
-    // A format that takes a URL loads the file itself, and says so if it cannot.
+    // The view is the editor where one was asked for and the format has one; what
+    // its element is given decides how the file is read. A file nothing matched is
+    // text, for the fallback.
+    const editing = (known: FormatDescriptor) =>
+      request.view === 'edit' && Boolean(known.editor) && !this.lockedBy(path);
+    let edit = matched ? editing(matched) : false;
+    // An element that takes a URL loads the file itself, and says so if it cannot.
     // Its validator is asked first, unread: what a later change is compared to.
-    if (matched?.needs === 'url') {
+    if (matched && needsOf(matched, edit ? 'editor' : 'preview') === 'url') {
       const there = await client.probe(path);
       if (this.stale(request)) return;
       if (there.ok) validator = there.validator;
@@ -525,14 +535,16 @@ export class FilePane {
             : cannotOpen(got.code, got.message);
         return this.showMessage(path, request.view, message);
       }
-      format ??= registry.fallback;
       text = got.text;
       version = got.version;
     }
-    if (!format) return this.showMessage(path, request.view, words.cannotOpen.notText);
+    if (!format) {
+      format = registry.fallback;
+      if (!format) return this.showMessage(path, request.view, words.cannotOpen.notText);
+      edit = editing(format);
+    }
 
-    const view: View =
-      request.view === 'edit' && format.editor && !this.lockedBy(path) ? 'edit' : 'preview';
+    const view: View = edit ? 'edit' : 'preview';
     const entry = view === 'edit' ? format.editor! : format.preview;
     try {
       await this.options.prepare?.(format);
@@ -558,7 +570,7 @@ export class FilePane {
       saveError: null,
       listeners: new AbortController(),
     });
-    this.apply(format, element, path, text, validator);
+    this.apply(format, element, path, view, text, validator);
     if (request.focus && view === 'edit') {
       const editor = element as EditorElement;
       void editor.whenReady?.().then(() => {
@@ -642,31 +654,35 @@ export class FilePane {
     this.renderChrome();
   }
 
-  /** Hand the element its content: the text, or a URL the element loads, naming the file's validator. */
+  /**
+   * Hand the element its content, as the view's element needs it: the text, or a
+   * URL the element loads, naming the file's validator.
+   */
   private apply(
     format: FormatDescriptor,
     element: HTMLElement,
     path: string,
+    view: View,
     text: string | null,
     validator: string | null = null
   ): void {
     format.apply(
       element,
-      format.needs === 'url'
+      needsIn(format, view) === 'url'
         ? { path, url: this.options.client.urlFor(path, validator) }
         : { path, text: text ?? '' }
     );
   }
 
   /**
-   * Hand the element that is leaving an empty source, when its format takes a
-   * URL. Out of the page a player is paused and no more: what it was fetching
-   * still arrives. Given no source, it lets its media go.
+   * Hand the element that is leaving an empty source, when it was given a URL.
+   * Out of the page a player is paused and no more: what it was fetching still
+   * arrives. Given no source, it lets its media go.
    */
   private letGo(next: HTMLElement | null): void {
     const leaving = this.session;
-    if (!leaving?.element || leaving.element === next) return;
-    if (leaving.format?.needs !== 'url') return;
+    if (!leaving?.element || leaving.element === next || leaving.view === 'diff') return;
+    if (!leaving.format || needsIn(leaving.format, leaving.view) !== 'url') return;
     leaving.format.apply(leaving.element, { path: leaving.path, url: '' });
   }
 
@@ -736,7 +752,7 @@ export class FilePane {
       await this.refreshDiff(s);
       return;
     }
-    if (s.format.needs === 'url') {
+    if (needsIn(s.format, s.view) === 'url') {
       // Asked without a read: the bytes are the element's to load, and not text.
       const there = await this.options.client.probe(s.path);
       if (this.session !== s) return;
@@ -754,7 +770,7 @@ export class FilePane {
       // again rather than kept (a playing track starts again at its start).
       const element = document.createElement(s.element.localName);
       this.begin({ ...s, element, validator: there.validator, listeners: new AbortController() });
-      this.apply(s.format, element, s.path, null, there.validator);
+      this.apply(s.format, element, s.path, s.view, null, there.validator);
       return;
     }
 
@@ -776,7 +792,7 @@ export class FilePane {
         s.banner = { kind: 'changed', version: got.version };
       } else {
         Object.assign(s, { version: got.version, text: got.text, banner: null });
-        this.apply(s.format, s.element, s.path, got.text);
+        this.apply(s.format, s.element, s.path, s.view, got.text);
       }
     } else if (s.dirty) {
       s.banner =
@@ -821,7 +837,7 @@ export class FilePane {
         banner: null,
         saveError: null,
       });
-      this.apply(s.format, s.element, s.path, got.text);
+      this.apply(s.format, s.element, s.path, s.view, got.text);
     } else if (got.code === 'HOST_FILE_NOT_FOUND') {
       s.banner = { kind: 'deleted' };
     } else {
@@ -884,6 +900,11 @@ export class FilePane {
 
     this.options.onState?.(this.current);
   }
+}
+
+/** What a view's element is given: the editor entry's own `needs` in Edit, the descriptor's otherwise. */
+function needsIn(format: FormatDescriptor, view: View): 'text' | 'url' {
+  return needsOf(format, view === 'edit' ? 'editor' : 'preview');
 }
 
 /** What the Changes view says when the last commit's side cannot be read. */
