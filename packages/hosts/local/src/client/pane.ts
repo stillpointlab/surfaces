@@ -33,10 +33,17 @@
 //
 // What a view's element is given is its own: an editor entry's `needs` where it
 // has one, the descriptor's otherwise (`needsOf`), so an SVG's preview takes a
-// URL and its editor its text.
+// URL and its editor its text. An editor given a URL is an editor of the file's
+// bytes (`BytesEditorElement`): it is opened as a preview is, its own
+// `dirty-change` says whether it holds unsaved edits, Save writes what its
+// `getBytes('over')` answers with `putBytes` at the validator the session holds
+// and tells it `markSaved`, and "Save a copy" asks for a path in the explorer's
+// dialog (`copies`, which the page gives) and writes a new file there. The
+// element is kept after a save: a new source would drop its own undo, the only
+// undo a saved picture has.
 
 import { languageFromPath } from '@stillpointlab/code-format/format';
-import { fileNameOf, needsOf } from '@stillpointlab/common-format/format';
+import { extensionOf, fileNameOf, needsOf } from '@stillpointlab/common-format/format';
 import { html, render } from '@stillpointlab/common-format/html';
 
 import {
@@ -45,13 +52,22 @@ import {
   whitespaceAttributes,
   whitespaceNote,
 } from './diff-whitespace';
+import { pathProblem } from './file-ops/paths';
 import { resolveNoteImages } from './note-images';
 import { cannotOpen, words } from './words';
 
 import type { View } from './address';
 import type { Confirm } from './confirm';
-import type { HostClient } from './host-client';
-import type { DiffElement, EditorElement } from '@stillpointlab/common-format';
+import type { FieldRequest } from './file-ops/dialog';
+import type { ListingIndex } from './file-ops/paths';
+import type { HostClient, UnkeptReason } from './host-client';
+import type {
+  BytesEditorElement,
+  BytesSaves,
+  DiffElement,
+  DirtyChangeDetail,
+  EditorElement,
+} from '@stillpointlab/common-format';
 import type { Result } from '@stillpointlab/common-format/app';
 import type { FormatDescriptor, FormatRegistry } from '@stillpointlab/common-format/format';
 import type { FileStatus, PortChange } from '@stillpointlab/common-format/host';
@@ -88,6 +104,19 @@ export interface PaneOptions {
   onState?: (state: PaneState | null) => void;
   /** The label of the app whose locked files hold `path`, or `null` when no app holds it locked. */
   lockedBy?: (path: string) => string | null;
+  /**
+   * What "Save a copy" needs of the page: the explorer's path dialog, the
+   * listing its checks read, and what follows a copy that landed (list again,
+   * open the copy in its editor, and say so when it cannot be undone). Without
+   * it the pane offers no copy.
+   */
+  copies?: PaneCopies;
+}
+
+export interface PaneCopies {
+  askPath(request: FieldRequest): Promise<boolean>;
+  listing(): ListingIndex;
+  landed(path: string, unkept?: UnkeptReason): Promise<void>;
 }
 
 type Banner = { kind: 'changed'; version: string | null } | { kind: 'deleted' };
@@ -105,9 +134,10 @@ interface Session {
   /** The text at that version. */
   text: string | null;
   /**
-   * For a format that takes a URL, the file's validator when its element was
-   * given it (`probe`'s): a change event, or the stream's return, replaces the
-   * element only when the file's is another, so a track that plays plays on.
+   * For an element given a URL, the file's validator when it was given it
+   * (`probe`'s), or, for an editor of bytes, the one its last save answered: a
+   * change event, or the stream's return, replaces the element only when the
+   * file's is another, so a track that plays plays on.
    */
   validator?: string | null;
   /** In the Changes view, the text at `HEAD`. */
@@ -147,6 +177,7 @@ export class FilePane {
   private readonly unsavedMark: HTMLElement;
   private readonly views: HTMLElement;
   private readonly saveButton: HTMLButtonElement;
+  private readonly copyButton: HTMLButtonElement;
   private readonly banner: HTMLElement;
   private readonly bannerText: HTMLElement;
   private readonly reloadButton: HTMLButtonElement;
@@ -175,7 +206,7 @@ export class FilePane {
     this.options = options;
     render(
       container,
-      html`<header class="pane-header" hidden><span class="pane-path" dir="auto"></span><span class="pane-unsaved" role="img" aria-label="${words.unsaved}" title="${words.unsaved}" hidden>●</span><span class="pane-views" role="group" aria-label="View" hidden></span><button type="button" class="button button-primary pane-save" hidden disabled>${words.save}</button></header><div class="pane-banner" role="alert" hidden><span class="pane-banner-text"></span><button type="button" class="button pane-reload">${words.banner.reload}</button></div><p class="pane-error" role="alert" hidden></p><p class="pane-locked" hidden></p><div class="pane-diff" hidden><p class="pane-diff-note"></p><label class="pane-diff-whitespace">${words.diff.whitespace}<select class="form-input">${DIFF_WHITESPACE.map((mode) => html`<option value="${mode}">${words.diff.whitespaceModes[mode]}</option>`)}</select></label></div><div class="pane-body"></div>`
+      html`<header class="pane-header" hidden><span class="pane-path" dir="auto"></span><span class="pane-unsaved" role="img" aria-label="${words.unsaved}" title="${words.unsaved}" hidden>●</span><span class="pane-views" role="group" aria-label="View" hidden></span><button type="button" class="button button-primary pane-save" hidden disabled>${words.save}</button><button type="button" class="button pane-copy" hidden>${words.bytes.saveCopy}</button></header><div class="pane-banner" role="alert" hidden><span class="pane-banner-text"></span><button type="button" class="button pane-reload">${words.banner.reload}</button></div><p class="pane-error" role="alert" hidden></p><p class="pane-locked" hidden></p><div class="pane-diff" hidden><p class="pane-diff-note"></p><label class="pane-diff-whitespace">${words.diff.whitespace}<select class="form-input">${DIFF_WHITESPACE.map((mode) => html`<option value="${mode}">${words.diff.whitespaceModes[mode]}</option>`)}</select></label></div><div class="pane-body"></div>`
     );
     const find = <T extends HTMLElement>(selector: string) => container.querySelector<T>(selector)!;
     this.header = find('.pane-header');
@@ -183,6 +214,7 @@ export class FilePane {
     this.unsavedMark = find('.pane-unsaved');
     this.views = find('.pane-views');
     this.saveButton = find('.pane-save');
+    this.copyButton = find('.pane-copy');
     this.banner = find('.pane-banner');
     this.bannerText = find('.pane-banner-text');
     this.reloadButton = find('.pane-reload');
@@ -207,6 +239,7 @@ export class FilePane {
       if (root && this.session) resolveNoteImages(root, this.session.path);
     });
     this.saveButton.addEventListener('click', () => void this.save());
+    this.copyButton.addEventListener('click', () => void this.saveCopy());
     this.reloadButton.addEventListener('click', () => void this.reload());
     this.diffWhitespace.addEventListener('change', () => {
       const mode = DIFF_WHITESPACE.find((known) => known === this.diffWhitespace.value);
@@ -332,6 +365,7 @@ export class FilePane {
     const s = this.session;
     if (!s?.element || s.view !== 'edit' || this.saving) return;
     if (!s.dirty && !s.banner) return;
+    if (editsBytes(s)) return this.saveBytes(s, s.element as BytesEditorElement);
     const banner = s.banner;
     if (banner?.kind === 'changed' && !(await this.options.confirm(words.saveOver))) return;
     if (banner?.kind === 'deleted' && !(await this.options.confirm(words.saveDeleted))) return;
@@ -373,6 +407,192 @@ export class FilePane {
       s.saveError = words.saveFailed(result.message);
     }
     if (this.session === s) this.renderChrome();
+  }
+
+  /**
+   * Save for an editor of bytes: what it would save over the file, written at
+   * the validator the session holds, or the one the banner learned, or as a
+   * new file under the "deleted" banner. The element keeps its source, and so
+   * its own history; it is told which edit was saved, and an edit made since
+   * stays unsaved.
+   */
+  private async saveBytes(s: Session, editor: BytesEditorElement): Promise<void> {
+    if (!editor.getSaves().over) return;
+    const banner = s.banner;
+    if (banner?.kind === 'changed' && !(await this.options.confirm(words.saveOver))) return;
+    if (banner?.kind === 'deleted' && !(await this.options.confirm(words.saveDeleted))) return;
+    if (this.session !== s || this.saving) return;
+    const saving = this.writeBytes(s, editor, banner);
+    this.saving = saving;
+    this.renderChrome();
+    try {
+      await saving;
+    } finally {
+      this.saving = null;
+    }
+    if (this.session === s) this.renderChrome();
+  }
+
+  private async writeBytes(
+    s: Session,
+    editor: BytesEditorElement,
+    banner: Banner | null
+  ): Promise<void> {
+    let saved: { bytes: Blob; edit: number };
+    try {
+      saved = await editor.getBytes('over');
+    } catch (error) {
+      s.saveError = words.saveFailed(messageOf(error));
+      return;
+    }
+    if (this.session !== s) return;
+    let how: { base: string } | { create: true };
+    if (banner?.kind === 'deleted') {
+      how = { create: true };
+    } else {
+      // The banner's validator, once the person chose to save over that file;
+      // otherwise the one the file was opened or last saved at.
+      let base = banner?.kind === 'changed' ? banner.version : (s.validator ?? null);
+      if (base === null) {
+        // Nothing to write against (the probe learned nothing as it opened, or
+        // the banner's did not): ask now. Under the banner the person already
+        // chose to write over whatever is there; without it, a file that may
+        // not be the one shown is the banner's to say.
+        const there = await this.options.client.probe(s.path);
+        if (this.session !== s) return;
+        if (!there.ok) {
+          if (there.code === 'HOST_FILE_NOT_FOUND') s.banner = { kind: 'deleted' };
+          else s.saveError = words.saveFailed(there.message);
+          return;
+        }
+        if (there.validator === null) {
+          s.saveError = words.saveFailed(words.bytes.noValidator);
+          return;
+        }
+        if (banner === null) {
+          s.banner = { kind: 'changed', version: there.validator };
+          return;
+        }
+        base = there.validator;
+      }
+      how = { base };
+    }
+    const answer = await this.options.client.putBytes(s.path, saved.bytes, how);
+    if (this.session !== s) return;
+    if (answer.ok) {
+      s.validator = answer.version;
+      s.banner = null;
+      s.saveError = null;
+      editor.markSaved(saved.edit);
+    } else if (answer.code === 'HOST_FILE_CHANGED' || answer.code === 'HOST_PATH_EXISTS') {
+      await this.learnBytes(s);
+    } else if (answer.code === 'HOST_FILE_NOT_FOUND') {
+      s.banner = { kind: 'deleted' };
+    } else {
+      s.saveError = this.bytesRefusal(s.path, answer, words.saveFailed);
+    }
+  }
+
+  /** A refusal of a write of bytes, in words; `otherwise` for the server's own message. */
+  private bytesRefusal(
+    path: string,
+    refusal: { code: string; message: string },
+    otherwise: (message: string) => string
+  ): string {
+    switch (refusal.code) {
+      case 'HOST_BODY_TOO_LARGE':
+        return words.bytes.tooLarge;
+      case 'HOST_NO_SPACE':
+        return words.bytes.noSpace;
+      case 'HOST_SCOPE_LOCKED': {
+        const holder = this.lockedBy(path);
+        return holder === null ? otherwise(refusal.message) : words.bytes.locked(holder);
+      }
+      default:
+        return otherwise(refusal.message);
+    }
+  }
+
+  /** After a write of bytes the server refused as stale: what is on disk now, for the banner. */
+  private async learnBytes(s: Session): Promise<void> {
+    const there = await this.options.client.probe(s.path);
+    if (this.session !== s) return;
+    if (there.ok) s.banner = { kind: 'changed', version: there.validator };
+    else if (there.code === 'HOST_FILE_NOT_FOUND') s.banner = { kind: 'deleted' };
+    else s.banner = { kind: 'changed', version: null };
+  }
+
+  /**
+   * "Save a copy", for an editor of bytes that can make one: ask for the copy's
+   * path, filled in with a free name beside the file, and write what the editor
+   * answers for a copy there as a new file. Once it lands the page opens the
+   * copy, and the edits go with it: the file that was open is as it is on disk.
+   */
+  async saveCopy(): Promise<void> {
+    const s = this.session;
+    const copies = this.options.copies;
+    if (!s || !copies || !editsBytes(s) || this.saving) return;
+    const editor = s.element as BytesEditorElement;
+    const ending = editor.getSaves().copy;
+    if (ending === null) return;
+    const value = freeCopyName(copies.listing(), s.path, ending);
+    const folder = value.lastIndexOf('/') + 1;
+    let made: { path: string; unkept?: UnkeptReason } | null = null;
+    const landed = await copies.askPath({
+      title: words.bytes.copyTitle,
+      confirm: words.bytes.copyConfirm,
+      value,
+      select: [folder, value.length - ending.length],
+      check: (path) => pathProblem(copies.listing(), path) ?? endingProblem(path, ending),
+      run: async (path) => {
+        // One write at a time: a Save sent while the dialog was open lands first.
+        while (this.saving) await this.saving.catch(() => undefined);
+        if (this.session !== s) return words.bytes.copyGone;
+        const writing = this.writeCopy(s, editor, path);
+        this.saving = writing;
+        this.renderChrome();
+        let answer: Awaited<typeof writing>;
+        try {
+          answer = await writing;
+        } finally {
+          this.saving = null;
+          if (this.session === s) this.renderChrome();
+        }
+        if (typeof answer === 'string') return answer;
+        made = { path, ...answer };
+        return null;
+      },
+    });
+    const copy = made as { path: string; unkept?: UnkeptReason } | null;
+    if (!landed || copy === null) {
+      if (this.session === s) this.copyButton.focus();
+      return;
+    }
+    // The edits are in the copy: leaving this file for it asks nothing.
+    if (this.session === s && s.dirty) {
+      s.dirty = false;
+      this.renderChrome();
+    }
+    await copies.landed(copy.path, copy.unkept);
+  }
+
+  /** The copy's write: what landed (and whether undo can take it back), or the words for the dialog. */
+  private async writeCopy(
+    s: Session,
+    editor: BytesEditorElement,
+    path: string
+  ): Promise<{ unkept?: UnkeptReason } | string> {
+    let copy: { bytes: Blob };
+    try {
+      copy = await editor.getBytes('copy');
+    } catch (error) {
+      return words.bytes.copyFailed(messageOf(error));
+    }
+    if (this.session !== s) return words.bytes.copyGone;
+    const answer = await this.options.client.putBytes(path, copy.bytes, { create: true });
+    if (answer.ok) return answer.unkept === undefined ? {} : { unkept: answer.unkept };
+    if (answer.code === 'HOST_PATH_EXISTS') return words.fileOps.check.fileExists(path);
+    return this.bytesRefusal(path, answer, words.bytes.copyFailed);
   }
 
   /**
@@ -462,8 +682,11 @@ export class FilePane {
     if (s.element && s.format && s.format === format) {
       // The same format: the element stays. With no edits it is handed the new
       // path, which a format may read (code's language, an image's URL). With
-      // edits it keeps them, and takes what the path alone implies.
-      if (!s.dirty) this.apply(s.format, s.element, to, s.view, s.text, s.validator);
+      // edits it keeps them, and takes what the path alone implies. An editor of
+      // bytes always keeps its source: a new one would drop its own undo, which
+      // outlives a save.
+      if (!s.dirty && !editsBytes(s))
+        this.apply(s.format, s.element, to, s.view, s.text, s.validator);
       else s.format.applyPath?.(s.element, to);
       // A note that moved reads its pictures' addresses from where it is now.
       if (s.element.shadowRoot) resolveNoteImages(s.element.shadowRoot, to);
@@ -677,7 +900,8 @@ export class FilePane {
   /**
    * Hand the element that is leaving an empty source, when it was given a URL.
    * Out of the page a player is paused and no more: what it was fetching still
-   * arrives. Given no source, it lets its media go.
+   * arrives. Given no source, it lets its media go, and an editor of bytes its
+   * edits. Its listeners are gone first, so what it says then is not heard.
    */
   private letGo(next: HTMLElement | null): void {
     const leaving = this.session;
@@ -688,12 +912,28 @@ export class FilePane {
 
   /** Make `session` what is open, in place of whatever was. */
   private begin(session: Session): void {
-    this.letGo(session.element);
     this.session?.listeners.abort();
+    this.letGo(session.element);
     this.session = session;
     if (session.element) {
       this.body.replaceChildren(session.element);
-      if (session.view === 'edit') {
+      if (editsBytes(session)) {
+        // An editor of bytes says itself whether it holds unsaved edits, and
+        // what it can save, which Save and "Save a copy" follow.
+        const { signal } = session.listeners;
+        session.element.addEventListener(
+          'dirty-change',
+          (event) => {
+            const dirty = (event as CustomEvent<DirtyChangeDetail>).detail?.dirty === true;
+            if (dirty !== session.dirty) {
+              session.dirty = dirty;
+              this.renderChrome();
+            }
+          },
+          { signal }
+        );
+        session.element.addEventListener('saves-change', () => this.renderChrome(), { signal });
+      } else if (session.view === 'edit') {
         session.element.addEventListener(
           'content-change',
           (event) => {
@@ -733,8 +973,8 @@ export class FilePane {
   }
 
   private showNothing(): void {
-    this.letGo(null);
     this.session?.listeners.abort();
+    this.letGo(null);
     this.session = null;
     render(this.body, html`<p class="pane-message">${words.nothingOpen}</p>`);
     this.renderChrome();
@@ -756,16 +996,45 @@ export class FilePane {
       // Asked without a read: the bytes are the element's to load, and not text.
       const there = await this.options.client.probe(s.path);
       if (this.session !== s) return;
+      const bytes = editsBytes(s);
       if (!there.ok) {
-        if (GONE.has(there.code)) this.showMessage(s.path, s.view, words.deletedOnDisk);
+        if (GONE.has(there.code)) {
+          // An editor's unsaved edits stay, under the banner.
+          if (bytes && s.dirty) {
+            s.banner = { kind: 'deleted' };
+            this.renderChrome();
+          } else {
+            this.showMessage(s.path, s.view, words.deletedOnDisk);
+          }
+        }
         // Otherwise nothing is known of the file (the host is away, or refused):
         // the element keeps what it has.
         return;
       }
       // The same validator: the file is the one the element has (the stream came
-      // back to it unchanged, or this event is for a change already applied).
-      // The element, and a track playing in it, are left alone.
-      if (there.validator !== null && there.validator === s.validator) return;
+      // back to it unchanged, or this event is for a change already applied, the
+      // page's own save among them). The element, and a track playing in it, are
+      // left alone.
+      if (there.validator !== null && there.validator === s.validator) {
+        if (s.banner) {
+          s.banner = null;
+          this.renderChrome();
+        }
+        return;
+      }
+      if (bytes) {
+        if (s.dirty) {
+          // The element and its edits are left alone; the banner says the file moved on.
+          s.banner = { kind: 'changed', version: there.validator };
+        } else {
+          // No edits to lose: the editor is given the file as it is now, at its
+          // new address. Its own history goes with the old source.
+          Object.assign(s, { validator: there.validator, banner: null });
+          this.apply(s.format, s.element, s.path, s.view, null, there.validator);
+        }
+        this.renderChrome();
+        return;
+      }
       // Another file: a new element at the new file's address, so it is loaded
       // again rather than kept (a playing track starts again at its start).
       const element = document.createElement(s.element.localName);
@@ -827,6 +1096,7 @@ export class FilePane {
     if (!s?.element || !s.format || s.banner?.kind !== 'changed') return;
     if (!(await this.options.confirm(words.reload))) return;
     if (this.session !== s) return;
+    if (editsBytes(s)) return this.reloadBytes(s);
     const got = await this.options.client.get(s.path);
     if (this.session !== s) return;
     if (got.ok) {
@@ -842,6 +1112,22 @@ export class FilePane {
       s.banner = { kind: 'deleted' };
     } else {
       this.showMessage(s.path, s.view, cannotOpen(got.code, got.message));
+      return;
+    }
+    this.renderChrome();
+  }
+
+  /** Reload for an editor of bytes: its new source is the file as it is on disk now. */
+  private async reloadBytes(s: Session): Promise<void> {
+    const there = await this.options.client.probe(s.path);
+    if (this.session !== s || !s.element || !s.format) return;
+    if (there.ok) {
+      Object.assign(s, { validator: there.validator, dirty: false, banner: null, saveError: null });
+      this.apply(s.format, s.element, s.path, s.view, null, there.validator);
+    } else if (there.code === 'HOST_FILE_NOT_FOUND') {
+      s.banner = { kind: 'deleted' };
+    } else {
+      this.showMessage(s.path, s.view, cannotOpen(there.code, there.message));
       return;
     }
     this.renderChrome();
@@ -882,8 +1168,13 @@ export class FilePane {
       button.setAttribute('aria-pressed', String(button.dataset.view === s?.view));
     }
     const editing = Boolean(s?.element && s.view === 'edit');
-    this.saveButton.hidden = !editing;
+    // An editor of bytes offers what it says it can save now.
+    const saves: BytesSaves | null =
+      s && editsBytes(s) ? (s.element as BytesEditorElement).getSaves() : null;
+    this.saveButton.hidden = !editing || saves?.over === false;
     this.saveButton.disabled = !editing || this.saving !== null || !(s?.dirty || s?.banner);
+    this.copyButton.hidden = !this.options.copies || saves === null || saves.copy === null;
+    this.copyButton.disabled = this.saving !== null;
 
     const banner = s?.banner ?? null;
     this.banner.hidden = banner === null;
@@ -905,6 +1196,52 @@ export class FilePane {
 /** What a view's element is given: the editor entry's own `needs` in Edit, the descriptor's otherwise. */
 function needsIn(format: FormatDescriptor, view: View): 'text' | 'url' {
   return needsOf(format, view === 'edit' ? 'editor' : 'preview');
+}
+
+/** The session is an editor of the file's bytes: an editor given a URL. */
+function editsBytes(s: Session): boolean {
+  return (
+    s.view === 'edit' &&
+    s.element !== null &&
+    s.format !== null &&
+    needsIn(s.format, 'edit') === 'url'
+  );
+}
+
+/** An editor's refusal, in its own words where it gave some. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** A name's ending as it is written, with its dot (`photo.JPG` → `.JPG`), or `''`. */
+function endingOf(path: string): string {
+  const name = fileNameOf(path);
+  const dot = name.lastIndexOf('.');
+  return dot === -1 ? '' : name.slice(dot);
+}
+
+/**
+ * A free path for a copy beside `path` whose ending is `ending`: `photo copy.jpg`,
+ * then `photo copy 2.jpg`; where the copy's ending is not the file's,
+ * `photo.png` first. Free in the listing the page holds: the server still
+ * refuses a path taken since.
+ */
+export function freeCopyName(listing: ListingIndex, path: string, ending: string): string {
+  const folder = path.slice(0, path.lastIndexOf('/') + 1);
+  const own = endingOf(path);
+  const stem = fileNameOf(path).slice(0, fileNameOf(path).length - own.length);
+  const named = (suffix: string) => `${folder}${stem}${suffix}${ending}`;
+  const free = (candidate: string) => pathProblem(listing, candidate) === null;
+  if (own.toLowerCase() !== ending.toLowerCase() && free(named(''))) return named('');
+  if (free(named(' copy'))) return named(' copy');
+  for (let n = 2; ; n += 1) {
+    if (free(named(` copy ${n}`))) return named(` copy ${n}`);
+  }
+}
+
+/** Why a copy's path is refused for its ending: the copy is a file of `ending`, in any case. */
+function endingProblem(path: string, ending: string): string | null {
+  return extensionOf(path) === ending.toLowerCase() ? null : words.bytes.copyEnding(ending);
 }
 
 /** What the Changes view says when the last commit's side cannot be read. */

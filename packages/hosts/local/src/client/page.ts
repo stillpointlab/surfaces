@@ -266,6 +266,18 @@ export function startPage(options: PageOptions): HostPage {
       git?.state === 'repository' && Object.hasOwn(statuses, path) ? statuses[path] : undefined,
     onState: showState,
     lockedBy: (path) => lockedBy(instances, path)?.label ?? null,
+    // "Save a copy" asks in the explorer's dialog, against the listing; once a
+    // copy lands the tree shows it and the pane opens it in its editor.
+    copies: {
+      askPath: (request) => fileOps.dialog.askPath(request),
+      listing: () => (listingIndex ??= indexListing(nodes, truncated)),
+      landed: async (path, unkept) => {
+        if (unkept) showNotice({ text: words.bytes.copyCannotUndo, tone: 'warning' });
+        await refresh();
+        tree.reveal(path);
+        await navigate({ path, view: 'edit' }, 'push', true);
+      },
+    },
   });
 
   const appPane = new AppPane(appPaneElement, {

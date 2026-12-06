@@ -111,6 +111,33 @@ export const words = {
     cancel: 'Cancel',
   } satisfies Confirmation,
 
+  /**
+   * The pane's words for an editor of a file's bytes (the pane-edits-bytes
+   * spec's list, worded here): "Save a copy" and its dialog, a write's
+   * refusals, and the notice for a copy undo cannot take back. Save, the
+   * banner and their questions are the text editor's, above.
+   */
+  bytes: {
+    saveCopy: 'Save a copy',
+    copyTitle: 'Save a copy',
+    copyConfirm: 'Save',
+    /** A path whose ending is not the copy's. */
+    copyEnding: (ending: string) =>
+      ending === ''
+        ? 'The copy’s name cannot end in an extension.'
+        : `The copy is a ${ending} file, so its name must end in ${ending}.`,
+    copyFailed: (message: string) => `The copy could not be saved. ${message}`,
+    /** The file was closed while the dialog was open. */
+    copyGone: 'The file is no longer open, so there is nothing to copy.',
+    copyCannotUndo: 'The copy was saved, but it cannot be undone.',
+    tooLarge: 'This would be a file over 2 GiB, too large to save here.',
+    noSpace: 'The disk is full, so this could not be saved.',
+    locked: (label: string) =>
+      `This file belongs to ${label}, whose files are locked, so it cannot be saved. Show the app’s files to save it.`,
+    /** A host that answers no validator, so a write cannot say which file it replaces. */
+    noValidator: 'The host did not say which version of the file is on disk.',
+  },
+
   /** The explorer's menu on a row (the file-operations spec's table). */
   menu: {
     label: (path: string) =>
