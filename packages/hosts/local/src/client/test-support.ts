@@ -458,7 +458,7 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
         versions.delete(change.from);
         answer[change.path] = versions.get(change.path)!;
       } else {
-        disk.set(change.path, change.content);
+        disk.set(change.path, change.bytes === undefined ? change.content : BINARY);
         stamp(change.path);
         answer[change.path] = versions.get(change.path)!;
       }
