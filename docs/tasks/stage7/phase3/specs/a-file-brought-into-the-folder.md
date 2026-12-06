@@ -10,8 +10,7 @@ _From the [media editors brief](../../phase1/briefs/basic_media_editors.md), pha
 "that is the host not the editor, but let's plan to support in this stage". One PR here, in the
 local host, on phase 2's [bytes write](../../phase2/specs/the-bytes-write.md) and its
 [journal](../../phase2/specs/the-journal-keeps-bytes-by-link.md). Drafted by the claude agent on
-2026-12-06; Jamie ruled on two of its three questions the same day ("Decided", at the end), and
-the third is open._
+2026-12-06; Jamie ruled on its three questions the same day ("Decided", at the end)._
 
 ## High-level goal
 
@@ -42,7 +41,7 @@ and Undo takes it back.
 - **Pasted.** With the focus in the tree, a paste that carries files (a screenshot, a picture
   copied in another program) goes into the selected row's folder, or the served folder when
   nothing is selected. A paste anywhere else is left to what has the focus: an editor's paste
-  is its own (open question 1).
+  is its own, and so is an app's (decided, 3).
 - **Picked.** The row menu of a folder, and of the tree's empty space, gains "Add files…",
   which opens the browser's own file dialog, several files allowed. It is the way in for a
   keyboard.
@@ -146,22 +145,18 @@ and that each file is a step.
 
 ## Decided
 
-Jamie, 2026-12-06, on two of the draft's three questions:
+Jamie, 2026-12-06, on the draft's three questions:
 
 1. **Any file, not pictures alone.** "any file". The host does not read what it is.
 2. **A name that is taken gets a free one beside it.** "free name beside". `image 2.png`, said
    in the notice. Asking whether to replace, and refusing, were the other ways weighed; a
    replace would be a bytes `write`, which is not a step and could not be undone.
 
-## Open questions
-
-For Jamie:
-
-1. **Is a paste taken at all, and if so only while the focus is in the tree?** Asked back on
-   2026-12-06: "what is the use case here? what is being pasted in what circumstance?" The
-   case is a picture that is not a file yet: a screenshot taken to the clipboard, or "Copy
-   image" in a browser or another program. The person selects a folder's row and presses
-   Ctrl+V or Cmd+V, and it lands as `image.png`. Without a paste, such a picture is saved as a
-   file somewhere first and then dropped or picked. Taken only with the focus in the tree, an
-   editor's paste is never taken from it. Lean: keep it, the tree alone. It is the one of the
-   three ways in that could be left out.
+3. **A paste is taken only while the focus is in the tree.** Asked what it is for ("what is
+   being pasted in what circumstance?"): a picture that is not a file yet, a screenshot on the
+   clipboard or "Copy image" in another program. Then: "tree focus only makes sense. I would
+   assume that paste while the editor is focused would hand the paste over to the editor/app
+   that is running and it would decide what to do. But if a person focuses a folder, for
+   example, and pastes then it landing in that folder as a new file makes sense". So a paste
+   with the focus in an editor or an app is that editor's or app's, and the page takes none of
+   it.
