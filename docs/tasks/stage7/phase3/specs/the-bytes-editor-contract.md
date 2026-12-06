@@ -9,7 +9,8 @@ tags: [common, host-contract, code]
 _From the [media editors brief](../../phase1/briefs/basic_media_editors.md), phase 3, and the
 [spike on writing bytes](../../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md),
 finding 3 and ruling 4 ("as proposed, its names chosen in the spec"). One PR here, in `common`
-alone. Drafted by the claude agent on 2026-12-06; the question at the end is open._
+alone. Drafted by the claude agent on 2026-12-06; Jamie ruled on its question the same day
+("Decided", at the end)._
 
 ## High-level goal
 
@@ -158,7 +159,7 @@ the SVG as its example.
 1. **Why the element says what it can save.** The spike's contract had `getBytes()` alone.
    The image spike then found files that can be shown and edited and not saved over, some only
    by reading them (a 16-bit PNG by a byte of its header). The host draws Save and "Save a
-   copy" from `getSaves()`, and the list of such cases stays in the format (question 1).
+   copy" from `getSaves()`, and the list of such cases stays in the format (decided, 1).
 2. **Why a count and not a flag.** A save takes time, and an edit may land while it does. The
    text pane compares what it sent with what the editor holds now; comparing two pictures is a
    read of both.
@@ -203,12 +204,11 @@ the SVG as its example.
 - **Before:** [the pane edits bytes](the-pane-edits-bytes.md). **Runs beside:**
   [a file brought into the folder](a-file-brought-into-the-folder.md).
 
-## Open questions
+## Decided
 
-For Jamie:
+Jamie, 2026-12-06, on the draft's one question:
 
-1. **The element says what it can save.** This adds `getSaves()`, the `saves-change` event and
-   the `'over' | 'copy'` argument to the contract you agreed "as proposed". It is what lets the
-   pane offer "Save a copy" alone for a GIF or a 16-bit PNG without knowing why. The other way
-   is a table by ending in the descriptor, which cannot see a 16-bit PNG or a moving picture.
-   Lean: as written.
+1. **The element says what it can save.** "as written seems reasonable". So the contract is the
+   spike's with `getSaves()`, the `saves-change` event and the `'over' | 'copy'` argument added.
+   The other way weighed, a table by ending in the descriptor, cannot see a 16-bit PNG or a
+   moving picture.

@@ -10,7 +10,8 @@ _From the [media editors brief](../../phase1/briefs/basic_media_editors.md), pha
 "that is the host not the editor, but let's plan to support in this stage". One PR here, in the
 local host, on phase 2's [bytes write](../../phase2/specs/the-bytes-write.md) and its
 [journal](../../phase2/specs/the-journal-keeps-bytes-by-link.md). Drafted by the claude agent on
-2026-12-06; the three questions at the end are open._
+2026-12-06; Jamie ruled on two of its three questions the same day ("Decided", at the end), and
+the third is open._
 
 ## High-level goal
 
@@ -41,7 +42,7 @@ and Undo takes it back.
 - **Pasted.** With the focus in the tree, a paste that carries files (a screenshot, a picture
   copied in another program) goes into the selected row's folder, or the served folder when
   nothing is selected. A paste anywhere else is left to what has the focus: an editor's paste
-  is its own (question 3).
+  is its own (open question 1).
 - **Picked.** The row menu of a folder, and of the tree's empty space, gains "Add files…",
   which opens the browser's own file dialog, several files allowed. It is the way in for a
   keyboard.
@@ -52,9 +53,9 @@ and Undo takes it back.
 
 - Each file is one `putBytes(path, file, { create: true })`, one after another, in the order
   the browser gives them. The path is the folder and the file's own name.
-- **Any file,** not pictures alone (question 1). The host does not read what it is.
+- **Any file,** not pictures alone (decided, 1). The host does not read what it is.
 - **A name that is taken** gets a free one beside it: `image.png`, then `image 2.png`
-  (question 2). Nothing is ever replaced by bringing a file in. The free name is chosen from
+  (decided, 2). Nothing is ever replaced by bringing a file in. The free name is chosen from
   the listing, and a `HOST_PATH_EXISTS` from a file made since tries the next.
 - **A name the explorer would refuse** for a new file (`pathProblem`: git's folder, a name of
   dots, a backslash) is not sent, and is said.
@@ -143,19 +144,24 @@ and that each file is a step.
 - **Runs beside:** [the bytes editor contract](the-bytes-editor-contract.md). **Not beside**
   [the pane edits bytes](the-pane-edits-bytes.md): both change `words.ts` and `page.ts`.
 
+## Decided
+
+Jamie, 2026-12-06, on two of the draft's three questions:
+
+1. **Any file, not pictures alone.** "any file". The host does not read what it is.
+2. **A name that is taken gets a free one beside it.** "free name beside". `image 2.png`, said
+   in the notice. Asking whether to replace, and refusing, were the other ways weighed; a
+   replace would be a bytes `write`, which is not a step and could not be undone.
+
 ## Open questions
 
 For Jamie:
 
-1. **Any file, or pictures alone?** The brief says "a picture". The same drop serves a PDF, a
-   sound or a note with no more code, and refusing them would take a rule about which endings
-   count. Lean: any file.
-2. **A name that is taken.**
-   - **A free name beside it** (`image 2.png`), said in the notice (lean). A pasted screenshot
-     is always `image.png`, so this case is common.
-   - **Ask whether to replace.** A dialog per clash, and a replace is a bytes `write`, which
-     is not a step and could not be undone.
-   - **Refuse it,** and the person renames one of the two first.
-3. **Paste only while the focus is in the tree.** So a paste into an editor is never taken
-   from it. The other way is a paste anywhere that is not an editor, which is harder to say
-   in one sentence and to keep true. Lean: the tree alone.
+1. **Is a paste taken at all, and if so only while the focus is in the tree?** Asked back on
+   2026-12-06: "what is the use case here? what is being pasted in what circumstance?" The
+   case is a picture that is not a file yet: a screenshot taken to the clipboard, or "Copy
+   image" in a browser or another program. The person selects a folder's row and presses
+   Ctrl+V or Cmd+V, and it lands as `image.png`. Without a paste, such a picture is saved as a
+   file somewhere first and then dropped or picked. Taken only with the focus in the tree, an
+   editor's paste is never taken from it. Lean: keep it, the tree alone. It is the one of the
+   three ways in that could be left out.

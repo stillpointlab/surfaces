@@ -9,7 +9,7 @@ tags: [local-host, code]
 _From the [media editors brief](../../phase1/briefs/basic_media_editors.md), phase 3. One PR
 here, in the local host, after [the bytes editor contract](the-bytes-editor-contract.md) and on
 phase 2's [bytes write](../../phase2/specs/the-bytes-write.md). Drafted by the claude agent on
-2026-12-06; the two questions at the end are open._
+2026-12-06; Jamie ruled on its two questions the same day ("Decided", at the end)._
 
 ## High-level goal
 
@@ -83,14 +83,14 @@ Save, Ctrl+S and Cmd+S, when the editor is one of bytes:
 - A second button, "Save a copy", beside Save in the Edit view of an editor of bytes. Shown
   when `getSaves().copy` is not `null`, whether or not there are unsaved edits: for a GIF it is
   the way to make a PNG of it.
-- It asks for the copy's path in the explorer's path dialog (question 2), filled in with a free
+- It asks for the copy's path in the explorer's path dialog (decided, 2), filled in with a free
   name beside the file: `photo copy.jpg`, then `photo copy 2.jpg`; for a copy whose ending
   differs from the file's, `photo.png` first. The name without its ending is selected. The
   dialog refuses what New file refuses, and a path whose ending is not the copy's.
 - `getBytes('copy')`, then `putBytes(path, bytes, { create: true })`. A path taken since is
   said in the dialog, which stays open.
 - When it lands the tree lists again and shows the new file, and **the pane opens the copy in
-  its Edit view** (question 1). Nothing is asked: the edits are in the copy. The original is
+  its Edit view** (decided, 1). Nothing is asked: the edits are in the copy. The original is
   as it was on disk.
 - The copy is a step of the journal, so Undo takes it back. Where it could not be kept
   (`unkept` in `putBytes`'s answer) the page's notice says the copy cannot be undone.
@@ -185,16 +185,13 @@ its source.
   [a file brought into the folder](a-file-brought-into-the-folder.md): both change `words.ts`
   and `page.ts`, so one follows the other.
 
-## Open questions
+## Decided
 
-For Jamie:
+Jamie, 2026-12-06, on the draft's two questions:
 
-1. **After "Save a copy", what is open?**
-   - **The copy** (lean). What is shown is then what is on disk, nothing is unsaved, and a
-     GIF's copy, a PNG, can be saved over from then on. The editor's own undo starts again.
-   - **The original, with its edits still unsaved.** Closer to what "a copy" says, but a GIF's
-     edits can never be saved over it, so leaving would always ask about edits already kept in
-     the copy.
-2. **Does "Save a copy" ask for the name?**
-   - **It asks,** in the dialog New file and Rename use, filled in with a free name (lean).
-   - **It writes `photo copy.jpg` at once,** and the person renames it after if they care.
+1. **After "Save a copy", the copy is open.** "the copy". What is shown is then what is on
+   disk, nothing is unsaved, and a GIF's copy, a PNG, can be saved over from then on. The
+   editor's own undo starts again. The other way weighed was the original with its edits still
+   unsaved, where leaving a GIF would always ask about edits already kept in the copy.
+2. **"Save a copy" asks for the name, with one filled in.** "asks with a default". The dialog
+   New file and Rename use, filled in with a free name beside the file.
