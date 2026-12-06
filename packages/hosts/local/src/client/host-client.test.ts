@@ -566,6 +566,16 @@ describe('createHttpClient', () => {
     });
   });
 
+  it('answers why a create could not be kept, beside its version', async () => {
+    answering({ ok: true, versions: { 'new.png': '"3-9"' }, unkept: 'not-text' });
+    const client = createHttpClient();
+    expect(await client.putBytes('new.png', new Blob(['x']), { create: true })).toEqual({
+      ok: true,
+      version: '"3-9"',
+      unkept: 'not-text',
+    });
+  });
+
   it('answers a refusal of a file’s bytes as the server sent it', async () => {
     answering({ ok: false, code: 'HOST_FILE_CHANGED', message: 'changed on disk' }, 409);
     const client = createHttpClient();

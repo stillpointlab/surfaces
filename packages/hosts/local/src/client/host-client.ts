@@ -15,7 +15,7 @@ import type {
   FoundInstance,
   LocalHostEvent,
 } from '../shared/apps';
-import type { CannotUndoNotice, JournalLabels, JournalMove } from '../shared/journal';
+import type { CannotUndoNotice, JournalLabels, JournalMove, UnkeptReason } from '../shared/journal';
 import type { FolderNode, Result } from '@stillpointlab/common-format/app';
 import type {
   FileStatus,
@@ -90,13 +90,15 @@ export interface HostClient {
    * reader holds (`{ base }`, what `probe` answered), or as a new file where
    * none is (`{ create: true }`). Answers the file's new validator. A `Blob`
    * over the host's bound is refused here, `HOST_BODY_TOO_LARGE`, with no
-   * request. It is not a step undo takes back.
+   * request. A write is not a step undo takes back; a create is, and one the
+   * host could not keep (another disk, too large) is written all the same and
+   * answers why in `unkept`.
    */
   putBytes(
     path: string,
     bytes: Blob,
     how: { base: string } | { create: true }
-  ): Promise<Result<{ version: string }>>;
+  ): Promise<Result<{ version: string; unkept?: UnkeptReason }>>;
   /** The labels of the steps undo and redo would take next. */
   journal(): Promise<Result<JournalLabels>>;
   /**
@@ -331,7 +333,10 @@ export function createHttpClient(base = ''): HostClient {
           message: `A file's bytes may be at most ${MAX_BYTES_BODY / 1024 ** 3} GiB; this is ${bytes.size} bytes.`,
         };
       }
-      const answer = await result<{ versions: Record<string, string> }>(rawAddress(path), {
+      const answer = await result<{
+        versions: Record<string, string>;
+        unkept?: UnkeptReason;
+      }>(rawAddress(path), {
         method: 'PUT',
         headers: 'create' in how ? { 'if-none-match': '*' } : { 'if-match': how.base },
         body: bytes,
@@ -345,7 +350,9 @@ export function createHttpClient(base = ''): HostClient {
           message: `The host answered no version for ${JSON.stringify(path)}.`,
         };
       }
-      return { ok: true, version };
+      return answer.unkept === undefined
+        ? { ok: true, version }
+        : { ok: true, version, unkept: answer.unkept };
     },
     journal: () => result('/api/journal'),
     undo: () => result('/api/undo', post({})),

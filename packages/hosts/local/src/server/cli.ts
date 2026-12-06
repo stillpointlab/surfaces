@@ -14,11 +14,13 @@
 import { readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 import { CLIENT_DIST } from './client-build';
 import { createOneTimeCodes, randomSecret, SECRET_VARIABLE, secretProblem } from './codes';
 import { CODE_PARAM, createHost } from './host';
+import { journalParent } from './journal/folder';
 import { nodeListener } from './node-http';
 import { createStaticPage } from './page';
 
@@ -80,6 +82,11 @@ export interface CliOptions {
   dev?: boolean;
   /** The built page to serve when not in development mode; `dist/client` by default. */
   clientDir?: string;
+  /**
+   * The folder that holds the journal's folders: the person's cache folder
+   * (`journalParent`) by default; a test gives a temporary one.
+   */
+  journalParent?: string;
 }
 
 export interface Serving {
@@ -195,6 +202,7 @@ export async function runCli(
     env: gitEnv,
     warn: (message) => io.err(`surfaces: ${message}`),
     page: options.dev ? undefined : createStaticPage(options.clientDir ?? CLIENT_DIST),
+    journalFolder: options.journalParent ?? journalParent(process.platform, env, homedir()),
   });
   const api = nodeListener(
     (request) => host.fetch(request),

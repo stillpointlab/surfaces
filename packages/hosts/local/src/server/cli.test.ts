@@ -68,7 +68,11 @@ async function serve(
   env?: NodeJS.ProcessEnv,
   stdin?: NodeJS.ReadableStream & { isTTY?: boolean }
 ): Promise<{ url: string; token: string; auth: { authorization: string }; printed: string }> {
-  const result = await runCli(args, io(env, stdin), { clientDir: join(folder.path, 'client') });
+  const result = await runCli(args, io(env, stdin), {
+    clientDir: join(folder.path, 'client'),
+    // Never the person's own cache folder.
+    journalParent: join(folder.path, 'journal'),
+  });
   if (typeof result === 'number') throw new Error(`exit ${result}: ${err.join('\n')}`);
   serving = result;
   const printed = new URL(result.url);
@@ -305,7 +309,7 @@ describe('surfaces', () => {
     const result = await runCli(
       ['site', '--port', '0'],
       { ...io(undefined, stdin), foreground: () => foreground },
-      { clientDir: join(folder.path, 'client') }
+      { clientDir: join(folder.path, 'client'), journalParent: join(folder.path, 'journal') }
     );
     if (typeof result === 'number') throw new Error(`exit ${result}`);
     serving = result;

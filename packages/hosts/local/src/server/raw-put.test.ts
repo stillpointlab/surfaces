@@ -54,9 +54,21 @@ afterEach(async () => {
 });
 
 async function start(
-  options: { maxBytesBody?: number; freeSpace?: (folder: string) => Promise<number> } = {}
+  options: {
+    maxBytesBody?: number;
+    freeSpace?: (folder: string) => Promise<number>;
+    journalFolder?: string;
+  } = {}
 ): Promise<LocalHost> {
-  host = createHost({ root, origin, token: null, warn: () => undefined, ...options });
+  host = createHost({
+    root,
+    origin,
+    token: null,
+    warn: () => undefined,
+    // The journal keeps a created file by link, in a folder outside the served one.
+    journalFolder: join(folder.path, 'journal'),
+    ...options,
+  });
   await host.ready();
   return host;
 }
@@ -559,7 +571,7 @@ interface BytesClient {
     path: string,
     bytes: Blob,
     how: { base: string } | { create: true }
-  ): Promise<Result<{ version: string }>>;
+  ): Promise<Result<{ version: string; unkept?: string }>>;
 }
 
 /**
@@ -574,6 +586,69 @@ async function pageClient(): Promise<BytesClient> {
   };
   return loaded.createHttpClient();
 }
+
+describe('the journal', () => {
+  const step = (path: string) =>
+    host.fetch(new Request(`${origin}${path}`, { method: 'POST', headers: { origin } }));
+  const labels = async () =>
+    (await (await host.fetch(new Request(`${origin}/api/journal`))).json()) as {
+      undo: string | null;
+      redo: string | null;
+    };
+
+  it('a create is a step that undo takes back, and redo makes again with the same bytes', async () => {
+    await start();
+    const created = await answer(
+      await put('pictures/new.png', new Blob([PNG]), { 'if-none-match': '*' })
+    );
+    expect(created).toEqual({
+      status: 200,
+      body: { ok: true, versions: { 'pictures/new.png': validator('pictures/new.png') } },
+    });
+    expect(await labels()).toEqual({ ok: true, undo: 'Create new.png', redo: null });
+    expect(await answer(await step('/api/undo'))).toMatchObject({
+      status: 200,
+      body: { deleted: ['pictures/new.png'] },
+    });
+    expect(everything()).toEqual(BEFORE);
+    expect((await step('/api/redo')).status).toBe(200);
+    expect(readFileSync(join(root, 'pictures/new.png'))).toEqual(Buffer.from(PNG));
+  });
+
+  it('a write at a validator adds no step, and leaves the steps alone', async () => {
+    await start();
+    await put('new.png', new Blob([PNG]), { 'if-none-match': '*' });
+    const written = await put('img/dot.png', new Blob([PNG_2]), {
+      'if-match': validator('img/dot.png'),
+    });
+    expect(await answer(written)).toEqual({
+      status: 200,
+      body: { ok: true, versions: { 'img/dot.png': validator('img/dot.png') } },
+    });
+    expect(await labels()).toEqual({ ok: true, undo: 'Create new.png', redo: null });
+  });
+
+  it('a create that cannot be kept lands with no step, and its answer says unkept', async () => {
+    // A host with no folder to keep in, as on a disk where no link can be made.
+    await start({ journalFolder: undefined });
+    await host.fetch(
+      new Request(`${origin}/api/files`, {
+        method: 'PUT',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ changes: [{ kind: 'create', path: 'n.md', content: 'n' }] }),
+      })
+    );
+    expect(await labels()).toEqual({ ok: true, undo: 'Create n.md', redo: null });
+    const created = await put('new.png', new Blob([PNG]), { 'if-none-match': '*' });
+    expect(await answer(created)).toEqual({
+      status: 200,
+      body: { ok: true, versions: { 'new.png': validator('new.png') }, unkept: 'not-text' },
+    });
+    expect(readFileSync(join(root, 'new.png'))).toEqual(Buffer.from(PNG));
+    // As any write with no step: the journal empties.
+    expect(await labels()).toEqual({ ok: true, undo: null, redo: null });
+  });
+});
 
 describe('the client against the route', () => {
   beforeEach(async () => {
@@ -613,6 +688,17 @@ describe('the client against the route', () => {
       ok: false,
       code: 'HOST_PATH_EXISTS',
       message: expect.any(String),
+    });
+  });
+
+  it('answers unkept for a create the host could not keep', async () => {
+    await host.close();
+    await start({ journalFolder: undefined });
+    const client = await pageClient();
+    expect(await client.putBytes('new.png', new Blob([PNG]), { create: true })).toEqual({
+      ok: true,
+      version: validator('new.png'),
+      unkept: 'not-text',
     });
   });
 });

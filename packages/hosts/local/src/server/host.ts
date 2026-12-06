@@ -56,7 +56,9 @@
 // a create. What the headers and the disk can say is checked before a byte is
 // read; the body is streamed to a temporary file beside the target, counted,
 // outside the write lock; then the lock's check and the port, which checks the
-// file again under its lock. It is not a step of the journal, write or create.
+// file again under its lock. A write is an editor's save and goes to the port;
+// a create is a step of the journal, kept by link (`journalFolder`), and one
+// that cannot be kept is written with no step and answers `unkept`.
 
 import { createHash } from 'node:crypto';
 import { constants, open } from 'node:fs/promises';
@@ -73,7 +75,7 @@ import { createJournal } from './journal/journal';
 import { labelFor } from './journal/labels';
 import { LIST_LIMIT, MAX_BYTES_BODY } from './limits';
 import { intoGit, isInside, locate, outsideRoot, pathRefusal, whereOpened } from './paths';
-import { createNodePort, formatBytes } from './port';
+import { createNodePort, formatBytes, sweepKept } from './port';
 import { rangeOf } from './range';
 import {
   addressUsed,
@@ -159,6 +161,13 @@ export interface HostOptions {
    * `freeSpace`, from `statfs`, when absent), so a test can play a full disk.
    */
   freeSpace?(folder: string): Promise<number>;
+  /**
+   * The folder that holds the journal's folders, one per run, where a deleted
+   * picture or a created file is kept by link for undo: the `surfaces` command
+   * gives the person's cache folder (`journalParent`), a test a temporary one.
+   * Without it nothing is kept by link, and such a delete cannot be undone.
+   */
+  journalFolder?: string;
 }
 
 export { statusFor } from './respond';
@@ -396,7 +405,12 @@ export function createHost(options: HostOptions): LocalHost {
   const check = createRequestCheck(options.origin, options.token, options.codes);
   const warn = options.warn ?? ((message: string) => console.warn(`surfaces: ${message}`));
 
-  const port = createNodePort({ root: options.root, env: options.env, warn });
+  const port = createNodePort({
+    root: options.root,
+    env: options.env,
+    warn,
+    keepIn: options.journalFolder,
+  });
   const root = port.root;
   const rootAnswer: HostRoot = {
     name: basename(root) || root,
@@ -432,6 +446,7 @@ export function createHost(options: HostOptions): LocalHost {
     port,
     index: port.index,
     files: port.files,
+    ...(port.keep ? { keep: port.keep } : {}),
     onChange: () => broadcast({ type: 'journal' }),
   });
 
@@ -454,6 +469,8 @@ export function createHost(options: HostOptions): LocalHost {
   });
   let closed = false;
   const ready = (async () => {
+    // The kept files of runs that are over (a crash leaves its folder), and no other.
+    if (options.journalFolder !== undefined) await sweepKept(options.journalFolder);
     const start = await port.start();
     await watcher.ready;
     const git = await port.git.start();
@@ -751,8 +768,22 @@ export function createHost(options: HostOptions): LocalHost {
       await port.discard(got.bytes);
       return refusal(lockedNow);
     }
-    const answer = await port.put([received]);
-    return answer.ok ? json(answer) : refusal(answer);
+    if (change.kind === 'write') {
+      // An editor's save: not a step.
+      const answer = await port.put([received]);
+      return answer.ok ? json(answer) : refusal(answer);
+    }
+    // A create is a step, labelled as the explorer's are. The body has arrived
+    // and cannot be asked for again, so one that cannot be kept is written
+    // with no step, and the answer says why.
+    const writes = journal.port(labelFor([{ kind: 'create', path, content: '' }]), {
+      unkept: 'write',
+    });
+    const answer = await writes.put([received]);
+    // Whatever the journal did with it, nothing received is left behind.
+    await port.discard(got.bytes);
+    if (!answer.ok) return refusal(answer);
+    return json(writes.unkept === null ? answer : { ...answer, unkept: writes.unkept });
   }
 
   function tooLarge(): Response {
@@ -972,6 +1003,9 @@ export function createHost(options: HostOptions): LocalHost {
   async function close(): Promise<void> {
     if (closed) return;
     closed = true;
+    // The journal's steps go with the run, and the files they kept with them.
+    journal.clear();
+    await port.closeKept();
     apps.close();
     clearInterval(keepAlive);
     watcher.close();

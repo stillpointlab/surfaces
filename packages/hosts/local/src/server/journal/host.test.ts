@@ -7,6 +7,8 @@ import {
   chmodSync,
   existsSync,
   lstatSync,
+  mkdirSync,
+  readdirSync,
   readFileSync,
   statSync,
   symlinkSync,
@@ -41,11 +43,12 @@ afterEach(async () => {
 
 async function start(
   files: Record<string, string | Uint8Array>,
-  repository = false
+  repository = false,
+  journalFolder?: string
 ): Promise<LocalHost> {
   if (repository) makeRepository(root, env, files as Record<string, string>);
   else writeFiles(root, files);
-  host = createHost({ root, origin, token: null, env, warn: () => undefined });
+  host = createHost({ root, origin, token: null, env, warn: () => undefined, journalFolder });
   await host.ready();
   return host;
 }
@@ -206,6 +209,78 @@ describe('a file that is not text', () => {
     expect(there('dot.png')).toBe(false);
     expect((await redo()).status).toBe(200);
     expect(new Uint8Array(readFileSync(join(root, 'dot.png')))).toEqual(PNG);
+  });
+});
+
+describe('a file that is not text, kept by link', () => {
+  const parent = () => join(folder.path, 'cache');
+  const bytes = (path: string) => new Uint8Array(readFileSync(join(root, path)));
+
+  it('a delete of an image is a step, with no question: undo brings the same bytes, and git sees no change', async () => {
+    await start({ 'pics/dot.png': PNG as never, 'a.md': 'a\n' }, true, parent());
+    expect(git(root, env, 'status', '--porcelain')).toBe('');
+    expect(await put([{ kind: 'delete', path: 'pics/dot.png' }])).toMatchObject({
+      status: 200,
+      ok: true,
+    });
+    expect(there('pics')).toBe(false);
+    expect(await labels()).toMatchObject({ undo: 'Delete dot.png' });
+    expect(await undo()).toMatchObject({ status: 200, label: 'Delete dot.png' });
+    expect(bytes('pics/dot.png')).toEqual(PNG);
+    expect(git(root, env, 'status', '--porcelain')).toBe('');
+    expect(await redo()).toMatchObject({ status: 200, deleted: ['pics/dot.png'] });
+    expect(there('pics/dot.png')).toBe(false);
+    expect(git(root, env, 'status', '--porcelain')).toBe('D  pics/dot.png\n');
+    expect((await undo()).status).toBe(200);
+    expect(bytes('pics/dot.png')).toEqual(PNG);
+    expect(git(root, env, 'status', '--porcelain')).toBe('');
+  });
+
+  it('a folder with a picture and a note is one step, and undo brings both back', async () => {
+    await start({ 'docs/dot.png': PNG, 'docs/note.md': '# Note\n', 'b.md': 'b' }, false, parent());
+    expect(
+      await put([
+        { kind: 'delete', path: 'docs/dot.png' },
+        { kind: 'delete', path: 'docs/note.md' },
+      ])
+    ).toMatchObject({ status: 200 });
+    expect(there('docs')).toBe(false);
+    expect((await undo()).status).toBe(200);
+    expect(bytes('docs/dot.png')).toEqual(PNG);
+    expect(read('docs/note.md')).toBe('# Note\n');
+  });
+
+  it('the run’s folder is gone when the host stops', async () => {
+    await start({ 'dot.png': PNG }, false, parent());
+    await put([{ kind: 'delete', path: 'dot.png' }]);
+    expect(readdirSync(parent())).toHaveLength(1);
+    await host.close();
+    expect(readdirSync(parent())).toEqual([]);
+  });
+
+  it('a second host started beside a running one leaves the first’s kept files', async () => {
+    await start({ 'dot.png': PNG }, false, parent());
+    const first = host;
+    await put([{ kind: 'delete', path: 'dot.png' }]);
+    const [run] = readdirSync(parent());
+    const kept = readdirSync(join(parent(), run));
+    mkdirSync(join(folder.path, 'other'));
+    const second = createHost({
+      root: join(folder.path, 'other'),
+      origin,
+      token: null,
+      warn: () => undefined,
+      journalFolder: parent(),
+    });
+    try {
+      await second.ready();
+      expect(readdirSync(join(parent(), run))).toEqual(kept);
+      host = first;
+      expect((await undo()).status).toBe(200);
+      expect(bytes('dot.png')).toEqual(PNG);
+    } finally {
+      await second.close();
+    }
   });
 });
 
