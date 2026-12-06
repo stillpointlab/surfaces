@@ -15,6 +15,14 @@ export { describeEditorContract } from './editor';
 export type { EditorContractOptions } from './editor';
 export { describeUrlPreviewContract } from './url-preview';
 export type { UrlPreviewContractOptions } from './url-preview';
+export { describeBytesEditorContract } from './bytes-editor';
+export type { BytesEditorContractOptions } from './bytes-editor';
+export { defineSampleBytesEditor } from './sample-bytes-editor';
+export type {
+  SampleBytesAnswer,
+  SampleBytesEditor,
+  SampleBytesEditorOptions,
+} from './sample-bytes-editor';
 export { describeImagePreviewContract } from './image-preview';
 export type { ImagePreviewContractOptions } from './image-preview';
 export { describeDiffContract } from './diff';
