@@ -590,6 +590,31 @@ describe('createHttpClient', () => {
     });
   });
 
+  it('hands fetch the signal that stops a file’s bytes on their way, and answers a failure', async () => {
+    // As fetch does: an aborted signal rejects the request.
+    const fetch = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_done, fail) => {
+          init?.signal?.addEventListener('abort', () =>
+            fail(new DOMException('The operation was aborted.', 'AbortError'))
+          );
+        })
+    );
+    vi.stubGlobal('fetch', fetch);
+    const client = createHttpClient();
+    const controller = new AbortController();
+    const bytes = new Blob(['x']);
+    const sent = client.putBytes('new.png', bytes, { create: true }, { signal: controller.signal });
+    expect(fetch.mock.calls[0][1]).toEqual({
+      method: 'PUT',
+      headers: { 'if-none-match': '*' },
+      body: bytes,
+      signal: controller.signal,
+    });
+    controller.abort();
+    expect(await sent).toMatchObject({ ok: false, code: UNREACHABLE });
+  });
+
   it('refuses bytes over the bound with no request', async () => {
     const fetch = answering({ ok: true, versions: {} });
     const client = createHttpClient();

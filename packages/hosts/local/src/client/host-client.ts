@@ -92,12 +92,15 @@ export interface HostClient {
    * over the host's bound is refused here, `HOST_BODY_TOO_LARGE`, with no
    * request. A write is not a step undo takes back; a create is, and one the
    * host could not keep (another disk, too large) is written all the same and
-   * answers why in `unkept`.
+   * answers why in `unkept`. An aborted `signal` stops the bytes on their way:
+   * the connection closes, the host writes nothing, and the answer is a
+   * failure (`HOST_UNREACHABLE` over HTTP).
    */
   putBytes(
     path: string,
     bytes: Blob,
-    how: { base: string } | { create: true }
+    how: { base: string } | { create: true },
+    options?: { signal?: AbortSignal }
   ): Promise<Result<{ version: string; unkept?: UnkeptReason }>>;
   /** The labels of the steps undo and redo would take next. */
   journal(): Promise<Result<JournalLabels>>;
@@ -325,7 +328,7 @@ export function createHttpClient(base = ''): HostClient {
       }),
     // One file's bytes as the body, to the address it is read from. The bound is
     // the server's own constant: past it no request is made.
-    putBytes: async (path, bytes, how) => {
+    putBytes: async (path, bytes, how, options) => {
       if (bytes.size > MAX_BYTES_BODY) {
         return {
           ok: false,
@@ -340,6 +343,7 @@ export function createHttpClient(base = ''): HostClient {
         method: 'PUT',
         headers: 'create' in how ? { 'if-none-match': '*' } : { 'if-match': how.base },
         body: bytes,
+        ...(options?.signal ? { signal: options.signal } : {}),
       });
       if (!answer.ok) return answer;
       const version = answer.versions?.[path];
