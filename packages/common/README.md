@@ -162,7 +162,16 @@ reusable })` whether they fit among a host's paths.
     all or none, and `status()` per path (`FileStatus`: `changed`, `new`, `moved`, `deleted`).
   - `PortChange`: an app's `FileChange` with an optional `base`, the version the writer read (a
     mismatch refuses the whole `put`), plus a `delete`, and a `move` without `content` that keeps the
-    file's bytes. `HostRefusalCode` names the `HOST_` codes a port refuses with.
+    file's bytes. A `write` or a `create` may carry `bytes: Blob` in place of `content`
+    (`BytesChange`), exactly one of the two: a picture, a recording, any file that is not text. A
+    string in `content` is always written as that text, base64 or not. `HostRefusalCode` names the
+    `HOST_` codes a port refuses with.
+  - **Two kinds of version**, both opaque strings: the one `get` answers for a text, and the one
+    `put` answers for a bytes change (the local host's is its raw route's validator, size and
+    time, which it also sends as the file's `ETag`). A `base` may be either kind on any change, and
+    the port checks it as the kind it is, so a `delete` or a `move` of a picture names the version
+    its reader holds. A file written as bytes whose bytes are text is read by `get` as any text.
+    No method reads bytes: a bytes read is the host's URL for the file.
   - What a host's server sends a page: `HostEvent` (`changed` with paths, or `listed`),
     `HostListing` and `HostRoot`. The local host's routes are in
     [`packages/hosts/local`](../hosts/local/README.md).
@@ -181,11 +190,16 @@ reusable })` whether they fit among a host's paths.
     (a file that moved on under an op is a `conflict`); any other code is the module's.
   - **The memory port**, `createMemoryPort(files, { committed? })`: a `StoragePort` over a map of
     paths to text with the local host's rules for `put` and its refusal codes, and `changes()`,
-    `commit(paths?)` and `files()` beside them. The harness runs its apps on it.
+    `commit(paths?)` and `files()` beside them. The harness runs its apps on it. It takes a bytes
+    change: its version is `"<size>-<digest>"` in quotes, never a text's bare hex; `bytes(path)`
+    answers any file's bytes, `files()` the text files alone, and `changes()` lists a file that is
+    not text without its `base`.
 - **Storage port suite** (`@stillpointlab/common-format/testing/host`).
-  `describeStoragePort(name, make, { status? })`: the port's rules as vitest tests, which the
+  `describeStoragePort(name, make, { status?, bytes? })`: the port's rules as vitest tests, which the
   memory port runs here and the local host's port runs over a temporary repository, so the two
-  cannot drift apart. A separate entry, so it never loads the element suites.
+  cannot drift apart. Given `bytes(port, path)`, a way to read a file's bytes, it runs the bytes
+  change's cases too: a create and a write of a `Blob`, and a `base` of either kind on every
+  change. A separate entry, so it never loads the element suites.
 - **Tokens.** `src/styles/_tokens.scss`: the `--spl-*` color custom properties with defaults, plus
   spacing and radius scales. Formats pull them in with `@use 'common/src/styles/tokens' as *;`
   (the style generator adds `packages/` to the Sass load path).

@@ -181,7 +181,9 @@ shell can serve the same handler under its own scheme. `createNodePort({ root })
 `StoragePort` (from `@stillpointlab/common-format/host`) over the folder, with `commit(request)`
 beside it: `HostCommitRequest` in, `HostCommit` out, under the port's write lock. The port runs
 `common`'s storage port suite over a repository in a temporary folder
-(`src/server/port-suite.test.ts`), the same suite the memory port runs.
+(`src/server/port-suite.test.ts`), the same suite the memory port runs, its bytes cases read
+from the disk. `createHost` also takes `maxBytesBody` (the bound on a raw `PUT`, so a test meets
+it with a few bytes) and `freeSpace(folder)` (so a test can play a full disk).
 
 ## Routes
 
@@ -190,6 +192,7 @@ beside it: `HostCommitRequest` in, `HostCommit` out, under the port's write lock
 | `GET /api/list`         | `{ nodes, truncated }`: every file and folder; past 20,000 nodes cut, and saying so                  |
 | `GET /api/file?path=`   | `{ ok: true, text, version }`, or a refusal                                                          |
 | `GET /api/raw/<path>`   | the bytes, typed by extension, with `nosniff` and `Content-Security-Policy: sandbox`; in ranges      |
+| `PUT /api/raw/<path>`   | body the file's bytes, `If-Match` or `If-None-Match: *`; `{ ok: true, versions }` (below)            |
 | `PUT /api/files`        | body `{ changes: PortChange[], unjournaled?: true }`; `{ ok: true, versions }`, or a refusal         |
 | `GET /api/journal`      | `{ ok: true, undo, redo }`: the label of the step each would take next, or `null`                    |
 | `POST /api/undo`        | `{ ok: true, label, moved: [{ from, path }], deleted }`: what undoing the newest step did            |
@@ -210,7 +213,9 @@ beside it: `HostCommitRequest` in, `HostCommit` out, under the port's write lock
 | `GET /`, `GET /<file>`  | the page: `dist/client`, or Vite in development mode (any path outside `/api/`)                      |
 
 A path is relative to the root with `/` separators, in the `path` query (percent-encoded as any
-query value). A version is a SHA-256 of the file's bytes, as hex; only equality matters.
+query value). A text's version (`GET /api/file`, `PUT /api/files` of `content`) is a SHA-256 of
+the file's bytes, as hex; a bytes version (`PUT /api/raw`) is the raw route's validator, below.
+Only equality matters, and a `base` of either kind is taken on any change.
 
 **The raw route** takes the path in the address's own path, each segment percent-encoded
 (`/api/raw/docs/a%20b.png`), so an address relative to a file resolves to its neighbour: a
@@ -224,6 +229,39 @@ its `Content-Range`, and only that part of the file is read; one with no byte of
 `416` with `Content-Range: bytes */<size>`. Several ranges, or a header that does not parse, are
 answered with the whole file. `HEAD` is not answered.
 
+**A file's bytes are written** by `PUT /api/raw/<path>`, one file per request, the body its
+bytes; any `Content-Type` is taken and none is read. `If-Match: <validator>` writes over the file
+at that validator (the `ETag` the route sends, or `probe` answers); `If-None-Match: *` creates it,
+with the folders it needs. A request with both, with neither, with `If-Match: *` or with any other
+`If-None-Match` is `HOST_BAD_REQUEST`: no write without a condition. The answer is `put`'s, `{ ok:
+true, versions: { "<path>": "<validator>" } }`, the validator the route then sends as the file's
+`ETag`. In order, before a byte of the body is read:
+
+1. the request checks every route has (the token, `Host`, `Origin`, `Sec-Fetch-Site`);
+2. the two headers' shape;
+3. the path's refusals (outside the root, git's folder, a link that leads out);
+4. a declared `Content-Length` over 2 GiB (`MAX_BYTES_BODY`), `HOST_BODY_TOO_LARGE` (413), or
+   over the free space of the target folder's file system, `HOST_NO_SPACE` (507: the disk is full,
+   not a quota; the local host's own code, not in `common`'s);
+5. an app's lock (`HOST_SCOPE_LOCKED`);
+6. the file itself: for a write, that it is there (`HOST_FILE_NOT_FOUND`) at the validator named
+   (`HOST_FILE_CHANGED`); for a create, that nothing is (`HOST_PATH_EXISTS`).
+
+Each of those reads the rest of the body away and drops it before the connection is used again:
+a browser still sending reports a failed request, not the answer, until its body has gone
+(Firefox does, and Chromium answers late), so the page's `fetch` gets the code. Then the body is
+streamed to a temporary file beside the target (the same `.<name>.surfaces-tmp-<hex>` a text
+write uses, passed over by the listing and the watcher), counted as it arrives, outside the write
+lock: a body with no declared length is refused as it passes 2 GiB, and one that runs the disk
+out of room, `HOST_NO_SPACE`. Then it goes where `PUT /api/files` goes: the lock again, and the
+port, which checks the file again under its write lock and renames the received file into place
+(a write keeps the replaced file's permission bits). The file may have changed while the body
+arrived: the early checks are a courtesy, and the port's is the guard. A refusal, or a
+connection that closes before its declared length, writes nothing and leaves no temporary file.
+A bytes write or create is not a step of the journal, so undo does not take it back. The page's
+client sends it with `putBytes(path, blob, { base } | { create: true })`, which refuses a `Blob`
+over 2 GiB itself, with no request.
+
 **The browser may keep a raw file.** Each answer of the file, whole or in a range, carries its
 validator, `ETag` (its size and the time it was last written, from the `stat` that reads its
 size), and `Cache-Control: no-cache`: the browser keeps what it was sent and asks the route
@@ -233,32 +271,45 @@ file changed on disk has another tag, and is sent again. A range under an `If-Ra
 the file's tag (another file's, a weak tag, a date) is answered with the whole file, so no part
 of one file is laid beside parts of another. A refusal, a `416` included, stays `no-store`, as
 every other route's answer does: nothing but a file's bytes is kept, and each use of them is
-still asked of the route, its checks and the token.
+still asked of the route, its checks and the token. The `416` carries the file's `ETag` all the
+same: an empty file has no first byte for `probe` to ask for, and is written against by it.
+
+**The bounds** (`limits.ts`):
+
+| Bound                                   | Size           | Past it                                                 |
+| --------------------------------------- | -------------- | ------------------------------------------------------- |
+| A text `GET /api/file` opens            | 2 MiB          | `HOST_FILE_TOO_LARGE`                                   |
+| The JSON body of `PUT /api/files`       | 64 MiB         | `HOST_BODY_TOO_LARGE`, read whole into memory up to it  |
+| The bytes body of `PUT /api/raw/<path>` | 2 GiB          | `HOST_BODY_TOO_LARGE`, from its length or as it arrives |
+| The room on the disk for a bytes body   | free space     | `HOST_NO_SPACE`, from its length or when the disk fills |
+| The nodes `GET /api/list` answers       | 20,000         | cut, `truncated: true`                                  |
+| The journal's steps and their text      | 1,000; 256 MiB | the oldest dropped (Undo and redo, below)               |
 
 **Refusals** are `{ ok: false, code, message }`:
 
-| Status | Codes                                                                                                                        |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| 404    | `HOST_FILE_NOT_FOUND`, and `HOST_NO_ROUTE` for a route that does not exist                                                   |
-| 404    | `HOST_APP_NOT_FOUND` (no instance at the manifest path), `HOST_APP_PAGE_NOT_FOUND` (the app has no page there)               |
-| 409    | `HOST_SCOPE_LOCKED`: a `PUT /api/files` change's path, or a move's `from`, is in a locked app's files                        |
-| 409    | `HOST_APP_INVALID`: an app route for an instance discovery marks invalid (its manifest, or an overlap)                       |
-| 409    | `HOST_APP_OVERLAP`: a create whose region would share a path with a found instance's                                         |
-| 409    | `HOST_NOTHING_TO_RESOLVE`: tasks' `resolve`, since a folder has no upstream to differ from                                   |
-| 409    | `HOST_NOTHING_TO_UNDO`, `HOST_NOTHING_TO_REDO`; `HOST_UNDO_CONFLICT` with the `path` that changed since the step             |
-| 409    | `HOST_CANNOT_UNDO` with its `reason` (`too-large`, `not-text`, `link`): send the same changes again with `unjournaled: true` |
-| 409    | `HOST_PATH_EXISTS`, `HOST_FILE_CHANGED`; `HOST_NOT_A_REPOSITORY`, `HOST_GIT_NOT_FOUND` (a git route outside `repository`)    |
-| 409    | A commit: `HOST_NOT_CHANGED`, `HOST_PATH_CONFLICTED`, `HOST_GIT_IN_PROGRESS`, `HOST_DETACHED_HEAD`, `HOST_BRANCH_EXISTS`     |
-| 400    | `HOST_PATH_OUTSIDE_ROOT`, `HOST_PATH_INVALID`, `HOST_NOT_TEXT`, `HOST_FILE_TOO_LARGE`, `HOST_BAD_REQUEST`                    |
-| 400    | A commit: `HOST_COMMIT_NO_PATHS`, `HOST_COMMIT_NO_MESSAGE`, `HOST_BRANCH_INVALID`                                            |
-| 403    | `HOST_FORBIDDEN`: the `Host`, `Origin` or `Sec-Fetch-Site` checks, and a raw file asked for to run (below)                   |
-| 416    | `HOST_RANGE_NOT_SATISFIABLE`: a raw file's range with no byte of the file in it, with `Content-Range: bytes */<size>`        |
-| 403    | `HOST_TOKEN_REQUIRED`: no run's token (below); outside `/api/` a plain page with the same words                              |
-| 403    | No code: a printed address used already, or not this run's (below). Only ever outside `/api/`, so a plain page and no JSON   |
-| 405    | `HOST_METHOD_NOT_ALLOWED`, with an `Allow` header                                                                            |
-| 413    | `HOST_BODY_TOO_LARGE`: a `PUT` body over 64 MiB                                                                              |
-| 422    | `HOST_GIT_FAILED`: git ran and failed (its message says why). The repository is the person's to put right, so not a 500      |
-| 500    | `HOST_WRITE_FAILED`: a write failed part way (a full disk); what it wrote was taken back                                     |
+| Status | Codes                                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| 404    | `HOST_FILE_NOT_FOUND`, and `HOST_NO_ROUTE` for a route that does not exist                                                      |
+| 404    | `HOST_APP_NOT_FOUND` (no instance at the manifest path), `HOST_APP_PAGE_NOT_FOUND` (the app has no page there)                  |
+| 409    | `HOST_SCOPE_LOCKED`: a `PUT /api/files` change's path, or a move's `from`, or a `PUT /api/raw` path, is in a locked app's files |
+| 409    | `HOST_APP_INVALID`: an app route for an instance discovery marks invalid (its manifest, or an overlap)                          |
+| 409    | `HOST_APP_OVERLAP`: a create whose region would share a path with a found instance's                                            |
+| 409    | `HOST_NOTHING_TO_RESOLVE`: tasks' `resolve`, since a folder has no upstream to differ from                                      |
+| 409    | `HOST_NOTHING_TO_UNDO`, `HOST_NOTHING_TO_REDO`; `HOST_UNDO_CONFLICT` with the `path` that changed since the step                |
+| 409    | `HOST_CANNOT_UNDO` with its `reason` (`too-large`, `not-text`, `link`): send the same changes again with `unjournaled: true`    |
+| 409    | `HOST_PATH_EXISTS`, `HOST_FILE_CHANGED`; `HOST_NOT_A_REPOSITORY`, `HOST_GIT_NOT_FOUND` (a git route outside `repository`)       |
+| 409    | A commit: `HOST_NOT_CHANGED`, `HOST_PATH_CONFLICTED`, `HOST_GIT_IN_PROGRESS`, `HOST_DETACHED_HEAD`, `HOST_BRANCH_EXISTS`        |
+| 400    | `HOST_PATH_OUTSIDE_ROOT`, `HOST_PATH_INVALID`, `HOST_NOT_TEXT`, `HOST_FILE_TOO_LARGE`, `HOST_BAD_REQUEST`                       |
+| 400    | A commit: `HOST_COMMIT_NO_PATHS`, `HOST_COMMIT_NO_MESSAGE`, `HOST_BRANCH_INVALID`                                               |
+| 403    | `HOST_FORBIDDEN`: the `Host`, `Origin` or `Sec-Fetch-Site` checks, and a raw file asked for to run (below)                      |
+| 416    | `HOST_RANGE_NOT_SATISFIABLE`: a raw file's range with no byte of the file in it, with `Content-Range: bytes */<size>`           |
+| 403    | `HOST_TOKEN_REQUIRED`: no run's token (below); outside `/api/` a plain page with the same words                                 |
+| 403    | No code: a printed address used already, or not this run's (below). Only ever outside `/api/`, so a plain page and no JSON      |
+| 405    | `HOST_METHOD_NOT_ALLOWED`, with an `Allow` header                                                                               |
+| 413    | `HOST_BODY_TOO_LARGE`: a `PUT /api/files` body over 64 MiB, a `PUT /api/raw` body over 2 GiB                                    |
+| 507    | `HOST_NO_SPACE`: a `PUT /api/raw` body with no room on the disk, from its declared length or as it arrives                      |
+| 422    | `HOST_GIT_FAILED`: git ran and failed (its message says why). The repository is the person's to put right, so not a 500         |
+| 500    | `HOST_WRITE_FAILED`: a write failed part way (a full disk); what it wrote was taken back                                        |
 
 **Events** are unnamed server-sent events, one JSON object per `data:` line:
 `{"type":"changed","paths":[...]}` (these files' contents changed, appeared or went),
@@ -293,7 +344,11 @@ shown again it opens one and says the same three words.
 - **All or nothing.** Every change is checked first (paths, `base`s, what exists); one refusal
   refuses the call and writes nothing. A path is named once per call.
 - **Writes** go through a temporary file (`.<name>.surfaces-tmp-<hex>`, passed over by the
-  listing and the watcher) and a rename. A file a write replaces, or a move or delete removes, is
+  listing and the watcher) and a rename. A bytes change (`bytes: Blob`) is streamed to that
+  file before the write lock is taken, once the call has been checked, so under the lock it is
+  a check and a rename; the raw route hands the port a body it has already received there
+  (`receive`). Its version is the file's validator, and a `base` of that form is checked by one
+  `stat`, never by hashing the file. A file a write replaces, or a move or delete removes, is
   kept aside until the call ends, so a failure part way puts everything back. Folders a move or
   delete leaves empty are removed; a create makes the folders it needs.
 - **One at a time.** Two calls at once run in turn, so the second's bases are checked against
@@ -319,7 +374,7 @@ memory port.
   changes are all `create`, `move` or `delete`, labelled from them: "Delete notes.md",
   "Rename docs to notes", "Delete 3 files in drafts"), an app's op ("Inventory: add-item") and
   a create ("Tasks: create"). A `PUT /api/files` with a `write` is an editor's save and is not
-  one. A commit, a lock and an unlock are not either, and a commit does not clear the journal.
+  one, and nor is a `PUT /api/raw` of a file's bytes, write or create. A commit, a lock and an unlock are not either, and a commit does not clear the journal.
 - **Before a step** the journal reads the old text of each `write`, `delete` and `move` with
   content, and the index entries and permission bits of the files it deletes, and sends each change at the version
   it read (a writer's own `base` is kept): a file changed between the read and the write
