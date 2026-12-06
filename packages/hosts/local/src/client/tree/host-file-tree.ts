@@ -113,6 +113,14 @@ export class HostFileTree extends HTMLElement implements FileTreeElement {
     this.addEventListener('drop', this.onDrop);
   }
 
+  connectedCallback(): void {
+    this.ownerDocument.addEventListener('paste', this.onDocumentPaste);
+  }
+
+  disconnectedCallback(): void {
+    this.ownerDocument.removeEventListener('paste', this.onDocumentPaste);
+  }
+
   // ---- the host's API ----
 
   setNodes(nodes: readonly FolderNode[], marks: Readonly<Record<string, TreeMark>> = {}): void {
@@ -411,6 +419,17 @@ export class HostFileTree extends HTMLElement implements FileTreeElement {
     const folder = this.folderAt(event);
     this.markDrop(null);
     this.emit('tree-files', folder, { kind: 'folder', data, how: 'drop' });
+  };
+
+  /**
+   * Firefox sends a paste made with the focus on an element that is not editable
+   * (a row) to the document's body, not to that element, so the shadow root never
+   * hears it. Chromium sends it to the row, and the tree has taken it by here.
+   */
+  private onDocumentPaste = (event: Event): void => {
+    if (event.defaultPrevented || this.ownerDocument.activeElement !== this) return;
+    if (event.composedPath().includes(this)) return;
+    this.onPaste(event as ClipboardEvent);
   };
 
   /** A paste of files with the focus in the tree: into the selected row's folder. */

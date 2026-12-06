@@ -403,6 +403,27 @@ describe('files from outside', () => {
     ]);
   });
 
+  it('takes a paste of files the browser sent to the body while a row had the focus (Firefox)', () => {
+    const tree = mount(['docs/', 'docs/a.md', 'b.md']);
+    tree.reveal('docs/a.md');
+    item(tree, 'docs/a.md').focus();
+    seen = listen();
+    expect(fire(document.body, 'paste', files).defaultPrevented).toBe(true);
+    expect(seen).toEqual([
+      { type: 'tree-files', detail: { path: 'docs', kind: 'folder', data: files, how: 'paste' } },
+    ]);
+    // Heard once when it reached the row; and not at all with the focus elsewhere.
+    seen.length = 0;
+    fire(item(tree, 'b.md'), 'paste', files);
+    expect(seen).toHaveLength(1);
+    const field = document.createElement('textarea');
+    document.body.append(field);
+    field.focus();
+    seen.length = 0;
+    expect(fire(document.body, 'paste', files).defaultPrevented).toBe(false);
+    expect(seen).toEqual([]);
+  });
+
   it('keeps the drop’s mark on a folder whose rows render again', () => {
     const tree = mount(['docs/', 'docs/a.md', 'b.md']);
     fire(line(tree, 'docs'), 'dragover', files);
