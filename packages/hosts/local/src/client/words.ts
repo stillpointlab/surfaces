@@ -320,6 +320,49 @@ export const words = {
     notice: (short: string, branch: string) => `Committed ${short} on ${branch}.`,
     dismiss: 'Dismiss',
   },
+
+  /**
+   * A file brought into the folder (dropped on the tree, pasted into it, or
+   * picked): the menu's entry, the notice's line while it runs and its lines
+   * after, and each refusal. Drafts.
+   */
+  bringIn: {
+    /** On a folder's menu and the space under the rows: the browser's own file dialog. */
+    entry: 'Add files…',
+    cancel: 'Cancel',
+    /** The notice while it runs: the file on its way, and how many wait behind it. */
+    adding: (name: string, left: number) =>
+      left === 0 ? `Adding ${name}…` : `Adding ${name}… ${left} more after it.`,
+    /** The notice after, by count. */
+    added: (count: number) =>
+      count === 0 ? 'No file was added.' : `Added ${count === 1 ? '1 file' : `${count} files`}.`,
+    stopped: (count: number) =>
+      count === 0
+        ? 'Stopped. No file was added.'
+        : `Stopped. ${count === 1 ? '1 file was' : `${count} files were`} added before it.`,
+    /** Its lines: a name that was taken, and a file whose step could not be kept. */
+    renamed: (name: string, as: string) => `${name} was added as ${as}: the name was taken.`,
+    cannotUndo: (name: string, reason: 'too-large' | 'not-text' | 'link') =>
+      reason === 'too-large'
+        ? `Adding ${name} cannot be undone: it is too large to keep.`
+        : `Adding ${name} cannot be undone.`,
+    /** What was not added, each with why. */
+    folder: (name: string) => `${name} is a folder. Only files can be added.`,
+    backslash: (name: string) => `${name} was not added: a name here cannot have a backslash.`,
+    gitName: (name: string) => `${name} was not added: that name is git’s own.`,
+    dots: (name: string) => `${name} was not added: a name cannot be dots alone.`,
+    badName: (name: string, why: string) => `${name} was not added. ${why}`,
+    tooLarge: (name: string) => `${name} was not added: it is over 2 GiB.`,
+    noSpace: (name: string) => `${name} was not added: the disk is full.`,
+    locked: (name: string, label: string) =>
+      `${name} was not added: the files of ${label} are locked.`,
+    failed: (name: string, message: string) => `${name} was not added. ${message}`,
+    noFreeName: (name: string) => `${name} was not added: no free name was found beside it.`,
+    /** After Cancel: the file on its way, and those that waited behind it. */
+    stoppedOnItsWay: (name: string) => `${name} was stopped on its way, and nothing of it kept.`,
+    notSent: (count: number) =>
+      `${count} more ${count === 1 ? 'file was' : 'files were'} not sent.`,
+  },
 } as const;
 
 /** The pane's message for a refusal it met opening a file, by code. */

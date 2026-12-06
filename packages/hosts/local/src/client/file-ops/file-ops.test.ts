@@ -105,9 +105,14 @@ describe('the menu on a row', () => {
     askMenu('a.md', 'file');
     expect(menuItems().map((item) => item.label)).toEqual(['Rename…', 'Delete…']);
     askMenu('docs', 'folder');
-    expect(menuItems().map((item) => item.label)).toEqual(['New file…', 'Rename…', 'Delete…']);
+    expect(menuItems().map((item) => item.label)).toEqual([
+      'New file…',
+      'Add files…',
+      'Rename…',
+      'Delete…',
+    ]);
     askMenu('', 'folder');
-    expect(menuItems().map((item) => item.label)).toEqual(['New file…']);
+    expect(menuItems().map((item) => item.label)).toEqual(['New file…', 'Add files…']);
     expect($('.host-menu').getAttribute('aria-label')).toBe('Options for the served folder');
     askMenu('docs', 'app');
     expect(page.menu.isOpen).toBe(false);
@@ -149,17 +154,17 @@ describe('the menu on a row', () => {
     // Each says why, as text in the entry.
     expect(
       [...document.querySelectorAll('.host-menu .host-menu-reason')].map((r) => r.textContent)
-    ).toEqual(Array(3).fill(words.menu.separate));
+    ).toEqual(Array(4).fill(words.menu.separate));
     // Its row is a folder with no chevron: there is nothing listed under it.
     expect(row('ext')!.hasAttribute('aria-expanded')).toBe(false);
     expect(row('ext')!.dataset.kind).toBe('folder');
     askMenu('docs', 'folder');
-    expect(menuItems().map((item) => item.disabled)).toEqual([false, true, true]);
+    expect(menuItems().map((item) => item.disabled)).toEqual([false, false, true, true]);
     host.separate.clear();
     host.truncated = true;
     await page.refresh();
     askMenu('docs', 'folder');
-    expect(menuItems().map((item) => item.disabled)).toEqual([false, true, true]);
+    expect(menuItems().map((item) => item.disabled)).toEqual([false, false, true, true]);
     askMenu('docs/b.md', 'file');
     expect(menuItems().map((item) => item.disabled)).toEqual([false, false]);
   });

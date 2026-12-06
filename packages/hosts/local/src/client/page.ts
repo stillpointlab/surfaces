@@ -69,6 +69,7 @@ import { CreateDialog } from './apps/create-dialog';
 import { appTreeView, holdsChanges, holdsLocked, lockedBy } from './apps/tree-view';
 import { CommitReview } from './commit/review';
 import { createConfirm } from './confirm';
+import { createBringIn } from './file-ops/bring-in';
 import { createFileOps } from './file-ops/file-ops';
 import { filesUnder, indexListing } from './file-ops/paths';
 import { deepActiveElement, HostMenu } from './menu/menu';
@@ -87,6 +88,7 @@ import type { Address, AppAddress, View } from './address';
 import type { Notice } from './apps/app-pane';
 import type { ClientApps } from './apps/registry';
 import type { Confirm } from './confirm';
+import type { ActionNotice, BringIn } from './file-ops/bring-in';
 import type { FileOps } from './file-ops/file-ops';
 import type {
   FoundInstance,
@@ -128,6 +130,8 @@ export interface HostPage {
   readonly menu: HostMenu;
   /** Create, rename and delete: the explorer's entries, dialogs and writes. */
   readonly fileOps: FileOps;
+  /** Files brought into the folder: dropped on the tree, pasted into it, or picked. */
+  readonly bringIn: BringIn;
   /** The explorer's commit: the check-in review, over the folder's changes. */
   readonly commit: CommitReview;
   /** The dialog that creates an app's instance. */
@@ -249,6 +253,8 @@ export function startPage(options: PageOptions): HostPage {
   let stepping: Promise<boolean> | null = null;
   /** Whether the server was started again since this page loaded: its notice stays. */
   let restarted = false;
+  /** The shown notice's own button (a run's Cancel), in place of its close button. */
+  let noticeAction: (() => void) | null = null;
 
   const pane: FilePane = new FilePane(filePaneElement, {
     client,
@@ -453,11 +459,12 @@ export function startPage(options: PageOptions): HostPage {
    * was started again its words stay, and an error since shows under them, the
    * newest in place of the last: an app's refused op says so nowhere else.
    */
-  function showNotice(shown: Notice | null): void {
+  function showNotice(shown: ActionNotice | null): void {
     if (restarted) {
       if (shown?.tone === 'error') renderRestarted(shown.text);
       return;
     }
+    noticeAction = shown?.action?.run ?? null;
     notice.dataset.tone = shown?.tone ?? 'info';
     render(
       notice,
@@ -467,7 +474,11 @@ export function startPage(options: PageOptions): HostPage {
             shown.lines && shown.lines.length > 0
               ? html`<ul class="page-notice-lines">${shown.lines.map((line) => html`<li>${line}</li>`)}</ul>`
               : ''
-          }</div><button type="button" class="page-notice-close" aria-label="${words.commit.dismiss}" title="${words.commit.dismiss}">×</button>`
+          }</div>${
+            shown.action
+              ? html`<button type="button" class="button page-notice-action">${shown.action.label}</button>`
+              : html`<button type="button" class="page-notice-close" aria-label="${words.commit.dismiss}" title="${words.commit.dismiss}">×</button>`
+          }`
     );
   }
 
@@ -902,6 +913,19 @@ export function startPage(options: PageOptions): HostPage {
   // ---- the menus ----
 
   const menu = new HostMenu(host);
+  const bringIn = createBringIn(
+    host,
+    {
+      client,
+      tree,
+      listing: () => (listingIndex ??= indexListing(nodes, truncated)),
+      refresh,
+      navigate: (address, how, focus) => navigate(address, how, focus),
+      notify: (shown) => showNotice(shown),
+      lockedBy: (path) => lockedBy(instances, path)?.label ?? null,
+    },
+    signal
+  );
   const fileOps = createFileOps(host, {
     client,
     tree,
@@ -911,6 +935,7 @@ export function startPage(options: PageOptions): HostPage {
     navigate: (address, how, focus) => navigate(address, how, focus),
     showAddress: (state) => writeAddress(state, 'replace'),
     holdsLocked: (folder) => holdsLocked(instances, folder),
+    addFiles: (folder) => bringIn.pick(folder),
   });
 
   /** An app row's entries: Open, then the lock's, and New file… while its files are shown. */
@@ -1089,6 +1114,7 @@ export function startPage(options: PageOptions): HostPage {
     notice.addEventListener(
       'click',
       (event) => {
+        if ((event.target as Element).closest('.page-notice-action')) return noticeAction?.();
         if (!(event.target as Element).closest('.page-notice-close')) return;
         showNotice(null);
         // Back to the button, or, when nothing is left to commit, the tree's row.
@@ -1184,6 +1210,7 @@ export function startPage(options: PageOptions): HostPage {
     confirm,
     menu,
     fileOps,
+    bringIn,
     commit,
     createDialog,
     createApp,
@@ -1206,6 +1233,7 @@ export function startPage(options: PageOptions): HostPage {
       appPane.close();
       menu.destroy();
       fileOps.destroy();
+      bringIn.destroy();
       commit.destroy();
       createDialog.destroy();
     },
