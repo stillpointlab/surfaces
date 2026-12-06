@@ -54,3 +54,11 @@ export const JOURNAL_MAX_STEPS = 1000;
  * it, the oldest are dropped. One step over it is not kept at all.
  */
 export const JOURNAL_MAX_BYTES = 256 * 1024 * 1024;
+
+/**
+ * The journal keeps at most this much in files kept by link (a deleted picture,
+ * a created film), counted as their sizes and apart from the text; past it, the
+ * oldest steps are dropped and their files let go. One step over it is not
+ * kept at all.
+ */
+export const JOURNAL_MAX_KEPT_BYTES = 2 * 1024 * 1024 * 1024;
