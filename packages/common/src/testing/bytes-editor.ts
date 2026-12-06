@@ -16,10 +16,10 @@ export interface BytesEditorContractOptions<
    */
   undo?: (el: T) => void | Promise<void>;
   /**
-   * What `getSaves()` must answer once `src` (or `second`) has loaded. It offers one save at
-   * least: the `getBytes` cases ask for each save it offers, and the refusal case
-   * for each it does not. The `markSaved` cases need `over`, and are skipped
-   * without it, each saying so.
+   * What `getSaves()` must answer once `src` (or `second`) has loaded. It offers
+   * one save at least: the `getBytes` cases ask for each save it offers, and the
+   * refusal case for each it does not. The `markSaved` cases need `over`, and
+   * are skipped without it, each saying so.
    */
   saves: BytesSaves;
   /**
