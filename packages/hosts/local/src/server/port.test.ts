@@ -1,20 +1,24 @@
+import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { validatorOf } from './conditional';
 import { MAX_TEXT_BYTES } from './limits';
-import { createNodePort, isValidator, versionOf } from './port';
+import { createNodePort, isValidator, sweepKept, versionOf } from './port';
 import { git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
 
 import type { NodePort } from './port';
@@ -593,3 +597,126 @@ describe('bytes', () => {
     expect(await port(folder.path).receivingFolder(path)).toMatchObject({ ok: false, code });
   });
 });
+
+describe("the journal's folder", () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+  let parent: string;
+  let root: string;
+  beforeEach(() => {
+    parent = join(folder.path, 'cache', 'surfaces');
+    root = join(folder.path, 'served');
+    writeFiles(root, { 'pic.png': PNG, 'a.md': 'a' });
+  });
+
+  const runFolders = () => (existsSync(parent) ? readdirSync(parent) : []);
+
+  it('keeps a file as a second link to the same inode, in a folder of the run’s own', async () => {
+    const p = port(root, { keepIn: parent });
+    expect(runFolders()).toEqual([]);
+    const kept = await p.keep!.keep('pic.png');
+    if (kept === null) throw new Error('not kept');
+    const [run] = runFolders();
+    expect(run).toMatch(new RegExp(`^journal-${process.pid}-[0-9a-f]+$`));
+    expect(statSync(join(parent, run)).mode & 0o777).toBe(0o700);
+    const file = statSync(join(root, 'pic.png'), { bigint: true });
+    const copy = readdirSync(join(parent, run)).map((name) =>
+      statSync(join(parent, run, name), { bigint: true })
+    );
+    expect(copy).toHaveLength(1);
+    expect(copy[0].ino).toBe(file.ino);
+    expect(file.nlink).toBe(2n);
+    expect(kept.version).toBe(validatorOf(file));
+    expect(kept.size).toBe(PNG.length);
+  });
+
+  it('makes a file from one kept by a link back, reading nothing, and drops it by unlinking', async () => {
+    const p = port(root, { keepIn: parent });
+    const kept = (await p.keep!.keep('pic.png'))!;
+    const deleted = await p.put([{ kind: 'delete', path: 'pic.png', base: kept.version }]);
+    expect(deleted.ok).toBe(true);
+    expect(existsSync(join(root, 'pic.png'))).toBe(false);
+    // Unreadable: a read of it would fail, a link does not need one.
+    const [run] = runFolders();
+    const [name] = readdirSync(join(parent, run));
+    chmodSync(join(parent, run, name), 0o000);
+    const made = await p.put([
+      { kind: 'create', path: 'again/pic.png', bytes: kept.bytes as never },
+    ]);
+    expect(made).toEqual({ ok: true, versions: { 'again/pic.png': kept.version } });
+    chmodSync(join(parent, run, name), 0o644);
+    expect(statSync(join(root, 'again/pic.png')).ino).toBe(statSync(join(parent, run, name)).ino);
+    expect(readFileSync(join(root, 'again/pic.png'))).toEqual(Buffer.from(PNG));
+    await p.keep!.drop(kept);
+    expect(readdirSync(join(parent, run))).toEqual([]);
+    expect(readFileSync(join(root, 'again/pic.png'))).toEqual(Buffer.from(PNG));
+  });
+
+  it('keeps nothing that is not a file, and a symbolic link is not kept as its target', async () => {
+    symlinkSync('pic.png', join(root, 'link.png'));
+    const p = port(root, { keepIn: parent });
+    expect(await p.keep!.keep('link.png')).toBeNull();
+    expect(await p.keep!.keep('none.png')).toBeNull();
+    expect(await p.keep!.keep('../outside.png')).toBeNull();
+  });
+
+  it('takes a kept file only in a create, and only one the folder made', async () => {
+    const p = port(root, { keepIn: parent });
+    const kept = (await p.keep!.keep('pic.png'))!;
+    expect(
+      await p.put([{ kind: 'write', path: 'a.md', bytes: kept.bytes as never }])
+    ).toMatchObject({ code: 'HOST_BAD_REQUEST' });
+    const forged = { file: join(root, 'a.md'), size: 1 };
+    expect(await p.put([{ kind: 'create', path: 'b.md', bytes: forged as never }])).toMatchObject({
+      code: 'HOST_BAD_REQUEST',
+    });
+  });
+
+  it('empties and removes the run’s folder when asked at the stop', async () => {
+    const p = port(root, { keepIn: parent });
+    await p.keep!.keep('pic.png');
+    expect(runFolders()).toHaveLength(1);
+    await p.closeKept();
+    expect(runFolders()).toEqual([]);
+    expect(readFileSync(join(root, 'pic.png'))).toEqual(Buffer.from(PNG));
+  });
+
+  it('has no folder without keepIn', () => {
+    expect(port(root).keep).toBeNull();
+  });
+
+  it('at the start removes the folders whose process is gone, and no other', async () => {
+    const gone = spawnSync(process.execPath, ['-e', '0']).pid!;
+    const running = process.ppid;
+    mkdirSync(join(parent, `journal-${gone}-abc123`, ''), { recursive: true });
+    writeFiles(join(parent, `journal-${gone}-abc123`), { 'x-pic.png': PNG });
+    writeFiles(join(parent, `journal-${running}-def456`), { 'y-pic.png': PNG });
+    writeFiles(join(parent, `journal-${process.pid}-0a0b0c`), { 'z-pic.png': PNG });
+    writeFiles(parent, { 'not-a-run/file': 'kept' });
+    await sweepKept(parent);
+    expect(runFolders().sort()).toEqual(
+      [`journal-${process.pid}-0a0b0c`, `journal-${running}-def456`, 'not-a-run'].sort()
+    );
+    // No parent yet: nothing to do.
+    await sweepKept(join(folder.path, 'none'));
+  });
+
+  it.runIf(otherDevice())('keeps nothing across file systems', async () => {
+    const elsewhere = mkdtempSync('/dev/shm/surfaces-journal-');
+    try {
+      const p = port(root, { keepIn: elsewhere });
+      expect(await p.keep!.keep('pic.png')).toBeNull();
+      expect(statSync(join(root, 'pic.png')).nlink).toBe(1);
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
+});
+
+/** Whether `/dev/shm` is there to write and on another file system than the temporary folder. */
+function otherDevice(): boolean {
+  try {
+    return statSync('/dev/shm').dev !== statSync(tmpdir()).dev && existsSync('/dev/shm');
+  } catch {
+    return false;
+  }
+}

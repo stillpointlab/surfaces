@@ -30,6 +30,13 @@
 // port's own and not in `common`'s type. Either way `put` takes the file over:
 // it is renamed into place, or removed.
 //
+// The journal's folder (`keep`, with `keepIn`): a file kept for undo by a hard
+// link in a folder of this run's own (`journal-<pid>-<random>`, made `0700` with
+// the first), so keeping a picture or a film reads nothing. A `create` whose
+// bytes are a kept file links it back. A link across file systems cannot be
+// made, and such a file is not kept. `closeKept` removes the folder at the
+// host's stop; `sweepKept` removes, at a start, the folders of runs that are over.
+//
 // Its version is the raw route's validator (`validatorOf`), the file's size and
 // time from one `stat`, so a picture or a film is never hashed. A `base` of that
 // form, on any change, is compared with the file's validator; any other `base`
@@ -45,8 +52,10 @@ import {
   lstat,
   mkdir,
   open,
+  readdir,
   realpath,
   rename,
+  rm,
   rmdir,
   stat,
   statfs,
@@ -65,7 +74,7 @@ import { intoGit, isInside, locate, outsideRoot, pathRefusal, whereOpened } from
 import { decodeText } from './text';
 
 import type { HostGitAccess } from './git/repository';
-import type { JournalFiles, JournalIndex } from './journal/journal';
+import type { JournalFiles, JournalIndex, JournalKeep, KeptFile } from './journal/journal';
 import type { Location } from './paths';
 import type { Failure, FolderNode, Result } from '@stillpointlab/common-format/app';
 import type {
@@ -94,9 +103,11 @@ export interface PortStart {
 }
 
 /**
- * Bytes already in a temporary file beside where they go, from `receive`: how
- * the raw route hands the port a body it could not hold in memory. Only
- * `receive` makes one, so a request body cannot name a file of its choosing.
+ * Bytes already in a file the port made: a temporary file beside where they go,
+ * from `receive` (how the raw route hands the port a body it could not hold in
+ * memory), which `put` renames into place; or a file the journal's folder kept
+ * (`keep`), which a `create` links back and leaves where it is. Only the port
+ * makes one, so a request body cannot name a file of its choosing.
  */
 export interface ReceivedBytes {
   /** The temporary file's path. */
@@ -176,6 +187,14 @@ export interface NodePort extends StoragePort {
    * warning.
    */
   readonly files: JournalFiles;
+  /**
+   * The journal's folder (`keepIn`): a file kept by a hard link in a folder of
+   * this run's own, under the write lock, and let go. A `create` whose `bytes`
+   * are a kept file links it back, the bytes unread. `null` without `keepIn`.
+   */
+  readonly keep: JournalKeep | null;
+  /** Empty and remove this run's folder of kept files: when the host stops. */
+  closeKept(): Promise<void>;
   /** How the port lists. The first call asks `git`; later calls answer the same. */
   start(): Promise<PortStart>;
   /**
@@ -201,6 +220,12 @@ export interface NodePortOptions {
   warn?(message: string): void;
   /** How long a commit may run (`COMMIT_TIMEOUT_MS` by default); a test shortens it. */
   commitTimeoutMs?: number;
+  /**
+   * The folder that holds the journal's folders (`journalParent`, the person's
+   * cache folder), in which this run's own is made when the first file is kept.
+   * Without it the port keeps nothing (`keep` is `null`).
+   */
+  keepIn?: string;
 }
 
 /** A SHA-256 of the bytes, as hex: a file's version. */
@@ -239,6 +264,49 @@ const issued = new WeakSet<object>();
 
 const isReceived = (value: unknown): value is ReceivedBytes =>
   typeof value === 'object' && value !== null && issued.has(value);
+
+// What `keep` made: a file in the journal's folder, linked back and never moved.
+const keptIssued = new WeakSet<object>();
+
+const isKept = (value: unknown): value is ReceivedBytes =>
+  typeof value === 'object' && value !== null && keptIssued.has(value);
+
+/** A run's folder of kept files: `journal-<process id>-<random>`. */
+const RUN_FOLDER = /^journal-(\d+)-[0-9a-f]+$/;
+
+/** The errors that mean a hard link cannot be made here: another file system, or none at all. */
+const NO_LINK = new Set(['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EMLINK', 'ENOSYS']);
+
+/**
+ * Remove the runs' folders in `parent` whose process is no longer running, and
+ * no other: several hosts run at once, each with its own. A folder whose
+ * process id another program now holds waits for a later start.
+ */
+export async function sweepKept(parent: string): Promise<void> {
+  let names: string[];
+  try {
+    names = await readdir(parent);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const match = RUN_FOLDER.exec(name);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    if (pid === process.pid || running(pid)) continue;
+    await rm(join(parent, name), { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** Whether a process is running: one that exists, whoever's it is. */
+function running(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return errorCode(error) === 'EPERM';
+  }
+}
 
 const isBlob = (value: unknown): value is Blob => value instanceof Blob;
 
@@ -286,7 +354,7 @@ function shapeProblem(change: unknown, index: number): string | null {
         if (c.content !== undefined) {
           return `${at} (${c.kind}) has both content and bytes; send one of the two.`;
         }
-        if (!isBlob(c.bytes) && !isReceived(c.bytes)) {
+        if (!isBlob(c.bytes) && !isReceived(c.bytes) && !(c.kind === 'create' && isKept(c.bytes))) {
           return `${at} (${c.kind}) has bytes that are not a Blob.`;
         }
         return null;
@@ -828,12 +896,25 @@ export function createNodePort(options: NodePortOptions): NodePort {
         } else if (change.kind === 'create') {
           const folder = await folderFor(change.base, change.rest);
           const target = join(folder, change.rest[change.rest.length - 1]);
-          const fresh = await freshFile(folder, basename(target), change.bytes);
-          try {
-            await placeAt(fresh, target, change.path);
-          } catch (error) {
-            await unlink(fresh).catch(() => undefined);
-            throw error;
+          if (isKept(change.bytes)) {
+            // A kept file comes back as a second link to it: the bytes are not
+            // read, and the kept file stays the journal's.
+            try {
+              await link(change.bytes.file, target);
+            } catch (error) {
+              if (errorCode(error) === 'EEXIST') {
+                throw new WriteFailure(change.path, error, exists(change.path));
+              }
+              throw error;
+            }
+          } else {
+            const fresh = await freshFile(folder, basename(target), change.bytes);
+            try {
+              await placeAt(fresh, target, change.path);
+            } catch (error) {
+              await unlink(fresh).catch(() => undefined);
+              throw error;
+            }
           }
           undo.push(() => unlink(target));
           versions[change.path] = await versionAt(change.bytes, target);
@@ -951,11 +1032,68 @@ export function createNodePort(options: NodePortOptions): NodePort {
       }),
   };
 
+  // This run's folder of kept files, made with the first: `null` until then.
+  let runFolder: Promise<string> | null = null;
+  const keepIn = options.keepIn;
+  const forOneself = process.platform === 'win32' ? {} : { mode: 0o700 };
+
+  function folderForKept(parent: string): Promise<string> {
+    runFolder ??= (async () => {
+      await mkdir(parent, { recursive: true, ...forOneself });
+      const made = join(parent, `journal-${process.pid}-${randomBytes(6).toString('hex')}`);
+      await mkdir(made, forOneself);
+      return made;
+    })();
+    // A failure to make it is asked again at the next keep.
+    runFolder.catch(() => {
+      runFolder = null;
+    });
+    return runFolder;
+  }
+
+  const keep: JournalKeep | null =
+    keepIn === undefined
+      ? null
+      : {
+          keep: (path) =>
+            exclusive(async (): Promise<KeptFile | null> => {
+              const placed = await place(path);
+              if ('ok' in placed || placed.at.kind !== 'file') return null;
+              // The name itself must be the file: a link is not kept as its target.
+              if ((await lstat(placed.at.entry)).isSymbolicLink()) return null;
+              const folder = await folderForKept(keepIn);
+              const file = join(folder, `${randomBytes(8).toString('hex')}-${basename(path)}`);
+              try {
+                await link(placed.at.real, file);
+              } catch (error) {
+                if (NO_LINK.has(errorCode(error) ?? '')) return null;
+                throw error;
+              }
+              // The same inode as the file: its validator is the file's.
+              const info = await stat(file, { bigint: true });
+              const bytes: ReceivedBytes = { file, size: Number(info.size) };
+              keptIssued.add(bytes);
+              return { bytes, version: validatorOf(info), size: Number(info.size) };
+            }),
+          drop: async (kept) => {
+            if (isKept(kept.bytes)) await unlink(kept.bytes.file).catch(() => undefined);
+          },
+        };
+
+  async function closeKept(): Promise<void> {
+    if (runFolder === null) return;
+    const folder = await runFolder.catch(() => null);
+    runFolder = null;
+    if (folder !== null) await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+  }
+
   return {
     root,
     git,
     index,
     files,
+    keep,
+    closeKept,
     start,
     leadsTo,
     list,
