@@ -39,7 +39,7 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 | `host-client.ts` | `HostClient` and `createHttpClient`: the only module that calls `fetch` or `EventSource` |
 | `page.ts`        | `startPage`: the layout, the tree's events, the address, the host's events, undo, redo   |
 | `pane.ts`        | `FilePane`: what is open, opening, saving, a change on disk, and the Changes view        |
-| `registry.ts`    | md, xmdl, sheet, image, audio, video, pdf and code, in that order, code the fallback     |
+| `registry.ts`    | md, xmdl, sheet, the SVG, image, audio, video, pdf and code; code the fallback           |
 | `markdown.ts`    | The renderer `<md-preview>` is given: markdown-it, then DOMPurify                        |
 | `note-images.ts` | A picture beside a note: its address read against the note's folder, at the raw route    |
 | `confirm.ts`     | One confirmation helper over `<modal-dialog>`                                            |
@@ -96,6 +96,33 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   opened or last saved at. A change on disk to the open file is read again and compared by
   version: with no unsaved edits it shows in place; with edits a banner offers Reload, and Save
   asks before it writes over the newer file. Leaving unsaved edits asks first.
+- **What a view is given** is its element's own: an editor entry's `needs` where it has one, the
+  descriptor's otherwise (`needsOf` in `common`). An element given text is opened from
+  `GET /api/file`; one given a URL as a preview is (below).
+- **An editor of a file's bytes** (an editor given a URL: `BytesEditorElement` in `common`) is
+  opened as a preview is, and no text is read. Its own `dirty-change` says whether it holds
+  unsaved edits, which mark the file, the page's title and the questions as a text editor's do.
+  Save is offered while its `getSaves().over` is true, and enabled when there are edits or a
+  banner: it asks the editor for its bytes (`getBytes('over')`) and writes them with
+  `HostClient.putBytes` at the validator the file was opened or last saved at, then tells the
+  editor which edit was saved (`markSaved`), so an edit made meanwhile stays unsaved. The
+  element keeps its source, and with it its own undo: a saved file of bytes is not a step Undo
+  takes back. Under the banner Save asks first, and writes at the validator the banner learned,
+  or creates the file a delete took. A stale write raises the banner; a body over 2 GiB, a full
+  disk and a locked app's file are said in the pane's error line. **Save a copy**, beside Save
+  while `getSaves().copy` names an ending, asks for a path in the explorer's dialog, filled in
+  with a free name beside the file (`photo copy.jpg`, `photo copy 2.jpg`; `photo.png` first for
+  a copy of another ending), refuses what New file refuses and a path of another ending, and
+  writes the editor's `getBytes('copy')` there as a new file. The copy is a step Undo takes
+  back (the notice says so where the host could not keep it); the tree shows it and the pane
+  opens it in its editor, with the edits in it and the file it came from as it is on disk. A
+  change on disk under unsaved edits raises the banner and leaves the editor alone; with none,
+  the editor is given the file again at its new address; the page's own save raises nothing.
+- **An SVG** is edited as its source: the host composes its descriptor (`svgFormat` in
+  `registry.ts`, ahead of the image format, which opens `.svg` too) from the image format's
+  preview, given a URL, and the code format's editor, given the text, with XML's highlighting.
+  Its Preview is the picture, its Edit view the text, and Save a text save. It offers no Changes
+  view.
 - **A file in a format that takes a URL** (an image, a video: any whose descriptor `needs: 'url'`)
   is not read by the page: its element loads it from the raw route. As it opens, the pane asks for
   the file's validator
