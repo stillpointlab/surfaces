@@ -34,3 +34,14 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-06 (the bytes write), older than it: a `move` with no content answers the file's
   SHA-256, hashing it under the write lock (about 2 s for 2 GiB), and so answers a text's kind
   of version for a film.
+- 2026-12-06 (the journal keeps bytes by link): a delete that carries the writer's own `base` is
+  sent at that base, not at the kept file's version. A file replaced between the keep and the
+  delete by one at exactly the writer's version would leave a kept file that is not what was
+  deleted. The explorer sends no base for a picture today.
+- 2026-12-06 (the journal keeps bytes by link): a bytes `create` is kept after it is written,
+  by its path. A file replaced between the write and the keep is what gets kept for redo. An
+  undo would refuse as a conflict first; comparing the kept version with the one the write
+  answered would close it.
+- 2026-12-06 (the journal keeps bytes by link): while its step lives, a file brought back by an
+  undo shares its inode with the kept file and has a link count of 2. A program that minds
+  the count would see it.

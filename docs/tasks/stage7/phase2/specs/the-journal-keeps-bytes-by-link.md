@@ -133,29 +133,29 @@ it, so keeping one costs no time and no memory.
 
 ## Acceptance / completion checklist
 
-- [ ] Tests, the journal over the memory port: a delete of a file that is not text is a step;
+- [x] Tests, the journal over the memory port: a delete of a file that is not text is a step;
       undo and redo of it; a bytes `create` is a step; undo and redo of it; an undo refused as a
       conflict when the created file changed; the bound drops the oldest step and its kept
       files; one step over the bound is `too-large`; with a capability that cannot keep, a
       delete answers `not-text` as today, and a bytes `create` is written with no step, says
       `unkept` and empties the journal.
-- [ ] Tests, the folder's place: for Linux with and without `XDG_CACHE_HOME`, for a Mac, and for
+- [x] Tests, the folder's place: for Linux with and without `XDG_CACHE_HOME`, for a Mac, and for
       Windows with and without `LOCALAPPDATA`, the platform and the environment given.
-- [ ] Tests, the node port's capability over a temporary folder: a kept file is a second link
+- [x] Tests, the node port's capability over a temporary folder: a kept file is a second link
       to the same inode; making a file from it reads nothing; dropping it unlinks it; the
       folder is gone after the host stops; a folder whose process is gone is removed at the
       start; a second host started beside a running one leaves the first's kept files.
-- [ ] Tests, the route: a `PUT` with `If-None-Match: *` is a step that `POST /api/undo` takes
+- [x] Tests, the route: a `PUT` with `If-None-Match: *` is a step that `POST /api/undo` takes
       back; one with `If-Match` adds no step; a `create` that cannot be kept lands, and its
       answer and `putBytes` carry `unkept`.
-- [ ] By hand, on the built host in Chromium: delete a PNG in the explorer, with no question
+- [x] By hand, on the built host in Chromium: delete a PNG in the explorer, with no question
       asked; Undo brings it back with the same bytes (`sha256sum` before and after) and git
       shows nothing changed; Redo deletes it. Delete a folder holding a PNG and a note; Undo
       brings both back.
-- [ ] By hand: with the journal's folder on another file system (a served folder under `/tmp`
+- [x] By hand: with the journal's folder on another file system (a served folder under `/tmp`
       here), the delete asks as today, and a PNG sent with `curl` and `If-None-Match: *` lands
       with `unkept` in its answer.
-- [ ] `npm run check` passes.
+- [x] `npm run check` passes.
 
 ## Implementation plan
 
@@ -185,3 +185,63 @@ Jamie, 2026-12-06, on the draft's two questions:
    served folder (git shows it as untracked).
 2. **The bound on what is kept is 2 GiB.** "2GB makes sense". The same number as a bytes body. A
    film larger than that asks before it is deleted, as today, and its space is freed at once.
+
+## As built
+
+Built by the Opus 5.5 sub-agent that built the bytes write, on top of it; read and checked by
+the orchestrating agent.
+
+What the spec left to the build:
+
+- **Undo links the kept file back; it is not moved out.** So the kept file stays the step's
+  for as long as the step lives, and a redo has nothing to keep again, where the spec said it
+  "keeps it again". A file brought back by an undo has a link count of 2 until its step is
+  dropped.
+- **A bytes `create` is kept after it is written,** and the step's forward change is then a
+  `create` from the kept file: the body the route received is the file by then, and cannot be
+  sent again for a redo.
+- **The reason for a `create` that cannot be kept by link is `not-text`,** the one a delete has
+  today, so the page's words hold. `too-large` is checked before the write.
+- **A bytes `write` sent through the journal's port is `not-text`:** written with no step by a
+  port that writes, refused by one that refuses. Before this spec it passed the journal by
+  with no step and without emptying it. The route still sends an editor's save to the port.
+- **The types:** the journal wraps a `JournalStorage`, a `StoragePort` whose `put` also takes
+  bytes the port holds itself (`PortBytes`, of which the journal reads only the size). `common`
+  is untouched.
+- **What is made from a kept file** is the port's own `put`: a `create` whose bytes are a kept
+  file is a link, under the write lock, all or none with the rest of an inverse. A kept file is
+  taken only in a `create`, and only one the port's `keep` made.
+
+Where it departs:
+
+- **A host given no folder keeps nothing by link.** The host's option `journalFolder` is the
+  folder's parent. The `surfaces` command passes the person's cache folder; a host made
+  without it (every test's, and a host inside another program) behaves as before this spec.
+  So no test writes into the real cache folder. Development mode (`npm run serve`) uses the
+  real one, as the command does.
+- **A base the writer gave on a delete is kept,** as the journal does for text, and only
+  without one is the delete sent at the kept file's version.
+- **The parent folder, `surfaces/`, is left** when the host stops; the run's own folder is
+  removed. On a file system that cannot link, the run's folder is made by the first attempt
+  and stays empty until the stop.
+- **A relative or empty `XDG_CACHE_HOME` is passed over,** as the XDG rules say.
+- **The page needed no change.** The explorer asks only when the server answers
+  `HOST_CANNOT_UNDO`.
+
+Checked:
+
+- `npm run check` from a clean tree: 4,495 tests.
+- By hand on the built command, in Chromium 159, in a repository under the home folder: a PNG
+  deleted in the explorer with no question asked; the run's folder made `0700` and holding it;
+  Undo brought it back with the same SHA-256 and `git status` empty; Redo deleted it; a folder
+  holding a PNG and a note deleted and brought back as one step. The run's folder was gone
+  after the stop.
+- By hand with a served folder under `/tmp`, another file system here: the delete asked with
+  today's words, and a `curl` `PUT` with `If-None-Match: *` landed with `"unkept":"not-text"`
+  and an empty journal.
+- What git makes of an undone delete: the file is the same inode with the same time, and
+  `git status` is clean. The index entry the undo puts back has no stat data (as for a text
+  file's undo, before this spec), so git reads and hashes the file once, at its next status.
+
+Not tried: a Mac or Windows; a file system with no hard links other than by crossing to
+another; a crash of the host (its folder waits for the next start, by the tests of the sweep).
