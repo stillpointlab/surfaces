@@ -5,8 +5,12 @@
 // media element waits for its `load` event there.
 import { afterEach, expect } from 'vitest';
 
-import { describeBytesEditorContract } from './bytes-editor';
-import { defineSampleBytesEditor, type SampleBytesEditor } from './sample-bytes-editor';
+import { describeBytesEditorContract, type BytesEditorContractOptions } from './bytes-editor';
+import {
+  defineSampleBytesEditor,
+  type SampleBytesEditor,
+  type SampleBytesEditorOptions,
+} from './sample-bytes-editor';
 
 interface Request {
   signal: AbortSignal;
@@ -23,29 +27,37 @@ afterEach(() => {
   requests.length = 0;
 });
 
-defineSampleBytesEditor('sample-bytes-editor', {
-  fetch: (_url, { signal }) =>
-    new Promise((resolve) => {
-      const request: Request = {
-        signal,
-        answered: false,
-        load: () => {
-          if (request.answered) return;
-          request.answered = true;
-          resolve({
-            ok: true,
-            status: 200,
-            arrayBuffer: async () => new Uint8Array(SOURCE).buffer,
-          });
-        },
-        fail: () => {
-          if (request.answered) return;
-          request.answered = true;
-          resolve({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) });
-        },
-      };
-      requests.push(request);
-    }),
+/** A `fetch` whose requests wait for the hooks below. */
+const held: NonNullable<SampleBytesEditorOptions['fetch']> = (_url, { signal }) =>
+  new Promise((resolve) => {
+    const request: Request = {
+      signal,
+      answered: false,
+      load: () => {
+        if (request.answered) return;
+        request.answered = true;
+        resolve({
+          ok: true,
+          status: 200,
+          arrayBuffer: async () => new Uint8Array(SOURCE).buffer,
+        });
+      },
+      fail: () => {
+        if (request.answered) return;
+        request.answered = true;
+        resolve({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) });
+      },
+    };
+    requests.push(request);
+  });
+
+defineSampleBytesEditor('sample-bytes-editor', { fetch: held });
+// One that cannot save over its file and copies it as a PNG, as a GIF's editor
+// would, run without an undo: the cases for a save it does not offer, and the
+// skipped ones, run too.
+defineSampleBytesEditor('sample-bytes-copier', {
+  fetch: held,
+  saves: () => ({ over: false, copy: '.png' }),
 });
 
 /** The newest request: the one the element is waiting on, if it is waiting. */
@@ -57,14 +69,14 @@ const press = (name: 'append' | 'undo') => (el: SampleBytesEditor) => {
   el.shadowRoot?.querySelector<HTMLButtonElement>(`button[name="${name}"]`)?.click();
 };
 
-describeBytesEditorContract<SampleBytesEditor>('sample-bytes-editor', {
+const hooks = {
   src: '/files/sample.bin',
   name: 'sample.bin',
   load: () => newest()?.load(),
   fail: () => newest()?.fail(),
   hold: () => {
-    const held = newest();
-    return { load: () => held?.load(), fail: () => held?.fail() };
+    const waiting = newest();
+    return { load: () => waiting?.load(), fail: () => waiting?.fail() };
   },
   shows: (el, src, name) => {
     expect(frameOf(el)?.dataset.src).toBe(src);
@@ -77,11 +89,20 @@ describeBytesEditorContract<SampleBytesEditor>('sample-bytes-editor', {
     for (const request of requests) expect(request.answered || request.signal.aborted).toBe(true);
   },
   edit: press('append'),
-  undo: press('undo'),
-  saves: { over: true, copy: '.bin' },
-  readBytes: async (bytes) => {
+  readBytes: async (bytes: Blob) => {
     const read = [...new Uint8Array(await bytes.arrayBuffer())];
     expect(read.slice(0, SOURCE.length)).toEqual(SOURCE);
     expect(read.slice(SOURCE.length).every((byte) => byte === 0x2a)).toBe(true);
   },
+} satisfies Omit<BytesEditorContractOptions<SampleBytesEditor>, 'saves'>;
+
+describeBytesEditorContract<SampleBytesEditor>('sample-bytes-editor', {
+  ...hooks,
+  undo: press('undo'),
+  saves: { over: true, copy: '.bin' },
+});
+
+describeBytesEditorContract<SampleBytesEditor>('sample-bytes-copier', {
+  ...hooks,
+  saves: { over: false, copy: '.png' },
 });
