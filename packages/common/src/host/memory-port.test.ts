@@ -4,7 +4,11 @@ import { describeStoragePort } from '../testing/host';
 
 import { createMemoryPort } from './memory-port';
 
-describeStoragePort('the memory port', (files) => createMemoryPort(files));
+import type { MemoryPort } from './memory-port';
+
+describeStoragePort('the memory port', (files) => createMemoryPort(files), {
+  bytes: (port, path) => (port as MemoryPort).bytes(path),
+});
 
 describe('the memory port: changes and commit', () => {
   it('has no changes over the files it was made with', () => {
@@ -115,6 +119,72 @@ describe('the memory port: changes and commit', () => {
     expect(files).toEqual({ 'a.md': 'a', 'b.md': 'b' });
     files['a.md'] = 'changed here';
     expect(await port.get('a.md')).toMatchObject({ text: 'a' });
+  });
+
+  it("answers the text files alone, and any file's bytes", async () => {
+    const port = createMemoryPort({ 'a.md': 'a' });
+    const png = new Uint8Array([0x89, 0x50, 0, 7]);
+    await port.put([
+      { kind: 'create', path: 'dot.png', bytes: new Blob([png]) },
+      { kind: 'create', path: 'note.md', bytes: new Blob([new TextEncoder().encode('é')]) },
+    ]);
+    expect(port.files()).toEqual({ 'a.md': 'a', 'note.md': 'é' });
+    expect(port.bytes('dot.png')).toEqual(png);
+    expect(port.bytes('a.md')).toEqual(new Uint8Array([0x61]));
+    expect(port.bytes('none.png')).toBeNull();
+    // A copy: changing it changes nothing in the port.
+    port.bytes('dot.png')![0] = 0;
+    expect(port.bytes('dot.png')).toEqual(png);
+  });
+
+  it('marks a bytes version, so it is never taken for a text one', async () => {
+    const port = createMemoryPort({});
+    const answer = await port.put([
+      { kind: 'create', path: 'same.md', bytes: new Blob(['same']) },
+      { kind: 'create', path: 'text.md', content: 'same' },
+    ]);
+    if (!answer.ok) throw new Error(answer.message);
+    expect(answer.versions['same.md']).toMatch(/^"4-[0-9a-f]{28}"$/);
+    expect(answer.versions['text.md']).toMatch(/^[0-9a-f]{28}$/);
+    expect(await port.get('same.md')).toMatchObject({ version: answer.versions['text.md'] });
+  });
+
+  it('lists a changed file that is not text without its base', async () => {
+    const port = createMemoryPort({ 'a.md': 'a', 'b.md': 'b', 'c.md': 'c' });
+    await port.put([
+      { kind: 'write', path: 'a.md', bytes: new Blob([new Uint8Array([0, 1])]) },
+      { kind: 'write', path: 'b.md', bytes: new Blob(['B']) },
+      { kind: 'create', path: 'dot.png', bytes: new Blob([new Uint8Array([0])]) },
+    ]);
+    port.commit(['dot.png']);
+    await port.put([
+      { kind: 'move', from: 'dot.png', path: 'moved.png' },
+      { kind: 'delete', path: 'c.md' },
+    ]);
+    expect(port.changes()).toEqual([
+      { path: 'a.md', status: 'changed', base: 'a' },
+      { path: 'b.md', status: 'changed', base: 'b' },
+      { path: 'c.md', status: 'deleted', base: 'c' },
+      { path: 'moved.png', status: 'moved', from: 'dot.png' },
+    ]);
+    port.commit();
+    await port.put([{ kind: 'write', path: 'a.md', content: 'text again' }]);
+    expect(port.changes()).toEqual([{ path: 'a.md', status: 'changed' }]);
+    // The same bytes written again are no change.
+    await port.put([{ kind: 'write', path: 'a.md', bytes: new Blob([new Uint8Array([0, 1])]) }]);
+    expect(port.changes()).toEqual([]);
+  });
+
+  it('lands calls in the order they were made while a Blob is read', async () => {
+    const port = createMemoryPort({ 'a.md': 'a' });
+    const first = port.put([{ kind: 'write', path: 'a.md', bytes: new Blob(['first']) }]);
+    const second = port.put([{ kind: 'write', path: 'a.md', content: 'second' }]);
+    expect((await first).ok).toBe(true);
+    expect((await second).ok).toBe(true);
+    expect(port.files()).toEqual({ 'a.md': 'second' });
+    // With nothing being read, a text call is written before `put` returns.
+    void port.put([{ kind: 'write', path: 'a.md', content: 'at once' }]);
+    expect(port.files()).toEqual({ 'a.md': 'at once' });
   });
 
   it('refuses to be made over a path it would not answer', () => {
