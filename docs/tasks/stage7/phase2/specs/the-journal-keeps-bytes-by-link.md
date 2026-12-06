@@ -52,11 +52,21 @@ it, so keeping one costs no time and no memory.
 ### 2. Where, and how much
 
 - **The folder** is one of the journal's own for the run, outside the served folder
-  (question 1). It is made when the first file is kept, emptied and removed when the host stops,
-  and what an earlier run left behind is removed at the start.
-- **Another file system.** Where the link fails with `EXDEV`, or the file system has no hard
-  links, the step cannot be kept and is refused as today, `HOST_CANNOT_UNDO` with reason
+  (question 1). It is made when the first file is kept, for the person alone (`0700`), and is
+  emptied and removed when the host stops.
+- **A run's folder is told from another's.** Several hosts run at once: two served folders, the
+  walk's rig, test files side by side. A run's folder is named with the host's process id and a
+  random part. At the start a host removes the folders whose process is no longer running, and
+  no other. A folder left by a crash whose process id another program now holds waits for a
+  later start. The host's options take the folder's parent, so a test gives a temporary one.
+- **Another file system: a `delete`.** Where the link fails with `EXDEV`, or the file system has
+  no hard links, the step cannot be kept and is refused as today, `HOST_CANNOT_UNDO` with reason
   `not-text`, and the page asks. No copy is made in its place.
+- **Another file system: a bytes `create`.** It is never refused for want of a link. The route
+  has no way to be asked again with no step, and by then the body has arrived. The file is
+  written with no step, and the answer says so: `unkept`, with the reason, beside `versions`.
+  As with any write with no step, the journal is emptied. The same holds for a `create` whose
+  one file is over the bound (`too-large`).
 - **The bound** is `JOURNAL_MAX_KEPT_BYTES` (question 2), counted as the sizes of the files
   kept. Past it the oldest steps are dropped, as for text, and one step over it is not kept at
   all (`too-large`).
@@ -67,9 +77,12 @@ it, so keeping one costs no time and no memory.
 
 ### 3. The route and the port
 
-- `PUT /api/raw/<path>` with `If-None-Match: *` goes through the journal as the explorer's
-  creates do: one step, labelled from the path. With `If-Match` it goes to the port as it does
-  after [the bytes write](the-bytes-write.md).
+- `PUT /api/raw/<path>` with `If-None-Match: *` goes through the journal: one step, labelled
+  from the path as the explorer's creates are. Unlike theirs, its port is made with
+  `unkept: 'write'`, so a step that cannot be kept is written and not refused (requirement 2).
+  With `If-Match` it goes to the port as it does after [the bytes write](the-bytes-write.md).
+- The client's `putBytes` answers `unkept` when the route does, so phase 3's page can say that
+  what it just brought in cannot be undone.
 - The folder's side is a capability the node port gives the journal, beside `JournalFiles`:
   keep a file (a link, answered with the bytes version of what was kept), make a file from one
   kept, and drop one. Over the memory port the
@@ -106,19 +119,23 @@ it, so keeping one costs no time and no memory.
 - [ ] Tests, the journal over the memory port: a delete of a file that is not text is a step;
       undo and redo of it; a bytes `create` is a step; undo and redo of it; an undo refused as a
       conflict when the created file changed; the bound drops the oldest step and its kept
-      files; one step over the bound is `too-large`; a capability that cannot keep answers
-      `not-text` as today.
+      files; one step over the bound is `too-large`; with a capability that cannot keep, a
+      delete answers `not-text` as today, and a bytes `create` is written with no step, says
+      `unkept` and empties the journal.
 - [ ] Tests, the node port's capability over a temporary folder: a kept file is a second link
       to the same inode; making a file from it reads nothing; dropping it unlinks it; the
-      folder is gone after the host stops; what an earlier run left is removed at the start.
+      folder is gone after the host stops; a folder whose process is gone is removed at the
+      start; a second host started beside a running one leaves the first's kept files.
 - [ ] Tests, the route: a `PUT` with `If-None-Match: *` is a step that `POST /api/undo` takes
-      back; one with `If-Match` adds no step.
+      back; one with `If-Match` adds no step; a `create` that cannot be kept lands, and its
+      answer and `putBytes` carry `unkept`.
 - [ ] By hand, on the built host in Chromium: delete a PNG in the explorer, with no question
       asked; Undo brings it back with the same bytes (`sha256sum` before and after) and git
       shows nothing changed; Redo deletes it. Delete a folder holding a PNG and a note; Undo
       brings both back.
 - [ ] By hand: with the journal's folder on another file system (a served folder under `/tmp`
-      here), the delete asks as today.
+      here), the delete asks as today, and a PNG sent with `curl` and `If-None-Match: *` lands
+      with `unkept` in its answer.
 - [ ] `npm run check` passes.
 
 ## Implementation plan
@@ -132,9 +149,10 @@ it, so keeping one costs no time and no memory.
 ### Work package
 
 - **Owns:** `packages/hosts/local/src/server/journal/`, and in the same package `port.ts`'s
-  capabilities, `host.ts`'s `writeFiles` and raw `PUT`, `limits.ts`, the README.
+  capabilities, `host.ts`'s `writeFiles` and raw `PUT`, `limits.ts`, `putBytes`'s answer in
+  the client's `host-client.ts`, the README.
 - **Must not change:** `packages/common`, the pane, the apps, the bytes write's route beyond
-  where a `create` is sent.
+  where a `create` is sent and what its answer carries.
 - **After:** [the bytes write](the-bytes-write.md).
 
 ## Open questions

@@ -91,24 +91,33 @@ yet. Phase 3's pane and the image editor do.
   is refused before a byte is read, and so is a write that runs out of room on the way. A new
   code, `HOST_NO_SPACE` (507), which `common`'s `HostRefusalCode` does not gain: it is the local
   host's own.
+- **What the headers and the disk can say is checked before a byte is read,** so a body of
+  2 GiB is not sent to learn that it was never going to land. In order: the request checks; the
+  two headers' shape; the path's refusals; the bound and the room on the disk, from the declared
+  length; the app's lock (`apps.checkWrite`); and the file itself: for a `write`, that a file is
+  there (`HOST_FILE_NOT_FOUND`) and that its validator is the one named (`HOST_FILE_CHANGED`);
+  for a `create`, that none is (`HOST_PATH_EXISTS`).
 - **The body is streamed** to a temporary file beside the target, under the port's own naming
   so the listing and the watcher pass over it, outside the write lock and counted as it goes.
   The server's memory does not grow with the body.
-- **Then it goes where `PUT /api/files` goes:** the app's lock (`apps.checkWrite`), and the
-  port. A bytes change is not a step of the journal here, `write` or `create` (question 1).
+- **Then it goes where `PUT /api/files` goes:** the app's lock again, and the port, which checks
+  the file again under its write lock. The file may have changed while the body arrived, and
+  the early checks are a courtesy, not the guard. A bytes change is not a step of the journal
+  here, `write` or `create` (question 1).
 - **Nothing is left behind.** A request that is refused, or whose connection closes before the
   declared length has arrived, writes nothing and leaves no temporary file.
 - **A refusal reaches the page.** A browser that is still sending when the server answers may
-  report a failed request and not the answer. For each refusal made before the body is read,
-  the page's `fetch` must receive the refusal's code, in Chromium and in Firefox, with a body
+  report a failed request and not the answer. For each refusal made before the body is read
+  (the list above), the page's `fetch` must receive the refusal's code, in Chromium and in Firefox, with a body
   larger than the socket's buffers. How (draining what is sent, or another way) is the build's to
   settle and say.
 - The request checks are those of every route: the token, `Host`, `Origin` on a request that is
   not a `GET`, `Sec-Fetch-Site`. The path's refusals are the port's: outside the root, git's
   folder, a link that leads out.
-- **An empty file has a validator.** `probe` answers `null` for one today, since its one-byte
-  range is answered `416`. The `416` carries the `ETag` and `probe` reads it, so a file of no
-  bytes can be written against.
+- **An empty file has a validator.** Today it has none a page can read: `probe` asks for one
+  byte, a file of no bytes answers `416`, that answer carries `Content-Range` and no `ETag`, and
+  `probe` answers `null`. So the `GET`'s `416` gains the file's `ETag`, staying `no-store` as
+  every refusal is, and `probe` reads it there. A file of no bytes can then be written against.
 
 ### 4. The client
 
@@ -155,10 +164,14 @@ yet. Phase 3's pane and the image editor do.
 - [ ] Tests, the bounds, with the bound set small: a declared length over it refused with the
       body unread; a body with no length refused on the way; a declared length over the free
       space; no temporary file left by any of them, or by a connection closed part-way.
+- [ ] Tests, the early checks: a stale validator, a `write` where no file is, a `create` where
+      one is, a locked app's file and a path outside the root are each refused with the body
+      unread; and a file replaced while the body arrives is refused by the port, with nothing
+      written.
 - [ ] Tests, the client: `putBytes` both ways, and a `Blob` over the bound refused with no
       request.
 - [ ] A test that the answered version is the `ETag` a `GET` of the file then sends, and what
-      `probe` answers, for a file with bytes and for an empty one.
+      `probe` answers, for a file with bytes and for an empty one (whose `ETag` is on the `416`).
 - [ ] By hand, on the built host, with `curl`: a PNG replaced at its validator, and
       `git status` shows it changed; a file of 2 GiB sent once, the server's resident memory
       before and at its peak written in the PR; a file one byte over refused at once.
