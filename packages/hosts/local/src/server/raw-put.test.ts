@@ -1,0 +1,618 @@
+// `PUT /api/raw/<path>`, a file's bytes: which change its headers name, its
+// answer, the bound and the room on the disk, the checks made before a byte of
+// the body is read, what the port refuses after it, and that nothing is left
+// behind. Through the host's `fetch`, and once under a real listener for a
+// connection that closes part-way. The `GET`'s `416` carries the validator, and
+// the client's `probe` and `putBytes` read and write against it.
+
+import { readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer, request as httpRequest } from 'node:http';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { validatorOf } from './conditional';
+import { createHost } from './host';
+import { nodeListener } from './node-http';
+import { tempFolder, writeFiles } from './test-support';
+
+import type { LocalHost } from './host';
+import type { Result } from '@stillpointlab/common-format/app';
+import type { Server } from 'node:http';
+
+const origin = 'http://127.0.0.1:5199';
+
+const MANIFEST = 'version: 1\nlabel: Maple St House\ncurrency: USD\n';
+const KITCHEN = 'label: Kitchen\nitems: []\n';
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+const PNG_2 = new Uint8Array([...PNG, 0x49, 0x48, 0x44, 0x52]);
+
+let folder: ReturnType<typeof tempFolder>;
+let root: string;
+let host: LocalHost;
+let server: Server | null;
+
+beforeEach(() => {
+  folder = tempFolder();
+  root = join(folder.path, 'served');
+  writeFiles(root, {
+    'img/dot.png': PNG,
+    'empty.bin': new Uint8Array(),
+    'home/inventory.yaml': MANIFEST,
+    'home/rooms/kitchen.yaml': KITCHEN,
+  });
+  server = null;
+});
+afterEach(async () => {
+  await host?.close();
+  if (server) {
+    server.closeAllConnections();
+    await new Promise<void>((done) => server!.close(() => done()));
+  }
+  folder.cleanup();
+});
+
+async function start(
+  options: { maxBytesBody?: number; freeSpace?: (folder: string) => Promise<number> } = {}
+): Promise<LocalHost> {
+  host = createHost({ root, origin, token: null, warn: () => undefined, ...options });
+  await host.ready();
+  return host;
+}
+
+const raw = (path: string) => `${origin}/api/raw/${path}`;
+
+function put(
+  path: string,
+  body: Blob | ReadableStream<Uint8Array> | null,
+  headers: Record<string, string>
+): Promise<Response> {
+  return host.fetch(
+    new Request(raw(path), {
+      method: 'PUT',
+      headers: { origin, ...headers },
+      body,
+      ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+    } as RequestInit)
+  );
+}
+
+/** What a refusal or an answer says, with its status. */
+async function answer(response: Response): Promise<{ status: number; body: unknown }> {
+  return { status: response.status, body: await response.json() };
+}
+
+/** The file's validator, as the raw route sends it. */
+const validator = (path: string) => validatorOf(statSync(join(root, path), { bigint: true }));
+
+/** Every name under the served folder: a temporary file left behind shows here. */
+const everything = () =>
+  (readdirSync(root, { recursive: true }) as string[]).filter((p) => !p.startsWith('.git')).sort();
+
+const BEFORE = [
+  'empty.bin',
+  'home',
+  'home/inventory.yaml',
+  'home/rooms',
+  'home/rooms/kitchen.yaml',
+  'img',
+  'img/dot.png',
+];
+
+/**
+ * A body that sends nothing until it is told to: a route that answers while it
+ * is held answered without reading it. `send` gives it its bytes and ends it.
+ */
+function heldBody(): {
+  stream: ReadableStream<Uint8Array>;
+  send(...chunks: Uint8Array[]): void;
+  fail(): void;
+} {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      start(c) {
+        controller = c;
+      },
+    },
+    { highWaterMark: 0 }
+  );
+  return {
+    stream,
+    send(...chunks) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      controller.close();
+    },
+    fail() {
+      controller.error(new Error('the connection closed'));
+    },
+  };
+}
+
+/** Within `ms`, or a rejection: a route waiting on a held body would never answer. */
+function soon<T>(promise: Promise<T>, ms = 2000): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms)
+    ),
+  ]);
+}
+
+/** Resolves once a temporary file is in `folder`: the body is being received. */
+async function receiving(at = root): Promise<void> {
+  for (let i = 0; i < 200; i++) {
+    if (readdirSync(at).some((name) => name.includes('.surfaces-tmp-'))) return;
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  throw new Error('nothing is being received');
+}
+
+describe('PUT /api/raw/<path>', () => {
+  beforeEach(() => start());
+
+  it('writes at the validator, and answers the version a GET then sends as its ETag', async () => {
+    const base = validator('img/dot.png');
+    const response = await put('img/dot.png', new Blob([PNG_2]), { 'if-match': base });
+    const written = await answer(response);
+    expect(written).toEqual({
+      status: 200,
+      body: { ok: true, versions: { 'img/dot.png': expect.any(String) } },
+    });
+    const version = (written.body as { versions: Record<string, string> }).versions['img/dot.png'];
+    expect(version).not.toBe(base);
+    const read = await host.fetch(new Request(raw('img/dot.png')));
+    expect(read.headers.get('etag')).toBe(version);
+    expect(new Uint8Array(await read.arrayBuffer())).toEqual(PNG_2);
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('takes any Content-Type and reads none', async () => {
+    const response = await put('img/dot.png', new Blob([PNG_2]), {
+      'if-match': validator('img/dot.png'),
+      'content-type': 'application/json',
+    });
+    expect(response.status).toBe(200);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG_2));
+  });
+
+  it('creates a file, with the folders it needs, at If-None-Match: *', async () => {
+    const response = await put('pictures/new/dot.png', new Blob([PNG]), { 'if-none-match': '*' });
+    expect(await answer(response)).toEqual({
+      status: 200,
+      body: { ok: true, versions: { 'pictures/new/dot.png': validator('pictures/new/dot.png') } },
+    });
+    expect(readFileSync(join(root, 'pictures/new/dot.png'))).toEqual(Buffer.from(PNG));
+  });
+
+  it('writes an empty file at the validator its 416 carries', async () => {
+    const empty = await host.fetch(
+      new Request(raw('empty.bin'), { headers: { range: 'bytes=0-0' } })
+    );
+    expect(empty.status).toBe(416);
+    expect(empty.headers.get('etag')).toBe(validator('empty.bin'));
+    expect(empty.headers.get('cache-control')).toBe('no-store');
+    expect(empty.headers.get('content-range')).toBe('bytes */0');
+    await empty.body?.cancel();
+    const response = await put('empty.bin', new Blob([PNG]), {
+      'if-match': empty.headers.get('etag')!,
+    });
+    expect(response.status).toBe(200);
+    expect(readFileSync(join(root, 'empty.bin'))).toEqual(Buffer.from(PNG));
+  });
+
+  it('writes an empty body', async () => {
+    const response = await put('img/dot.png', new Blob([]), {
+      'if-match': validator('img/dot.png'),
+    });
+    expect(response.status).toBe(200);
+    expect(readFileSync(join(root, 'img/dot.png'))).toHaveLength(0);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['neither condition', {}],
+    ['both conditions', { 'if-match': '"c-1"', 'if-none-match': '*' }],
+    ['If-None-Match with a tag', { 'if-none-match': '"c-1"' }],
+    ['If-Match: *', { 'if-match': '*' }],
+    ['If-Match with two tags', { 'if-match': '"c-1", "c-2"' }],
+  ])('refuses %s, HOST_BAD_REQUEST', async (_what, headers) => {
+    const response = await put('img/dot.png', new Blob([PNG_2]), headers);
+    expect(await answer(response)).toEqual({
+      status: 400,
+      body: { ok: false, code: 'HOST_BAD_REQUEST', message: expect.any(String) },
+    });
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+  });
+
+  it('refuses a PUT without the page’s Origin, as every route does', async () => {
+    const response = await host.fetch(
+      new Request(raw('img/dot.png'), {
+        method: 'PUT',
+        headers: { 'if-none-match': '*' },
+        body: new Blob([PNG]),
+      })
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it('answers what else the raw address takes', async () => {
+    const response = await host.fetch(
+      new Request(raw('img/dot.png'), { method: 'POST', headers: { origin } })
+    );
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET, PUT');
+  });
+
+  describe('refused before a byte of the body is read, with nothing left behind', () => {
+    // Each body is held: had the route waited for it, `soon` would fail.
+    it.each<[string, string, () => Record<string, string>, number, string]>([
+      [
+        'a stale validator',
+        'img/dot.png',
+        () => ({ 'if-match': '"c-0"' }),
+        409,
+        'HOST_FILE_CHANGED',
+      ],
+      [
+        'a write where no file is',
+        'img/none.png',
+        () => ({ 'if-match': '"c-0"' }),
+        404,
+        'HOST_FILE_NOT_FOUND',
+      ],
+      [
+        'a create where a file is',
+        'img/dot.png',
+        () => ({ 'if-none-match': '*' }),
+        409,
+        'HOST_PATH_EXISTS',
+      ],
+      ['a create onto a folder', 'img', () => ({ 'if-none-match': '*' }), 409, 'HOST_PATH_EXISTS'],
+      [
+        'a path outside the root',
+        '..%2Fout.png',
+        () => ({ 'if-none-match': '*' }),
+        400,
+        'HOST_PATH_OUTSIDE_ROOT',
+      ],
+      [
+        "a path in git's folder",
+        '.git/x.png',
+        () => ({ 'if-none-match': '*' }),
+        400,
+        'HOST_PATH_INVALID',
+      ],
+      [
+        'a path that does not decode',
+        '%E0%A4%A.png',
+        () => ({ 'if-none-match': '*' }),
+        400,
+        'HOST_PATH_INVALID',
+      ],
+      [
+        "a locked app's file",
+        'home/rooms/kitchen.yaml',
+        () => ({ 'if-match': validator('home/rooms/kitchen.yaml') }),
+        409,
+        'HOST_SCOPE_LOCKED',
+      ],
+      [
+        "a new file in a locked app's folder",
+        'home/rooms/attic.yaml',
+        () => ({ 'if-none-match': '*' }),
+        409,
+        'HOST_SCOPE_LOCKED',
+      ],
+    ])('%s', async (_what, path, headers, status, code) => {
+      const body = heldBody();
+      const response = await soon(
+        put(path, body.stream, { ...headers(), 'content-length': String(PNG.length) })
+      );
+      expect(await answer(response)).toEqual({
+        status,
+        body: { ok: false, code, message: expect.any(String) },
+      });
+      body.send(PNG);
+      expect(everything()).toEqual(BEFORE);
+      expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+    });
+
+    it('a symbolic link that leads out of the root', async () => {
+      writeFileSync(join(folder.path, 'outside.png'), PNG);
+      symlinkSync(join(folder.path, 'outside.png'), join(root, 'out.png'));
+      const body = heldBody();
+      const response = await soon(
+        put('out.png', body.stream, { 'if-match': validator('out.png') })
+      );
+      expect(await answer(response)).toMatchObject({
+        status: 400,
+        body: { code: 'HOST_PATH_OUTSIDE_ROOT' },
+      });
+      body.send(PNG_2);
+      expect(readFileSync(join(folder.path, 'outside.png'))).toEqual(Buffer.from(PNG));
+    });
+  });
+
+  it('refuses a file replaced while the body arrives, in the port, and writes nothing', async () => {
+    const body = heldBody();
+    const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });
+    await receiving(join(root, 'img'));
+    // Another size, so the validator differs whatever the clock's grain.
+    writeFileSync(join(root, 'img/dot.png'), PNG_2);
+    body.send(new Uint8Array([1, 2, 3]));
+    expect(await answer(await soon(pending))).toEqual({
+      status: 409,
+      body: { ok: false, code: 'HOST_FILE_CHANGED', message: expect.any(String) },
+    });
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG_2));
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('refuses a create when a file arrives at its path while the body does', async () => {
+    const body = heldBody();
+    const pending = put('img/new.png', body.stream, { 'if-none-match': '*' });
+    await receiving(join(root, 'img'));
+    writeFileSync(join(root, 'img/new.png'), 'theirs');
+    body.send(PNG);
+    expect(await answer(await soon(pending))).toMatchObject({
+      status: 409,
+      body: { code: 'HOST_PATH_EXISTS' },
+    });
+    expect(readFileSync(join(root, 'img/new.png'), 'utf8')).toBe('theirs');
+    expect(everything()).toEqual([...BEFORE, 'img/new.png'].sort());
+  });
+
+  it('refuses a write into an app locked while the body arrives, and removes what arrived', async () => {
+    await host.fetch(
+      new Request(`${origin}/api/apps/lock`, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ manifestPath: 'home/inventory.yaml', locked: false }),
+      })
+    );
+    const body = heldBody();
+    const pending = put('home/rooms/kitchen.yaml', body.stream, {
+      'if-match': validator('home/rooms/kitchen.yaml'),
+    });
+    await receiving(join(root, 'home/rooms'));
+    await host.fetch(
+      new Request(`${origin}/api/apps/lock`, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ manifestPath: 'home/inventory.yaml', locked: true }),
+      })
+    );
+    body.send(PNG);
+    expect(await answer(await soon(pending))).toMatchObject({
+      status: 409,
+      body: { code: 'HOST_SCOPE_LOCKED' },
+    });
+    expect(readFileSync(join(root, 'home/rooms/kitchen.yaml'), 'utf8')).toBe(KITCHEN);
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('leaves nothing when the body stops part-way', async () => {
+    const body = heldBody();
+    const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });
+    await receiving(join(root, 'img'));
+    body.fail();
+    expect((await soon(pending)).status).toBe(400);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+    expect(everything()).toEqual(BEFORE);
+  });
+});
+
+describe('the bounds', () => {
+  const BOUND = 16;
+
+  it('refuses a declared length over the bound with the body unread', async () => {
+    await start({ maxBytesBody: BOUND });
+    const body = heldBody();
+    const response = await soon(
+      put('img/dot.png', body.stream, {
+        'if-match': validator('img/dot.png'),
+        'content-length': String(BOUND + 1),
+      })
+    );
+    expect(await answer(response)).toEqual({
+      status: 413,
+      body: {
+        ok: false,
+        code: 'HOST_BODY_TOO_LARGE',
+        message: expect.stringContaining('16 bytes'),
+      },
+    });
+    body.send(new Uint8Array(BOUND + 1));
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('takes a body of exactly the bound', async () => {
+    await start({ maxBytesBody: BOUND });
+    const response = await put('img/dot.png', new Blob([new Uint8Array(BOUND)]), {
+      'if-match': validator('img/dot.png'),
+    });
+    expect(response.status).toBe(200);
+  });
+
+  it('refuses a body with no declared length on the way, past the bound', async () => {
+    await start({ maxBytesBody: BOUND });
+    const body = heldBody();
+    const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });
+    await receiving(join(root, 'img'));
+    body.send(new Uint8Array(10), new Uint8Array(10));
+    expect(await answer(await soon(pending))).toMatchObject({
+      status: 413,
+      body: { code: 'HOST_BODY_TOO_LARGE' },
+    });
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('refuses a declared length over the free space with the body unread', async () => {
+    const asked: string[] = [];
+    await start({
+      freeSpace: async (at) => {
+        asked.push(at);
+        return 8;
+      },
+    });
+    const body = heldBody();
+    const response = await soon(
+      put('pictures/dot.png', body.stream, { 'if-none-match': '*', 'content-length': '12' })
+    );
+    expect(await answer(response)).toEqual({
+      status: 507,
+      body: { ok: false, code: 'HOST_NO_SPACE', message: expect.any(String) },
+    });
+    // Asked of the folder the body would have been received in.
+    expect(asked).toEqual([root]);
+    body.send(PNG);
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('asks the disk for its free space when none is given', async () => {
+    await start({ maxBytesBody: 2 ** 51 });
+    const response = await put('pictures/dot.png', new Blob([PNG]), {
+      'if-none-match': '*',
+      'content-length': String(2 ** 50),
+    });
+    expect(await answer(response)).toMatchObject({ status: 507, body: { code: 'HOST_NO_SPACE' } });
+  });
+});
+
+describe('under a real listener', () => {
+  async function listen(): Promise<number> {
+    await start();
+    const listening = createServer(
+      nodeListener(
+        (request) => host.fetch(request),
+        () => origin
+      )
+    );
+    server = listening;
+    await new Promise<void>((done) => listening.listen(0, '127.0.0.1', () => done()));
+    const address = listening.address();
+    return typeof address === 'object' && address ? address.port : 0;
+  }
+
+  it('leaves nothing when the connection closes before the declared length', async () => {
+    const port = await listen();
+    const request = httpRequest({
+      host: '127.0.0.1',
+      port,
+      method: 'PUT',
+      path: '/api/raw/img/dot.png',
+      headers: {
+        host: '127.0.0.1:5199',
+        origin,
+        'if-match': validator('img/dot.png'),
+        'content-length': '1000',
+      },
+    });
+    request.on('error', () => undefined);
+    request.write(PNG);
+    await receiving(join(root, 'img'));
+    request.destroy();
+    for (let i = 0; i < 200 && everything().length !== BEFORE.length; i++) {
+      await new Promise((done) => setTimeout(done, 10));
+    }
+    expect(everything()).toEqual(BEFORE);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+  });
+
+  it('answers an early refusal while the client is still sending, and keeps the connection', async () => {
+    const port = await listen();
+    const size = 8 * 1024 * 1024;
+    const status = await new Promise<number>((resolve, reject) => {
+      const request = httpRequest(
+        {
+          host: '127.0.0.1',
+          port,
+          method: 'PUT',
+          path: '/api/raw/img/dot.png',
+          headers: {
+            host: '127.0.0.1:5199',
+            origin,
+            'if-match': '"c-0"',
+            'content-length': String(size),
+          },
+        },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode ?? 0);
+        }
+      );
+      request.on('error', reject);
+      // Larger than the socket's buffers: it is all sent only if the server reads it.
+      request.end(Buffer.alloc(size));
+    });
+    expect(status).toBe(409);
+    expect(everything()).toEqual(BEFORE);
+  });
+});
+
+/** What these tests use of the page's client (`src/client/host-client.ts`). */
+interface BytesClient {
+  probe(path: string): Promise<Result<{ validator: string | null }>>;
+  putBytes(
+    path: string,
+    bytes: Blob,
+    how: { base: string } | { create: true }
+  ): Promise<Result<{ version: string }>>;
+}
+
+/**
+ * The page's client, loaded by a path the typecheck does not follow: it is
+ * checked with the DOM's types (`tsconfig.client.json`), and this folder's
+ * config has none, on purpose.
+ */
+async function pageClient(): Promise<BytesClient> {
+  const at = '../client/host-client';
+  const loaded = (await import(/* @vite-ignore */ at)) as {
+    createHttpClient(): BytesClient;
+  };
+  return loaded.createHttpClient();
+}
+
+describe('the client against the route', () => {
+  beforeEach(async () => {
+    await start();
+    // The page's `fetch`, as the browser sends it: the page's own origin.
+    vi.stubGlobal('fetch', (input: string, init: RequestInit = {}) =>
+      host.fetch(
+        new Request(`${origin}${input}`, {
+          ...init,
+          headers: { ...(init.headers as Record<string, string>), origin },
+        })
+      )
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('probes a file with bytes and an empty one, and writes each at what probe answered', async () => {
+    const client = await pageClient();
+    for (const path of ['img/dot.png', 'empty.bin']) {
+      const probed = await client.probe(path);
+      expect(probed).toEqual({ ok: true, validator: validator(path) });
+      const written = await client.putBytes(path, new Blob([PNG_2]), {
+        base: probed.ok ? probed.validator! : '',
+      });
+      expect(written).toEqual({ ok: true, version: validator(path) });
+      expect(await client.probe(path)).toEqual({ ok: true, validator: validator(path) });
+    }
+  });
+
+  it('creates a file, and answers a refusal with its code', async () => {
+    const client = await pageClient();
+    expect(await client.putBytes('new.png', new Blob([PNG]), { create: true })).toEqual({
+      ok: true,
+      version: validator('new.png'),
+    });
+    expect(await client.putBytes('new.png', new Blob([PNG]), { create: true })).toEqual({
+      ok: false,
+      code: 'HOST_PATH_EXISTS',
+      message: expect.any(String),
+    });
+  });
+});

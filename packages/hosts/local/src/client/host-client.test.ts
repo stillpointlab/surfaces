@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MAX_BYTES_BODY } from '../server/limits';
+
 import { createHttpClient, TOKEN_REQUIRED, UNREACHABLE } from './host-client';
 
 import type { WatchedEvent } from './host-client';
@@ -518,7 +520,16 @@ describe('createHttpClient', () => {
     expect(cancelled).toBe(true);
     fetch.mockImplementationOnce(async () => new Response('', { status: 206 }));
     expect(await client.probe('no-tag.png')).toEqual({ ok: true, validator: null });
-    // An empty file has no first byte: it is there, with no validator.
+    // An empty file has no first byte: it is there, its validator on the 416.
+    fetch.mockImplementationOnce(
+      async () =>
+        new Response(JSON.stringify({ ok: false, code: 'HOST_RANGE_NOT_SATISFIABLE' }), {
+          status: 416,
+          headers: { etag: '"0-5"' },
+        })
+    );
+    expect(await client.probe('empty.mp3')).toEqual({ ok: true, validator: '"0-5"' });
+    // From a host that sends none there, no validator.
     answering({ ok: false, code: 'HOST_RANGE_NOT_SATISFIABLE', message: 'empty' }, 416);
     expect(await client.probe('empty.mp3')).toEqual({ ok: true, validator: null });
     answering({ ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'none' }, 404);
@@ -527,5 +538,58 @@ describe('createHttpClient', () => {
       code: 'HOST_FILE_NOT_FOUND',
       message: 'none',
     });
+  });
+
+  it('puts a file’s bytes at its validator, or as a new file, and answers the version', async () => {
+    const fetch = answering({ ok: true, versions: { 'img/a b.png': '"8-2"' } });
+    const client = createHttpClient();
+    const bytes = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+    expect(await client.putBytes('img/a b.png', bytes, { base: '"4-1"' })).toEqual({
+      ok: true,
+      version: '"8-2"',
+    });
+    expect(fetch.mock.calls[0][0]).toBe('/api/raw/img/a%20b.png');
+    expect(fetch.mock.calls[0][1]).toEqual({
+      method: 'PUT',
+      headers: { 'if-match': '"4-1"' },
+      body: bytes,
+    });
+    const created = answering({ ok: true, versions: { 'new.png': '"3-9"' } });
+    expect(await client.putBytes('new.png', bytes, { create: true })).toEqual({
+      ok: true,
+      version: '"3-9"',
+    });
+    expect(created.mock.calls[0][1]).toEqual({
+      method: 'PUT',
+      headers: { 'if-none-match': '*' },
+      body: bytes,
+    });
+  });
+
+  it('answers a refusal of a file’s bytes as the server sent it', async () => {
+    answering({ ok: false, code: 'HOST_FILE_CHANGED', message: 'changed on disk' }, 409);
+    const client = createHttpClient();
+    expect(await client.putBytes('a.png', new Blob(['x']), { base: '"1-1"' })).toEqual({
+      ok: false,
+      code: 'HOST_FILE_CHANGED',
+      message: 'changed on disk',
+    });
+    answering({ ok: false, code: 'HOST_NO_SPACE', message: 'full' }, 507);
+    expect(await client.putBytes('a.png', new Blob(['x']), { create: true })).toMatchObject({
+      code: 'HOST_NO_SPACE',
+    });
+  });
+
+  it('refuses bytes over the bound with no request', async () => {
+    const fetch = answering({ ok: true, versions: {} });
+    const client = createHttpClient();
+    // A Blob's size is all the client reads before it would send one.
+    const huge = { size: MAX_BYTES_BODY + 1 } as Blob;
+    expect(await client.putBytes('film.mp4', huge, { create: true })).toEqual({
+      ok: false,
+      code: 'HOST_BODY_TOO_LARGE',
+      message: expect.stringContaining('2 GiB'),
+    });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

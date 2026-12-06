@@ -256,6 +256,14 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
         : { ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'none' };
     },
     urlFor: (path, validator) => `${rawAddress(path)}${validator ? `?rev=${validator}` : ''}`,
+    async putBytes(path, bytes, how) {
+      const change =
+        'create' in how
+          ? { kind: 'create' as const, path, bytes }
+          : { kind: 'write' as const, path, bytes, base: how.base };
+      const written = await host.put([change], { unjournaled: true });
+      return written.ok ? { ok: true, version: written.versions[path] } : written;
+    },
     async put(changes, options) {
       host.puts.push([...changes]);
       host.putOptions.push(options);

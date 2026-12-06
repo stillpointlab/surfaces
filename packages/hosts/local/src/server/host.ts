@@ -50,11 +50,20 @@
 // `"unjournaled": true` is written with no step, which empties the journal. An
 // app's op and a create are a step each (`apps/app-host.ts`). The stream sends
 // `{ type: 'journal' }` when the steps change.
+//
+// A file's bytes (`PUT /api/raw/<path>`, `rawPut`): one file per request, its
+// body the bytes, `If-Match: <validator>` for a write and `If-None-Match: *` for
+// a create. What the headers and the disk can say is checked before a byte is
+// read; the body is streamed to a temporary file beside the target, counted,
+// outside the write lock; then the lock's check and the port, which checks the
+// file again under its lock. It is not a step of the journal, write or create.
 
 import { createHash } from 'node:crypto';
 import { constants, open } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { Readable } from 'node:stream';
+
+import { fail } from '@stillpointlab/common-format/app';
 
 import { createAppHost } from './apps/app-host';
 import { DEFAULT_APPS, DEFAULT_HOST_OPS } from './apps/registry';
@@ -62,9 +71,9 @@ import { digest, sameSecret } from './codes';
 import { noneMatch, rangeStillValid, validatorOf } from './conditional';
 import { createJournal } from './journal/journal';
 import { labelFor } from './journal/labels';
-import { LIST_LIMIT } from './limits';
+import { LIST_LIMIT, MAX_BYTES_BODY } from './limits';
 import { intoGit, isInside, locate, outsideRoot, pathRefusal, whereOpened } from './paths';
-import { createNodePort } from './port';
+import { createNodePort, formatBytes } from './port';
 import { rangeOf } from './range';
 import {
   addressUsed,
@@ -83,10 +92,11 @@ import type { ServerHostOps } from './apps/host-ops';
 import type { OneTimeCodes } from './codes';
 import type { Journal } from './journal/journal';
 import type { PageHandler } from './page';
-import type { NodePort, PortStart } from './port';
+import type { NodePort, NodePortChange, PortStart } from './port';
 import type { FolderWatcher } from './watcher';
 import type { AnyAppModule } from '@stillpointlab/common-format/app';
 import type {
+  BytesChange,
   HostCommitRequest,
   HostListing,
   HostRoot,
@@ -139,6 +149,16 @@ export interface HostOptions {
    * (`DEFAULT_HOST_OPS` when absent).
    */
   hostOps?: Readonly<Record<string, ServerHostOps>>;
+  /**
+   * The most bytes `PUT /api/raw/<path>` takes (`MAX_BYTES_BODY` when absent),
+   * so a test meets the bound with a few bytes.
+   */
+  maxBytesBody?: number;
+  /**
+   * The bytes free on the file system that holds a folder (the port's
+   * `freeSpace`, from `statfs`, when absent), so a test can play a full disk.
+   */
+  freeSpace?(folder: string): Promise<number>;
 }
 
 export { statusFor } from './respond';
@@ -592,8 +612,157 @@ export function createHost(options: HostOptions): LocalHost {
         answer.headers.set('accept-ranges', 'bytes');
         return answer;
       },
+      PUT: async (request, url) => rawPut(request, url),
     },
   };
+
+  const maxBytesBody = options.maxBytesBody ?? MAX_BYTES_BODY;
+  const freeSpace = options.freeSpace ?? ((folder: string) => port.freeSpace(folder));
+
+  /**
+   * Read away what is left of a request's body, at most `cap` bytes, then let
+   * the connection go. For an answer made before the body was read: a browser
+   * still sending reports a failed request, not the answer, until its body has
+   * gone (Firefox always, and Chromium after seconds; a connection closed
+   * under it fails Firefox's request too), so the server takes the rest and
+   * drops it. Nothing is written or kept.
+   */
+  function drain(body: ReadableStream<Uint8Array> | null, cap: number): void {
+    if (!body || body.locked) return;
+    const reader = body.getReader();
+    void (async () => {
+      let read = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        read += value.byteLength;
+        if (read > cap) {
+          await reader.cancel();
+          return;
+        }
+      }
+    })().catch(() => undefined);
+  }
+
+  /** The length a request declares: `null` when it declares none (a chunked body). */
+  function declaredLength(request: Request): number | null {
+    const header = request.headers.get('content-length');
+    if (header === null || !/^\d+$/.test(header.trim())) return null;
+    return Number(header.trim());
+  }
+
+  /**
+   * `PUT /api/raw/<path>`: a file's bytes, all or none. In order, before a byte
+   * of the body is read: which change the two headers name; the path's
+   * refusals; the bound and the room on the disk, from the declared length;
+   * the app's lock; and the file itself (there and at the named validator for
+   * a write, not there for a create). Each such refusal reads the rest of the
+   * body away (`drain`), so a browser still sending receives it. Then the body
+   * is received beside the target, and the lock and the port check again: the
+   * early checks are a courtesy, and the port's under its lock is the guard.
+   */
+  async function rawPut(request: Request, url: URL): Promise<Response> {
+    const declared = declaredLength(request);
+    const early = (answer: Response): Response => {
+      drain(request.body, declared ?? maxBytesBody);
+      return answer;
+    };
+    // Which change: a write at a validator, or a create where nothing is. No
+    // write without a condition, and no `*` for "whatever is there".
+    const ifMatch = request.headers.get('if-match');
+    const ifNoneMatch = request.headers.get('if-none-match');
+    const how =
+      'Send If-Match with the validator of the file it replaces, or If-None-Match: * to create it.';
+    let condition: { kind: 'write'; base: string } | { kind: 'create' };
+    if (ifMatch !== null && ifNoneMatch !== null) {
+      return early(refuse('HOST_BAD_REQUEST', `A PUT names one condition, not both. ${how}`, 400));
+    } else if (ifNoneMatch !== null) {
+      if (ifNoneMatch.trim() !== '*') {
+        return early(refuse('HOST_BAD_REQUEST', `If-None-Match takes only "*" here. ${how}`, 400));
+      }
+      condition = { kind: 'create' };
+    } else if (ifMatch !== null) {
+      const base = ifMatch.trim();
+      if (base === '' || base === '*' || base.includes(',')) {
+        return early(
+          refuse(
+            'HOST_BAD_REQUEST',
+            `If-Match takes the one validator the file was read at. ${how}`,
+            400
+          )
+        );
+      }
+      condition = { kind: 'write', base };
+    } else {
+      return early(refuse('HOST_BAD_REQUEST', `A PUT names a condition. ${how}`, 400));
+    }
+
+    const path = rawPath(url);
+    if (path === null) {
+      return early(
+        refuse(
+          'HOST_PATH_INVALID',
+          `${JSON.stringify(url.pathname)} is not a usable path: its encoding does not decode.`,
+          400
+        )
+      );
+    }
+    const change = { ...condition, path };
+    const where = await port.receivingFolder(path);
+    if ('ok' in where) return early(refusal(where));
+
+    if (declared !== null && declared > maxBytesBody) {
+      return early(tooLarge());
+    }
+    if (declared !== null && declared > (await freeSpace(where.folder))) {
+      return early(
+        refusal(
+          fail(
+            'HOST_NO_SPACE',
+            `There is no room on the disk for ${declared} bytes at ${JSON.stringify(path)}; nothing was written.`
+          )
+        )
+      );
+    }
+
+    const locked = await apps.checkWrite([change]);
+    if (locked) return early(refusal(locked));
+    // The file itself, as the port would find it now: a `Blob` stands in for the body.
+    const refused = await port.check([{ ...change, bytes: new Blob([]) } as BytesChange]);
+    if (refused) return early(refusal(refused));
+
+    const body = request.body ?? new Blob([]).stream();
+    const got = await port.receive(where.folder, path, body, {
+      limit: maxBytesBody,
+      ...(declared === null ? {} : { length: declared }),
+    });
+    if (!got.ok) {
+      // Refused for its size or the room on the way: the rest is read away too.
+      if (got.code === 'HOST_BODY_TOO_LARGE' || got.code === 'HOST_NO_SPACE') {
+        drain(request.body, declared ?? maxBytesBody);
+      }
+      return got.code === 'HOST_BODY_TOO_LARGE' ? tooLarge() : refusal(got);
+    }
+
+    // Where `PUT /api/files` goes: the lock again, and the port, under its lock.
+    const received = { ...change, bytes: got.bytes } as NodePortChange;
+    const lockedNow = await apps.checkWrite([change]);
+    if (lockedNow) {
+      await port.discard(got.bytes);
+      return refusal(lockedNow);
+    }
+    const answer = await port.put([received]);
+    return answer.ok ? json(answer) : refusal(answer);
+  }
+
+  function tooLarge(): Response {
+    return refusal(
+      fail(
+        'HOST_BODY_TOO_LARGE',
+        `A file's bytes may be at most ${formatBytes(maxBytesBody)}; nothing was written.`
+      )
+    );
+  }
 
   /** The raw route: what would be run is refused, then the address is read as a path. */
   async function rawRoute(request: Request, url: URL): Promise<Response> {
@@ -706,11 +875,13 @@ export function createHost(options: HostOptions): LocalHost {
     const asked = rangeOf(range, size);
     if (asked === 'unsatisfiable') {
       await handle.close();
+      // With the file's validator, so an empty file, which has no first byte to
+      // ask for, can be written against all the same (`probe`).
       return refuse(
         'HOST_RANGE_NOT_SATISFIABLE',
         `The range ${JSON.stringify(range)} asks for no byte of a file of ${size} bytes.`,
         416,
-        { 'content-range': `bytes */${size}` }
+        { 'content-range': `bytes */${size}`, etag }
       );
     }
     const headers: Record<string, string> = {

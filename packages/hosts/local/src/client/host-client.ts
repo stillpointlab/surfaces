@@ -5,6 +5,8 @@
 // `fetch` or `EventSource` (an ESLint rule in the root config fails any other).
 // A later spec adds a method here, never a second way to reach the server.
 
+import { MAX_BYTES_BODY } from '../server/limits';
+
 import type {
   AppLockAnswer,
   AppOpAnswer,
@@ -83,6 +85,18 @@ export interface HostClient {
     changes: readonly PortChange[],
     options?: PutOptions
   ): Promise<Result<{ versions: Record<string, string> }>>;
+  /**
+   * Write one file's bytes, all or none: over the file at the validator its
+   * reader holds (`{ base }`, what `probe` answered), or as a new file where
+   * none is (`{ create: true }`). Answers the file's new validator. A `Blob`
+   * over the host's bound is refused here, `HOST_BODY_TOO_LARGE`, with no
+   * request. It is not a step undo takes back.
+   */
+  putBytes(
+    path: string,
+    bytes: Blob,
+    how: { base: string } | { create: true }
+  ): Promise<Result<{ version: string }>>;
   /** The labels of the steps undo and redo would take next. */
   journal(): Promise<Result<JournalLabels>>;
   /**
@@ -262,9 +276,10 @@ export function createHttpClient(base = ''): HostClient {
     // which a browser does not send with a `HEAD` to its own origin. For its first
     // byte alone: a whole file let go is still sent in part before the cancel
     // lands (half a megabyte of a long one, measured). An empty file has no first
-    // byte and is answered 416, which is a file there all the same, with no
-    // validator. Asked past the browser's cache, which it neither reads (the
-    // answer is about the disk now) nor fills.
+    // byte and is answered 416, which is a file there all the same, its validator
+    // on the 416 (none from a host that sends none there). Asked past the
+    // browser's cache, which it neither reads (the answer is about the disk now)
+    // nor fills.
     probe: (path) =>
       result(
         rawAddress(path),
@@ -272,7 +287,7 @@ export function createHttpClient(base = ''): HostClient {
         (response) => {
           if (response.status === 416) {
             void response.body?.cancel().catch(() => undefined);
-            return { ok: true, validator: null };
+            return { ok: true, validator: response.headers.get('etag') };
           }
           if (!response.ok) return null;
           void response.body?.cancel().catch(() => undefined);
@@ -306,6 +321,32 @@ export function createHttpClient(base = ''): HostClient {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(options?.unjournaled ? { changes, unjournaled: true } : { changes }),
       }),
+    // One file's bytes as the body, to the address it is read from. The bound is
+    // the server's own constant: past it no request is made.
+    putBytes: async (path, bytes, how) => {
+      if (bytes.size > MAX_BYTES_BODY) {
+        return {
+          ok: false,
+          code: 'HOST_BODY_TOO_LARGE',
+          message: `A file's bytes may be at most ${MAX_BYTES_BODY / 1024 ** 3} GiB; this is ${bytes.size} bytes.`,
+        };
+      }
+      const answer = await result<{ versions: Record<string, string> }>(rawAddress(path), {
+        method: 'PUT',
+        headers: 'create' in how ? { 'if-none-match': '*' } : { 'if-match': how.base },
+        body: bytes,
+      });
+      if (!answer.ok) return answer;
+      const version = answer.versions?.[path];
+      if (typeof version !== 'string') {
+        return {
+          ok: false,
+          code: UNREACHABLE,
+          message: `The host answered no version for ${JSON.stringify(path)}.`,
+        };
+      }
+      return { ok: true, version };
+    },
     journal: () => result('/api/journal'),
     undo: () => result('/api/undo', post({})),
     redo: () => result('/api/redo', post({})),

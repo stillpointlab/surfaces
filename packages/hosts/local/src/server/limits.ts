@@ -16,6 +16,14 @@ export const WALK_LIMIT = 100_000;
 /** `PUT /api/files` refuses a body over this many bytes. */
 export const MAX_BODY_BYTES = 64 * 1024 * 1024;
 
+/**
+ * `PUT /api/raw/<path>` refuses a file's bytes over this many: from the length
+ * a request declares, before a byte is read, and as the bytes arrive when it
+ * declares none. The page's client reads it too, and refuses a larger file
+ * with no request.
+ */
+export const MAX_BYTES_BODY = 2 * 1024 * 1024 * 1024;
+
 /** The watcher joins events this close together into one burst... */
 export const BURST_MS = 100;
 /** ...and sends a burst that keeps going at least this often. */

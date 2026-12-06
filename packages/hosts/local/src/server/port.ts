@@ -158,6 +158,8 @@ export interface NodePort extends StoragePort {
     body: ReadableStream<Uint8Array>,
     options: ReceiveOptions
   ): Promise<Result<{ bytes: ReceivedBytes }>>;
+  /** Remove a received file that will not be put (a lock that came while it arrived). */
+  discard(bytes: ReceivedBytes): Promise<void>;
   /** The folder's git: its state, changes, `HEAD` text and staging. */
   readonly git: HostGitAccess;
   /**
@@ -963,6 +965,9 @@ export function createNodePort(options: NodePortOptions): NodePort {
     receivingFolder,
     freeSpace,
     receive,
+    discard: async (bytes) => {
+      if (isReceived(bytes)) await unlink(bytes.file).catch(() => undefined);
+    },
     status,
     commit,
   };
