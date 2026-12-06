@@ -157,27 +157,27 @@ yet. Phase 3's pane and the image editor do.
 
 ## Acceptance / completion checklist
 
-- [ ] The storage port suite's new cases pass on the memory port and on the node port.
-- [ ] Tests, the route: a `write` at the validator and its answer; a stale validator; a `create`;
+- [x] The storage port suite's new cases pass on the memory port and on the node port.
+- [x] Tests, the route: a `write` at the validator and its answer; a stale validator; a `create`;
       a `create` where a file is; neither header, both, and `If-None-Match` with a tag; a path
       outside the root and one in git's folder; a locked app's file.
-- [ ] Tests, the bounds, with the bound set small: a declared length over it refused with the
+- [x] Tests, the bounds, with the bound set small: a declared length over it refused with the
       body unread; a body with no length refused on the way; a declared length over the free
       space; no temporary file left by any of them, or by a connection closed part-way.
-- [ ] Tests, the early checks: a stale validator, a `write` where no file is, a `create` where
+- [x] Tests, the early checks: a stale validator, a `write` where no file is, a `create` where
       one is, a locked app's file and a path outside the root are each refused with the body
       unread; and a file replaced while the body arrives is refused by the port, with nothing
       written.
-- [ ] Tests, the client: `putBytes` both ways, and a `Blob` over the bound refused with no
+- [x] Tests, the client: `putBytes` both ways, and a `Blob` over the bound refused with no
       request.
-- [ ] A test that the answered version is the `ETag` a `GET` of the file then sends, and what
+- [x] A test that the answered version is the `ETag` a `GET` of the file then sends, and what
       `probe` answers, for a file with bytes and for an empty one (whose `ETag` is on the `416`).
-- [ ] By hand, on the built host, with `curl`: a PNG replaced at its validator, and
+- [x] By hand, on the built host, with `curl`: a PNG replaced at its validator, and
       `git status` shows it changed; a file of 2 GiB sent once, the server's resident memory
       before and at its peak written in the PR; a file one byte over refused at once.
-- [ ] By hand, in Chromium and in Firefox, from the built page's console: a `fetch` `PUT` of a
+- [x] By hand, in Chromium and in Firefox, from the built page's console: a `fetch` `PUT` of a
       `Blob` lands, and each early refusal's code is read by the page with a body of 64 MiB.
-- [ ] `npm run check` passes. No browser test is added to CI.
+- [x] `npm run check` passes. No browser test is added to CI.
 
 ## Implementation plan
 
@@ -213,3 +213,81 @@ Jamie, 2026-12-06, on the draft's three questions:
 3. **No write without a condition.** "let's refuse for now and see if any issues popup". A raw
    `PUT` that names neither a validator nor "create" is refused; `If-Match: *` may be added
    when something asks.
+
+## As built
+
+Built by an Opus 5.5 sub-agent; read and checked by the orchestrating agent.
+
+What the spec left to the build:
+
+- **How a refusal reaches a page that is still sending: the server reads the rest of the body
+  away.** Measured first, with a body of 64 MiB:
+
+  | The server                       | Chromium 159       | Firefox 159                |
+  | -------------------------------- | ------------------ | -------------------------- |
+  | does nothing more                | 409 after 6,044 ms | a network error after 12 s |
+  | answers with `Connection: close` | 409 in 40 ms       | a network error            |
+  | reads the rest and drops it      | 409 in 110 ms      | 409 in 119 ms              |
+
+  So after each early refusal, and after a refusal for the size or the room on the way, the
+  route reads what is left, at most the length declared (the bound, where none is declared),
+  and keeps none of it. The cost: a browser sends the whole body before it sees the answer.
+
+- **How the node port takes the route's file:** `port.receive(folder, path, stream, options)`
+  streams a body to a temporary file and answers a `ReceivedBytes`, which `put` takes in place
+  of a `Blob`. `put` takes only what `receive` made (kept in a set private to the module), so
+  a JSON body cannot name a file. `put` owns the file: renamed into place, or removed.
+- **How the node port takes a `Blob`:** the call is checked first, outside the lock, so one
+  that would be refused streams nothing. Then each `Blob` is streamed to a temporary file, the
+  lock is taken, the call is checked again and written. A text `base` in such a call is hashed
+  twice.
+- **The memory port's bytes version:** the size and a digest of the bytes, in quotes
+  (`"<size>-<digest>"`). A text's version is bare hex, so the first character says the kind.
+  A call that carries a `Blob` reads it first, and a call made meanwhile waits behind it.
+
+Where it departs, or adds:
+
+- **The headers' shape is checked before a path that does not decode.** The spec's order is the
+  rest's.
+- **`If-Match: *`, an empty one, and a list of validators are `HOST_BAD_REQUEST`.** A weak tag
+  (`W/`) is read as an opaque string, so it never matches (409).
+- **A `move` that carries `bytes`, and `bytes` that are not a `Blob`, are `HOST_BAD_REQUEST`**
+  in both ports. A `delete` that carries `bytes` ignores them, as it ignores `content`.
+- **`BytesChange` is exported** from `common`'s host entry, a union of a `write` and a `create`.
+- **The host's options take `freeSpace` as well as the bound,** so a test, and the check in a
+  browser, can play a full disk. The built command takes neither.
+- **The lock is asked again after the body has arrived.** One that came meanwhile removes the
+  received file and answers 409.
+- **For a `create` into folders that are not there yet,** the temporary file is in the nearest
+  folder that is, and is linked into place once they are made.
+- **`statusFor` knows `HOST_BODY_TOO_LARGE` (413) and `HOST_NO_SPACE` (507).** The JSON route
+  answered 413 by hand before, and still does.
+- **The README had no table of limits,** so it gained one, "The bounds".
+- **Outside what the work package owns:** the page's fake host in `client/test-support.ts`
+  gained `putBytes`, which the type asks of it; the storage port suite's bytes cases also run
+  over the journal's port, which today passes a bytes change through to the port with no step.
+  An older test said the `416` carries no `ETag`, and now says it does.
+
+Checked:
+
+- `npm run check` from a clean tree: 4,455 tests.
+- The suite's 21 bytes cases pass on the memory port and the node port.
+- With `curl`, on the built command:
+  - a PNG replaced at its validator: 200, the answered version the next `GET`'s `ETag`, and
+    `git status` shows it changed; a stale validator 409; neither header 400;
+  - a file of 2 GiB sent once: 200 in 2.8 s, the same SHA-256 on disk, no temporary file left.
+    The server's resident memory was 87 MB before and 168 MB at its peak. It does not grow
+    with the body: the peak was 131 MB for 64 MiB and 163 MB for 512 MiB;
+  - one byte over 2 GiB: 413 in 5 ms, nothing written;
+  - an empty file: its `416` carries the `ETag`, and a `PUT` at it lands.
+- `curl` sends `Expect: 100-continue` for a large body, and Node answers `100 Continue` itself
+  before the route runs. So `curl` starts sending, and stops on the refusal after about 2 MB.
+- In Chromium 159 and Firefox 159, from the built page's origin under its own policy, with a
+  `Blob` of 64 MiB: a `create` lands, and a PNG at its validator lands. Each of the eleven
+  refusals made before the body is read reached the page with its code, in 84 to 298 ms: a
+  stale validator, no file, a file there, outside the root, git's folder, a locked app's file,
+  neither header, both, `If-None-Match` with a tag, over the bound, over the free space. The
+  last two ran on the built server started from a script, since the command cannot set the
+  bound or the room. Run through Playwright in the page, not typed into its console.
+
+Not tried: Safari; a disk that is in fact full (the room was played); a slow connection.

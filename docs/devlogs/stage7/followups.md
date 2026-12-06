@@ -15,3 +15,22 @@ The log is drained at each phase's close, and a phase carries on at most three e
 [media editors brief](../../tasks/stage7/phase1/briefs/basic_media_editors.md)).
 
 ## Phase 1
+
+## Phase 2
+
+- 2026-12-06 (the bytes write): a bytes version is the file's size and time. Where the file
+  system's clock is coarse (a few milliseconds on older kernels), two writes of one size inside
+  one tick share a validator, and a stale `If-Match` between them would pass. The spike's
+  ruling 2 accepted the rare same-size, same-time file; the suite's stale cases use other sizes.
+- 2026-12-06 (the bytes write): a body refused before it is read is still read away whole, so
+  a script that declares 100 GiB is answered 413 at once and then has all of it taken and
+  dropped. The page's `putBytes` refuses such a file with no request.
+- 2026-12-06 (the bytes write): a failure of the write that is not a full disk (a folder that
+  cannot be written) answers 500 and does not read the body away, so a browser still sending
+  may report a network error and not the answer.
+- 2026-12-06 (the bytes write): `curl` is answered `100 Continue` by Node before the route has
+  checked anything, so it sends about 2 MB of a body that was never going to land. A
+  `checkContinue` listener in `node-http.ts` could refuse first.
+- 2026-12-06 (the bytes write), older than it: a `move` with no content answers the file's
+  SHA-256, hashing it under the write lock (about 2 s for 2 GiB), and so answers a text's kind
+  of version for a film.
