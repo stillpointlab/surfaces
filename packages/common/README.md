@@ -71,6 +71,35 @@ What every surface shares. No elements of its own.
     format whose elements take attributes from the path may also have `applyPath(element, path)`,
     which sets those and leaves the content alone, for a host that renames an open file with
     edits in it.
+  - **What an element is given.** An `editor` entry may have its own `needs`, where it is not what
+    the descriptor's says; a `preview` entry's is always the descriptor's. `needsOf(format, role)`
+    answers it: the editor entry's `needs` where it has one, the descriptor's otherwise. A host
+    mounts an editor by what it needs: given a URL, it answers to `BytesEditorElement`; given
+    text, to `EditorElement`. `apply` is then called with a file that carries `url` or `text`
+    accordingly, and tells the two by which is there. So a format that needs a URL may name an
+    editor of its bytes, or one of its text (`needs: 'text'` on the entry).
+  - **One editor per descriptor.** Two files of one format that want different editors are two
+    descriptors, the narrower registered first, since the registry's first match wins. An SVG is
+    an image and text: its descriptor is the host's to compose, opening `.svg` alone, from the
+    image format's preview (given a URL) and the code format's editor (given text), and is
+    registered before `image`:
+
+    ```ts
+    const svgFormat: FormatDescriptor = {
+      id: 'svg',
+      opens: ['.svg'],
+      needs: 'url',
+      preview: imageFormat.preview,
+      editor: { ...codeFormat.editor!, needs: 'text' },
+      apply(element, file) {
+        if (file.url !== undefined) return imageFormat.apply(element, file);
+        codeFormat.apply(element, file);
+        // The code format knows no `.svg`; its source is XML.
+        element.setAttribute('language', 'XML');
+      },
+    };
+    ```
+
   - `createFormatRegistry(formats, { fallback })`: `find(path)` answers the first registered
     format whose `opens` has the path's extension, without regard to case, or `null`. The
     extension is the file name's last dot onwards (`types.d.ts` matches `.ts`; a dotfile such as
@@ -158,6 +187,24 @@ reusable })` whether they fit among a host's paths.
   view `describeRawViewContract` and `describeKeymapModeContract`, and for app elements
   `describeAppElementContract`: vitest suites a format or app runs for each element it ships, asserting what the contracts promise and nothing more.
   They import `vitest`, so they live in their own entry and never reach a runtime bundle.
+  - **Bytes editors.** `describeBytesEditorContract(tag, options)` runs `describeUrlPreviewContract`
+    first, with the same options, and then the bytes editor's own cases: no `dirty-change` for
+    `setSource`; `getSaves()` before the load and `saves-change` after it; one `dirty-change` for
+    an edit; an undo back to what was given or saved; `getBytes`'s count; `markSaved` with the
+    count, after an edit made since, and with a stale count; the refusals; a new source after an
+    edit; `readonly="true"`; and `focus()`. Its own options: `edit(el)`, one edit a person would
+    make; `undo(el)`, optional, the editor's own undo (without it the undo cases are skipped, and
+    their names say so); `saves`, what `getSaves()` answers once `src` has loaded (the `markSaved`
+    cases need `over`); `readBytes(blob)`, optional, asserting on each `Blob` the suite reads; and
+    `readonly`, default true.
+  - **The sample bytes editor.** `defineSampleBytesEditor(tag, { fetch?, saves? })` defines the
+    least element that keeps that contract, for tests (`common` runs the suite over it; a host's
+    tests of its Save mount it): it fetches its source, shows the file's size, and has
+    `button[name="append"]`, which appends a byte, and `button[name="undo"]`, which takes the last
+    edit back. It saves over any file, and its copy keeps the file's ending. jsdom has no server,
+    so a test gives it a `fetch` and answers each request when it chooses (with a `Response` over
+    a `Uint8Array`, or any `{ ok, status, arrayBuffer() }`); `saves(bytes, name)` replaces what it
+    can save, so a host's test can see Save or "Save a copy" go away. No page ships it.
   - **Format descriptors.** `describeFormatDescriptor(format, samples, { load })`, which each
     format runs in a test file that imports only its `./format` entry: importing the entry defines
     none of the format's tags, `preview.load()` (and `editor.load()`) defines its tag, and for each
