@@ -119,8 +119,10 @@ export function scanStart(bytes: Uint8Array): number | null {
 }
 
 /**
- * The file's own orientation, as a browser shows it: the tag's value where it
- * is there as one SHORT, and 1 where there is no tag, or a value outside 1 to 8.
+ * The file's own orientation: the tag's value where it is there as one SHORT in
+ * the EXIF block, and 1 where there is no tag, or a value outside 1 to 8, as the
+ * browsers read it. Where `withOrientation` refuses a file, a browser may read
+ * it another way.
  */
 export function readOrientation(bytes: Uint8Array): TagValue {
   const found = walk(bytes);
