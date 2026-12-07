@@ -280,7 +280,10 @@ person's cache folder, a test a temporary one, and without it nothing is kept by
 A path is relative to the root with `/` separators, in the `path` query (percent-encoded as any
 query value). A text's version (`GET /api/file`, `PUT /api/files` of `content`) is a SHA-256 of
 the file's bytes, as hex; a bytes version (`PUT /api/raw`) is the raw route's validator, below.
-Only equality matters, and a `base` of either kind is taken on any change.
+A `move` without content answers the validator for a file over 2 MiB, which is never read as
+text, from one `stat` and with nothing hashed (a rename keeps the time, so it is the validator
+the file had), and the SHA-256 for a smaller one. Only equality matters, and a `base` of either
+kind is taken on any change.
 
 **The raw route** takes the path in the address's own path, each segment percent-encoded
 (`/api/raw/docs/a%20b.png`), so an address relative to a file resolves to its neighbour: a
@@ -427,7 +430,8 @@ shown again it opens one and says the same three words.
 - **One at a time.** Two calls at once run in turn, so the second's bases are checked against
   what the first wrote.
 - A `write` through a symbolic link writes the link's target and keeps the link; a `move` or a
-  `delete` acts on the link itself. A `move` without `content` keeps the file's bytes.
+  `delete` acts on the link itself. A `move` without `content` keeps the file's bytes, and
+  answers the validator for a file over 2 MiB, a SHA-256 for a smaller one (above).
 - **In a repository, a `move` or `delete` of a tracked file is staged** once it is written, as
   `git mv` and `git rm` would have: the old path's index entry goes to the new path, or is
   removed (`git update-index --index-info`, one call for the whole `put`). So git reports a

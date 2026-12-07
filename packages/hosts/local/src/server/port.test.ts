@@ -358,6 +358,27 @@ describe('put', () => {
     expect(everything(folder.path)).toEqual(['b.png']);
   });
 
+  it('moves a file over the text bound and answers its validator, the one it had before', async () => {
+    const big = new Uint8Array(MAX_TEXT_BYTES + 1);
+    writeFiles(folder.path, { 'film/a.mp4': big, 'b.bin': new Uint8Array(MAX_TEXT_BYTES) });
+    const p = port(folder.path);
+    const before = validatorOf(statSync(join(folder.path, 'film/a.mp4'), { bigint: true }));
+    const answer = await p.put([{ kind: 'move', from: 'film/a.mp4', path: 'b.mp4' }]);
+    // A rename keeps the time: the validator a page held before is the one answered.
+    expect(answer).toEqual({ ok: true, versions: { 'b.mp4': before } });
+    expect(isValidator(before)).toBe(true);
+    expect(validatorOf(statSync(join(folder.path, 'b.mp4'), { bigint: true }))).toBe(before);
+    // Taken as a base by the next move, as the journal's undo sends it.
+    expect(
+      await p.put([{ kind: 'move', from: 'b.mp4', path: 'film/a.mp4', base: before }])
+    ).toMatchObject({ ok: true });
+    // At the bound, the file is text-sized: its SHA-256, as before.
+    expect(await p.put([{ kind: 'move', from: 'b.bin', path: 'c.bin' }])).toEqual({
+      ok: true,
+      versions: { 'c.bin': versionOf(new Uint8Array(MAX_TEXT_BYTES)) },
+    });
+  });
+
   it('deletes files, with a base, and removes the folders left empty', async () => {
     writeFiles(folder.path, { 'a/b/c.md': 'c', 'a/b/d.md': 'd', 'e.md': 'e' });
     const p = port(folder.path);

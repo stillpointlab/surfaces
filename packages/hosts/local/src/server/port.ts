@@ -40,7 +40,9 @@
 // Its version is the raw route's validator (`validatorOf`), the file's size and
 // time from one `stat`, so a picture or a film is never hashed. A `base` of that
 // form, on any change, is compared with the file's validator; any other `base`
-// with the SHA-256 of its bytes, as a text's always was.
+// with the SHA-256 of its bytes, as a text's always was. A `move` without content
+// answers the validator for a file over the text bound (2 MiB), which is never
+// read as text, and the SHA-256 for one at or under it.
 
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, realpathSync, statSync } from 'node:fs';
@@ -252,6 +254,17 @@ export function isValidator(version: string): boolean {
 /** A file's validator, as the raw route sends it for the file. */
 async function validatorOfFile(path: string): Promise<string> {
   return validatorOf(await stat(path, { bigint: true }));
+}
+
+/**
+ * What a `move` without content answers for the file it moved: a file over the
+ * text bound is never read as text, so its validator, from one `stat` and with
+ * nothing hashed (a rename keeps the time, so it is the validator the file had
+ * before); a smaller one its SHA-256, the version a read of its text answers.
+ */
+async function versionOfMoved(path: string): Promise<string> {
+  const info = await stat(path, { bigint: true });
+  return info.size > BigInt(MAX_TEXT_BYTES) ? validatorOf(info) : versionOfFile(path);
 }
 
 /** Whether the file at `path` is at `base`: by one `stat` for a validator, by its hash otherwise. */
@@ -936,7 +949,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
             await placeAt(change.entry, target, change.path);
             undo.push(() => rename(target, change.entry));
             // A relative link moved to another folder may lead nowhere now: no version.
-            const version = await versionOfFile(target).catch(() => null);
+            const version = await versionOfMoved(target).catch(() => null);
             if (version !== null) versions[change.path] = version;
           } else {
             const fresh = await temp(folder, basename(target), change.bytes, change.mode);
