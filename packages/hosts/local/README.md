@@ -101,8 +101,9 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 - **What a view is given** is its element's own: an editor entry's `needs` where it has one, the
   descriptor's otherwise (`needsOf` in `common`). An element given text is opened from
   `GET /api/file`; one given a URL as a preview is (below).
-- **An editor of a file's bytes** (an editor given a URL: `BytesEditorElement` in `common`) is
-  opened as a preview is, and no text is read. Its own `dirty-change` says whether it holds
+- **An editor of a file's bytes** (an editor given a URL: `BytesEditorElement` in `common`; the
+  image format's `<image-editor>` is one) is opened as a preview is, and no text is read. Its own
+  `dirty-change` says whether it holds
   unsaved edits, which mark the file, the page's title and the questions as a text editor's do.
   Save is offered while its `getSaves().over` is true, and enabled when there are edits or a
   banner: it asks the editor for its bytes (`getBytes('over')`) and writes them with
