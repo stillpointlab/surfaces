@@ -34,6 +34,8 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-06 (the bytes write): `curl` is answered `100 Continue` by Node before the route has
   checked anything, so it sends about 2 MB of a body that was never going to land. A
   `checkContinue` listener in `node-http.ts` could refuse first.
+  - Closed 2026-12-07 (Jamie: "agree - close, sounds like a minor annoyance in cli testing
+    harness"). Only a program that sends `Expect` meets it; a browser does not.
 - 2026-12-06 (the bytes write), older than it: a `move` with no content answers the file's
   SHA-256, hashing it under the write lock (about 2 s for 2 GiB), and so answers a text's kind
   of version for a film.
