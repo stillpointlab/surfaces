@@ -632,9 +632,14 @@ export class FilePane {
     if (this.session) await this.fileChanged([this.session.path]);
   }
 
-  /** The version the open file was read or saved at, when `path` is the open file. */
+  /**
+   * The version the open file was read or saved at, when `path` is the open
+   * file: its text's version, or the validator of a file given by its URL (a
+   * picture, its preview or its editor of bytes).
+   */
   versionOf(path: string): string | null {
-    return this.session?.path === path ? this.session.version : null;
+    const s = this.session;
+    return s?.path === path ? (s.version ?? s.validator ?? null) : null;
   }
 
   /**

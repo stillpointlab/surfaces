@@ -22,7 +22,10 @@
 // - a `delete` of a file the port cannot read as text (a picture, a file over
 //   2 MiB). Before the delete the folder keeps the file, and the delete is sent
 //   at the kept file's bytes version, so a file replaced between the two refuses
-//   the step. The inverse is a bytes `create` of what was kept.
+//   the step. A writer's own `base` of the bytes kind must be the kept file's
+//   version, or the step is refused as a conflict and nothing is kept; one of the
+//   text kind (a SHA-256) cannot be compared with a file never read, and is sent
+//   as it is. The inverse is a bytes `create` of what was kept.
 // - a bytes `create`. After the write the folder keeps the new file, and the
 //   step's forward change makes it again from what was kept, for redo. The
 //   inverse is a `delete`, at the version the step left.
@@ -220,6 +223,20 @@ export interface JournalOptions {
   /** The steps changed: the labels may have. */
   onChange?(): void;
 }
+
+/**
+ * Whether a version is of the bytes kind: both ports quote a bytes version
+ * (the node port's validator, the memory port's size and digest), and a
+ * text's is bare hex.
+ */
+const isBytesVersion = (version: string): boolean => version.startsWith('"');
+
+/** The refusal of a change whose file is not at the writer's base: the port's own words. */
+const changedSince = (path: string): Failure =>
+  fail(
+    'HOST_FILE_CHANGED',
+    `${JSON.stringify(path)} changed on disk after it was read; nothing was written.`
+  );
 
 /** The codes that mean a file moved on since the step. */
 const CONFLICTS = new Set(['HOST_FILE_CHANGED', 'HOST_PATH_EXISTS', 'HOST_FILE_NOT_FOUND']);
@@ -497,6 +514,7 @@ export function createJournal(options: JournalOptions): Journal {
       }
     | { kind: 'unkept'; reason: UnkeptReason; path?: string }
     | { kind: 'port' }
+    | { kind: 'refused'; failure: Failure }
   > {
     const sent: JournalChange[] = [];
     const inverse: JournalChange[] = [];
@@ -553,6 +571,16 @@ export function createJournal(options: JournalOptions): Journal {
           }
           kept.push(file);
           keptBytes += file.size;
+          // A writer's base of the bytes kind must be what was kept: the delete
+          // is sent at it, and a file at that version put there after the keep
+          // would be deleted with another file kept for its undo.
+          if (
+            change.base !== undefined &&
+            isBytesVersion(change.base) &&
+            change.base !== file.version
+          ) {
+            return giveUp({ kind: 'refused', failure: changedSince(change.path) });
+          }
           sent.push({ ...change, base: change.base ?? file.version } as JournalChange);
           inverse.unshift({ kind: 'create', path: change.path, bytes: file.bytes });
           continue;
@@ -592,6 +620,7 @@ export function createJournal(options: JournalOptions): Journal {
     if (!wellFormed(changes) || changes.length === 0) return port.put(changes);
 
     const planned = await plan(changes);
+    if (planned.kind === 'refused') return planned.failure;
     if (planned.kind === 'port') {
       const written = await port.put(changes);
       // Only a race lands here (the file came back between the read and the write).

@@ -118,6 +118,43 @@ describe('a delete of a file that is not text', () => {
     expect(live.size).toBe(0);
   });
 
+  it('at a writer’s own bytes base: refused as a conflict when the kept file is not at it, nothing kept', async () => {
+    // The file was replaced before the keep by one at the writer's version, and
+    // then by another: the delete would be sent at the writer's base, not the
+    // kept file's. Here the file the writer saw comes back after the keep.
+    const port = await withPicture({});
+    const seen = await bytesVersion(PNG);
+    await port.put([{ kind: 'write', path: 'pic.png', bytes: new Blob([PNG_2]) }]);
+    const { keep, live } = memoryKeep(port, {
+      after: async () => {
+        await port.put([{ kind: 'write', path: 'pic.png', bytes: new Blob([PNG]) }]);
+      },
+    });
+    const journal = createJournal({ port, keep });
+    expect(
+      await journal
+        .port('Delete pic.png', { unkept: 'refuse' })
+        .put([{ kind: 'delete', path: 'pic.png', base: seen }])
+    ).toMatchObject({ ok: false, code: 'HOST_FILE_CHANGED' });
+    // Nothing deleted, nothing kept, no step.
+    expect(bytesAt(port, 'pic.png')).toEqual(Array.from(PNG));
+    expect(journal.labels()).toEqual({ undo: null, redo: null });
+    expect(live.size).toBe(0);
+  });
+
+  it('at a writer’s own bytes base that is the kept file’s: a step, undone to the same bytes', async () => {
+    const port = await withPicture({});
+    const { keep, live } = memoryKeep(port);
+    const journal = createJournal({ port, keep });
+    const deleting = journal.port('Delete pic.png', { unkept: 'refuse' });
+    expect(
+      await deleting.put([{ kind: 'delete', path: 'pic.png', base: await bytesVersion(PNG) }])
+    ).toMatchObject({ ok: true });
+    expect(live.size).toBe(1);
+    expect((await journal.undo()).ok).toBe(true);
+    expect(bytesAt(port, 'pic.png')).toEqual(Array.from(PNG));
+  });
+
   it('of a folder with a picture and a note is one step, and undo brings both back', async () => {
     const port = await withPicture({ 'docs/note.md': '# Note\n' }, { 'docs/pic.png': PNG });
     const { keep } = memoryKeep(port);

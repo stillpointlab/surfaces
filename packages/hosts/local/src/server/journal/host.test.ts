@@ -18,6 +18,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { validatorOf } from '../conditional';
 import { createHost } from '../host';
 import { eventReader, git, gitEnv, makeRepository, tempFolder, writeFiles } from '../test-support';
 
@@ -248,6 +249,32 @@ describe('a file that is not text, kept by link', () => {
     expect((await undo()).status).toBe(200);
     expect(bytes('docs/dot.png')).toEqual(PNG);
     expect(read('docs/note.md')).toBe('# Note\n');
+  });
+
+  it('a rename and a delete at the validator the page holds: kept, and refused when it is stale', async () => {
+    await start({ 'pics/dot.png': PNG }, false, parent());
+    const validator = () => validatorOf(statSync(join(root, 'pics/dot.png'), { bigint: true }));
+    const held = validator();
+    const stale = `"${PNG.length.toString(16)}-0"`;
+    expect(
+      await put([{ kind: 'move', from: 'pics/dot.png', path: 'dot.png', base: stale }])
+    ).toMatchObject({ status: 409, code: 'HOST_FILE_CHANGED' });
+    expect(
+      await put([{ kind: 'move', from: 'pics/dot.png', path: 'pics/moved.png', base: held }])
+    ).toMatchObject({ status: 200 });
+    // A rename keeps the file's time, so the validator the page holds is still the file's.
+    expect(validatorOf(statSync(join(root, 'pics/moved.png'), { bigint: true }))).toBe(held);
+    expect(await put([{ kind: 'delete', path: 'pics/moved.png', base: stale }])).toMatchObject({
+      status: 409,
+      code: 'HOST_FILE_CHANGED',
+    });
+    expect(bytes('pics/moved.png')).toEqual(PNG);
+    expect(await put([{ kind: 'delete', path: 'pics/moved.png', base: held }])).toMatchObject({
+      status: 200,
+    });
+    expect(await labels()).toMatchObject({ undo: 'Delete moved.png' });
+    expect((await undo()).status).toBe(200);
+    expect(bytes('pics/moved.png')).toEqual(PNG);
   });
 
   it('the run’s folder is gone when the host stops', async () => {

@@ -143,7 +143,9 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   above it, a folder not moved into itself) and the server's refusal shows in the same place.
   The open file follows a rename with its unsaved edits, taking what its new path implies (a
   code file's language) through the format's `applyPath`, and closes on a delete, which warns
-  first when it has edits; a `move` or `delete` of the open file carries its version as `base`.
+  first when it has edits; a `move` or `delete` of the open file carries its version as `base`:
+  its text's version, or the validator of a file given by its URL (a picture, in its preview or
+  its editor of bytes).
   The delete question, and the second one for a delete the host cannot undo, open with the focus
   on Cancel, and a repeating Enter answers nothing in the dialog: the Enter that chose the menu's
   entry is still down when it opens.
@@ -459,11 +461,13 @@ memory port.
 - **A file that is not text is kept by link,** not read, so keeping one costs no time and no
   memory. A delete of a picture, or of any file the port cannot read as text (one over 2 MiB
   too): before the delete the journal's folder keeps the file as a hard link, and the delete is
-  sent at the kept file's version, so a file replaced between the two refuses the step; undo
-  makes the file again with the same bytes, permission bits and place in git's index (a link
-  back, nothing read), and redo deletes it again. A bytes create (`PUT /api/raw`): after the
-  write the folder keeps the new file; undo deletes it at the version the step left, and redo
-  makes it again from what was kept. A kept file is the same file as the one in the folder: a
+  sent at the kept file's version, so a file replaced between the two refuses the step (a
+  writer's own `base` of the bytes kind must be the kept file's version, or the step is refused
+  as a conflict and nothing is kept; a SHA-256 cannot be compared with a file never read, and is
+  sent as it is); undo makes the file again with the same bytes, permission bits and place in
+  git's index (a link back, nothing read), and redo deletes it again. A bytes create
+  (`PUT /api/raw`): after the write the folder keeps the new file; undo deletes it at the version
+  the step left, and redo makes it again from what was kept. A kept file is the same file as the one in the folder: a
   program that changes a created file in place changes what was kept, and the undo is then
   refused as a conflict, so kept bytes are only ever used when they are the step's.
 - **The journal's folder** is the run's own, in the person's cache folder, outside the served
