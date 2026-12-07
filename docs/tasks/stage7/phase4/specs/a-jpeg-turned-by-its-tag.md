@@ -123,32 +123,33 @@ A new module of bytes with no DOM, `src/editor/jpeg-tag.ts`:
 
 ## Acceptance / completion checklist
 
-- [ ] Tests, the values, in the ordinary run: each of the eight to an orientation and back;
+- [x] Tests, the values, in the ordinary run: each of the eight to an orientation and back;
       every pair laid one on the other gives the value that moves a small grid of numbers the
       same way; a turn right of a file at 6 is 3.
-- [ ] Tests, the bytes, in the ordinary run, each on a small file made for it:
+- [x] Tests, the bytes, in the ordinary run, each on a small file made for it:
   - the tag there, in each byte order: two bytes differ, and the length is the same;
   - no EXIF block, with and without a JFIF `APP0`: the block is where the spec says, and
     every other byte is the source's;
   - each refusal answers `null`, an EXIF block without the tag among them;
   - the bytes from the scan's start to the file's end are the source's, in every case written.
-- [ ] Tests, in the browser run, on the four-quarter JPEG: for each of the eight orientations
+- [x] Tests, in the browser run, on the four-quarter JPEG: for each of the eight orientations
       the editor can reach, the saved bytes decode to the expected corners, and are not an
       encode (the scan is the source's); a file that begins at 6 and is turned right decodes
       upside down; a turn with a crop is an encode with no tag; a turn of a file whose EXIF
       block has no tag is an encode; four turns are nothing to save.
-- [ ] The README's table is the package's table, and its section on what a save does says the
+- [x] The README's table is the package's table, and its section on what a save does says the
       above.
-- [ ] By hand, on the built host in Chromium and Firefox, with a photo that carries a
+- [x] By hand, on the built host in Chromium and Firefox, with a photo that carries a
       camera's EXIF (date, position) and a thumbnail:
   - turned and saved: the Preview shows it turned; the file grew by nothing, or by the few
     bytes of a new block; `exiv2` still lists the date and position, and the tag's new value;
   - the same photo turned and cropped: saved as an encode, the date and position gone, as
     the README says;
   - a JPEG with no EXIF block, flipped and saved, then opened again in each browser: flipped;
-  - the saved files opened in one program outside the browsers (the desktop's image viewer),
-    and what it shows written in the PR.
-- [ ] `npm run check` passes, and the package's browser run passes.
+  - the saved files read by three programs outside the browsers (`exiv2`, ImageMagick,
+    Pillow), and what each shows written in the PR. The desktop's image viewer is a step on
+    [Jamie's validation card](../../phase5/tests/stage-7-validation.test.md).
+- [x] `npm run check` passes, and the package's browser run passes.
 
 ## Implementation plan
 
@@ -178,3 +179,70 @@ Jamie, 2026-12-07, on the draft's two questions:
    piece of byte work in it; that is not built. Such a file, turned, is saved as a crop is:
    with the loss of an encode and without its metadata. A camera's file has the tag, and a
    file with no EXIF block gets a small one, so both are saved by the tag.
+
+## As built
+
+Built by an Opus 5.5 sub-agent; read and checked by the orchestrating agent.
+
+What the spec left to the build:
+
+- **Where the new block goes:** after the `SOI`, after a JFIF `APP0` the file begins with, and
+  after an `APP0` straight after that (a JFXX extension, which JFIF asks to follow it). So it
+  is always before an XMP packet.
+- **The new block's bytes:** 36, big-endian, its first directory at 8, one entry (`0x0112`, a
+  SHORT of count 1), and no next directory.
+- **How a file's own value is read** (`readOrientation`): the tag in the first directory, in
+  the shape of one SHORT. No tag, or a value outside 1 to 8, is 1. Both browsers were shown to
+  read a value of 9, and a tag typed as a LONG, as 1.
+- **A copy** is the same bytes as a save over the file.
+- **The laying of one orientation on another is `followedBy`.** A module that exports `then`
+  is taken for a promise by `await import()`, and the test run hung on it.
+
+Where it departs, or adds:
+
+- **Four more refusals, each of which encodes:**
+  - **an EXIF block that comes after another `APP1`** (an XMP packet). Firefox 159 reads a
+    JPEG's orientation from its first `APP1` alone, and Chromium from its first EXIF block, so
+    the two do not show such a file the same way, and a tag set there would turn it in one;
+  - the tag twice in the first directory;
+  - an `Exif` segment whose name is not followed by its two zero bytes;
+  - a marker with no length (a restart, an end) before the scan.
+- **One more guard, in `getBytes`'s route:** the picture as decoded must be the stored size
+  laid by the tag that was read. Where it is not, the browser read the file another way, and
+  the save encodes.
+- **The table's row reads** "JPEG at 0.92; turned or flipped alone, its own bytes with the
+  orientation tag set", the encode first: a test that is not this spec's asks each row to
+  begin with the type it writes.
+- **One case of the editor's browser test changed:** a turned `quarters.jpg` is now its own
+  bytes, so its header still says 120 × 80, and the test also reads the decoded width.
+- **The README lists the JPEGs that are encoded even when only turned,** the one with an EXIF
+  block and no tag among them (decided, 2), and how each of the twelve new test files was
+  made: `quarters.jpg` with segments spliced in, so each has its scan.
+
+Checked:
+
+- `npm run check` from a clean tree: 4,923 tests. The package's browser run:
+  96 passed, and 4 skipped.
+- The values: all 64 pairs of a file's value and an editor's orientation move a grid of
+  numbers as the file shown and then the editor's move do, the second by the matrix the save
+  draws with. EXIF's own table of the eight is written out in the test, apart from the module.
+- The bytes: each guard was taken out in turn, and a test failed for every refusal.
+- In the browser run: with the file's own value ignored, six tests fail; with the two
+  orientations laid the other way round, two.
+- By hand on the built command, in Chromium 159 and Firefox 159, on a made photo of 3,000 ×
+  2,000 (Pillow; an EXIF block written by hand with a make, a model, a date, a position, the
+  tag and a thumbnail; XMP; a colour profile). It is not a camera's file:
+  - turned right and saved: the Preview shows it turned; the file is the same 158,758 bytes
+    long; `exiv2`'s listing differs from the source's in the orientation's line alone;
+  - turned and cropped: an encode, and `exiv2` lists nothing of what was there;
+  - a file at 6, turned right: written at 3, and shown upside down;
+  - a JPEG with no EXIF block, flipped: 36 bytes longer, and flipped when opened again;
+  - the files the two browsers wrote by the tag are the same, byte for byte.
+- Read outside the browsers: `exiv2`, ImageMagick (`identify`, and `-auto-orient`) and
+  Pillow (`exif_transpose`) each read the tag written, and each lays the picture as the
+  browsers do. The thumbnail is stored unturned, as the picture is.
+
+Not tried: a camera's own file; a progressive JPEG; a file with a maker note, a second
+picture (MPF) or a gain map (the tag's two bytes are written over and nothing moves, so
+offsets elsewhere hold; reasoned, not run); Safari; the desktop's image viewer, which is on
+Jamie's validation card.

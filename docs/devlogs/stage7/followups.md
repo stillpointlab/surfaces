@@ -151,3 +151,11 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-07 (the image editor): the crop's handles have pointer events of their own, since
   `common`'s pointer drag moves an item between containers and reports only the drop. A second
   editor with handles would want a drag that reports each move, in `common`.
+- 2026-12-07 (a JPEG turned by its tag), older than it: Firefox 159 reads a JPEG's
+  orientation from its first `APP1` segment alone. A file whose XMP packet comes before its
+  EXIF block is shown unturned in Firefox and turned in Chromium, in the Preview and in the
+  editor. And where a file has two EXIF blocks, the browsers and Pillow read the first, and
+  ImageMagick the last. The editor encodes both kinds of file and does not set their tag.
+- 2026-12-07 (a JPEG turned by its tag): a turned JPEG was not opened in a desktop image
+  viewer, which no script here drives.
+  - **Moved** to [the stage's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md).
