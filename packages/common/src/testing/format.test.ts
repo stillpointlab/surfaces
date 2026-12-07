@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-// The descriptor suite over a stand-in format, so the suite is proved apart from
-// the five real ones: its elements are defined only by `load()`, the editor reads
-// back what it was given, and `apply` picks a setter from the path.
+// The descriptor suite over stand-in formats, so the suite is proved apart from
+// the real ones: its elements are defined only by `load()`, the editor reads
+// back what it was given, and `apply` picks a setter from the path. A second
+// descriptor has the SVG's shape: its preview is given a URL and its editor the
+// text, so each entry is given, and checked by, what it needs itself.
 import { createReadyGate } from '../ready';
 
 import { describeFormatDescriptor } from './format';
@@ -73,4 +75,32 @@ const sampleFormat: FormatDescriptor = {
 describeFormatDescriptor(sampleFormat, [
   { path: 'notes/one.sample', text: 'one\ntwo\n' },
   { path: 'TWO.SMP', text: 'three' },
+]);
+
+let mixedPreviewModule: object | null = null;
+let mixedEditorModule: object | null = null;
+
+/** The SVG's shape: a picture's preview given the URL, and the source's editor given the text. */
+const mixedFormat: FormatDescriptor = {
+  id: 'mixed',
+  opens: ['.mixed'],
+  needs: 'url',
+  preview: {
+    tag: 'mixed-format-preview',
+    load: async () => (mixedPreviewModule ??= defineOnce('mixed-format-preview')),
+  },
+  editor: {
+    tag: 'mixed-format-editor',
+    needs: 'text',
+    load: async () => (mixedEditorModule ??= defineOnce('mixed-format-editor')),
+  },
+  apply(element, file) {
+    // As the SVG's: the text where it is given, the URL otherwise.
+    if (file.text === undefined) element.setAttribute('src', file.url ?? '');
+    else (element as SampleSurface).setContent(file.text);
+  },
+};
+
+describeFormatDescriptor(mixedFormat, [
+  { path: 'art/shape.mixed', text: '<svg/>', url: '/raw/art/shape.mixed' },
 ]);
