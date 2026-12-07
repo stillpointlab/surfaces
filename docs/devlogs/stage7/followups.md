@@ -85,6 +85,9 @@ The log is drained at each phase's close, and a phase carries on at most three e
   - **Carried** to phase 4 (Jamie, 2026-12-07: "I assume the 6th requires the image editor so
     there is something to test?"). It does: the sample editor is for tests, and no page ships
     it. The image editor's build tries all three by hand in both browsers.
+  - Done 2026-12-07, by the image editor's build: Save, "Save a copy" and the banner, each by
+    hand in Chromium 159 and Firefox 159, light and dark
+    ([its "As built"](../../tasks/stage7/phase4/specs/the-image-editor.md#as-built)).
 - 2026-12-06 (the pane edits bytes): after a copy lands, the pane clears "unsaved" before the
   page opens the copy. If that opening were ever declined, the original would show clean while
   it still held the edits. Nothing declines it today.
@@ -130,3 +133,21 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-07 (the follow-ups' build), older than it: `HOST_WRITE_FAILED`'s message carries the
   server's temporary path in full (`open '/home/…/.name.surfaces-tmp-…'`), and the page shows
   it, for text and bytes alike. A text save into a folder made read-only shows it.
+- 2026-12-07 (the image editor): after "Save a copy", the explorer's Undo takes the copy away
+  and the pane is left empty ("Select a file in the explorer."). The file the copy came from is
+  not opened again.
+- 2026-12-07 (the image editor), older than it: switching the view to Edit with the keyboard
+  leaves the focus on the Edit button, for a text editor too. The pane moves the focus into an
+  editor only when the tree opens a file in its Edit view, and after a copy lands.
+- 2026-12-07 (the image editor): the harness (`npm run dev`) cannot mount an editor of bytes.
+  It reads every editor's `getContent()` and listens for `content-change`, so the image
+  package's fixtures leave its editor out, and the editor is seen only in the local host.
+- 2026-12-07 (the image editor): `describeFormatDescriptor`'s editor case proves only that an
+  editor of bytes settles. In jsdom its read of the file fails, and nothing in that suite
+  checks what it holds; the bytes editor's own suite does, in the browser run.
+- 2026-12-07 (the image editor): a save of 24 megapixels took 0.6 s in Chromium when measured
+  by a probe in the page, and 1.4 to 1.6 s in the script that drives the checks by hand. The
+  difference was not explained. Firefox took 0.6 to 1.0 s in both.
+- 2026-12-07 (the image editor): the crop's handles have pointer events of their own, since
+  `common`'s pointer drag moves an item between containers and reports only the drop. A second
+  editor with handles would want a drag that reports each move, in `common`.

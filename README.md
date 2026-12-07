@@ -13,7 +13,7 @@ so they share one toolchain, one `common` package and, in time, one scaffold.
 | `packages/formats/code`       | `@stillpointlab/code-format`       | core + `<code-preview>` + `<code-editor>`, `<code-diff>`               |
 | `packages/formats/sheet`      | `@stillpointlab/sheet-format`      | core + `<sheet-preview>` + `<sheet-editor>`, `<sheet-grid>`            |
 | `packages/formats/xmdl`       | `@stillpointlab/xmdl-format`       | core + `<xmdl-preview>` + `<xmdl-editor>`                              |
-| `packages/formats/image`      | `@stillpointlab/image-format`      | `<image-preview>` only                                                 |
+| `packages/formats/image`      | `@stillpointlab/image-format`      | `<image-preview>` + `<image-editor>`, an editor of the file's bytes    |
 | `packages/formats/audio`      | `@stillpointlab/audio-format`      | `<audio-preview>` only                                                 |
 | `packages/formats/video`      | `@stillpointlab/video-format`      | `<video-preview>` only                                                 |
 | `packages/formats/pdf`        | `@stillpointlab/pdf-format`        | `<pdf-preview>` only, and pdf.js's worker                              |
@@ -196,7 +196,9 @@ one, so a host registers a new format with one import of its `./format` and one 
 list.
 
 A format given a URL (one whose preview loads the file itself, such as an image, a video or a PDF)
-has a preview and no editor, and its descriptor `needs: 'url'`. Its element answers to
+has a descriptor that `needs: 'url'`, and a preview. It may name an editor too: an editor of the
+file's bytes (`BytesEditorElement` in `common`, which the image format's `<image-editor>` keeps),
+or an editor of its text where the entry says so. The preview's element answers to
 `UrlPreviewElement`, the role's contract in `common` (`setSource(src, name)` and the ready signal),
 and keeps its own tag and its own exported
 type extending that contract (`VideoPreviewElement`), to which it adds what is its alone once a host
@@ -216,8 +218,10 @@ host's server's to give, and no method of the element's:
   has and a range of one version is never laid beside another's.
 
 The local host's raw route does all three ([its README](packages/hosts/local/README.md)). An image
-needs the first alone. An editor is given text, not a URL; a contract for an editor of bytes, its
-reads in ranges among them, is asked in the stage's spike on writing bytes.
+needs the first alone. An editor of text is given text, not a URL. An editor of bytes is given the
+URL its preview is given, reads the file itself, and hands the host the bytes to save
+([the contracts](packages/common/README.md)); the local host writes them by `PUT` to the raw
+route.
 
 Formats may add subpaths of their own (`md` has `./markdown` and `./document`, `code` has
 `./diff`, `sheet` has several).
