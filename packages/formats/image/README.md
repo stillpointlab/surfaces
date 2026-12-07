@@ -70,10 +70,11 @@ preview.setSource('/image.png', 'Screenshot');
   again. Edits that come back to what was last given or saved (four turns, two flips, an undo) are
   nothing to save, and `dirty-change` says so.
 - **`getBytes`** answers the file's own bytes, with no loss, where nothing is done to a file whose
-  kind is kept. Otherwise it checks that the browser can make a canvas of the result's size before
-  drawing on it, and checks what the encoder answers: nothing, no bytes, or a type other than the
-  one asked for (a browser that cannot write a type answers PNG, silently) each reject with words a
-  host may show, and change nothing.
+  kind is kept, and a JPEG's own bytes with its orientation tag set where it is only turned or
+  flipped (see "What a save does to a picture"). Otherwise it checks that the browser can make a
+  canvas of the result's size before drawing on it, and checks what the encoder answers: nothing,
+  no bytes, or a type other than the one asked for (a browser that cannot write a type answers PNG,
+  silently) each reject with words a host may show, and change nothing.
 - **`readonly="true"`** disables every tool. A file that cannot be read or decoded, and one that
   offers nothing, say why in place of the picture, with no tool.
 - **There is no worker yet,** so a save of a large picture holds the page while it is worked.
@@ -97,18 +98,18 @@ the browser's `ImageDecoder` after that; where a browser has none, such a file i
 The table is `src/editor/kinds.ts`, which the editor reads; `src/readme.test.ts` holds this one to
 it.
 
-| The file is                                | `getSaves()`                         | Written as                      |
-| ------------------------------------------ | ------------------------------------ | ------------------------------- |
-| a JPEG                                     | over, and a copy with its own ending | JPEG at 0.92                    |
-| a PNG of 8 bits a channel, or fewer        | over, and a copy with its own ending | PNG                             |
-| a WebP, lossless (a `VP8L` chunk)          | over, and a copy with its own ending | WebP at 1, which is lossless    |
-| a WebP, lossy                              | over, and a copy with its own ending | WebP at 0.92                    |
-| a PNG of 16 bits a channel                 | a copy alone, `.png`                 | PNG of 8 bits                   |
-| a GIF, an AVIF, a BMP                      | a copy alone, `.png`                 | PNG                             |
-| moving (more than one frame), any kind     | nothing                              | not edited: the editor says why |
-| over 100 megapixels, or a side over 65,535 | nothing                              | not opened: the editor says why |
-| an SVG                                     | nothing                              | not edited here: see below      |
-| not a kind named here, or cut short        | nothing                              | not opened: the editor says why |
+| The file is                                | `getSaves()`                         | Written as                                                                        |
+| ------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------- |
+| a JPEG                                     | over, and a copy with its own ending | JPEG at 0.92; turned or flipped alone, its own bytes with the orientation tag set |
+| a PNG of 8 bits a channel, or fewer        | over, and a copy with its own ending | PNG                                                                               |
+| a WebP, lossless (a `VP8L` chunk)          | over, and a copy with its own ending | WebP at 1, which is lossless                                                      |
+| a WebP, lossy                              | over, and a copy with its own ending | WebP at 0.92                                                                      |
+| a PNG of 16 bits a channel                 | a copy alone, `.png`                 | PNG of 8 bits                                                                     |
+| a GIF, an AVIF, a BMP                      | a copy alone, `.png`                 | PNG                                                                               |
+| moving (more than one frame), any kind     | nothing                              | not edited: the editor says why                                                   |
+| over 100 megapixels, or a side over 65,535 | nothing                              | not opened: the editor says why                                                   |
+| an SVG                                     | nothing                              | not edited here: see below                                                        |
+| not a kind named here, or cut short        | nothing                              | not opened: the editor says why                                                   |
 
 - **A copy's ending** is the file's own as written (`.JPG`, `.jpeg`) where the kind is kept. A
   file whose ending is not its kind (a `.jpg` that is a PNG) is written as what it is, and its copy
@@ -136,18 +137,32 @@ it.
 
 ### What a save does to a picture
 
-- **It is encoded again.** A JPEG at 0.92, the browsers' own default, loses most in its first save
-  and little in later ones; a file made at a higher quality loses more. Chromium writes a JPEG's
-  colour at half resolution (4:2:0), Firefox at full (4:4:4).
-- **The camera's settings, the date and the position (GPS), the XMP and the DPI are dropped.** So
-  is the orientation tag: the turned pixels are written instead, and look the same in any viewer.
+- **A JPEG that is only turned or flipped is not encoded.** Its own bytes are written back with the
+  orientation tag set (`src/editor/jpeg-tag.ts`), so every pixel is as it was, and what the camera
+  wrote stays: its settings, the date and the position (GPS), the XMP, the DPI and the colour
+  profile. The embedded thumbnail is turned by the same tag. The size stored in the file's header
+  is still the unturned one, and a program that does not read the tag shows the picture unturned.
+  A JPEG with no EXIF block gains one of 36 bytes that holds the tag alone. The XMP's own copy of
+  the orientation is left as it was: the browsers do not read it.
+- **Some JPEGs are encoded even when only turned or flipped.** A JPEG whose EXIF block has no
+  orientation tag is encoded when it is turned. So is one with two EXIF blocks, or with another
+  `APP1` segment (an XMP packet) before its EXIF block, since Firefox reads the first `APP1` alone,
+  and one whose headers are not what their own lengths say, or whose tag is not one SHORT. Such a
+  save is a crop's: it loses what an encode loses, and drops the metadata.
+- **Any other save encodes the picture again.** A JPEG at 0.92, the browsers' own default, loses
+  most in its first save and little in later ones; a file made at a higher quality loses more.
+  Chromium writes a JPEG's colour at half resolution (4:2:0), Firefox at full (4:4:4).
+- **A save that encodes drops the camera's settings, the date and the position (GPS), the XMP and
+  the DPI.** It drops the orientation tag too: the turned pixels are written instead, and look the
+  same in any viewer.
 - **Colours outside sRGB are clipped:** the canvas is sRGB in both browsers, so the brightest
   colours of a wide-gamut (Display P3) photo come back duller.
 - **Half-clear colours may shift slightly:** the canvas holds colour multiplied by alpha. A pixel
   nearly clear may change much; one nearly solid, by a level or two.
-- **A turn of a JPEG whose sides are not multiples of 16, saved again and again across sittings,
-  adds loss each time:** the turn moves the encoder's blocks against the picture. Within one
-  sitting it does not, since each save starts from the source.
+- **A JPEG turned and also cropped or resized, whose sides are not multiples of 16, saved again
+  and again across sittings, adds loss each time:** the turn moves the encoder's blocks against the
+  picture. Within one sitting it does not, since each save starts from the source. A turn alone
+  adds none: it is the tag.
 
 ## The format descriptor
 
@@ -165,10 +180,11 @@ and shared code goes to `dist/chunks/`, which `sideEffects` lists. `src/entries.
 
 ## Tests
 
-`npm test` runs what is a function of bytes or numbers (the kinds, the headers, the net transform)
-and the elements in jsdom. `npm run test:browser` runs what needs a canvas, in headless Chromium:
-the bytes editor contract over a PNG and a GIF, and the editor's crop, turns, flips, resize and
-writes on the four-quarter picture. CI runs the browser tests on a pull request that changes this
+`npm test` runs what is a function of bytes or numbers (the kinds, the headers, the net transform,
+the orientation tag's values and its bytes in a JPEG) and the elements in jsdom.
+`npm run test:browser` runs what needs a canvas, in headless Chromium: the bytes editor contract
+over a PNG and a GIF, the editor's crop, turns, flips, resize and writes on the four-quarter
+picture, and a JPEG turned by its tag. CI runs the browser tests on a pull request that changes this
 package.
 
 The test pictures are in `dev/media/`, each under 2 kB. Made with ImageMagick 7 and ffmpeg
@@ -195,6 +211,21 @@ magick -delay 30 -size 120x80 xc:red xc:lime xc:blue -loop 0 APNG:moving.png
 magick -delay 30 -size 120x80 xc:red xc:lime xc:blue -loop 0 -define webp:lossless=true moving.webp
 printf '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="60" height="40" fill="red"/></svg>\n' > square.svg
 ```
+
+The other JPEGs are `quarters.jpg` with segments written in by hand, byte by byte, by a short
+script, with nothing decoded, so each scan is that file's:
+
+- `quarters-bare.jpg`: its JFIF `APP0` taken out, so it has no `APP0` and no EXIF block.
+- `quarters-at-1-mm.jpg` and `quarters-at-1-ii.jpg`: an EXIF block after the `APP0`, big-endian
+  and little-endian, whose first directory holds a make, the orientation tag at 1, a date and a
+  pointer to an Exif directory with the date taken.
+- `quarters-at-3.jpg`, `quarters-at-5.jpg` and `quarters-at-6.jpg`: the same with the tag at 3, 5
+  and 6 (the one at 5 with no `APP0`).
+- The files the tag's route refuses, one thing each: `refuse-no-tag.jpg` (an EXIF block whose
+  first directory has no orientation tag), `refuse-tag-long.jpg` (the tag as a LONG),
+  `refuse-two-exif.jpg` (two EXIF blocks), `refuse-ifd-outside.jpg` (a first directory that says
+  it has 40 entries), `refuse-xmp-first.jpg` (an XMP packet's `APP1` before the EXIF block) and
+  `refuse-cut-short.jpg` (cut off before its scan).
 
 ## Development
 

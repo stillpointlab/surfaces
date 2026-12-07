@@ -135,7 +135,8 @@ export function readOrientation(bytes: Uint8Array): TagValue {
  * and after a JFIF `APP0` the file begins with. `null` where the EXIF block has
  * no tag in its first directory, where the segments cannot be walked to the
  * scan or the block is not what its own lengths say, where the tag is in a
- * shape other than one SHORT, and where a second EXIF block follows the first.
+ * shape other than one SHORT, where a second EXIF block follows the first, and
+ * where another `APP1` (an XMP packet) comes before the EXIF block.
  * Every byte outside the one `APP1` segment written or changed is the source's.
  */
 export function withOrientation(

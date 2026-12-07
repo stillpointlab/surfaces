@@ -66,7 +66,14 @@ export interface KindRow {
 }
 
 export const KINDS: readonly KindRow[] = [
-  { id: 'jpeg', file: 'a JPEG', saves: 'over', writes: JPEG, written: 'JPEG at 0.92' },
+  {
+    id: 'jpeg',
+    file: 'a JPEG',
+    saves: 'over',
+    writes: JPEG,
+    // A turn or a flip alone is `jpeg-tag.ts`'s, and encodes where the tag cannot be set.
+    written: 'JPEG at 0.92; turned or flipped alone, its own bytes with the orientation tag set',
+  },
   {
     id: 'png',
     file: 'a PNG of 8 bits a channel, or fewer',
