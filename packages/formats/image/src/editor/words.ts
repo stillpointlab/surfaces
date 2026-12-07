@@ -58,6 +58,8 @@ export const words = {
     'of each sample. It is saved as a copy, a PNG of 8 bits.',
   notWritten: (kind: Signature) =>
     `The browsers cannot write ${KIND_NAMES[kind]}, so this picture is saved as a copy, a PNG.`,
+  /** A resize field that holds no whole number of 1 or more: empty, 0, or a fraction. */
+  notWhole: 'Width and height are whole numbers of pixels, 1 or more.',
   overBound: 'The largest picture here is 100 megapixels, with no side over 65,535 pixels.',
   noSaveOver: 'This picture cannot be saved over.',
   noCopy: 'No copy of this picture can be made.',

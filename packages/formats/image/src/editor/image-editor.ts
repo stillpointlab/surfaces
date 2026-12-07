@@ -147,7 +147,7 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
         <form class="image-editor__panel" name="crop" aria-label="${words.cropFields}" hidden>
           ${field('x', words.left, 0)}${field('y', words.top, 0)}${field('width', words.width, 1)}${field('height', words.height, 1)}${actions}
         </form>
-        <form class="image-editor__panel" name="resize" aria-label="${words.resizeFields}" hidden>
+        <form class="image-editor__panel" name="resize" aria-label="${words.resizeFields}" novalidate hidden>
           ${field('width', words.width, 1)}${field('height', words.height, 1)}
           <label class="image-editor__keep"><input type="checkbox" name="keep" checked>${words.keep}</label>${actions}
           <p class="image-editor__problem" role="alert" hidden></p>
@@ -425,13 +425,14 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
     this.push(next);
   }
 
+  /** The form has `novalidate`: a field that holds no whole number is said in the editor's words. */
   private applyResize(): void {
     if (!this.edits) return;
     const form = this.form('resize');
     const width = wholeNumber(this.input(form, 'width').value);
     const height = wholeNumber(this.input(form, 'height').value);
     if (width === null || height === null || width < 1 || height < 1) {
-      return this.problem(words.overBound);
+      return this.problem(words.notWhole);
     }
     if (overBound(width, height)) return this.problem(words.overBound);
     const next = resize(this.edits.current, width, height);

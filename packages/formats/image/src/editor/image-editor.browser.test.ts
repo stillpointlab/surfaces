@@ -182,6 +182,21 @@ describe('resize', () => {
     expect($(el, 'form[name="resize"]').hidden).toBe(false);
     expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
   });
+
+  it.each([
+    ['empty', ''],
+    ['0', '0'],
+    ['a fraction', '12.5'],
+  ])('refuses a field that holds no whole number (%s), in its own words', async (_, value) => {
+    const el = await opened(media('quarters.png'));
+    tool(el, 'resize').click();
+    field(el, 'resize', 'keep').checked = false;
+    field(el, 'resize', 'width').value = value;
+    $<HTMLButtonElement>(el, 'form[name="resize"] button[name="apply"]').click();
+    expect($(el, '.image-editor__problem').textContent).toBe(words.notWhole);
+    expect($(el, 'form[name="resize"]').hidden).toBe(false);
+    expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
+  });
 });
 
 describe('each kind written as itself', () => {

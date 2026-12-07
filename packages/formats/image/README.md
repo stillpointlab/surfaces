@@ -54,7 +54,8 @@ preview.setSource('/image.png', 'Screenshot');
   - **Resize** shows the width and height in pixels, with the proportions kept unless **Keep
     proportions** is unchecked, and **Apply** and **Cancel**. It may make a picture larger as well
     as smaller, up to the bound: 100 megapixels, and no side over 65,535 pixels. A size past it is
-    refused in the fields' own line.
+    refused in the fields' own line, and so is a field that holds no whole number of 1 or more,
+    each in its own words.
   - **Undo** and **Redo**, and the keys Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac; Ctrl+Y too where
     Ctrl is the key) while the focus is in the editor. A number field keeps the keys for its own
     text. While Crop or Resize is open, the other tools wait for its Apply or Cancel.
