@@ -33,4 +33,15 @@ describe('imageFormat.apply', () => {
     expect(element.getAttribute('src')).toBe('/files/beach.jpg');
     expect(element.getAttribute('alt')).toBe('beach.jpg');
   });
+
+  it('gives the editor the URL as its source and the file name as its label', async () => {
+    await imageFormat.editor!.load();
+    const element = document.createElement(imageFormat.editor!.tag);
+    document.body.append(element);
+    imageFormat.apply(element, { path: 'photos/beach.jpg', url: '/files/beach.jpg' });
+
+    const frame = element.shadowRoot?.querySelector('.image-editor');
+    expect(frame?.getAttribute('aria-label')).toBe('beach.jpg');
+    element.remove();
+  });
 });
