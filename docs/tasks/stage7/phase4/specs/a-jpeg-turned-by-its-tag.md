@@ -10,7 +10,7 @@ _From the [spike on the image editor in the page](../../phase1/spikes/the-image-
 finding 3 and "Decided" 1 ("yes, when possible lossless"), and
 [the image editor's spec](the-image-editor.md), "Decided" 3: a spec of its own in this phase,
 after the editor. One PR here, in the image format's package alone. Drafted by the claude agent
-on 2026-12-07; the two questions at the end are open._
+on 2026-12-07; Jamie ruled on its two questions the same day ("Decided", at the end)._
 
 ## High-level goal
 
@@ -74,14 +74,11 @@ A new module of bytes with no DOM, `src/editor/jpeg-tag.ts`:
 - **No EXIF block:** one is written in, the least that holds the tag (a TIFF header, a
   directory of one entry), after the `SOI` and after a JFIF `APP0` where the file begins with
   one. About 36 bytes.
-- **An EXIF block without the tag:** a new first directory is added at the end of the block,
-  holding the old entries and the tag, in tag order, and the header points to it. Nothing that
-  is already in the block moves, so no offset inside it changes (question 2).
 - **`null`, so the save encodes:**
+  - there is an EXIF block and the tag is not in its first directory (decided, 2);
   - the file's segments cannot be walked to the start of its scan, or the EXIF block is not
     what its own lengths say;
   - the tag is there in a shape other than one SHORT;
-  - the block would pass a segment's 65,535 bytes;
   - a second `Exif` block follows the first.
 - Every byte outside the `APP1` segment it wrote or changed is the source's.
 - The XMP packet, where there is one, is left as it is. Its own copy of the orientation
@@ -96,8 +93,9 @@ A new module of bytes with no DOM, `src/editor/jpeg-tag.ts`:
   every pixel as it was, and keeps what the camera wrote (its settings, date and position, the
   XMP, the DPI, the colour profile); the stored size in the file's header is the unturned one,
   and a program that does not read the tag shows it unturned. Its line on a turned JPEG adding
-  loss each sitting goes: that now holds only for a save that also crops or resizes.
-- Nothing is said in the editor itself (question 1).
+  loss each sitting goes: that now holds only for a save that also crops or resizes. It says
+  too that a JPEG whose EXIF block has no orientation tag is encoded when it is turned.
+- Nothing is said in the editor itself (decided, 1).
 
 ## Clarifications
 
@@ -132,15 +130,13 @@ A new module of bytes with no DOM, `src/editor/jpeg-tag.ts`:
   - the tag there, in each byte order: two bytes differ, and the length is the same;
   - no EXIF block, with and without a JFIF `APP0`: the block is where the spec says, and
     every other byte is the source's;
-  - an EXIF block without the tag: the old entries are all still read at their old offsets,
-    and the tag is read;
-  - each refusal answers `null`;
-  - the bytes from the scan's start to the file's end are the source's, in every case.
+  - each refusal answers `null`, an EXIF block without the tag among them;
+  - the bytes from the scan's start to the file's end are the source's, in every case written.
 - [ ] Tests, in the browser run, on the four-quarter JPEG: for each of the eight orientations
       the editor can reach, the saved bytes decode to the expected corners, and are not an
       encode (the scan is the source's); a file that begins at 6 and is turned right decodes
-      upside down; a turn with a crop is an encode with no tag; four turns are nothing to
-      save.
+      upside down; a turn with a crop is an encode with no tag; a turn of a file whose EXIF
+      block has no tag is an encode; four turns are nothing to save.
 - [ ] The README's table is the package's table, and its section on what a save does says the
       above.
 - [ ] By hand, on the built host in Chromium and Firefox, with a photo that carries a
@@ -170,19 +166,15 @@ A new module of bytes with no DOM, `src/editor/jpeg-tag.ts`:
   meaning, any other format.
 - **After:** [the image editor](the-image-editor.md).
 
-## Open questions
+## Decided
 
-For Jamie:
+Jamie, 2026-12-07, on the draft's two questions:
 
-1. **Does the editor say which way a save will go?**
-   - **No, the README alone says it** (lean). Save is Save; the person need not know there
-     are two routes.
-   - **A line in the editor** when the save would keep the file's own bytes ("Only turned:
-     this save keeps the picture exactly, with what the camera wrote in it."). It tells a
-     person the position is still in the file, which a crop would have dropped.
-2. **A JPEG that has an EXIF block but no orientation tag in it.**
-   - **Add the tag, by a new directory at the block's end** (lean). Lossless for these files
-     too. It is the largest piece of byte work here, about as much again as the rest, and it
-     is tested on made files.
-   - **Encode, as a crop does.** Less code to own. Such a file, turned, is then saved with
-     loss and without its metadata, where a file from a camera, which has the tag, is not.
+1. **The editor does not say which way a save will go.** "no, might confuse the user". Save is
+   Save, and the README says which saves keep every pixel and the metadata. The other way
+   weighed was a line in the editor when a save would keep the file's own bytes.
+2. **A JPEG with an EXIF block and no orientation tag in it is encoded.** "re-encode". The
+   draft leaned to adding the tag by a new directory at the block's end, which was the largest
+   piece of byte work in it; that is not built. Such a file, turned, is saved as a crop is:
+   with the loss of an encode and without its metadata. A camera's file has the tag, and a
+   file with no EXIF block gets a small one, so both are saved by the tag.
