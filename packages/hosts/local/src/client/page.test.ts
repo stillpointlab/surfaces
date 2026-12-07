@@ -267,6 +267,41 @@ describe('editing and saving', () => {
     expect(host.puts).toHaveLength(1);
   });
 
+  it('Ctrl+S and Cmd+S save nothing while a dialog is open: the path dialog, a confirm', async () => {
+    await openInEditor('a.md');
+    editor().type('x');
+    const save = (how: { ctrlKey: true } | { metaKey: true }) => {
+      const event = new KeyboardEvent('keydown', { key: 's', cancelable: true, ...how });
+      window.dispatchEvent(event);
+      return event;
+    };
+    // The New file dialog.
+    void page.fileOps.newFile('');
+    await settle();
+    const pathDialog = $<ModalDialog>('modal-dialog.file-op');
+    expect(pathDialog.isOpen).toBe(true);
+    // Still never the browser's own Save Page.
+    expect(save({ ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(save({ metaKey: true }).defaultPrevented).toBe(true);
+    await settle();
+    expect(host.puts).toEqual([]);
+    pathDialog.querySelector<HTMLButtonElement>('[data-answer="cancel"]')!.click();
+    await settle();
+    // The question before unsaved edits are left.
+    treeEvent('tree-activate', 'docs/b.md');
+    await settle();
+    expect(asking()).not.toBeNull();
+    save({ ctrlKey: true });
+    await settle();
+    expect(host.puts).toEqual([]);
+    await answer('cancel');
+    // With every dialog closed, the key saves again.
+    save({ ctrlKey: true });
+    await settle();
+    expect(host.puts).toHaveLength(1);
+    expect(host.disk.get('a.md')).toBe('# A\nx');
+  });
+
   it('a save refused with HOST_FILE_CHANGED shows the banner, with no event', async () => {
     await openInEditor('a.md');
     editor().type('mine');

@@ -107,8 +107,9 @@ export interface PaneOptions {
   /**
    * What "Save a copy" needs of the page: the explorer's path dialog, the
    * listing its checks read, and what follows a copy that landed (list again,
-   * open the copy in its editor, and say so when it cannot be undone). Without
-   * it the pane offers no copy.
+   * open the copy in its editor without asking about the unsaved edits, which
+   * are in the copy, and say so when it cannot be undone). Without it the pane
+   * offers no copy.
    */
   copies?: PaneCopies;
 }
@@ -568,11 +569,9 @@ export class FilePane {
       if (this.session === s) this.copyButton.focus();
       return;
     }
-    // The edits are in the copy: leaving this file for it asks nothing.
-    if (this.session === s && s.dirty) {
-      s.dirty = false;
-      this.renderChrome();
-    }
+    // The edits are in the copy: the page opens it without asking, and this
+    // file's session, still unsaved until then, goes once the copy is open. An
+    // opening declined or failed leaves it as it was.
     await copies.landed(copy.path, copy.unkept);
   }
 
@@ -632,9 +631,14 @@ export class FilePane {
     if (this.session) await this.fileChanged([this.session.path]);
   }
 
-  /** The version the open file was read or saved at, when `path` is the open file. */
+  /**
+   * The version the open file was read or saved at, when `path` is the open
+   * file: its text's version, or the validator of a file given by its URL (a
+   * picture, its preview or its editor of bytes).
+   */
   versionOf(path: string): string | null {
-    return this.session?.path === path ? this.session.version : null;
+    const s = this.session;
+    return s?.path === path ? (s.version ?? s.validator ?? null) : null;
   }
 
   /**

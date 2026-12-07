@@ -629,7 +629,12 @@ export function createHost(options: HostOptions): LocalHost {
         answer.headers.set('accept-ranges', 'bytes');
         return answer;
       },
-      PUT: async (request, url) => rawPut(request, url),
+      // A failure no refusal names is a 500, and the body is read away for it too.
+      PUT: async (request, url) =>
+        rawPut(request, url).catch((error: unknown) => {
+          drain(request.body, declaredLength(request) ?? maxBytesBody);
+          throw error;
+        }),
     },
   };
 
@@ -676,7 +681,9 @@ export function createHost(options: HostOptions): LocalHost {
    * a write, not there for a create). Each such refusal reads the rest of the
    * body away (`drain`), so a browser still sending receives it. Then the body
    * is received beside the target, and the lock and the port check again: the
-   * early checks are a courtesy, and the port's under its lock is the guard.
+   * early checks are a courtesy, and the port's under its lock is the guard. A
+   * refusal on the way (the size, the room, a folder the file system will not
+   * write in, `HOST_WRITE_FAILED`) reads the rest away as well.
    */
   async function rawPut(request: Request, url: URL): Promise<Response> {
     const declared = declaredLength(request);
@@ -754,10 +761,9 @@ export function createHost(options: HostOptions): LocalHost {
       ...(declared === null ? {} : { length: declared }),
     });
     if (!got.ok) {
-      // Refused for its size or the room on the way: the rest is read away too.
-      if (got.code === 'HOST_BODY_TOO_LARGE' || got.code === 'HOST_NO_SPACE') {
-        drain(request.body, declared ?? maxBytesBody);
-      }
+      // Refused on the way (its size, the room, a folder that cannot be
+      // written): the rest is read away too. A body that failed or ended has none.
+      drain(request.body, declared ?? maxBytesBody);
       return got.code === 'HOST_BODY_TOO_LARGE' ? tooLarge() : refusal(got);
     }
 

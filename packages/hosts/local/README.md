@@ -96,7 +96,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 - **Saving** (Save, Ctrl+S, Cmd+S) sends one `write` whose `base` is the version the file was
   opened or last saved at. A change on disk to the open file is read again and compared by
   version: with no unsaved edits it shows in place; with edits a banner offers Reload, and Save
-  asks before it writes over the newer file. Leaving unsaved edits asks first.
+  asks before it writes over the newer file. Leaving unsaved edits asks first. While one of the
+  page's dialogs is open, Ctrl+S and Cmd+S save nothing.
 - **What a view is given** is its element's own: an editor entry's `needs` where it has one, the
   descriptor's otherwise (`needsOf` in `common`). An element given text is opened from
   `GET /api/file`; one given a URL as a preview is (below).
@@ -116,9 +117,11 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   a copy of another ending), refuses what New file refuses and a path of another ending, and
   writes the editor's `getBytes('copy')` there as a new file. The copy is a step Undo takes
   back (the notice says so where the host could not keep it); the tree shows it and the pane
-  opens it in its editor, with the edits in it and the file it came from as it is on disk. A
-  change on disk under unsaved edits raises the banner and leaves the editor alone; with none,
-  the editor is given the file again at its new address; the page's own save raises nothing.
+  opens it in its editor, with the edits in it and the file it came from as it is on disk.
+  Nothing is asked on the way, and the file it came from shows its edits unsaved until the copy
+  is open. A change on disk under unsaved edits raises the banner and leaves the editor alone;
+  with none, the editor is given the file again at its new address; the page's own save raises
+  nothing.
 - **An SVG** is edited as its source: the host composes its descriptor (`svgFormat` in
   `registry.ts`, ahead of the image format, which opens `.svg` too) from the image format's
   preview, given a URL, and the code format's editor, given the text, with XML's highlighting.
@@ -142,7 +145,9 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   above it, a folder not moved into itself) and the server's refusal shows in the same place.
   The open file follows a rename with its unsaved edits, taking what its new path implies (a
   code file's language) through the format's `applyPath`, and closes on a delete, which warns
-  first when it has edits; a `move` or `delete` of the open file carries its version as `base`.
+  first when it has edits; a `move` or `delete` of the open file carries its version as `base`:
+  its text's version, or the validator of a file given by its URL (a picture, in its preview or
+  its editor of bytes).
   The delete question, and the second one for a delete the host cannot undo, open with the focus
   on Cancel, and a repeating Enter answers nothing in the dialog: the Enter that chose the menu's
   entry is still down when it opens.
@@ -275,7 +280,10 @@ person's cache folder, a test a temporary one, and without it nothing is kept by
 A path is relative to the root with `/` separators, in the `path` query (percent-encoded as any
 query value). A text's version (`GET /api/file`, `PUT /api/files` of `content`) is a SHA-256 of
 the file's bytes, as hex; a bytes version (`PUT /api/raw`) is the raw route's validator, below.
-Only equality matters, and a `base` of either kind is taken on any change.
+A `move` without content answers the validator for a file over 2 MiB, which is never read as
+text, from one `stat` and with nothing hashed (a rename keeps the time, so it is the validator
+the file had), and the SHA-256 for a smaller one. Only equality matters, and a `base` of either
+kind is taken on any change.
 
 **The raw route** takes the path in the address's own path, each segment percent-encoded
 (`/api/raw/docs/a%20b.png`), so an address relative to a file resolves to its neighbour: a
@@ -311,13 +319,16 @@ Each of those reads the rest of the body away and drops it before the connection
 a browser still sending reports a failed request, not the answer, until its body has gone
 (Firefox does, and Chromium answers late), so the page's `fetch` gets the code. Then the body is
 streamed to a temporary file beside the target (the same `.<name>.surfaces-tmp-<hex>` a text
-write uses, passed over by the listing and the watcher), counted as it arrives, outside the write
-lock: a body with no declared length is refused as it passes 2 GiB, and one that runs the disk
-out of room, `HOST_NO_SPACE`. Then it goes where `PUT /api/files` goes: the lock again, and the
-port, which checks the file again under its write lock and renames the received file into place
-(a write keeps the replaced file's permission bits). The file may have changed while the body
-arrived: the early checks are a courtesy, and the port's is the guard. A refusal, or a
-connection that closes before its declared length, writes nothing and leaves no temporary file.
+write uses, passed over by the listing, the changes and the watcher), counted as it arrives,
+outside the write lock: a body with no declared length is refused as it passes 2 GiB, one that
+runs the disk out of room, `HOST_NO_SPACE`, and one for a folder the file system will not write
+in (no permission, a read-only disk), `HOST_WRITE_FAILED`, as a text's write there is. Each of
+these reads the rest of the body away too, as does a failure that answers 500 with no code of its
+own. Then it goes where `PUT /api/files` goes: the lock again, and the port, which checks the file
+again under its write lock and renames the received file into place (a write keeps the replaced
+file's permission bits). The file may have changed while the body arrived: the early checks are a
+courtesy, and the port's is the guard. A refusal, or a connection that closes before its declared
+length, writes nothing and leaves no temporary file.
 A write (`If-Match`) is an editor's save and not a step of the journal. A create
 (`If-None-Match: *`) is one step, labelled as the explorer's creates ("Create dot.png"), and
 kept by link; one that cannot be kept (another disk, or over the journal's bound) is written all
@@ -374,7 +385,7 @@ same: an empty file has no first byte for `probe` to ask for, and is written aga
 | 413    | `HOST_BODY_TOO_LARGE`: a `PUT /api/files` body over 64 MiB, a `PUT /api/raw` body over 2 GiB                                    |
 | 507    | `HOST_NO_SPACE`: a `PUT /api/raw` body with no room on the disk, from its declared length or as it arrives                      |
 | 422    | `HOST_GIT_FAILED`: git ran and failed (its message says why). The repository is the person's to put right, so not a 500         |
-| 500    | `HOST_WRITE_FAILED`: a write failed part way (a full disk); what it wrote was taken back                                        |
+| 500    | `HOST_WRITE_FAILED`: a write failed (a full disk, a folder it cannot write in); what it wrote was taken back                    |
 
 **Events** are unnamed server-sent events, one JSON object per `data:` line:
 `{"type":"changed","paths":[...]}` (these files' contents changed, appeared or went),
@@ -408,18 +419,19 @@ shown again it opens one and says the same three words.
 
 - **All or nothing.** Every change is checked first (paths, `base`s, what exists); one refusal
   refuses the call and writes nothing. A path is named once per call.
-- **Writes** go through a temporary file (`.<name>.surfaces-tmp-<hex>`, passed over by the
-  listing and the watcher) and a rename. A bytes change (`bytes: Blob`) is streamed to that
-  file before the write lock is taken, once the call has been checked, so under the lock it is
-  a check and a rename; the raw route hands the port a body it has already received there
-  (`receive`). Its version is the file's validator, and a `base` of that form is checked by one
-  `stat`, never by hashing the file. A file a write replaces, or a move or delete removes, is
-  kept aside until the call ends, so a failure part way puts everything back. Folders a move or
-  delete leaves empty are removed; a create makes the folders it needs.
+- **Writes** go through a temporary file (`.<name>.surfaces-tmp-<hex>`, passed over by the listing,
+  the changes and the marks `/api/status` answers, and the watcher) and a rename. A bytes change
+  (`bytes: Blob`) is streamed to that file before the write lock is taken, once the call has been
+  checked, so under the lock it is a check and a rename; the raw route hands the port a body it has
+  already received there (`receive`). Its version is the file's validator, and a `base` of that form
+  is checked by one `stat`, never by hashing the file. A file a write replaces, or a move or delete
+  removes, is kept aside until the call ends, so a failure part way puts everything back. Folders a
+  move or delete leaves empty are removed; a create makes the folders it needs.
 - **One at a time.** Two calls at once run in turn, so the second's bases are checked against
   what the first wrote.
 - A `write` through a symbolic link writes the link's target and keeps the link; a `move` or a
-  `delete` acts on the link itself. A `move` without `content` keeps the file's bytes.
+  `delete` acts on the link itself. A `move` without `content` keeps the file's bytes, and
+  answers the validator for a file over 2 MiB, a SHA-256 for a smaller one (above).
 - **In a repository, a `move` or `delete` of a tracked file is staged** once it is written, as
   `git mv` and `git rm` would have: the old path's index entry goes to the new path, or is
   removed (`git update-index --index-info`, one call for the whole `put`). So git reports a
@@ -455,13 +467,17 @@ memory port.
 - **A file that is not text is kept by link,** not read, so keeping one costs no time and no
   memory. A delete of a picture, or of any file the port cannot read as text (one over 2 MiB
   too): before the delete the journal's folder keeps the file as a hard link, and the delete is
-  sent at the kept file's version, so a file replaced between the two refuses the step; undo
-  makes the file again with the same bytes, permission bits and place in git's index (a link
-  back, nothing read), and redo deletes it again. A bytes create (`PUT /api/raw`): after the
-  write the folder keeps the new file; undo deletes it at the version the step left, and redo
-  makes it again from what was kept. A kept file is the same file as the one in the folder: a
-  program that changes a created file in place changes what was kept, and the undo is then
-  refused as a conflict, so kept bytes are only ever used when they are the step's.
+  sent at the kept file's version, so a file replaced between the two refuses the step (a
+  writer's own `base` of the bytes kind must be the kept file's version, or the step is refused
+  as a conflict and nothing is kept; a SHA-256 cannot be compared with a file never read, and is
+  sent as it is); undo makes the file again with the same bytes, permission bits and place in
+  git's index (a link back, nothing read), and redo deletes it again. A bytes create
+  (`PUT /api/raw`): after the write the folder keeps the new file (one replaced between the two
+  is let go, and the create stands with no step, as one that cannot be kept does); undo deletes
+  it at the version the step left, and redo makes it again from what was kept. A kept file is the
+  same file as the one in the folder: a program that changes a created file in place changes
+  what was kept, and the undo is then refused as a conflict, so kept bytes are only ever used
+  when they are the step's.
 - **The journal's folder** is the run's own, in the person's cache folder, outside the served
   one: `$XDG_CACHE_HOME/surfaces/` (or `~/.cache/surfaces/`) on Linux,
   `~/Library/Caches/surfaces/` on a Mac, `%LOCALAPPDATA%\surfaces\Cache\` on Windows (the

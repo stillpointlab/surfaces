@@ -40,7 +40,9 @@
 // Its version is the raw route's validator (`validatorOf`), the file's size and
 // time from one `stat`, so a picture or a film is never hashed. A `base` of that
 // form, on any change, is compared with the file's validator; any other `base`
-// with the SHA-256 of its bytes, as a text's always was.
+// with the SHA-256 of its bytes, as a text's always was. A `move` without content
+// answers the validator for a file over the text bound (2 MiB), which is never
+// read as text, and the SHA-256 for one at or under it.
 
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, realpathSync, statSync } from 'node:fs';
@@ -158,10 +160,12 @@ export interface NodePort extends StoragePort {
    * Stream a body into a temporary file in `folder`, named for `path`'s file
    * so the listing and the watcher pass over it, counting as it goes and
    * outside the write lock. `HOST_BODY_TOO_LARGE` past `limit`,
-   * `HOST_NO_SPACE` when the disk fills, `HOST_BAD_REQUEST` when the body
-   * fails or ends short of `length`; a refusal leaves no file. On a refusal
-   * for the size or the space, the rest of the body is left unread, so the
-   * caller may read it away.
+   * `HOST_NO_SPACE` when the disk fills, `HOST_WRITE_FAILED` when the file
+   * system refuses the file (a folder that cannot be written),
+   * `HOST_BAD_REQUEST` when the body fails or ends short of `length`; a
+   * refusal leaves no file. On a refusal for the size, the space or the file
+   * system, the rest of the body is left unread, so the caller may read it
+   * away.
    */
   receive(
     folder: string,
@@ -250,6 +254,17 @@ export function isValidator(version: string): boolean {
 /** A file's validator, as the raw route sends it for the file. */
 async function validatorOfFile(path: string): Promise<string> {
   return validatorOf(await stat(path, { bigint: true }));
+}
+
+/**
+ * What a `move` without content answers for the file it moved: a file over the
+ * text bound is never read as text, so its validator, from one `stat` and with
+ * nothing hashed (a rename keeps the time, so it is the validator the file had
+ * before); a smaller one its SHA-256, the version a read of its text answers.
+ */
+async function versionOfMoved(path: string): Promise<string> {
+  const info = await stat(path, { bigint: true });
+  return info.size > BigInt(MAX_TEXT_BYTES) ? validatorOf(info) : versionOfFile(path);
 }
 
 /** Whether the file at `path` is at `base`: by one `stat` for a validator, by its hash otherwise. */
@@ -756,9 +771,17 @@ export function createNodePort(options: NodePortOptions): NodePort {
       return ok({ bytes });
     } catch (error) {
       if (errorCode(error) === 'ENOSPC') return noSpace(path);
+      // The file system's refusal (a folder that cannot be written): what a
+      // text's write answers for it.
+      if (typeof (error as NodeJS.ErrnoException | null)?.syscall === 'string') {
+        return fail(
+          'HOST_WRITE_FAILED',
+          `Could not write ${JSON.stringify(path)} (${(error as Error).message}); nothing was changed.`
+        );
+      }
       throw error;
     } finally {
-      // The rest of a body refused for its size or the room is left to the caller.
+      // The rest of a body refused for its size, the room or the file system is left to the caller.
       reader.releaseLock();
       await handle?.close().catch(() => undefined);
       if (!kept) await unlink(file).catch(() => undefined);
@@ -926,7 +949,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
             await placeAt(change.entry, target, change.path);
             undo.push(() => rename(target, change.entry));
             // A relative link moved to another folder may lead nowhere now: no version.
-            const version = await versionOfFile(target).catch(() => null);
+            const version = await versionOfMoved(target).catch(() => null);
             if (version !== null) versions[change.path] = version;
           } else {
             const fresh = await temp(folder, basename(target), change.bytes, change.mode);

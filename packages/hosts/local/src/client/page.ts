@@ -281,7 +281,8 @@ export function startPage(options: PageOptions): HostPage {
         if (unkept) showNotice({ text: words.bytes.copyCannotUndo, tone: 'warning' });
         await refresh();
         tree.reveal(path);
-        await navigate({ path, view: 'edit' }, 'push', true);
+        // The original's edits are in the copy: no question on the way to it.
+        await navigate({ path, view: 'edit' }, 'push', true, false);
       },
     },
   });
@@ -552,7 +553,8 @@ export function startPage(options: PageOptions): HostPage {
   async function navigate(
     address: Address | null,
     how: 'push' | 'replace' = 'push',
-    focus = false
+    focus = false,
+    ask = true
   ): Promise<boolean> {
     if (address?.view === 'app') {
       // Leaving a file with unsaved edits for an app asks first.
@@ -561,7 +563,7 @@ export function startPage(options: PageOptions): HostPage {
       showApp(address);
       return true;
     }
-    if (!showsFile(address) && !(await pane.confirmLeave())) return false;
+    if (ask && !showsFile(address) && !(await pane.confirmLeave())) return false;
     writeAddress(
       address ? { ...address, view: pane.viewFor(address.path, address.view) } : null,
       how
@@ -1133,8 +1135,10 @@ export function startPage(options: PageOptions): HostPage {
           !event.shiftKey &&
           shortcutLetter(event) === 's'
         ) {
-          // Never the browser's own Save Page, here.
+          // Never the browser's own Save Page, here. While one of the page's
+          // dialogs is open the key is the dialog's, and saves nothing.
           event.preventDefault();
+          if (host.querySelector('modal-dialog[is-open]')) return;
           void pane.save();
         }
       },

@@ -255,6 +255,55 @@ describe('an editor of bytes: opening and unsaved edits', () => {
   });
 });
 
+describe('the explorer’s rename and delete of an open file given by its URL', () => {
+  /** Choose an entry of the explorer's menu on a file's row, and confirm its dialog. */
+  async function explorer(path: string, label: string, to?: string): Promise<void> {
+    page.tree.dispatchEvent(
+      new CustomEvent('tree-menu', { bubbles: true, detail: { path, kind: 'file', x: 1, y: 1 } })
+    );
+    [...document.querySelectorAll<HTMLElement>('.host-menu [role="menuitem"]')]
+      .find((item) => item.textContent === label)!
+      .click();
+    await settle();
+    if (to !== undefined) pathField().value = to;
+    pathDialog().querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();
+    await settle();
+  }
+
+  it('send the validator the editor of bytes holds as the base, after a rename too', async () => {
+    await start('#/edit/art/photo.smp');
+    const validator = host.versions.get('art/photo.smp');
+    expect(page.pane.versionOf('art/photo.smp')).toBe(validator);
+    await explorer('art/photo.smp', 'Rename…', 'art/moved.smp');
+    expect(host.puts.at(-1)).toEqual([
+      { kind: 'move', from: 'art/photo.smp', path: 'art/moved.smp', base: validator },
+    ]);
+    expect(page.pane.versionOf('art/moved.smp')).toBe(validator);
+    await explorer('art/moved.smp', 'Delete…');
+    expect(host.puts.at(-1)).toEqual([{ kind: 'delete', path: 'art/moved.smp', base: validator }]);
+    expect(host.disk.has('art/moved.smp')).toBe(false);
+  });
+
+  it('send the validator a saved editor of bytes was answered', async () => {
+    await start('#/edit/art/photo.smp');
+    edit();
+    await page.pane.save();
+    await settle();
+    const saved = host.versions.get('art/photo.smp');
+    expect(page.pane.versionOf('art/photo.smp')).toBe(saved);
+    await explorer('art/photo.smp', 'Delete…');
+    expect(host.puts.at(-1)).toEqual([{ kind: 'delete', path: 'art/photo.smp', base: saved }]);
+  });
+
+  it('send the validator of a picture open in its preview', async () => {
+    await start('#/file/art/photo.smp');
+    expect(shown().localName).toBe('fake-image');
+    const validator = host.versions.get('art/photo.smp');
+    await explorer('art/photo.smp', 'Delete…');
+    expect(host.puts.at(-1)).toEqual([{ kind: 'delete', path: 'art/photo.smp', base: validator }]);
+  });
+});
+
 describe('an editor of bytes: Save', () => {
   it('sends the bytes at the validator, tells the editor, and keeps the element and its history', async () => {
     await start('#/edit/art/photo.smp');
@@ -554,6 +603,33 @@ describe('an editor of bytes: Save a copy', () => {
     expect($('.page-notice').textContent).toBe('');
   });
 
+  it('leaves the original unsaved until the copy is open, and asks nothing on the way', async () => {
+    await start('#/edit/art/photo.smp');
+    edit();
+    // The copy's opening waits on its probe.
+    let go!: () => void;
+    const probe = host.probe.bind(host);
+    host.probe = async (path) => {
+      if (path === 'art/photo copy.smp') await new Promise<void>((done) => (go = done));
+      return probe(path);
+    };
+    copyButton().click();
+    await settle();
+    pathDialog().querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();
+    await settle();
+    expect(host.disk.has('art/photo copy.smp')).toBe(true);
+    // Landed, and not open yet: the original is still shown, with its edits unsaved.
+    expect($('.pane-path').textContent).toBe('art/photo.smp');
+    expect(unsaved()).toBe(true);
+    expect(document.title).toBe('● photo.smp — served');
+    expect(confirmDialog().isOpen).toBe(false);
+    go();
+    await settle();
+    expect($('.pane-path').textContent).toBe('art/photo copy.smp');
+    expect(unsaved()).toBe(false);
+    expect(confirmDialog().isOpen).toBe(false);
+  });
+
   it('offers a copy of a file it cannot save over, and opens it', async () => {
     // A GIF: shown and edited, and saved only as a PNG.
     savesOf = (_bytes, name) =>
@@ -627,6 +703,27 @@ describe('an editor of bytes: Save a copy', () => {
     expect(host.puts).toEqual([]);
     expect(unsaved()).toBe(true);
     expect($('.pane-path').textContent).toBe('art/photo.smp');
+  });
+
+  it('Ctrl+S and Cmd+S, while its dialog is open, write nothing over the original', async () => {
+    await start('#/edit/art/photo.smp');
+    const sent = recordBytes();
+    edit();
+    copyButton().click();
+    await settle();
+    expect(pathDialog().isOpen).toBe(true);
+    for (const how of [{ ctrlKey: true }, { metaKey: true }]) {
+      const event = new KeyboardEvent('keydown', { key: 's', cancelable: true, ...how });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    await settle();
+    expect(sent).toEqual([]);
+    expect(host.disk.get('art/photo.smp')).toBe('photo');
+    expect(pathDialog().isOpen).toBe(true);
+    pathDialog().querySelector<HTMLButtonElement>('[data-answer="cancel"]')!.click();
+    await settle();
+    expect(unsaved()).toBe(true);
   });
 });
 

@@ -5,7 +5,14 @@
 // connection that closes part-way. The `GET`'s `416` carries the validator, and
 // the client's `probe` and `putBytes` read and write against it.
 
-import { readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 
@@ -415,6 +422,124 @@ describe('PUT /api/raw/<path>', () => {
   });
 });
 
+/**
+ * A body of `total` bytes, one chunk each time it is read: `sent` says how much
+ * of it the route took.
+ */
+function countedBody(
+  total: number,
+  chunk = 4096
+): { stream: ReadableStream<Uint8Array>; sent: () => number } {
+  let sent = 0;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const size = Math.min(chunk, total - sent);
+        sent += size;
+        controller.enqueue(new Uint8Array(size));
+        if (sent >= total) controller.close();
+      },
+    },
+    { highWaterMark: 0 }
+  );
+  return { stream, sent: () => sent };
+}
+
+/** Resolves once `done` holds, or rejects after about two seconds. */
+async function until(done: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !done(); i++) await new Promise((wait) => setTimeout(wait, 10));
+  if (!done()) throw new Error('it never came');
+}
+
+describe.skipIf(process.getuid?.() === 0)('a folder the file system will not write in', () => {
+  beforeEach(async () => {
+    await start();
+    chmodSync(join(root, 'img'), 0o555);
+  });
+  afterEach(() => chmodSync(join(root, 'img'), 0o755));
+
+  it.each<[string, string, () => Record<string, string>]>([
+    ['a create', 'img/new.png', () => ({ 'if-none-match': '*' })],
+    ['a write at the validator', 'img/dot.png', () => ({ 'if-match': validator('img/dot.png') })],
+  ])(
+    '%s answers HOST_WRITE_FAILED, as a text’s write does, and reads the body away',
+    async (_what, path, headers) => {
+      const size = 64 * 1024;
+      const body = countedBody(size);
+      const response = await soon(
+        put(path, body.stream, { ...headers(), 'content-length': String(size) })
+      );
+      expect(await answer(response)).toEqual({
+        status: 500,
+        body: {
+          ok: false,
+          code: 'HOST_WRITE_FAILED',
+          message: expect.stringMatching(
+            new RegExp(`^Could not write "${path}" \\(EACCES: .*\\); nothing was changed\\.$`)
+          ),
+        },
+      });
+      await until(() => body.sent() === size);
+      expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+      expect(everything()).toEqual(BEFORE);
+      // A text's write into the same folder answers the same code and status.
+      const text = await host.fetch(
+        new Request(`${origin}/api/files`, {
+          method: 'PUT',
+          headers: { origin, 'content-type': 'application/json' },
+          body: JSON.stringify({ changes: [{ kind: 'create', path: 'img/new.md', content: 'x' }] }),
+        })
+      );
+      expect(await answer(text)).toMatchObject({
+        status: 500,
+        body: { code: 'HOST_WRITE_FAILED' },
+      });
+    }
+  );
+
+  it('reaches a client still sending, under a real listener', async () => {
+    const listening = createServer(
+      nodeListener(
+        (request) => host.fetch(request),
+        () => origin
+      )
+    );
+    server = listening;
+    await new Promise<void>((done) => listening.listen(0, '127.0.0.1', () => done()));
+    const address = listening.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    const size = 8 * 1024 * 1024;
+    const got = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const request = httpRequest(
+        {
+          host: '127.0.0.1',
+          port,
+          method: 'PUT',
+          path: '/api/raw/img/new.png',
+          headers: {
+            host: '127.0.0.1:5199',
+            origin,
+            'if-none-match': '*',
+            'content-length': String(size),
+          },
+        },
+        (response) => {
+          let text = '';
+          response.setEncoding('utf8');
+          response.on('data', (part: string) => (text += part));
+          response.on('end', () => resolve({ status: response.statusCode ?? 0, body: text }));
+        }
+      );
+      request.on('error', reject);
+      // Larger than the socket's buffers: it is all sent only if the server reads it.
+      request.end(Buffer.alloc(size));
+    });
+    expect(got.status).toBe(500);
+    expect(JSON.parse(got.body)).toMatchObject({ code: 'HOST_WRITE_FAILED' });
+    expect(everything()).toEqual(BEFORE);
+  });
+});
+
 describe('the bounds', () => {
   const BOUND = 16;
 
@@ -490,6 +615,22 @@ describe('the bounds', () => {
       'content-length': String(2 ** 50),
     });
     expect(await answer(response)).toMatchObject({ status: 507, body: { code: 'HOST_NO_SPACE' } });
+  });
+
+  it('reads the body away after a failure no refusal names, too', async () => {
+    await start({
+      freeSpace: async () => {
+        throw new Error('statfs failed');
+      },
+    });
+    const size = 64 * 1024;
+    const body = countedBody(size);
+    const response = await soon(
+      put('pictures/dot.png', body.stream, { 'if-none-match': '*', 'content-length': String(size) })
+    );
+    expect(await answer(response)).toMatchObject({ status: 500, body: { code: 'HOST_ERROR' } });
+    await until(() => body.sent() === size);
+    expect(everything()).toEqual(BEFORE);
   });
 });
 

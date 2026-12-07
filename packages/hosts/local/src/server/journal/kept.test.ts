@@ -28,12 +28,13 @@ async function bytesVersion(bytes: Uint8Array): Promise<string> {
  */
 function memoryKeep(
   port: MemoryPort,
-  options: { able?: boolean; after?: () => Promise<void> } = {}
+  options: { able?: boolean; before?: () => Promise<void>; after?: () => Promise<void> } = {}
 ) {
   const live = new Set<KeptFile>();
   const keep: JournalKeep = {
     async keep(path) {
       if (options.able === false) return null;
+      await options.before?.();
       const bytes = port.bytes(path);
       if (bytes === null) return null;
       const kept: KeptFile = {
@@ -116,6 +117,43 @@ describe('a delete of a file that is not text', () => {
     expect(bytesAt(port, 'pic.png')).toEqual(Array.from(PNG_2));
     expect(journal.labels()).toEqual({ undo: null, redo: null });
     expect(live.size).toBe(0);
+  });
+
+  it('at a writer’s own bytes base: refused as a conflict when the kept file is not at it, nothing kept', async () => {
+    // The file was replaced before the keep by one at the writer's version, and
+    // then by another: the delete would be sent at the writer's base, not the
+    // kept file's. Here the file the writer saw comes back after the keep.
+    const port = await withPicture({});
+    const seen = await bytesVersion(PNG);
+    await port.put([{ kind: 'write', path: 'pic.png', bytes: new Blob([PNG_2]) }]);
+    const { keep, live } = memoryKeep(port, {
+      after: async () => {
+        await port.put([{ kind: 'write', path: 'pic.png', bytes: new Blob([PNG]) }]);
+      },
+    });
+    const journal = createJournal({ port, keep });
+    expect(
+      await journal
+        .port('Delete pic.png', { unkept: 'refuse' })
+        .put([{ kind: 'delete', path: 'pic.png', base: seen }])
+    ).toMatchObject({ ok: false, code: 'HOST_FILE_CHANGED' });
+    // Nothing deleted, nothing kept, no step.
+    expect(bytesAt(port, 'pic.png')).toEqual(Array.from(PNG));
+    expect(journal.labels()).toEqual({ undo: null, redo: null });
+    expect(live.size).toBe(0);
+  });
+
+  it('at a writer’s own bytes base that is the kept file’s: a step, undone to the same bytes', async () => {
+    const port = await withPicture({});
+    const { keep, live } = memoryKeep(port);
+    const journal = createJournal({ port, keep });
+    const deleting = journal.port('Delete pic.png', { unkept: 'refuse' });
+    expect(
+      await deleting.put([{ kind: 'delete', path: 'pic.png', base: await bytesVersion(PNG) }])
+    ).toMatchObject({ ok: true });
+    expect(live.size).toBe(1);
+    expect((await journal.undo()).ok).toBe(true);
+    expect(bytesAt(port, 'pic.png')).toEqual(Array.from(PNG));
   });
 
   it('of a folder with a picture and a note is one step, and undo brings both back', async () => {
@@ -223,6 +261,30 @@ describe('a bytes create', () => {
     });
     expect(bytesAt(port, 'new.png')).toEqual(Array.from(PNG_2));
     expect(journal.labels().undo).toBe('Create');
+  });
+
+  it('replaced between the write and the keep: stands with no step, says unkept, keeps nothing', async () => {
+    const port = createMemoryPort({ 'a.md': 'a' });
+    const { keep, live } = memoryKeep(port, {
+      // Someone writes the new file after the create and before the folder keeps it.
+      before: async () => {
+        if (port.bytes('new.png') !== null) {
+          await port.put([{ kind: 'write', path: 'new.png', bytes: new Blob([PNG_2]) }]);
+        }
+      },
+    });
+    const journal = createJournal({ port, keep });
+    await journal.port('Small').put([{ kind: 'write', path: 'a.md', content: 'A' }]);
+    const creating = journal.port('Create new.png', { unkept: 'write' });
+    const answer = await creating.put([
+      { kind: 'create', path: 'new.png', bytes: new Blob([PNG]) },
+    ]);
+    expect(answer).toEqual({ ok: true, versions: { 'new.png': await bytesVersion(PNG) } });
+    expect(creating.unkept).toBe('not-text');
+    // The other writer's file is there, and none was kept for a redo.
+    expect(bytesAt(port, 'new.png')).toEqual(Array.from(PNG_2));
+    expect(live.size).toBe(0);
+    expect(journal.labels()).toEqual({ undo: null, redo: null });
   });
 
   it('with a folder that cannot keep it: written with no step, says unkept, and the journal empties', async () => {

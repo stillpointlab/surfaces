@@ -22,7 +22,8 @@ import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fail, ok } from '@stillpointlab/common-format/app';
 
 import { COMMIT_TIMEOUT_MS, MAX_TEXT_BYTES } from '../limits';
-import { pathProblem, pathRefusal } from '../paths';
+import { listable } from '../listing';
+import { pathRefusal } from '../paths';
 import { decodeText } from '../text';
 
 import {
@@ -121,7 +122,8 @@ export function notARepository(state: GitState): Failure {
     : fail('HOST_NOT_A_REPOSITORY', 'The served folder is not in a git repository.');
 }
 
-const keep = (path: string) => pathProblem(path) === null;
+/** A change's path the host can address, and not a write's temporary file: the listing's rule. */
+const keep = listable;
 
 export function createGit(options: GitOptions): HostGitAccess {
   const { root, env } = options;
