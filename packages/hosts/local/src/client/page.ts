@@ -1133,8 +1133,10 @@ export function startPage(options: PageOptions): HostPage {
           !event.shiftKey &&
           shortcutLetter(event) === 's'
         ) {
-          // Never the browser's own Save Page, here.
+          // Never the browser's own Save Page, here. While one of the page's
+          // dialogs is open the key is the dialog's, and saves nothing.
           event.preventDefault();
+          if (host.querySelector('modal-dialog[is-open]')) return;
           void pane.save();
         }
       },

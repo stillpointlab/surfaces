@@ -628,6 +628,27 @@ describe('an editor of bytes: Save a copy', () => {
     expect(unsaved()).toBe(true);
     expect($('.pane-path').textContent).toBe('art/photo.smp');
   });
+
+  it('Ctrl+S and Cmd+S, while its dialog is open, write nothing over the original', async () => {
+    await start('#/edit/art/photo.smp');
+    const sent = recordBytes();
+    edit();
+    copyButton().click();
+    await settle();
+    expect(pathDialog().isOpen).toBe(true);
+    for (const how of [{ ctrlKey: true }, { metaKey: true }]) {
+      const event = new KeyboardEvent('keydown', { key: 's', cancelable: true, ...how });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    await settle();
+    expect(sent).toEqual([]);
+    expect(host.disk.get('art/photo.smp')).toBe('photo');
+    expect(pathDialog().isOpen).toBe(true);
+    pathDialog().querySelector<HTMLButtonElement>('[data-answer="cancel"]')!.click();
+    await settle();
+    expect(unsaved()).toBe(true);
+  });
 });
 
 describe('an editor of bytes: a change on disk', () => {
