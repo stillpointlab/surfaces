@@ -1,17 +1,9 @@
 # @stillpointlab/image-format
 
-Preview-only image web components for Stillpoint Lab editor surfaces.
-
-## Components
-
-- `<image-preview>` displays an image URL in a read-only, fit-to-pane view. A change of `src` or
-  `alt` draws a new image, and only the image it shows is heard: a load or a failure that
-  arrives late from the one before is about a source no longer shown, so a failure is reported
-  once, for the source on screen.
-- An SVG with no fixed `width` and `height` fills the frame; one with both keeps its own size.
-  The two are read from the root tag in the file's text. The file is not parsed as a document
-  for it: Chromium compiles a root's `onload` at such a parse, and a page's content security
-  policy reports that, though nothing runs.
+A format given a URL, not text: a read-only `<image-preview>` (`./preview`) that shows a picture,
+an `<image-editor>` (`./editor`) that crops, turns, flips and resizes it and answers its bytes, and
+the descriptor (`./format`). No dependency but `common`: the browser's own decoders and encoders,
+through a canvas.
 
 ```ts
 import '@stillpointlab/image-format/preview';
@@ -22,25 +14,191 @@ preview.setSource('/image.png', 'Screenshot');
 
 ## Entry points
 
-- `.`: `ImagePreview`, the element's type, and `setErrorHandler`. It registers no element.
+- `.`: `ImagePreview` and `ImageEditor`, the elements' types, and `setErrorHandler`. It registers
+  no element.
 - `./preview`: `<image-preview>`.
+- `./editor`: `<image-editor>`.
 - `./format`: `imageFormat`; see "The format descriptor".
+
+## The preview
+
+- `<image-preview>` displays an image URL in a read-only, fit-to-pane view. A change of `src` or
+  `alt` draws a new image, and only the image it shows is heard: a load or a failure that arrives
+  late from the one before is about a source no longer shown, so a failure is reported once, for
+  the source on screen.
+- An SVG with no fixed `width` and `height` fills the frame; one with both keeps its own size. The
+  two are read from the root tag in the file's text. The file is not parsed as a document for it:
+  Chromium compiles a root's `onload` at such a parse, and a page's content security policy
+  reports that, though nothing runs.
+
+## The editor
+
+`<image-editor>` is an editor of a file's bytes: it keeps `BytesEditorElement`, the contract in
+`common` (`setSource(url, name)`, `getSaves()`, `getBytes('over' | 'copy')`, `markSaved(edit)`,
+`dirty-change` and `saves-change`), so a host saves it as it saves any editor of bytes.
+
+- **It reads the whole file** by the URL it is given, says what the file is from its first bytes
+  (see "What can be saved"), and only then decodes it. The decoded picture is the picture as the
+  browser shows it: a JPEG's orientation tag is applied.
+- **It shows the picture fitted to its space,** never larger than the picture itself, on a canvas
+  no larger than the screen needs, drawn from a copy no longer than 4,096 pixels a side (or the
+  screen's own size, where that is less). The full-size picture is worked only by `getBytes`, so
+  an edit shows at once and the wait is at a save.
+- **The tools,** in a toolbar with one tab stop and arrow keys between its buttons:
+  - **Crop** shows a box over the picture, dragged by its corners and sides or moved whole, and
+    four fields beside it: left, top, width and height, in the picture's pixels as it is now.
+    Nothing changes until **Apply** (or Enter in a field); **Cancel**, or Escape, puts the box
+    away.
+  - **Turn left** and **Turn right**, a quarter turn each. **Flip across** (left to right) and
+    **Flip down** (top to bottom).
+  - **Resize** shows the width and height in pixels, with the proportions kept unless **Keep
+    proportions** is unchecked, and **Apply** and **Cancel**. It may make a picture larger as well
+    as smaller, up to the bound: 100 megapixels, and no side over 65,535 pixels. A size past it is
+    refused in the fields' own line.
+  - **Undo** and **Redo**, and the keys Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac; Ctrl+Y too where
+    Ctrl is the key) while the focus is in the editor. A number field keeps the keys for its own
+    text. While Crop or Resize is open, the other tools wait for its Apply or Cancel.
+  - The picture's size now, beside them.
+- **The history** lasts while the source is held, across saves: a save is not a step. Each crop
+  or resize applied, each turn and each flip is one step.
+- **The edits are one net transform:** a crop box in the source's pixels, the quarter turns and
+  flips, and the size. Each edit folds into it whatever the order it was made in. So a save works
+  the picture from the decoded source once: one crop, at most one resample (the browsers'
+  `createImageBitmap` at `resizeQuality: 'high'`, the one resize good in both), one turn, which is
+  an exact move of pixels, and one encode. A second save in the same sitting starts from the source
+  again. Edits that come back to what was last given or saved (four turns, two flips, an undo) are
+  nothing to save, and `dirty-change` says so.
+- **`getBytes`** answers the file's own bytes, with no loss, where nothing is done to a file whose
+  kind is kept. Otherwise it checks that the browser can make a canvas of the result's size before
+  drawing on it, and checks what the encoder answers: nothing, no bytes, or a type other than the
+  one asked for (a browser that cannot write a type answers PNG, silently) each reject with words a
+  host may show, and change nothing.
+- **`readonly="true"`** disables every tool. A file that cannot be read or decoded, and one that
+  offers nothing, say why in place of the picture, with no tool.
+- **There is no worker yet,** so a save of a large picture holds the page while it is worked.
+
+```ts
+import '@stillpointlab/image-format/editor';
+
+const editor = document.createElement('image-editor');
+editor.setSource('/api/raw/photo.jpg', 'photo.jpg');
+editor.addEventListener('dirty-change', (event) => console.log(event.detail.dirty));
+const { bytes, edit } = await editor.getBytes('over');
+```
+
+## What can be saved
+
+The kind is read from the file's bytes, not its ending: the signature, then the size from the
+header (a PNG's first chunk, a JPEG's frame header, a GIF's and a BMP's header, a WebP's first
+chunk, an AVIF's `ispe` box), a PNG's bit depth and a WebP's `VP8L` chunk. The size is checked
+against the bound before the picture is decoded. Whether a GIF, a PNG or a WebP moves is asked of
+the browser's `ImageDecoder` after that; where a browser has none, such a file is taken as still.
+The table is `src/editor/kinds.ts`, which the editor reads; `src/readme.test.ts` holds this one to
+it.
+
+| The file is                                | `getSaves()`                         | Written as                      |
+| ------------------------------------------ | ------------------------------------ | ------------------------------- |
+| a JPEG                                     | over, and a copy with its own ending | JPEG at 0.92                    |
+| a PNG of 8 bits a channel, or fewer        | over, and a copy with its own ending | PNG                             |
+| a WebP, lossless (a `VP8L` chunk)          | over, and a copy with its own ending | WebP at 1, which is lossless    |
+| a WebP, lossy                              | over, and a copy with its own ending | WebP at 0.92                    |
+| a PNG of 16 bits a channel                 | a copy alone, `.png`                 | PNG of 8 bits                   |
+| a GIF, an AVIF, a BMP                      | a copy alone, `.png`                 | PNG                             |
+| moving (more than one frame), any kind     | nothing                              | not edited: the editor says why |
+| over 100 megapixels, or a side over 65,535 | nothing                              | not opened: the editor says why |
+| an SVG                                     | nothing                              | not edited here: see below      |
+| not a kind named here, or cut short        | nothing                              | not opened: the editor says why |
+
+- **A copy's ending** is the file's own as written (`.JPG`, `.jpeg`) where the kind is kept. A
+  file whose ending is not its kind (a `.jpg` that is a PNG) is written as what it is, and its copy
+  keeps its name's ending.
+- **An SVG** reaches this editor only in a host that has not given it a descriptor of its own (the
+  local host has: an SVG's Edit view is its source, in the code editor). The editor then says an
+  SVG is edited as its source, and offers no tool.
+- **An AVIF image sequence** (its brand `avis`) moves, by its header.
+
+### A copy alone
+
+- **a PNG of 16 bits a channel**: the browser reads it as 8 bits a channel, so a save over it would
+  drop half of each sample.
+- **a GIF, an AVIF, a BMP**: the browsers cannot write it (Chromium writes no GIF, AVIF or BMP, and
+  a save must not depend on the browser).
+
+### Nothing
+
+- **moving (more than one frame), any kind**: a canvas holds its first frame alone, so a save would
+  write that frame as a still.
+- **over 100 megapixels, or a side over 65,535**: it is past the bound, checked from its header
+  before it is decoded.
+- **an SVG**: an SVG is shapes and text, and is edited as its source.
+- **not a kind named here, or cut short**: its header gives no kind known here, or no size.
+
+### What a save does to a picture
+
+- **It is encoded again.** A JPEG at 0.92, the browsers' own default, loses most in its first save
+  and little in later ones; a file made at a higher quality loses more. Chromium writes a JPEG's
+  colour at half resolution (4:2:0), Firefox at full (4:4:4).
+- **The camera's settings, the date and the position (GPS), the XMP and the DPI are dropped.** So
+  is the orientation tag: the turned pixels are written instead, and look the same in any viewer.
+- **Colours outside sRGB are clipped:** the canvas is sRGB in both browsers, so the brightest
+  colours of a wide-gamut (Display P3) photo come back duller.
+- **Half-clear colours may shift slightly:** the canvas holds colour multiplied by alpha. A pixel
+  nearly clear may change much; one nearly solid, by a level or two.
+- **A turn of a JPEG whose sides are not multiples of 16, saved again and again across sittings,
+  adds loss each time:** the turn moves the encoder's blocks against the picture. Within one
+  sitting it does not, since each save starts from the source.
 
 ## The format descriptor
 
 `@stillpointlab/image-format/format` exports `imageFormat`, which a host registers (see
 `@stillpointlab/common-format/format`): it opens `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.avif`,
 `.bmp` and `.svg` (Context Manager's image extensions), needs a URL the host gives it, not the
-file's text, and `apply` calls `setSource(url, <file name>)`. It has no editor. Importing it defines
-no element and loads no engine; `load()` resolves to the package's own `./preview` module, so an
-element is never defined twice. The build splits so that it can: `format.js` imports `preview.js`
-itself, and shared code goes to `dist/chunks/`, which `sideEffects` lists. `src/entries.test.ts`
-keeps the entry light, and `src/format.test.ts` runs `describeFormatDescriptor` over it.
+file's text, and `apply` calls `setSource(url, <file name>)` on either element. Its editor entry,
+`{ tag: 'image-editor' }`, has no `needs` of its own: it is given the URL too. Importing it defines
+no element and loads no engine; each `load()` resolves to the package's own `./preview` or
+`./editor` module, so an element is never defined twice, and the preview loads nothing of the
+editor. The build splits so that it can: `format.js` imports `preview.js` and `editor.js` itself,
+and shared code goes to `dist/chunks/`, which `sideEffects` lists. `src/entries.test.ts` and
+`src/build.test.ts` keep the entries light, and `src/format.test.ts` runs
+`describeFormatDescriptor` over it.
+
+## Tests
+
+`npm test` runs what is a function of bytes or numbers (the kinds, the headers, the net transform)
+and the elements in jsdom. `npm run test:browser` runs what needs a canvas, in headless Chromium:
+the bytes editor contract over a PNG and a GIF, and the editor's crop, turns, flips, resize and
+writes on the four-quarter picture. CI runs the browser tests on a pull request that changes this
+package.
+
+The test pictures are in `dev/media/`, each under 2 kB. Made with ImageMagick 7 and ffmpeg
+(libaom), in that folder:
+
+```sh
+# The four-quarter picture, 120×80: red, green / blue, white; no metadata chunks.
+Q='-size 60x40 xc:red xc:lime +append ( -size 60x40 xc:blue xc:white +append ) -append -strip'
+X='-define png:exclude-chunks=date,time,gAMA,cHRM,bKGD,tEXt,zTXt,vpAg'
+magick $Q $X PNG24:quarters.png
+magick $Q $X PNG48:quarters-16.png
+magick $Q -quality 92 -sampling-factor 4:2:0 quarters.jpg
+magick $Q -define webp:lossless=true quarters-lossless.webp
+magick $Q -quality 92 quarters.webp
+magick $Q quarters.gif
+ffmpeg -i quarters.png -c:v libaom-av1 -still-picture 1 -pix_fmt yuv444p -crf 10 quarters.avif
+# The same at 12×8 as a BMP, 24 bits a pixel, so it is small.
+magick -size 6x4 xc:red xc:lime +append \( -size 6x4 xc:blue xc:white +append \) -append BMP3:quarters.bmp
+# A lossy WebP with alpha: a VP8X file, its picture in a VP8 chunk after an ALPH one.
+magick $Q -alpha set -channel A -evaluate set 50% +channel -quality 80 -define webp:alpha-quality=100 alpha.webp
+# Three frames, red, green and blue, 300 ms each, as a GIF, a PNG (APNG) and a WebP.
+magick -delay 30 -size 120x80 xc:red xc:lime xc:blue -loop 0 moving.gif
+magick -delay 30 -size 120x80 xc:red xc:lime xc:blue -loop 0 APNG:moving.png
+magick -delay 30 -size 120x80 xc:red xc:lime xc:blue -loop 0 -define webp:lossless=true moving.webp
+printf '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="60" height="40" fill="red"/></svg>\n' > square.svg
+```
 
 ## Development
 
-Use Node.js 24.15+ on the 24.x line for development. Node.js 22.22.2+ on the
-22.x line and 26+ also satisfy the build and test requirements.
+Use Node.js 24.15+ on the 24.x line for development. Node.js 22.22.2+ on the 22.x line and 26+ also
+satisfy the build and test requirements.
 
-Run `npm ci` to install dependencies, then `npm run build` to generate ESM,
-CommonJS, and type declarations with tsup 9.
+Run `npm ci` to install dependencies, then `npm run build` to generate ESM, CommonJS, and type
+declarations with tsup 9.
