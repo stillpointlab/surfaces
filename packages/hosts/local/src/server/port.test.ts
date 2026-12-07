@@ -399,6 +399,24 @@ describe('put', () => {
     }
   );
 
+  it.skipIf(process.getuid?.() === 0)(
+    'bytes for a folder it cannot write answer HOST_WRITE_FAILED, as text does, with nothing left',
+    async () => {
+      writeFiles(folder.path, { 'locked/c.md': 'c' });
+      chmodSync(join(folder.path, 'locked'), 0o555);
+      try {
+        const answer = await port(folder.path).put([
+          { kind: 'create', path: 'locked/n.png', bytes: new Blob([new Uint8Array([1, 2])]) },
+        ]);
+        expect(answer).toMatchObject({ ok: false, code: 'HOST_WRITE_FAILED' });
+        expect(answer.ok || answer.message).toContain('locked/n.png');
+      } finally {
+        chmodSync(join(folder.path, 'locked'), 0o755);
+      }
+      expect(everything(folder.path)).toEqual(['locked', 'locked/c.md']);
+    }
+  );
+
   it('two puts at once run one after the other: the second sees the first', async () => {
     writeFiles(folder.path, { 'a.md': 'a' });
     const p = port(folder.path);

@@ -158,10 +158,12 @@ export interface NodePort extends StoragePort {
    * Stream a body into a temporary file in `folder`, named for `path`'s file
    * so the listing and the watcher pass over it, counting as it goes and
    * outside the write lock. `HOST_BODY_TOO_LARGE` past `limit`,
-   * `HOST_NO_SPACE` when the disk fills, `HOST_BAD_REQUEST` when the body
-   * fails or ends short of `length`; a refusal leaves no file. On a refusal
-   * for the size or the space, the rest of the body is left unread, so the
-   * caller may read it away.
+   * `HOST_NO_SPACE` when the disk fills, `HOST_WRITE_FAILED` when the file
+   * system refuses the file (a folder that cannot be written),
+   * `HOST_BAD_REQUEST` when the body fails or ends short of `length`; a
+   * refusal leaves no file. On a refusal for the size, the space or the file
+   * system, the rest of the body is left unread, so the caller may read it
+   * away.
    */
   receive(
     folder: string,
@@ -756,9 +758,17 @@ export function createNodePort(options: NodePortOptions): NodePort {
       return ok({ bytes });
     } catch (error) {
       if (errorCode(error) === 'ENOSPC') return noSpace(path);
+      // The file system's refusal (a folder that cannot be written): what a
+      // text's write answers for it.
+      if (typeof (error as NodeJS.ErrnoException | null)?.syscall === 'string') {
+        return fail(
+          'HOST_WRITE_FAILED',
+          `Could not write ${JSON.stringify(path)} (${(error as Error).message}); nothing was changed.`
+        );
+      }
       throw error;
     } finally {
-      // The rest of a body refused for its size or the room is left to the caller.
+      // The rest of a body refused for its size, the room or the file system is left to the caller.
       reader.releaseLock();
       await handle?.close().catch(() => undefined);
       if (!kept) await unlink(file).catch(() => undefined);

@@ -313,12 +313,15 @@ a browser still sending reports a failed request, not the answer, until its body
 (Firefox does, and Chromium answers late), so the page's `fetch` gets the code. Then the body is
 streamed to a temporary file beside the target (the same `.<name>.surfaces-tmp-<hex>` a text
 write uses, passed over by the listing and the watcher), counted as it arrives, outside the write
-lock: a body with no declared length is refused as it passes 2 GiB, and one that runs the disk
-out of room, `HOST_NO_SPACE`. Then it goes where `PUT /api/files` goes: the lock again, and the
-port, which checks the file again under its write lock and renames the received file into place
-(a write keeps the replaced file's permission bits). The file may have changed while the body
-arrived: the early checks are a courtesy, and the port's is the guard. A refusal, or a
-connection that closes before its declared length, writes nothing and leaves no temporary file.
+lock: a body with no declared length is refused as it passes 2 GiB, one that runs the disk out
+of room, `HOST_NO_SPACE`, and one for a folder the file system will not write in (no permission,
+a read-only disk), `HOST_WRITE_FAILED`, as a text's write there is. Each of these reads the rest
+of the body away too, as does a failure that answers 500 with no code of its own. Then it goes
+where `PUT /api/files` goes: the lock again, and the port, which checks the file again under its
+write lock and renames the received file into place (a write keeps the replaced file's permission
+bits). The file may have changed while the body arrived: the early checks are a courtesy, and the
+port's is the guard. A refusal, or a connection that closes before its declared length, writes
+nothing and leaves no temporary file.
 A write (`If-Match`) is an editor's save and not a step of the journal. A create
 (`If-None-Match: *`) is one step, labelled as the explorer's creates ("Create dot.png"), and
 kept by link; one that cannot be kept (another disk, or over the journal's bound) is written all
@@ -375,7 +378,7 @@ same: an empty file has no first byte for `probe` to ask for, and is written aga
 | 413    | `HOST_BODY_TOO_LARGE`: a `PUT /api/files` body over 64 MiB, a `PUT /api/raw` body over 2 GiB                                    |
 | 507    | `HOST_NO_SPACE`: a `PUT /api/raw` body with no room on the disk, from its declared length or as it arrives                      |
 | 422    | `HOST_GIT_FAILED`: git ran and failed (its message says why). The repository is the person's to put right, so not a 500         |
-| 500    | `HOST_WRITE_FAILED`: a write failed part way (a full disk); what it wrote was taken back                                        |
+| 500    | `HOST_WRITE_FAILED`: a write failed (a full disk, a folder it cannot write in); what it wrote was taken back                    |
 
 **Events** are unnamed server-sent events, one JSON object per `data:` line:
 `{"type":"changed","paths":[...]}` (these files' contents changed, appeared or went),
