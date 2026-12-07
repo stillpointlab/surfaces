@@ -1,14 +1,18 @@
 {
   "name": "@stillpointlab/image-format",
   "version": "0.1.0",
-  "description": "A preview-only image web component package for Stillpoint Lab editors.",
+  "description": "A Stillpoint Lab format given a URL: an <image-preview> that shows a picture, and an <image-editor> that crops, turns, flips and resizes it and answers its bytes.",
   "license": "MIT",
   "type": "module",
   "sideEffects": [
     "./src/preview/index.ts",
     "./src/preview/image-preview.ts",
+    "./src/editor/index.ts",
+    "./src/editor/image-editor.ts",
     "./dist/preview.js",
     "./dist/preview.cjs",
+    "./dist/editor.js",
+    "./dist/editor.cjs",
     "./dist/chunks/*"
   ],
   "main": "./dist/index.js",
@@ -25,6 +29,11 @@
       "import": "./dist/preview.js",
       "require": "./dist/preview.cjs"
     },
+    "./editor": {
+      "types": "./dist/editor.d.ts",
+      "import": "./dist/editor.js",
+      "require": "./dist/editor.cjs"
+    },
     "./format": {
       "types": "./dist/format.d.ts",
       "import": "./dist/format.js",
@@ -34,6 +43,7 @@
   "files": [
     "dist",
     "preview.d.ts",
+    "editor.d.ts",
     "format.d.ts"
   ],
   "scripts": {
@@ -41,7 +51,8 @@
     "build": "npm run gen:styles && tsup",
     "dev": "npm run gen:styles && vite --config ../../../tooling/harness/vite.config.ts",
     "typecheck": "npm run gen:styles && tsc --noEmit",
-    "test": "npm run gen:styles && vitest run"
+    "test": "npm run gen:styles && vitest run",
+    "test:browser": "npm run gen:styles && vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
     "@stillpointlab/common-format": "*"
