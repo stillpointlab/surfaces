@@ -1,5 +1,7 @@
 ---
-column: in-progress
+column: done
+pr: 237
+completed: 2026-12-07
 created: 2026-12-05T14:30:00-07:00
 tags: [common, local-host, host-contract, code]
 ---

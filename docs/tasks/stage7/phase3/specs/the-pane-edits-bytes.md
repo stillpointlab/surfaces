@@ -1,5 +1,7 @@
 ---
-column: in-progress
+column: done
+pr: 240
+completed: 2026-12-07
 created: 2026-12-06T12:50:00-07:00
 tags: [local-host, code]
 ---
