@@ -176,10 +176,11 @@ he merged them on 2026-12-07 without ruling on each. The ones a person would mee
 
 - Eight entries in the [follow-up log](followups.md#phase-2), each ruled by Jamie on
   2026-12-07.
-  - Four to build, in one PR at this close (FIXPR): a write that fails for a reason other
-    than a full disk reaches a browser with its answer; a delete at the writer's `base` checks
-    the file it kept; a bytes create is kept only if it is still what was written ("fix if
-    easy"); a move of a file over the text bound answers its bytes version and hashes nothing.
+  - Four built at this close ([#246](https://github.com/stillpointlab/surfaces/pull/246)):
+    a write that fails for a reason other than a full disk reaches a browser with its answer;
+    a delete at the writer's `base` checks the file it kept; a bytes create is kept only if it
+    is still what was written ("fix if easy"); a move of a file over the text bound answers
+    its bytes version and hashes nothing.
   - Four closed: two same-size writes inside one tick of the clock; a refused body read to its
     end; `curl`'s early body ("a minor annoyance in cli testing harness"); a link count of 2
     after an undo.
@@ -261,10 +262,10 @@ he merged them on 2026-12-07 without ruling on each. The ones a person would mee
 
 - Seven entries in the [follow-up log](followups.md#phase-3), each ruled by Jamie on
   2026-12-07.
-  - Four to build, in the same PR (FIXPR): a dialog that is open owns Save's key, and the
-    explorer sends a `base` for an open picture; the original is made clean only once its copy
-    is open; the descriptor suite reads an editor entry's own `needs`; the status answer
-    passes over the host's temporary files.
+  - Four built in the same PR ([#246](https://github.com/stillpointlab/surfaces/pull/246)):
+    a dialog that is open owns Save's key, and the explorer sends a `base` for an open
+    picture; the original is made clean only once its copy is open; the descriptor suite reads
+    an editor entry's own `needs`; the status answer passes over the host's temporary files.
   - One closed: a name taken at the last moment sends the file again.
   - One carried: the bytes pane's first run in a browser, to phase 4, where the image editor
     makes it possible.
@@ -277,3 +278,5 @@ he merged them on 2026-12-07 without ruling on each. The ones a person would mee
 
 - The tag is on the stack's merge (`8a1e635`).
 - The board's pointer moves to phase 4, whose spec is ruled and whose build has begun.
+- The follow-ups' build ([#246](https://github.com/stillpointlab/surfaces/pull/246)) found two more
+  entries, older than it, which open the log's [Phase 4](followups.md#phase-4).
