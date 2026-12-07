@@ -28,6 +28,7 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-06 (the bytes write): a failure of the write that is not a full disk (a folder that
   cannot be written) answers 500 and does not read the body away, so a browser still sending
   may report a network error and not the answer.
+  - Jamie, 2026-12-07: "yes, fix".
 - 2026-12-06 (the bytes write): `curl` is answered `100 Continue` by Node before the route has
   checked anything, so it sends about 2 MB of a body that was never going to land. A
   `checkContinue` listener in `node-http.ts` could refuse first.
@@ -38,10 +39,13 @@ The log is drained at each phase's close, and a phase carries on at most three e
   sent at that base, not at the kept file's version. A file replaced between the keep and the
   delete by one at exactly the writer's version would leave a kept file that is not what was
   deleted. The explorer sends no base for a picture today.
+  - Jamie, 2026-12-07: "yes, fix", put to him with the explorer's missing `base` for an open
+    picture (under Phase 3), which is what would make this one live.
 - 2026-12-06 (the journal keeps bytes by link): a bytes `create` is kept after it is written,
   by its path. A file replaced between the write and the keep is what gets kept for redo. An
   undo would refuse as a conflict first; comparing the kept version with the one the write
   answered would close it.
+  - Jamie, 2026-12-07: "yes, fix if easy".
 - 2026-12-06 (the journal keeps bytes by link): while its step lives, a file brought back by an
   undo shares its inode with the kept file and has a link count of 2. A program that minds
   the count would see it.
@@ -54,12 +58,18 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-06 (the pane edits bytes): Save, "Save a copy" and the banner for an editor of bytes
   have not been tried in a browser. No format names such an editor until the image editor, in
   phase 4, where they are tried by hand.
+  - **Carried** to phase 4 (Jamie, 2026-12-07: "I assume the 6th requires the image editor so
+    there is something to test?"). It does: the sample editor is for tests, and no page ships
+    it. The image editor's build tries all three by hand in both browsers.
 - 2026-12-06 (the pane edits bytes): after a copy lands, the pane clears "unsaved" before the
   page opens the copy. If that opening were ever declined, the original would show clean while
   it still held the edits. Nothing declines it today.
+  - Jamie, 2026-12-07: "yes, build".
 - 2026-12-06 (the pane edits bytes), older than it: with a dialog open, Ctrl+S still reaches the
   pane's Save. And the explorer's rename or delete of an open picture sends no `base`, since
   the pane answers a version for a text session alone.
+  - Jamie, 2026-12-07: "yes, fix", to each of the two. With the "Save a copy" dialog open on
+    a JPEG, Ctrl+S would write over the original.
 - 2026-12-06 (a file brought into the folder): after a cancelled run the Commit count is one too
   high for about a second. `/api/status` lists the temporary file the server is still removing,
   where the listing and the watcher pass over it.
