@@ -28,7 +28,10 @@
 //   as it is. The inverse is a bytes `create` of what was kept.
 // - a bytes `create`. After the write the folder keeps the new file, and the
 //   step's forward change makes it again from what was kept, for redo. The
-//   inverse is a `delete`, at the version the step left.
+//   inverse is a `delete`, at the version the step left. A kept file whose
+//   version is not the one the write answered (the file was replaced between
+//   the two) is let go, and the create stands with no step, as one that cannot
+//   be kept does.
 //
 // A kept file is the step's until the step is dropped (by the bounds, by a new
 // step emptying the redo side, or by the journal emptying), and then let go. Its
@@ -669,11 +672,14 @@ export function createJournal(options: JournalOptions): Journal {
     }
     // A bytes create is kept once written, and redone from what was kept: the
     // bytes it was sent with may be gone (a body the port received is the file
-    // now). One that cannot be kept stands, with no step.
+    // now). One that cannot be kept stands, with no step, and so does one whose
+    // file was replaced between the write and the keep: what was kept is not
+    // what the step wrote.
     let forward = kept.forward;
     for (const path of kept.keepAfter) {
       const file = await keepFile(path);
-      if (file === null) {
+      if (file === null || file.version !== written.versions[path]) {
+        if (file !== null) dropKept([file]);
         dropKept(kept.kept);
         clear();
         told('not-text');

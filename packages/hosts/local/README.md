@@ -466,8 +466,9 @@ memory port.
   as a conflict and nothing is kept; a SHA-256 cannot be compared with a file never read, and is
   sent as it is); undo makes the file again with the same bytes, permission bits and place in
   git's index (a link back, nothing read), and redo deletes it again. A bytes create
-  (`PUT /api/raw`): after the write the folder keeps the new file; undo deletes it at the version
-  the step left, and redo makes it again from what was kept. A kept file is the same file as the one in the folder: a
+  (`PUT /api/raw`): after the write the folder keeps the new file (one replaced between the two
+  is let go, and the create stands with no step, as one that cannot be kept does); undo deletes
+  it at the version the step left, and redo makes it again from what was kept. A kept file is the same file as the one in the folder: a
   program that changes a created file in place changes what was kept, and the undo is then
   refused as a conflict, so kept bytes are only ever used when they are the step's.
 - **The journal's folder** is the run's own, in the person's cache folder, outside the served

@@ -28,12 +28,13 @@ async function bytesVersion(bytes: Uint8Array): Promise<string> {
  */
 function memoryKeep(
   port: MemoryPort,
-  options: { able?: boolean; after?: () => Promise<void> } = {}
+  options: { able?: boolean; before?: () => Promise<void>; after?: () => Promise<void> } = {}
 ) {
   const live = new Set<KeptFile>();
   const keep: JournalKeep = {
     async keep(path) {
       if (options.able === false) return null;
+      await options.before?.();
       const bytes = port.bytes(path);
       if (bytes === null) return null;
       const kept: KeptFile = {
@@ -260,6 +261,30 @@ describe('a bytes create', () => {
     });
     expect(bytesAt(port, 'new.png')).toEqual(Array.from(PNG_2));
     expect(journal.labels().undo).toBe('Create');
+  });
+
+  it('replaced between the write and the keep: stands with no step, says unkept, keeps nothing', async () => {
+    const port = createMemoryPort({ 'a.md': 'a' });
+    const { keep, live } = memoryKeep(port, {
+      // Someone writes the new file after the create and before the folder keeps it.
+      before: async () => {
+        if (port.bytes('new.png') !== null) {
+          await port.put([{ kind: 'write', path: 'new.png', bytes: new Blob([PNG_2]) }]);
+        }
+      },
+    });
+    const journal = createJournal({ port, keep });
+    await journal.port('Small').put([{ kind: 'write', path: 'a.md', content: 'A' }]);
+    const creating = journal.port('Create new.png', { unkept: 'write' });
+    const answer = await creating.put([
+      { kind: 'create', path: 'new.png', bytes: new Blob([PNG]) },
+    ]);
+    expect(answer).toEqual({ ok: true, versions: { 'new.png': await bytesVersion(PNG) } });
+    expect(creating.unkept).toBe('not-text');
+    // The other writer's file is there, and none was kept for a redo.
+    expect(bytesAt(port, 'new.png')).toEqual(Array.from(PNG_2));
+    expect(live.size).toBe(0);
+    expect(journal.labels()).toEqual({ undo: null, redo: null });
   });
 
   it('with a folder that cannot keep it: written with no step, says unkept, and the journal empties', async () => {
