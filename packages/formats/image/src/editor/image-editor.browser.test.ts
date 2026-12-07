@@ -117,6 +117,15 @@ describe('crop, flip and turn are exact moves of pixels', () => {
     expect(await corners(bytes)).toEqual({ size: [60, 40], corners: [RED, GREEN, BLUE, WHITE] });
   });
 
+  it('a crop field past the picture is kept inside it, and Apply is not held back by the browser', async () => {
+    const el = await opened(media('quarters.png'));
+    tool(el, 'crop').click();
+    type(field(el, 'crop', 'width'), 0);
+    type(field(el, 'crop', 'height'), 500);
+    $<HTMLButtonElement>(el, 'form[name="crop"] button[name="apply"]').click();
+    expect($(el, '.image-editor__size').textContent).toBe('1 × 80');
+  });
+
   it('a crop box dragged by a corner, and Cancel and Escape put it away with nothing changed', async () => {
     const el = await opened(media('quarters.png'));
     tool(el, 'crop').click();

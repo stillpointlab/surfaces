@@ -144,7 +144,7 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
           )}
           <output class="image-editor__size"></output>
         </div>
-        <form class="image-editor__panel" name="crop" aria-label="${words.cropFields}" hidden>
+        <form class="image-editor__panel" name="crop" aria-label="${words.cropFields}" novalidate hidden>
           ${field('x', words.left, 0)}${field('y', words.top, 0)}${field('width', words.width, 1)}${field('height', words.height, 1)}${actions}
         </form>
         <form class="image-editor__panel" name="resize" aria-label="${words.resizeFields}" novalidate hidden>
