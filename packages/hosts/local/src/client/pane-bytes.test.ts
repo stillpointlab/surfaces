@@ -603,6 +603,33 @@ describe('an editor of bytes: Save a copy', () => {
     expect($('.page-notice').textContent).toBe('');
   });
 
+  it('leaves the original unsaved until the copy is open, and asks nothing on the way', async () => {
+    await start('#/edit/art/photo.smp');
+    edit();
+    // The copy's opening waits on its probe.
+    let go!: () => void;
+    const probe = host.probe.bind(host);
+    host.probe = async (path) => {
+      if (path === 'art/photo copy.smp') await new Promise<void>((done) => (go = done));
+      return probe(path);
+    };
+    copyButton().click();
+    await settle();
+    pathDialog().querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();
+    await settle();
+    expect(host.disk.has('art/photo copy.smp')).toBe(true);
+    // Landed, and not open yet: the original is still shown, with its edits unsaved.
+    expect($('.pane-path').textContent).toBe('art/photo.smp');
+    expect(unsaved()).toBe(true);
+    expect(document.title).toBe('● photo.smp — served');
+    expect(confirmDialog().isOpen).toBe(false);
+    go();
+    await settle();
+    expect($('.pane-path').textContent).toBe('art/photo copy.smp');
+    expect(unsaved()).toBe(false);
+    expect(confirmDialog().isOpen).toBe(false);
+  });
+
   it('offers a copy of a file it cannot save over, and opens it', async () => {
     // A GIF: shown and edited, and saved only as a PNG.
     savesOf = (_bytes, name) =>

@@ -117,9 +117,11 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   a copy of another ending), refuses what New file refuses and a path of another ending, and
   writes the editor's `getBytes('copy')` there as a new file. The copy is a step Undo takes
   back (the notice says so where the host could not keep it); the tree shows it and the pane
-  opens it in its editor, with the edits in it and the file it came from as it is on disk. A
-  change on disk under unsaved edits raises the banner and leaves the editor alone; with none,
-  the editor is given the file again at its new address; the page's own save raises nothing.
+  opens it in its editor, with the edits in it and the file it came from as it is on disk.
+  Nothing is asked on the way, and the file it came from shows its edits unsaved until the copy
+  is open. A change on disk under unsaved edits raises the banner and leaves the editor alone;
+  with none, the editor is given the file again at its new address; the page's own save raises
+  nothing.
 - **An SVG** is edited as its source: the host composes its descriptor (`svgFormat` in
   `registry.ts`, ahead of the image format, which opens `.svg` too) from the image format's
   preview, given a URL, and the code format's editor, given the text, with XML's highlighting.
