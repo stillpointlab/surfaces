@@ -204,13 +204,18 @@
   }
 }
 
-// Outside the box the picture is dimmed: the box's own shadow covers the rest.
+// What the crop cuts away is shaded: the box's own shadow covers the picture
+// outside it, and the crop layer's hidden overflow keeps the shade on the
+// picture. The scrim twice over (half black, by default) lets a quarter of the
+// picture through, so the shade reads on a dark picture too, in either theme.
 .image-editor__box {
   position: absolute;
   box-sizing: border-box;
   border: 1px solid $button-text;
   outline: 1px solid $media-backdrop;
-  box-shadow: 0 0 0 100vmax $overlay-scrim;
+  box-shadow:
+    0 0 0 100vmax $overlay-scrim,
+    0 0 0 100vmax $overlay-scrim;
   cursor: move;
 }
 
