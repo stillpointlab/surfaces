@@ -12,7 +12,7 @@ whose "Recommendation" and "Decided" this builds. One PR here, in the image form
 with one line in the local host. It stands on phase 3 as built:
 [the bytes editor contract](../../phase3/specs/the-bytes-editor-contract.md) and
 [the pane edits bytes](../../phase3/specs/the-pane-edits-bytes.md). Drafted by the claude agent
-on 2026-12-06; the three questions at the end are open._
+on 2026-12-06; Jamie ruled on its three questions on 2026-12-07 ("Decided", at the end)._
 
 ## High-level goal
 
@@ -61,10 +61,11 @@ drives it with no change.
 
 - **Crop.** A box over the picture, dragged by its corners and sides, with four number fields
   beside it (left, top, width, height, in the picture's pixels) for a keyboard and for an exact
-  size. The box is applied or cancelled (question 1).
+  size. Nothing changes until Apply; Cancel, and Escape, put the box away (decided, 1). Each
+  crop applied is one step of the editor's undo.
 - **Turn,** a quarter left or right. **Flip,** across or down.
 - **Resize.** Width and height in pixels, proportions kept unless the person unlocks them. Up
-  to the bound, larger as well as smaller (question 2).
+  to the bound, larger as well as smaller (decided, 2).
 - **Undo and redo** of the editor's own: two buttons, and Ctrl+Z, Ctrl+Shift+Z (Cmd on a Mac)
   while the focus is in the editor. The history lasts while the source is held, across saves.
 - **The edits are one net transform:** a crop box in the source's pixels, the quarter turns
@@ -157,7 +158,7 @@ is tested against:
 ## Non-goals
 
 - A lossless turn or flip of a JPEG by its orientation tag: a spec of its own in this phase,
-  after this one (question 3).
+  after this one (decided, 3).
 - Drawing, shapes, text, filters, colour or levels: the
   [intermediate image editor](../../../unassigned/seeds/image-editor-intermediate.md).
 - A turn by any angle but a quarter. Zoom, or panning a picture larger than the pane.
@@ -220,18 +221,17 @@ is tested against:
   server, any other format.
 - **After:** phase 3's three builds.
 
-## Open questions
+## Decided
 
-For Jamie:
+Jamie, 2026-12-07, on the draft's three questions:
 
-1. **How a crop is made.**
-   - **A box, then Apply or Cancel** (lean). The crop tool shows the box and its four number
-     fields; nothing changes until Apply. One step of undo for each crop.
-   - **Live.** The picture is the box as it is dragged, with no Apply. Fewer clicks, but there
-     is nothing outside the box to drag back into without an undo.
-2. **Resize may make a picture larger,** up to the bound (lean), or smaller only. Larger adds
-   no detail, but a person may need a size a form asks for.
-3. **The lossless turn of a JPEG by its tag** ("yes, when possible lossless", which you left to
-   this spec to place): a spec of its own straight after this one, in this phase (lean, as the
-   spike's card leaned), or inside this one. Apart, the first editor lands sooner and the tag's
-   byte work is reviewed alone.
+1. **A crop is a box, then Apply or Cancel.** "box with apply". The crop tool shows the box and
+   its four number fields, and nothing changes until Apply. The other way weighed was live, the
+   picture being the box as it is dragged, which leaves nothing outside the box to drag back
+   into without an undo.
+2. **Resize may make a picture larger, up to the bound.** "resize can make bigger up to a
+   bound". Larger adds no detail, but a person may need a size a form asks for. The bound is
+   the editor's own: 100 megapixels, and no side over 65,535.
+3. **The lossless turn of a JPEG by its tag is in this phase.** "in this phase". Read with the
+   draft's lean as a spec of its own straight after this one, so the first editor lands sooner
+   and the tag's byte work is reviewed alone. It is not in this spec.
