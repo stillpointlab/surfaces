@@ -138,7 +138,10 @@ export function readOrientation(bytes: Uint8Array): TagValue {
  * shape other than one SHORT, and where a second EXIF block follows the first.
  * Every byte outside the one `APP1` segment written or changed is the source's.
  */
-export function withOrientation(bytes: Uint8Array, value: TagValue): Uint8Array | null {
+export function withOrientation(
+  bytes: Uint8Array,
+  value: TagValue
+): Uint8Array<ArrayBuffer> | null {
   if (!isTagValue(value)) return null;
   const found = walk(bytes);
   if (!found) return null;
@@ -182,7 +185,7 @@ export function leastBlock(value: TagValue): Uint8Array {
  * (`withOrientation`), or where the picture as decoded is not the stored one
  * laid by the tag read here: then the browser read the file another way.
  */
-export function turnedByTag(bytes: Uint8Array, t: Transform): Uint8Array | null {
+export function turnedByTag(bytes: Uint8Array, t: Transform): Uint8Array<ArrayBuffer> | null {
   if (!isOrientationAlone(t)) return null;
   const own = readOrientation(bytes);
   const { width, height } = readJpeg(bytes);

@@ -20,7 +20,9 @@ import { html, render } from '@stillpointlab/common-format/html';
 import { editorStyles } from './editor.styles';
 import { Edits } from './edits';
 import { type Header, readHeader, type Signature } from './headers';
+import { turnedByTag } from './jpeg-tag';
 import { type KindRow, mayMove, overBound, rowOf, savesOf } from './kinds';
+import { isOrientationAlone } from './orientation-tag';
 import { decode, drawShown, encode, frameCount, render as renderFull, shownCopy } from './picture';
 import { fetchSource } from './source';
 import {
@@ -234,6 +236,12 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
     const t = edits.current;
     // Nothing done to a file whose kind is kept: its own bytes, with no loss.
     if (row.saves === 'over' && isIdentity(t)) return { bytes: source, edit };
+    // A JPEG only turned or flipped: its own bytes with the orientation tag set,
+    // nothing decoded. Where the tag cannot be set, it is encoded as any edit is.
+    if (row.id === 'jpeg' && isOrientationAlone(t)) {
+      const tagged = turnedByTag(new Uint8Array(await source.arrayBuffer()), t);
+      if (tagged) return { bytes: new Blob([tagged], { type: source.type }), edit };
+    }
     const canvas = await renderFull(source, t);
     try {
       return { bytes: await encode(canvas, row.writes), edit };

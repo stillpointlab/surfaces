@@ -210,10 +210,15 @@ describe('resize', () => {
 
 describe('each kind written as itself', () => {
   it.each([
-    ['quarters.jpg', 'image/jpeg', { kind: 'jpeg' }],
-    ['quarters.png', 'image/png', { kind: 'png', bitDepth: 8 }],
-    ['quarters.webp', 'image/webp', { kind: 'webp', lossless: false }],
-    ['quarters-lossless.webp', 'image/webp', { kind: 'webp', lossless: true }],
+    // A JPEG turned alone keeps its own bytes, and the tag turns it: its stored size is the unturned one.
+    ['quarters.jpg', 'image/jpeg', { kind: 'jpeg', width: 120, height: 80 }],
+    ['quarters.png', 'image/png', { kind: 'png', bitDepth: 8, width: 80, height: 120 }],
+    ['quarters.webp', 'image/webp', { kind: 'webp', lossless: false, width: 80, height: 120 }],
+    [
+      'quarters-lossless.webp',
+      'image/webp',
+      { kind: 'webp', lossless: true, width: 80, height: 120 },
+    ],
   ])('%s, turned, is written as %s, of its own kind', async (file, type, kind) => {
     const el = await opened(media(file));
     expect(el.getSaves().over).toBe(true);
@@ -222,7 +227,8 @@ describe('each kind written as itself', () => {
     expect(bytes.type).toBe(type);
     // Read from the bytes written: Chromium writes a WebP with its colour profile, in a VP8X file.
     const header = readHeader(new Uint8Array(await bytes.arrayBuffer()));
-    expect(header).toMatchObject({ ...kind, width: 80, height: 120 });
+    expect(header).toMatchObject(kind);
+    expect((await pixelsOf(bytes)).width).toBe(80);
   });
 
   it('a lossless WebP comes back bit for bit', async () => {
