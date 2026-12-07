@@ -174,7 +174,16 @@ he merged them on 2026-12-07 without ruling on each. The ones a person would mee
 
 ### Deferred
 
-- Eight entries in the [follow-up log](followups.md#phase-2), put to Jamie at this close.
+- Eight entries in the [follow-up log](followups.md#phase-2), each ruled by Jamie on
+  2026-12-07.
+  - Four to build, in one PR at this close (FIXPR): a write that fails for a reason other
+    than a full disk reaches a browser with its answer; a delete at the writer's `base` checks
+    the file it kept; a bytes create is kept only if it is still what was written ("fix if
+    easy"); a move of a file over the text bound answers its bytes version and hashes nothing.
+  - Four closed: two same-size writes inside one tick of the clock; a refused body read to its
+    end; `curl`'s early body ("a minor annoyance in cli testing harness"); a link count of 2
+    after an undo.
+  - None is carried.
 
 ### At the phase's close
 
@@ -250,9 +259,17 @@ he merged them on 2026-12-07 without ruling on each. The ones a person would mee
 
 ### Deferred
 
-- Seven entries in the [follow-up log](followups.md#phase-3), put to Jamie at this close. Two
-  are carried by what they are: the bytes pane's first run in a browser is phase 4's, and the
-  hand's drop and the Escape during a drag are for Jamie's validation.
+- Seven entries in the [follow-up log](followups.md#phase-3), each ruled by Jamie on
+  2026-12-07.
+  - Four to build, in the same PR (FIXPR): a dialog that is open owns Save's key, and the
+    explorer sends a `base` for an open picture; the original is made clean only once its copy
+    is open; the descriptor suite reads an editor entry's own `needs`; the status answer
+    passes over the host's temporary files.
+  - One closed: a name taken at the last moment sends the file again.
+  - Two carried: the bytes pane's first run in a browser, to phase 4, where the image editor
+    makes it possible; and a hand's drop on the pane and Escape during a drag, to
+    [Jamie's validation](../../tasks/stage7/phase5/tests/stage-7-validation.test.md), opened
+    now to hold them ("just make sure the user test task lists them").
 
 ### At the phase's close
 

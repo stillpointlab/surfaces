@@ -84,9 +84,15 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-06 (a file brought into the folder): after a cancelled run the Commit count is one too
   high for about a second. `/api/status` lists the temporary file the server is still removing,
   where the listing and the watcher pass over it.
+  - Jamie, 2026-12-07: "build".
 - 2026-12-06 (a file brought into the folder): a name found taken by the host, after the
   listing said it was free, sends the whole file again under the next name, since an early
   refusal reads the body away.
+  - Closed 2026-12-07 (Jamie: "close").
 - 2026-12-06 (a file brought into the folder): not shown by any script: that a browser stays on
   the page when a hand drops a file on the pane, and that a drag ended with Escape clears the
   folder's mark. For Jamie's validation.
+  - **Carried** to Jamie's validation (Jamie, 2026-12-07: "user validations held to stage
+    close is fine, just make sure the user test task lists them"). Both are steps on
+    [the stage's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md),
+    opened now to hold them.
