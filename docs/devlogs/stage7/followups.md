@@ -92,7 +92,9 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-06 (a file brought into the folder): not shown by any script: that a browser stays on
   the page when a hand drops a file on the pane, and that a drag ended with Escape clears the
   folder's mark. For Jamie's validation.
-  - **Carried** to Jamie's validation (Jamie, 2026-12-07: "user validations held to stage
-    close is fine, just make sure the user test task lists them"). Both are steps on
-    [the stage's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md),
-    opened now to hold them.
+  - **Moved** to [the stage's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md),
+    opened now to hold them (Jamie, 2026-12-07: "user validations held to stage close is fine,
+    just make sure the user test task lists them", and "moving followups to the test task doc
+    and tracking its completion as a single item is also valid"). Both are steps there. What
+    this log carries from here on is one item, the card's sign-off, however many steps are
+    moved to it.

@@ -9,7 +9,8 @@ tags: [local-host, formats]
 > Jamie's own validation of stage 7, the last step before the stage's tag
 > ([milestones](../../../../devlogs/README.md#milestones)). **Opened early, at the close of
 > phases 1 to 3, to hold what is carried to it** from the stage's
-> [log](../../../../devlogs/stage7/followups.md), each marked **carried**. The rest (the image
+> [log](../../../../devlogs/stage7/followups.md), each marked **carried**. The log tracks this
+> card's sign-off as one item. The rest (the image
 > editor, Save, "Save a copy", a deleted picture brought back) is written at the stage's close,
 > when there is an editor to open. What a script could not do is here: a hand's drag and drop.
 

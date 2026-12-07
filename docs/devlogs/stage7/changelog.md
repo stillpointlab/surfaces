@@ -266,10 +266,12 @@ he merged them on 2026-12-07 without ruling on each. The ones a person would mee
     is open; the descriptor suite reads an editor entry's own `needs`; the status answer
     passes over the host's temporary files.
   - One closed: a name taken at the last moment sends the file again.
-  - Two carried: the bytes pane's first run in a browser, to phase 4, where the image editor
-    makes it possible; and a hand's drop on the pane and Escape during a drag, to
-    [Jamie's validation](../../tasks/stage7/phase5/tests/stage-7-validation.test.md), opened
-    now to hold them ("just make sure the user test task lists them").
+  - One carried: the bytes pane's first run in a browser, to phase 4, where the image editor
+    makes it possible.
+  - One moved to [Jamie's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md),
+    opened now to hold it: a hand's drop on the pane, and Escape during a drag. The card's
+    sign-off is tracked as one item ("moving followups to the test task doc and tracking its
+    completion as a single item is also valid").
 
 ### At the phase's close
 
