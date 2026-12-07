@@ -41,6 +41,7 @@ import type {
   DirtyChangeDetail,
 } from '@stillpointlab/common-format';
 
+/** `refused`: read, and of a kind that offers nothing; `failed`: not loaded, read or decoded. */
 type Status = 'empty' | 'loading' | 'loaded' | 'refused' | 'failed';
 type Tool = 'crop' | 'resize';
 type Handle = 'move' | 'n' | 'e' | 's' | 'w' | 'ne' | 'se' | 'sw' | 'nw';
@@ -234,7 +235,13 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
     // Nothing done to a file whose kind is kept: its own bytes, with no loss.
     if (row.saves === 'over' && isIdentity(t)) return { bytes: source, edit };
     const canvas = await renderFull(source, t);
-    return { bytes: await encode(canvas, row.writes), edit };
+    try {
+      return { bytes: await encode(canvas, row.writes), edit };
+    } finally {
+      // Its pixels let go now, not when the collector comes: a full-size picture is large.
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 
   markSaved(edit: number): void {
@@ -280,7 +287,9 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
     if (!current()) return;
     const header = readHeader(bytes);
     let row = rowOf(header);
-    if (row.saves === 'none' || !header) return this.refuse('refused', refusalOf(row, header));
+    if (row.saves === 'none' || !header) {
+      return this.refuse(row.id === 'unreadable' ? 'failed' : 'refused', refusalOf(row, header));
+    }
     // Asked after the size check, so a picture over the bound is never read further.
     if (mayMove(header)) {
       const frames = await frameCount(bytes, TYPES[header.kind]);
@@ -298,7 +307,7 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
       shown = await shownCopy(bitmap);
       if (shown !== bitmap) bitmap.close();
     } catch {
-      if (current()) this.refuse('refused', words.undecodable);
+      if (current()) this.refuse('failed', words.undecodable);
       return;
     }
     if (!current()) return shown.close();
@@ -687,6 +696,9 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
         return createStatus('loading', words.loading);
       case 'empty':
         return createStatus('empty', words.empty);
+      // Read, and of a kind that offers nothing: said plainly, not as a failure.
+      case 'refused':
+        return createStatus('empty', this.message);
       default:
         return createStatus('error', this.message);
     }
