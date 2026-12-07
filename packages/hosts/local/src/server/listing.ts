@@ -11,7 +11,7 @@ import { isGitName, pathProblem } from './paths';
 
 import type { FolderNode } from '@stillpointlab/common-format/app';
 
-/** The name a write's temporary file has, so a listing and the watcher pass over it. */
+/** The name a write's temporary file has, so a listing, the changes and the watcher pass over it. */
 export const TEMP_NAME = /\.surfaces-tmp-[0-9a-f]{16}$/;
 
 /** One listed path: a file (or a link, which is listed as one), or a folder git lists as one entry. */
@@ -96,8 +96,13 @@ export async function walkPaths(root: string): Promise<ListedPath[]> {
   return listed.slice(0, WALK_LIMIT);
 }
 
-/** A path the port would answer (a name with a backslash, say, is passed over) and not a write's temporary file. */
-function listable(path: string): boolean {
+/**
+ * A path the port would answer (a name with a backslash, say, is passed over)
+ * and not a write's temporary file: the one rule of the listing and of the
+ * changes git reports (`git/repository.ts`), so `/api/list` and `/api/status`
+ * never differ on it. The watcher passes over the same names by `TEMP_NAME`.
+ */
+export function listable(path: string): boolean {
   return pathProblem(path) === null && !TEMP_NAME.test(path);
 }
 
