@@ -1,0 +1,384 @@
+// What needs a canvas, on the four-quarter picture (red, green / blue, white;
+// 120 × 80): a crop, each flip and each turn give the expected corners with no
+// blended pixel; a resize gives the size asked; each kept kind is written as
+// itself; a lossless WebP comes back bit for bit; a 16-bit PNG and a GIF offer a
+// copy alone and write a PNG; a moving picture offers nothing; an encoder's wrong
+// answer rejects. Each test waits for the element's ready signal, never a time.
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { readHeader } from './headers';
+import { canvasWorks, encode } from './picture';
+import { words } from './words';
+
+import './index';
+
+import type { ImageEditor } from './image-editor';
+import type { Writing } from './kinds';
+
+const media = (name: string) => new URL(`../../dev/media/${name}`, import.meta.url).href;
+
+const RED = [255, 0, 0, 255];
+const GREEN = [0, 255, 0, 255];
+const BLUE = [0, 0, 255, 255];
+const WHITE = [255, 255, 255, 255];
+const PURE = [RED, GREEN, BLUE, WHITE].map((colour) => colour.join());
+
+afterEach(() => document.body.replaceChildren());
+
+async function opened(src: string, name = src.slice(src.lastIndexOf('/') + 1)) {
+  const el = document.createElement('image-editor') as ImageEditor;
+  el.style.width = '640px';
+  el.style.height = '480px';
+  document.body.append(el);
+  el.setSource(src, name);
+  await el.whenReady();
+  return el;
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(el: ImageEditor, selector: string) =>
+  el.shadowRoot!.querySelector<T>(selector)!;
+const tool = (el: ImageEditor, name: string) =>
+  $<HTMLButtonElement>(el, `.image-editor__tool[name="${name}"]`);
+const field = (el: ImageEditor, form: string, name: string) =>
+  $<HTMLInputElement>(el, `form[name="${form}"] input[name="${name}"]`);
+const statusOf = (el: ImageEditor) => $(el, '.image-editor__stage > .spl-status')?.textContent;
+
+/** Type into a field as a person does: its value, then the `input` the form hears. */
+function type(input: HTMLInputElement, value: number): void {
+  input.value = String(value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+async function pixelsOf(blob: Blob) {
+  const bitmap = await createImageBitmap(blob);
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context = canvas.getContext('2d')!;
+  context.drawImage(bitmap, 0, 0);
+  const { data, width, height } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+  bitmap.close();
+  const at = (x: number, y: number) => [
+    ...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4),
+  ];
+  return { width, height, data, at };
+}
+
+/** The four corners, top left, top right, bottom left, bottom right; and that no pixel is blended. */
+async function corners(blob: Blob) {
+  const picture = await pixelsOf(blob);
+  const { width, height, at } = picture;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const pixel = at(x, y).join();
+      if (!PURE.includes(pixel)) throw new Error(`a blended pixel at ${x}, ${y}: ${pixel}`);
+    }
+  }
+  return {
+    size: [width, height],
+    corners: [at(0, 0), at(width - 1, 0), at(0, height - 1), at(width - 1, height - 1)],
+  };
+}
+
+describe('crop, flip and turn are exact moves of pixels', () => {
+  it.each([
+    ['flip across', ['flip-across'], [120, 80], [GREEN, RED, WHITE, BLUE]],
+    ['flip down', ['flip-down'], [120, 80], [BLUE, WHITE, RED, GREEN]],
+    ['turn right', ['turn-right'], [80, 120], [BLUE, RED, WHITE, GREEN]],
+    ['turn left', ['turn-left'], [80, 120], [GREEN, WHITE, RED, BLUE]],
+    ['a half turn', ['turn-right', 'turn-right'], [120, 80], [WHITE, BLUE, GREEN, RED]],
+    [
+      'turn right, then flip across',
+      ['turn-right', 'flip-across'],
+      [80, 120],
+      [RED, BLUE, GREEN, WHITE],
+    ],
+  ])('%s', async (_, steps, size, expected) => {
+    const el = await opened(media('quarters.png'));
+    for (const step of steps) tool(el, step).click();
+    const { bytes } = await el.getBytes('over');
+    expect(await corners(bytes)).toEqual({ size, corners: expected });
+  });
+
+  it('a crop by its number fields, applied: the box, at its size', async () => {
+    const el = await opened(media('quarters.png'));
+    tool(el, 'crop').click();
+    expect($(el, 'form[name="crop"]').hidden).toBe(false);
+    expect([...['x', 'y', 'width', 'height'].map((name) => field(el, 'crop', name).value)]).toEqual(
+      ['0', '0', '120', '80']
+    );
+    type(field(el, 'crop', 'x'), 30);
+    type(field(el, 'crop', 'y'), 20);
+    type(field(el, 'crop', 'width'), 60);
+    type(field(el, 'crop', 'height'), 40);
+    // Nothing changes until Apply.
+    expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
+    $<HTMLButtonElement>(el, 'form[name="crop"] button[name="apply"]').click();
+    expect($(el, '.image-editor__size').textContent).toBe('60 × 40');
+    const { bytes } = await el.getBytes('over');
+    expect(await corners(bytes)).toEqual({ size: [60, 40], corners: [RED, GREEN, BLUE, WHITE] });
+  });
+
+  it('a crop box dragged by a corner, and Cancel and Escape put it away with nothing changed', async () => {
+    const el = await opened(media('quarters.png'));
+    tool(el, 'crop').click();
+    const handle = $(el, '.image-editor__handle--se');
+    const scale = 120 / $(el, '.image-editor__canvas').getBoundingClientRect().width;
+    const from = handle.getBoundingClientRect();
+    const pointer = (kind: string, dx: number) =>
+      handle.dispatchEvent(
+        new PointerEvent(kind, {
+          bubbles: true,
+          composed: true,
+          pointerId: 7,
+          button: 0,
+          clientX: from.left + 6 + dx,
+          clientY: from.top + 6,
+        })
+      );
+    pointer('pointerdown', 0);
+    pointer('pointermove', -60 / scale);
+    pointer('pointerup', -60 / scale);
+    expect(field(el, 'crop', 'width').value).toBe('60');
+    expect(field(el, 'crop', 'height').value).toBe('80');
+
+    $<HTMLButtonElement>(el, 'form[name="crop"] button[name="cancel"]').click();
+    expect($(el, 'form[name="crop"]').hidden).toBe(true);
+    expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
+
+    tool(el, 'crop').click();
+    field(el, 'crop', 'width').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true })
+    );
+    expect($(el, 'form[name="crop"]').hidden).toBe(true);
+    expect(el.shadowRoot!.activeElement, 'the focus is back on Crop').toBe(tool(el, 'crop'));
+    expect(tool(el, 'undo').disabled).toBe(true);
+  });
+});
+
+describe('resize', () => {
+  const resizeTo = async (el: ImageEditor, width: number, height: number | null) => {
+    tool(el, 'resize').click();
+    type(field(el, 'resize', 'width'), width);
+    if (height !== null) {
+      field(el, 'resize', 'keep').checked = false;
+      type(field(el, 'resize', 'height'), height);
+    }
+    $<HTMLButtonElement>(el, 'form[name="resize"] button[name="apply"]').click();
+  };
+
+  it('gives the size asked, smaller or larger, its proportions kept unless unlocked', async () => {
+    const el = await opened(media('quarters.png'));
+    await resizeTo(el, 60, null);
+    expect((await pixelsOf((await el.getBytes('over')).bytes)).width).toBe(60);
+    expect((await pixelsOf((await el.getBytes('over')).bytes)).height).toBe(40);
+    await resizeTo(el, 300, 50);
+    const larger = await pixelsOf((await el.getBytes('over')).bytes);
+    expect([larger.width, larger.height]).toEqual([300, 50]);
+  });
+
+  it('refuses a size past the bound, in words, and changes nothing', async () => {
+    const el = await opened(media('quarters.png'));
+    await resizeTo(el, 20_000, 20_000);
+    expect($(el, '.image-editor__problem').textContent).toBe(words.overBound);
+    expect($(el, 'form[name="resize"]').hidden).toBe(false);
+    expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
+  });
+});
+
+describe('each kind written as itself', () => {
+  it.each([
+    ['quarters.jpg', 'image/jpeg', { kind: 'jpeg' }],
+    ['quarters.png', 'image/png', { kind: 'png', bitDepth: 8 }],
+    ['quarters.webp', 'image/webp', { kind: 'webp', lossless: false }],
+    ['quarters-lossless.webp', 'image/webp', { kind: 'webp', lossless: true }],
+  ])('%s, turned, is written as %s, of its own kind', async (file, type, kind) => {
+    const el = await opened(media(file));
+    expect(el.getSaves().over).toBe(true);
+    tool(el, 'turn-right').click();
+    const { bytes } = await el.getBytes('over');
+    expect(bytes.type).toBe(type);
+    // Read from the bytes written: Chromium writes a WebP with its colour profile, in a VP8X file.
+    const header = readHeader(new Uint8Array(await bytes.arrayBuffer()));
+    expect(header).toMatchObject({ ...kind, width: 80, height: 120 });
+  });
+
+  it('a lossless WebP comes back bit for bit', async () => {
+    const source = await pixelsOf(await (await fetch(media('quarters-lossless.webp'))).blob());
+    const el = await opened(media('quarters-lossless.webp'));
+    tool(el, 'flip-across').click();
+    const written = await pixelsOf((await el.getBytes('over')).bytes);
+    for (let y = 0; y < 80; y += 1) {
+      for (let x = 0; x < 120; x += 1) {
+        expect(written.at(x, y), `${x}, ${y}`).toEqual(source.at(119 - x, y));
+      }
+    }
+  });
+
+  it('a file with no edit is saved as its own bytes', async () => {
+    const file = new Uint8Array(await (await fetch(media('quarters.jpg'))).arrayBuffer());
+    const el = await opened(media('quarters.jpg'));
+    tool(el, 'turn-right').click();
+    tool(el, 'turn-left').click();
+    const { bytes } = await el.getBytes('copy');
+    expect(new Uint8Array(await bytes.arrayBuffer())).toEqual(file);
+  });
+});
+
+describe('a copy alone', () => {
+  it.each([
+    ['quarters-16.png', words.sixteenBits],
+    ['quarters.gif', words.notWritten('gif')],
+  ])('%s offers a copy alone, says why, and writes a PNG', async (file, note) => {
+    const el = await opened(media(file));
+    expect(el.getSaves()).toEqual({ over: false, copy: '.png' });
+    expect($(el, '.image-editor__note').textContent).toBe(note);
+    await expect(el.getBytes('over')).rejects.toThrow(words.noSaveOver);
+    tool(el, 'flip-down').click();
+    const { bytes } = await el.getBytes('copy');
+    expect(bytes.type).toBe('image/png');
+    expect(await corners(bytes)).toEqual({
+      size: [120, 80],
+      corners: [BLUE, WHITE, RED, GREEN],
+    });
+  });
+});
+
+describe('nothing to save', () => {
+  it.each([
+    ['moving.gif', words.moving('gif', 3)],
+    ['moving.png', words.moving('png', 3)],
+    ['moving.webp', words.moving('webp', 3)],
+    ['square.svg', words.svg],
+  ])('%s offers nothing, says why, and shows no tool', async (file, message) => {
+    const el = await opened(media(file));
+    expect(el.getSaves()).toEqual({ over: false, copy: null });
+    expect(statusOf(el)).toBe(message);
+    expect($(el, '.image-editor__toolbar').hidden).toBe(true);
+  });
+
+  it('a picture over the bound is refused from its header, with its size', async () => {
+    const header = new Uint8Array(await (await fetch(media('quarters.png'))).arrayBuffer());
+    new DataView(header.buffer).setUint32(16, 20_000);
+    new DataView(header.buffer).setUint32(20, 10_000);
+    const url = URL.createObjectURL(new Blob([header.subarray(0, 33)]));
+    const el = await opened(url, 'huge.png');
+    expect(statusOf(el)).toBe(words.tooLarge(20_000, 10_000));
+    expect(statusOf(el)).toContain('20,000 × 10,000 pixels, 200 megapixels');
+    expect(el.getSaves()).toEqual({ over: false, copy: null });
+    URL.revokeObjectURL(url);
+  });
+
+  it('a file that is not a picture, and one that is missing, each say so', async () => {
+    const url = URL.createObjectURL(new Blob(['not a picture']));
+    expect(statusOf(await opened(url, 'notes.png'))).toBe(words.unreadable);
+    URL.revokeObjectURL(url);
+    expect(statusOf(await opened(media('no-such-picture.png')))).toBe(words.failed);
+  });
+});
+
+describe('writing', () => {
+  const asked = (type: string): Writing => ({
+    name: type.slice(6).toUpperCase(),
+    type: type as Writing['type'],
+    quality: 0.92,
+    ending: `.${type.slice(6)}`,
+  });
+
+  it('rejects an answer of another type than asked: a browser writes PNG for a type it cannot', async () => {
+    const canvas = new OffscreenCanvas(4, 4);
+    canvas.getContext('2d')!.fillRect(0, 0, 4, 4);
+    await expect(encode(canvas, asked('image/gif'))).rejects.toThrow(
+      words.wroteOther('GIF', 'image/png')
+    );
+    expect((await encode(canvas, asked('image/png'))).type).toBe('image/png');
+  });
+
+  it('rejects an encoder that answers nothing, or no bytes', async () => {
+    const nothing = { convertToBlob: async () => null } as unknown as OffscreenCanvas;
+    await expect(encode(nothing, asked('image/png'))).rejects.toThrow(words.wroteNothing('PNG'));
+    const empty = { convertToBlob: async () => new Blob([], { type: 'image/png' }) };
+    await expect(encode(empty as unknown as OffscreenCanvas, asked('image/png'))).rejects.toThrow(
+      words.wroteNothing('PNG')
+    );
+  });
+
+  it('knows a canvas over the browser’s limit before drawing on it', () => {
+    expect(canvasWorks(100, 100)).toBe(true);
+    expect(canvasWorks(70_000, 2)).toBe(false);
+  });
+});
+
+describe('the keys and the tools', () => {
+  const key = (target: Element, init: KeyboardEventInit) =>
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, composed: true, cancelable: true, ...init })
+    );
+
+  it('Ctrl+Z undoes and Ctrl+Shift+Z redoes while the focus is in the editor', async () => {
+    const el = await opened(media('quarters.png'));
+    tool(el, 'turn-right').click();
+    tool(el, 'turn-right').focus();
+    expect($(el, '.image-editor__size').textContent).toBe('80 × 120');
+    key(tool(el, 'turn-right'), { key: 'z', ctrlKey: true });
+    expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
+    key(tool(el, 'turn-right'), { key: 'Z', ctrlKey: true, shiftKey: true });
+    expect($(el, '.image-editor__size').textContent).toBe('80 × 120');
+    key(tool(el, 'turn-right'), { key: 'z', ctrlKey: true });
+    key(tool(el, 'turn-right'), { key: 'y', ctrlKey: true });
+    expect($(el, '.image-editor__size').textContent).toBe('80 × 120');
+
+    // The last Undo, clicked: its button goes out, and the focus stays in the editor.
+    tool(el, 'undo').focus();
+    tool(el, 'undo').click();
+    expect(tool(el, 'undo').disabled).toBe(true);
+    expect(el.shadowRoot!.activeElement).not.toBeNull();
+    // A number field keeps the keys for its own text.
+    tool(el, 'resize').click();
+    const width = field(el, 'resize', 'width');
+    expect(key(width, { key: 'z', ctrlKey: true })).toBe(true);
+  });
+
+  it('one tab stop in the toolbar, and arrow keys between its buttons', async () => {
+    const el = await opened(media('quarters.png'));
+    const stops = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('.image-editor__tool')]
+      .filter((button) => button.tabIndex === 0)
+      .map((button) => button.name);
+    expect(stops).toEqual(['crop']);
+    el.focus();
+    expect(el.shadowRoot!.activeElement).toBe(tool(el, 'crop'));
+    key(tool(el, 'crop'), { key: 'ArrowRight' });
+    expect(el.shadowRoot!.activeElement).toBe(tool(el, 'turn-left'));
+    expect(tool(el, 'turn-left').tabIndex).toBe(0);
+    expect(tool(el, 'crop').tabIndex).toBe(-1);
+  });
+
+  it('readonly="true" disables every tool', async () => {
+    const el = await opened(media('quarters.png'));
+    el.setAttribute('readonly', 'true');
+    for (const button of el.shadowRoot!.querySelectorAll<HTMLButtonElement>(
+      '.image-editor__tool'
+    )) {
+      expect(button.disabled, button.name).toBe(true);
+    }
+    el.removeAttribute('readonly');
+    expect(tool(el, 'crop').disabled).toBe(false);
+  });
+
+  it('shows the picture on a canvas fitted to its space, no larger than the picture', async () => {
+    const el = await opened(media('quarters.png'));
+    const canvas = $(el, '.image-editor__canvas').getBoundingClientRect();
+    expect([canvas.width, canvas.height]).toEqual([120, 80]);
+    // What it shows is the net transform: turned right, blue is at the top left.
+    tool(el, 'turn-right').click();
+    const shown = $<HTMLCanvasElement>(el, '.image-editor__canvas');
+    const corner = shown.getContext('2d')!.getImageData(1, 1, 1, 1).data;
+    expect([...corner]).toEqual(BLUE);
+    tool(el, 'undo').click();
+    el.style.width = '200px';
+    tool(el, 'resize').click();
+    type(field(el, 'resize', 'width'), 1200);
+    $<HTMLButtonElement>(el, 'form[name="resize"] button[name="apply"]').click();
+    const fitted = $(el, '.image-editor__canvas').getBoundingClientRect();
+    expect(fitted.width).toBeLessThanOrEqual(200);
+    expect(Math.round((fitted.width / fitted.height) * 10) / 10).toBe(1.5);
+  });
+});
