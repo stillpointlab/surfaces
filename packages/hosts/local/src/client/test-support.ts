@@ -6,9 +6,10 @@
 
 import { createFormatRegistry, extensionOf } from '@stillpointlab/common-format/format';
 
+import { MAX_BYTES_BODY } from '../server/limits';
 import { inRegion } from '../shared/apps';
 
-import { rawAddress } from './host-client';
+import { rawAddress, UNREACHABLE } from './host-client';
 
 import type {
   AppLockAnswer,
@@ -19,6 +20,7 @@ import type {
   HostClient,
   JournalMove,
   PutOptions,
+  UnkeptReason,
   WatchedEvent,
 } from './host-client';
 import type { FolderNode, Result } from '@stillpointlab/common-format/app';
@@ -63,6 +65,21 @@ export interface FakeHost extends HostClient {
   /** Hold every `put` until `releasePut()`. */
   holdPut: boolean;
   releasePut(): void;
+  /**
+   * Each `putBytes` asked, in order, whether or not it was sent on: its path,
+   * how, and the file's name and size. A `create` is a step, as the server makes
+   * one; with `unkeptBytes` set it is written with no step and answers that
+   * reason, as the server does where it cannot keep the file.
+   */
+  readonly bytesPuts: { path: string; how: 'create' | 'write'; name: string; size: number }[];
+  unkeptBytes?: UnkeptReason;
+  /**
+   * Hold every `putBytes` until `releaseBytes()`, as bytes on their way are. One
+   * whose signal is aborted meanwhile writes nothing and answers a failure, as
+   * over HTTP.
+   */
+  holdBytes: boolean;
+  releaseBytes(): void;
   /** Folders listed with nothing under them, as a submodule is. */
   readonly separate: Set<string>;
   /** Answer the listing as cut. */
@@ -133,6 +150,7 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
   const listeners = new Set<(event: WatchedEvent) => void>();
   let held: (() => void)[] = [];
   let heldPuts: (() => void)[] = [];
+  let heldBytes: (() => void)[] = [];
   let heldCommits: (() => void)[] = [];
   let heldChanges: (() => void)[] = [];
   let heldOps: (() => void)[] = [];
@@ -147,6 +165,13 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
     probes: [],
     puts: [],
     putOptions: [],
+    bytesPuts: [],
+    holdBytes: false,
+    releaseBytes() {
+      const waiting = heldBytes;
+      heldBytes = [];
+      for (const go of waiting) go();
+    },
     steps: [],
     undone: [],
     holdStep: false,
@@ -256,6 +281,40 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
         : { ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'none' };
     },
     urlFor: (path, validator) => `${rawAddress(path)}${validator ? `?rev=${validator}` : ''}`,
+    async putBytes(path, bytes, how, options) {
+      const create = 'create' in how;
+      host.bytesPuts.push({
+        path,
+        how: create ? 'create' : 'write',
+        name: bytes instanceof File ? bytes.name : '',
+        size: bytes.size,
+      });
+      // As the client does: past the bound, no request.
+      if (bytes.size > MAX_BYTES_BODY) {
+        return { ok: false, code: 'HOST_BODY_TOO_LARGE', message: 'too large' };
+      }
+      const { signal } = options ?? {};
+      const stopped = { ok: false as const, code: UNREACHABLE, message: 'aborted' };
+      if (host.holdBytes) {
+        await new Promise<void>((go) => {
+          heldBytes.push(go);
+          signal?.addEventListener('abort', () => go(), { once: true });
+        });
+      }
+      if (signal?.aborted) return stopped;
+      const change = create
+        ? { kind: 'create' as const, path, bytes }
+        : { kind: 'write' as const, path, bytes, base: how.base };
+      // A bytes `write` is no step; a `create` is, unless it cannot be kept.
+      const unkept = create ? host.unkeptBytes : undefined;
+      const written = await host.put(
+        [change],
+        create && !unkept ? undefined : { unjournaled: true }
+      );
+      if (!written.ok) return written;
+      const version = written.versions[path];
+      return unkept ? { ok: true, version, unkept } : { ok: true, version };
+    },
     async put(changes, options) {
       host.puts.push([...changes]);
       host.putOptions.push(options);
@@ -458,7 +517,7 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
         versions.delete(change.from);
         answer[change.path] = versions.get(change.path)!;
       } else {
-        disk.set(change.path, change.content);
+        disk.set(change.path, change.bytes === undefined ? change.content : BINARY);
         stamp(change.path);
         answer[change.path] = versions.get(change.path)!;
       }

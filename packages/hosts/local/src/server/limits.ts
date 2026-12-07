@@ -16,6 +16,14 @@ export const WALK_LIMIT = 100_000;
 /** `PUT /api/files` refuses a body over this many bytes. */
 export const MAX_BODY_BYTES = 64 * 1024 * 1024;
 
+/**
+ * `PUT /api/raw/<path>` refuses a file's bytes over this many: from the length
+ * a request declares, before a byte is read, and as the bytes arrive when it
+ * declares none. The page's client reads it too, and refuses a larger file
+ * with no request.
+ */
+export const MAX_BYTES_BODY = 2 * 1024 * 1024 * 1024;
+
 /** The watcher joins events this close together into one burst... */
 export const BURST_MS = 100;
 /** ...and sends a burst that keeps going at least this often. */
@@ -46,3 +54,11 @@ export const JOURNAL_MAX_STEPS = 1000;
  * it, the oldest are dropped. One step over it is not kept at all.
  */
 export const JOURNAL_MAX_BYTES = 256 * 1024 * 1024;
+
+/**
+ * The journal keeps at most this much in files kept by link (a deleted picture,
+ * a created film), counted as their sizes and apart from the text; past it, the
+ * oldest steps are dropped and their files let go. One step over it is not
+ * kept at all.
+ */
+export const JOURNAL_MAX_KEPT_BYTES = 2 * 1024 * 1024 * 1024;

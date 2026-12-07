@@ -12,6 +12,7 @@ describe('the ./format entry', () => {
       'createFormatRegistry',
       'extensionOf',
       'fileNameOf',
+      'needsOf',
     ]);
   });
 });

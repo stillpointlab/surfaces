@@ -7,8 +7,9 @@ import { MAX_BODY_BYTES } from './limits';
 import type { Failure } from '@stillpointlab/common-format/app';
 
 /**
- * The HTTP status for a refusal's code: not found, a conflict, forbidden, or
- * anything else.
+ * The HTTP status for a refusal's code: not found, a conflict, forbidden, a
+ * body too large, a disk with no room left (`HOST_NO_SPACE`, the local host's
+ * own code: the disk is full, not a person over a quota), or anything else.
  *
  * A git failure is 422 and not 500. The repository is the person's, not the
  * server's: a hook that refuses, an identity not set, a signing key that fails
@@ -45,6 +46,10 @@ export function statusFor(code: string): number {
       return 403;
     case 'HOST_GIT_FAILED':
       return 422;
+    case 'HOST_BODY_TOO_LARGE':
+      return 413;
+    case 'HOST_NO_SPACE':
+      return 507;
     case 'HOST_WRITE_FAILED':
       return 500;
     default:

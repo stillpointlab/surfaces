@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-06T12:50:00-07:00
 tags: [local-host, code]
 ---
@@ -150,22 +150,22 @@ its source.
 
 ## Acceptance / completion checklist
 
-- [ ] Tests, over the sample editor of bytes registered for a made-up ending: opening in Edit
+- [x] Tests, over the sample editor of bytes registered for a made-up ending: opening in Edit
       reads no text; an edit marks unsaved, and its undo clears the mark; Save sends the bytes
       at the validator and the editor is told; an edit made during the save stays unsaved; each
       refusal's banner or line; Save under each banner asks and sends what it should.
-- [ ] Tests, "Save a copy": the name offered, and the next when it is taken; an ending that
+- [x] Tests, "Save a copy": the name offered, and the next when it is taken; an ending that
       is not the copy's refused; the write is a `create`; the copy opens; `unkept` is said.
-- [ ] Tests, a change on disk: the four cases of requirement 5, and the pane's own save raising
+- [x] Tests, a change on disk: the four cases of requirement 5, and the pane's own save raising
       nothing.
-- [ ] Tests, Save not shown where `over` is false, and "Save a copy" not shown where `copy` is
+- [x] Tests, Save not shown where `over` is false, and "Save a copy" not shown where `copy` is
       `null`, both following `saves-change`.
-- [ ] Tests, the SVG: Preview mounts the image preview with a URL; Edit mounts the code editor
+- [x] Tests, the SVG: Preview mounts the image preview with a URL; Edit mounts the code editor
       with the text; Save is a text `write`; a file that is not text says so.
-- [ ] Every text case in the pane's tests passes unchanged.
-- [ ] By hand, on the built host in Chromium and Firefox: an SVG edited as source and saved;
+- [x] Every text case in the pane's tests passes unchanged.
+- [x] By hand, on the built host in Chromium and Firefox: an SVG edited as source and saved;
       the Preview shows the change; a change on disk under unsaved edits raises the banner.
-- [ ] `npm run check` passes.
+- [x] `npm run check` passes.
 
 ## Implementation plan
 
@@ -195,3 +195,58 @@ Jamie, 2026-12-06, on the draft's two questions:
    unsaved, where leaving a GIF would always ask about edits already kept in the copy.
 2. **"Save a copy" asks for the name, with one filled in.** "asks with a default". The dialog
    New file and Rename use, filled in with a free name beside the file.
+
+## As built
+
+Built by an Opus 5.5 sub-agent, beside the build of
+[a file brought into the folder](a-file-brought-into-the-folder.md); read and checked by the
+orchestrating agent.
+
+What the spec left to the build:
+
+- **With no edits, a change on disk gives the editor a new source; it is not a new element,**
+  as a preview gets. The focus stays where it was.
+- **A rename never gives an editor of bytes a new source,** with edits or without. A new source
+  would drop the editor's own undo, which outlives a save.
+- **With no validator to write against** (the probe learned nothing as the file opened), Save
+  asks the disk first. Under the "changed" banner it writes at what it learns; with no banner
+  it raises the banner and writes nothing.
+- **The copy's ending is compared without regard to case,** and a file with no ending is
+  copied as `Makefile copy`.
+- **A copy confirmed while a Save is on its way waits for it.**
+
+Where it departs:
+
+- **A stale validator raises the banner and no error line,** as for text. The spec's "each in
+  words in the pane's error line" is kept for the refusals that have no banner.
+- **A file made again under the "deleted" banner that cannot be undone says nothing.** The
+  notice is for a copy alone, as the spec asks.
+- **Two cases of `registry.test.ts` changed:** the order now holds the SVG's descriptor, and an
+  `.svg` is found by it.
+
+The words chosen: "Save a copy" (the button and the dialog's title), "Save" (its confirm),
+"The copy is a .png file, so its name must end in .png.", "The copy could not be saved.",
+"The copy was saved, but it cannot be undone.", "This would be a file over 2 GiB, too large to
+save here.", "The disk is full, so this could not be saved.", and, for a locked app's file,
+"This file belongs to <app>, whose files are locked, so it cannot be saved. Show the app's
+files to save it."
+
+Checked:
+
+- `npm run check` from a clean tree: 4,581 tests. The pane's and the page's text cases
+  pass unchanged.
+- The pane over `common`'s sample editor of bytes: 808 lines of tests, each box of the
+  checklist. Four of them were shown to fail when the pane was broken in the way they guard.
+- By hand on the built command, in Chromium 159 and Firefox 159, in a repository: an SVG's
+  Preview is the picture; its Edit view is its source in the code editor with XML's
+  highlighting; an edit marks it unsaved; Save writes the source and the tree marks the file
+  changed; the Preview then shows the new picture; a change on disk under unsaved edits raises
+  the banner and keeps them. A PNG offers no Edit.
+- **Not reached by hand: Save, "Save a copy" and the banner for an editor of bytes.** No
+  format names one until the image editor, so these are proved by the tests alone, and are
+  tried in a browser in phase 4.
+
+For the image editor's builder: the descriptor's `editor` entry names the tag with no `needs`;
+`apply` is given `{ path, url }`, and an empty `url` as the file leaves; the pane listens for
+`dirty-change` and `saves-change` on the element, reads `getSaves()` at each redraw, and calls
+`focus()` after `whenReady()`.

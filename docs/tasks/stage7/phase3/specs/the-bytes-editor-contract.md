@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-06T12:45:00-07:00
 tags: [common, host-contract, code]
 ---
@@ -179,15 +179,15 @@ the SVG as its example.
 
 ## Acceptance / completion checklist
 
-- [ ] The types are exported from the package's root and the README names them.
-- [ ] `describeBytesEditorContract` passes on the sample editor, and each of its cases fails
+- [x] The types are exported from the package's root and the README names them.
+- [x] `describeBytesEditorContract` passes on the sample editor, and each of its cases fails
       when the sample is broken in the one way that case guards (checked once by hand, and said
       in the PR).
-- [ ] A test of the descriptor rule: a registry holding a narrower descriptor first finds it;
+- [x] A test of the descriptor rule: a registry holding a narrower descriptor first finds it;
       an entry's `needs` is read as the descriptor's where it is absent.
-- [ ] The `./testing` entry's own test lists the two new exports, and the root entry imports
+- [x] The `./testing` entry's own test lists the two new exports, and the root entry imports
       nothing from `testing/`.
-- [ ] `npm run check` passes.
+- [x] `npm run check` passes.
 
 ## Implementation plan
 
@@ -212,3 +212,43 @@ Jamie, 2026-12-06, on the draft's one question:
    spike's with `getSaves()`, the `saves-change` event and the `'over' | 'copy'` argument added.
    The other way weighed, a table by ending in the descriptor, cannot see a 16-bit PNG or a
    moving picture.
+
+## As built
+
+Built by an Opus 5.5 sub-agent; read and checked by the orchestrating agent.
+
+What the spec left unsaid, and the build chose:
+
+- **A new source after edits sends `dirty-change` with `false`.** The spec's list of when the
+  event is sent (an edit, an undo, `markSaved`) left it out, and the suite's case asks it.
+- **A new source sends `saves-change` back to `{ over: false, copy: null }`** until it has
+  loaded, by the rule that the event is sent when `getSaves()` would answer otherwise.
+- **`edit` counts the editor's own undo too,** since an undo changes the bytes, and it keeps
+  growing across sources, so a `markSaved` from an earlier source never matches.
+
+Added:
+
+- **`needsOf(format, role)`** in the `./format` entry: what a format's preview or editor is
+  given. The pane uses it, and the checklist's test of the rule needed a function to test.
+- **`DirtyChangeDetail`,** a name for the event's detail, as `ViewChangeDetail` is.
+- **The sample takes options:** its `fetch`, so a test answers each load itself (jsdom has no
+  server, and the local host's client may not call the global `fetch`); and `saves`, so the
+  pane's tests can see Save or "Save a copy" go away.
+- **The suite runs over two samples,** one that saves over and can undo, one that only copies
+  and cannot. Cases a sample cannot run are skipped by name: the undo cases without `undo`,
+  and the three `markSaved` cases where `saves.over` is false.
+- **Two cases beyond the list:** an undo back to what was last saved sends `false` and one
+  past it sends `true`; and a new source's bytes are those a fresh editor of it answers.
+- **A test of the `./testing` entry,** which did not exist: its exports listed, and the root's
+  imports walked to show none reaches `testing/`.
+
+Checked:
+
+- `npm run check` from a clean tree, on top of the journal: 4,539 tests.
+- Each of the suite's cases fails when the sample is broken in the way it guards: 22 breaks,
+  one at a time, by a script. One break (a new source that kept its edits) failed nothing at
+  first, which is what added the second of the two cases above.
+
+Left for later: `describeFormatDescriptor` still decides an editor's content check by the
+descriptor's `needs`, not the entry's. Nothing runs a descriptor with an entry's own `needs`
+through that suite yet; the SVG's is the host's.

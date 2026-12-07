@@ -290,11 +290,12 @@ describe('the row and the lock', () => {
     const reason = 'This folder holds an app’s locked files. Show the files first.';
     expect(entries()).toEqual([
       { label: 'New file…', disabled: false, title: null },
+      { label: 'Add files…', disabled: false, title: null },
       { label: 'Rename…', disabled: true, title: reason },
       { label: 'Delete…', disabled: true, title: reason },
     ]);
     // A root instance's scope holds `todo/a.md`; `docs` holds none of it.
-    expect(page.fileOps.entriesFor({ path: 'docs', kind: 'folder' })[1].disabled).toBeUndefined();
+    expect(page.fileOps.entriesFor({ path: 'docs', kind: 'folder' })[2].disabled).toBeUndefined();
   });
 
   it('opens a locked file by its address in the preview, with the locked line', async () => {

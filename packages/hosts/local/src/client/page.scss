@@ -150,6 +150,13 @@ modal-dialog:not(:defined) {
   padding-left: 1.25em;
 }
 
+// A running notice's own button (a run's Cancel), in place of the close button.
+.page-notice .page-notice-action {
+  flex: none;
+  padding: 0 $spacing-sm;
+  font-size: 0.8125rem;
+}
+
 .page-notice-close {
   flex: none;
   padding: 0 $spacing-xs;

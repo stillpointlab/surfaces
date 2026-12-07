@@ -111,6 +111,33 @@ export const words = {
     cancel: 'Cancel',
   } satisfies Confirmation,
 
+  /**
+   * The pane's words for an editor of a file's bytes (the pane-edits-bytes
+   * spec's list, worded here): "Save a copy" and its dialog, a write's
+   * refusals, and the notice for a copy undo cannot take back. Save, the
+   * banner and their questions are the text editor's, above.
+   */
+  bytes: {
+    saveCopy: 'Save a copy',
+    copyTitle: 'Save a copy',
+    copyConfirm: 'Save',
+    /** A path whose ending is not the copy's. */
+    copyEnding: (ending: string) =>
+      ending === ''
+        ? 'The copy’s name cannot end in an extension.'
+        : `The copy is a ${ending} file, so its name must end in ${ending}.`,
+    copyFailed: (message: string) => `The copy could not be saved. ${message}`,
+    /** The file was closed while the dialog was open. */
+    copyGone: 'The file is no longer open, so there is nothing to copy.',
+    copyCannotUndo: 'The copy was saved, but it cannot be undone.',
+    tooLarge: 'This would be a file over 2 GiB, too large to save here.',
+    noSpace: 'The disk is full, so this could not be saved.',
+    locked: (label: string) =>
+      `This file belongs to ${label}, whose files are locked, so it cannot be saved. Show the app’s files to save it.`,
+    /** A host that answers no validator, so a write cannot say which file it replaces. */
+    noValidator: 'The host did not say which version of the file is on disk.',
+  },
+
   /** The explorer's menu on a row (the file-operations spec's table). */
   menu: {
     label: (path: string) =>
@@ -292,6 +319,49 @@ export const words = {
     cancel: 'Cancel',
     notice: (short: string, branch: string) => `Committed ${short} on ${branch}.`,
     dismiss: 'Dismiss',
+  },
+
+  /**
+   * A file brought into the folder (dropped on the tree, pasted into it, or
+   * picked): the menu's entry, the notice's line while it runs and its lines
+   * after, and each refusal. Drafts.
+   */
+  bringIn: {
+    /** On a folder's menu and the space under the rows: the browser's own file dialog. */
+    entry: 'Add files…',
+    cancel: 'Cancel',
+    /** The notice while it runs: the file on its way, and how many wait behind it. */
+    adding: (name: string, left: number) =>
+      left === 0 ? `Adding ${name}…` : `Adding ${name}… ${left} more after it.`,
+    /** The notice after, by count. */
+    added: (count: number) =>
+      count === 0 ? 'No file was added.' : `Added ${count === 1 ? '1 file' : `${count} files`}.`,
+    stopped: (count: number) =>
+      count === 0
+        ? 'Stopped. No file was added.'
+        : `Stopped. ${count === 1 ? '1 file was' : `${count} files were`} added before it.`,
+    /** Its lines: a name that was taken, and a file whose step could not be kept. */
+    renamed: (name: string, as: string) => `${name} was added as ${as}: the name was taken.`,
+    cannotUndo: (name: string, reason: 'too-large' | 'not-text' | 'link') =>
+      reason === 'too-large'
+        ? `Adding ${name} cannot be undone: it is too large to keep.`
+        : `Adding ${name} cannot be undone.`,
+    /** What was not added, each with why. */
+    folder: (name: string) => `${name} is a folder. Only files can be added.`,
+    backslash: (name: string) => `${name} was not added: a name here cannot have a backslash.`,
+    gitName: (name: string) => `${name} was not added: that name is git’s own.`,
+    dots: (name: string) => `${name} was not added: a name cannot be dots alone.`,
+    badName: (name: string, why: string) => `${name} was not added. ${why}`,
+    tooLarge: (name: string) => `${name} was not added: it is over 2 GiB.`,
+    noSpace: (name: string) => `${name} was not added: the disk is full.`,
+    locked: (name: string, label: string) =>
+      `${name} was not added: the files of ${label} are locked.`,
+    failed: (name: string, message: string) => `${name} was not added. ${message}`,
+    noFreeName: (name: string) => `${name} was not added: no free name was found beside it.`,
+    /** After Cancel: the file on its way, and those that waited behind it. */
+    stoppedOnItsWay: (name: string) => `${name} was stopped on its way, and nothing of it kept.`,
+    notSent: (count: number) =>
+      `${count} more ${count === 1 ? 'file was' : 'files were'} not sent.`,
   },
 } as const;
 

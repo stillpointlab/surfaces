@@ -1,7 +1,8 @@
-// The storage port in memory: a map of paths to text, with the node port's
-// rules for `put` (`packages/hosts/local/src/server/port.ts`) and its refusal
-// codes, so the runner reads and writes it as it would a folder. The harness
-// runs its apps on it, and a test runs the runner on it.
+// The storage port in memory: a map of paths to text, or to bytes for a file a
+// bytes change wrote, with the node port's rules for `put`
+// (`packages/hosts/local/src/server/port.ts`) and its refusal codes, so the
+// runner reads and writes it as it would a folder. The harness runs its apps on
+// it, and a test runs the runner on it.
 //
 // Beside the port's four methods it keeps what a repository would: the files
 // as they were last committed. `changes()` is what differs from them, a moved
@@ -17,23 +18,31 @@
 //   (`HOST_PATH_OUTSIDE_ROOT`), with `/` between names, and no empty or `.`
 //   name, no NUL, no backslash and nothing git takes for its own folder
 //   (`HOST_PATH_INVALID`);
+// - a write or a create carries `content` or `bytes`, one of the two
+//   (`HOST_BAD_REQUEST`);
 // - a write, a move or a delete acts on a file that is there
 //   (`HOST_FILE_NOT_FOUND`), at the `base` it gives, if it gives one
-//   (`HOST_FILE_CHANGED`);
+//   (`HOST_FILE_CHANGED`), checked as the kind of version it is;
 // - a create or a move lands where nothing is: not on a file, not on a
 //   folder, not under a file, and not on a folder of another new file
 //   (`HOST_PATH_EXISTS`);
 // - a move without `content` keeps the file's text;
 // - all the changes or none, and one call at a time: a call is checked and
-//   written in one step, so the next sees what it wrote.
+//   written in one step, so the next sees what it wrote. A call with bytes
+//   reads its `Blob`s first, and a call made while one is being read waits for
+//   it, so calls still land in the order they were made.
 //
 // `get` refuses a file over 2 MiB as UTF-8 (`HOST_FILE_TOO_LARGE`) and a text
-// with a NUL (`HOST_NOT_TEXT`), as the node port does. A version is a digest of
-// the text: equal texts have equal versions, as the node port's SHA-256 has.
+// with a NUL (`HOST_NOT_TEXT`), as the node port does; bytes are read as text
+// when they are UTF-8 without a NUL. A text's version is a digest of the text:
+// equal texts have equal versions, as the node port's SHA-256 has. A bytes
+// change's version is the bytes' size and digest in quotes, `"<size>-<digest>"`
+// as hex, shaped like the node port's validator and never like a text's 28 hex
+// digits, so a `base` says which kind it is.
 
 import { fail, ok } from '../app';
 
-import { digest } from './digest';
+import { digest, digestBytes } from './digest';
 
 import type { Failure, FolderNode, Result } from '../app';
 import type { FileStatus, HostChange, PortChange, StoragePort } from './index';
@@ -51,8 +60,13 @@ export interface MemoryPort extends StoragePort {
    * compares against. Naming either path of a moved file commits both halves.
    */
   commit(paths?: readonly string[]): void;
-  /** The files as they are now, by path: a copy. */
+  /**
+   * The text files as they are now, by path: a copy. A file written as bytes is
+   * here when its bytes are text (UTF-8 without a NUL), and left out otherwise.
+   */
   files(): Record<string, string>;
+  /** A file's bytes as they are now (a text's as UTF-8): a copy, or `null` when no file is there. */
+  bytes(path: string): Uint8Array | null;
 }
 
 export interface MemoryPortOptions {
@@ -126,6 +140,71 @@ function byteLength(text: string): number {
   return bytes;
 }
 
+/** What a path holds: the text it was given, or the bytes a bytes change wrote. */
+type Entry = string | Uint8Array;
+
+const encoder = new TextEncoder();
+
+const bytesOf = (entry: Entry): Uint8Array =>
+  typeof entry === 'string' ? encoder.encode(entry) : entry;
+
+/** Bytes as text when they are UTF-8 without a NUL (the node port's rule), or `null`. */
+function decoded(bytes: Uint8Array): string | null {
+  if (bytes.includes(0)) return null;
+  try {
+    // `ignoreBOM` keeps a byte order mark in the text, as the node port does.
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** An entry as text: a text as it was given, bytes when they decode, or `null`. */
+const textOf = (entry: Entry): string | null =>
+  typeof entry === 'string' ? entry : decoded(entry);
+
+/** A bytes version: quoted, the size and the digest as hex. */
+const bytesVersion = (bytes: Uint8Array): string =>
+  `"${bytes.length.toString(16)}-${digestBytes(bytes)}"`;
+
+/** Whether a version is of the bytes kind: a text's is bare hex, a bytes version is quoted. */
+const isBytesVersion = (version: string): boolean => version.startsWith('"');
+
+/** The version `put` answers for what a path now holds: by the kind it was written as. */
+const versionOf = (entry: Entry): string =>
+  typeof entry === 'string' ? digest(entry) : bytesVersion(entry);
+
+/** Whether an entry is at `base`, checked as the kind of version `base` is. */
+function atBase(entry: Entry, base: string): boolean {
+  if (isBytesVersion(base)) return bytesVersion(bytesOf(entry)) === base;
+  const text = textOf(entry);
+  return text !== null && digest(text) === base;
+}
+
+function sameEntry(a: Entry, b: Entry): boolean {
+  if (typeof a === 'string' && typeof b === 'string') return a === b;
+  const x = bytesOf(a);
+  const y = bytesOf(b);
+  return x.length === y.length && x.every((byte, i) => byte === y[i]);
+}
+
+/** A change's text at the last commit, when it was text: a file that is not text has no `base`. */
+function withBase(entry: Entry): { base?: string } {
+  const text = textOf(entry);
+  return text === null ? {} : { base: text };
+}
+
+const isBlob = (value: unknown): value is Blob =>
+  typeof Blob !== 'undefined' && value instanceof Blob;
+
+/** Whether a call carries bytes, which `put` reads before it checks the call. */
+const hasBlob = (changes: unknown): boolean =>
+  Array.isArray(changes) &&
+  changes.some(
+    (change: unknown) =>
+      typeof change === 'object' && change !== null && isBlob((change as { bytes?: unknown }).bytes)
+  );
+
 const notFound = (path: string): Failure =>
   fail('HOST_FILE_NOT_FOUND', `There is no file at ${JSON.stringify(path)}.`);
 
@@ -151,10 +230,20 @@ function shapeProblem(change: unknown, index: number): string | null {
   switch (c.kind) {
     case 'write':
     case 'create':
+      if (c.bytes !== undefined) {
+        if (c.content !== undefined) {
+          return `${at} (${c.kind}) has both content and bytes; send one of the two.`;
+        }
+        if (!isBlob(c.bytes)) return `${at} (${c.kind}) has bytes that are not a Blob.`;
+        return null;
+      }
       if (typeof c.content !== 'string') return `${at} (${c.kind}) has no content.`;
       return null;
     case 'move':
       if (typeof c.from !== 'string') return `${at} (move) has no "from".`;
+      if (c.bytes !== undefined) {
+        return `${at} (move) has bytes; only a write or a create carries bytes.`;
+      }
       if (c.content !== undefined && typeof c.content !== 'string')
         return `${at} (move) has content that is not a string.`;
       return null;
@@ -183,8 +272,8 @@ function toNodes(paths: Iterable<string>): FolderNode[] {
   return [...nodes.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-function checkedFiles(files: Readonly<Record<string, string>>, what: string): Map<string, string> {
-  const map = new Map<string, string>();
+function checkedFiles(files: Readonly<Record<string, string>>, what: string): Map<string, Entry> {
+  const map = new Map<string, Entry>();
   for (const [path, text] of Object.entries(files)) {
     const refused = pathRefusal(path);
     if (refused !== null) throw new Error(`${what}: ${refused.message}`);
@@ -223,16 +312,24 @@ export function createMemoryPort(
   async function get(path: string): Promise<Result<{ text: string; version: string }>> {
     const refused = pathRefusal(path);
     if (refused !== null) return refused;
-    const text = current.get(path);
-    if (text === undefined) return notFound(path);
-    if (byteLength(text) > MEMORY_MAX_TEXT_BYTES) {
+    const entry = current.get(path);
+    if (entry === undefined) return notFound(path);
+    const size = typeof entry === 'string' ? byteLength(entry) : entry.length;
+    if (size > MEMORY_MAX_TEXT_BYTES) {
       return fail(
         'HOST_FILE_TOO_LARGE',
         `${JSON.stringify(path)} is over ${MEMORY_MAX_TEXT_BYTES / 1024 / 1024} MiB, too large to open as text.`
       );
     }
-    if (text.includes('\0')) {
+    if (typeof entry === 'string' && entry.includes('\0')) {
       return fail('HOST_NOT_TEXT', `${JSON.stringify(path)} is not text (it has a NUL character).`);
+    }
+    const text = textOf(entry);
+    if (text === null) {
+      return fail(
+        'HOST_NOT_TEXT',
+        `${JSON.stringify(path)} is not text (UTF-8 without NUL bytes).`
+      );
     }
     return ok({ text, version: digest(text) });
   }
@@ -275,9 +372,9 @@ export function createMemoryPort(
       }
 
       const source = change.kind === 'move' ? change.from : change.path;
-      const text = current.get(source);
-      if (text === undefined) return notFound(source);
-      if (change.base !== undefined && digest(text) !== change.base) return changed(source);
+      const entry = current.get(source);
+      if (entry === undefined) return notFound(source);
+      if (change.base !== undefined && !atBase(entry, change.base)) return changed(source);
     }
 
     // A new file cannot sit inside another new file.
@@ -292,10 +389,41 @@ export function createMemoryPort(
     return null;
   }
 
+  // The calls waiting on a `Blob` to be read, the last one's end: `null` when none is.
+  let reading: Promise<unknown> | null = null;
+
   async function put(
     changes: readonly PortChange[]
   ): Promise<Result<{ versions: Record<string, string> }>> {
-    // Checked and written with nothing awaited between, so calls run one at a time.
+    // A call of text alone, with none ahead of it, is checked and written at once.
+    if (reading === null && !hasBlob(changes)) return putRead(changes, new Map());
+    const run = (reading ?? Promise.resolve()).then(async () =>
+      putRead(changes, await readBlobs(changes))
+    );
+    const settled = run.catch(() => undefined);
+    reading = settled;
+    void settled.then(() => {
+      if (reading === settled) reading = null;
+    });
+    return run;
+  }
+
+  /** Each change's `Blob`, read. */
+  async function readBlobs(changes: readonly PortChange[]): Promise<Map<PortChange, Uint8Array>> {
+    const read = new Map<PortChange, Uint8Array>();
+    if (!Array.isArray(changes)) return read;
+    for (const change of changes) {
+      const bytes = (change as { bytes?: unknown } | null)?.bytes;
+      if (isBlob(bytes)) read.set(change, new Uint8Array(await bytes.arrayBuffer()));
+    }
+    return read;
+  }
+
+  /** `put` once its bytes are read: checked and written with nothing awaited between. */
+  function putRead(
+    changes: readonly PortChange[],
+    read: ReadonlyMap<PortChange, Uint8Array>
+  ): Result<{ versions: Record<string, string> }> {
     const refused = check(changes);
     if (refused) return refused;
     const versions: Record<string, string> = {};
@@ -306,17 +434,20 @@ export function createMemoryPort(
         continue;
       }
       if (change.kind === 'move') {
-        const text = change.content ?? (current.get(change.from) as string);
+        const entry = change.content ?? (current.get(change.from) as Entry);
         const was = origin.get(change.from) ?? null;
         current.delete(change.from);
         origin.delete(change.from);
-        current.set(change.path, text);
+        current.set(change.path, entry);
         origin.set(change.path, was);
       } else {
-        current.set(change.path, change.content);
+        current.set(
+          change.path,
+          change.bytes === undefined ? change.content : (read.get(change) as Uint8Array)
+        );
         if (change.kind === 'create') origin.set(change.path, null);
       }
-      versions[change.path] = digest(current.get(change.path) as string);
+      versions[change.path] = versionOf(current.get(change.path) as Entry);
     }
     return ok({ versions });
   }
@@ -324,21 +455,21 @@ export function createMemoryPort(
   function changes(): HostChange[] {
     const found: HostChange[] = [];
     const movedAway = new Set<string>();
-    for (const [path, text] of current) {
+    for (const [path, entry] of current) {
       const was = origin.get(path) ?? null;
       if (was !== null && was !== path && !committed.has(path)) {
         movedAway.add(was);
-        found.push({ path, status: 'moved', from: was, base: committed.get(was) as string });
+        found.push({ path, status: 'moved', from: was, ...withBase(committed.get(was) as Entry) });
         continue;
       }
       // By path: the file at the last commit, if there was one there.
       const base = committed.get(path);
       if (base === undefined) found.push({ path, status: 'new' });
-      else if (base !== text) found.push({ path, status: 'changed', base });
+      else if (!sameEntry(base, entry)) found.push({ path, status: 'changed', ...withBase(base) });
     }
     for (const [path, base] of committed) {
       if (!current.has(path) && !movedAway.has(path)) {
-        found.push({ path, status: 'deleted', base });
+        found.push({ path, status: 'deleted', ...withBase(base) });
       }
     }
     return found.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
@@ -364,7 +495,7 @@ export function createMemoryPort(
         continue;
       }
       if (change.status === 'moved' && change.from !== undefined) committed.delete(change.from);
-      committed.set(change.path, current.get(change.path) as string);
+      committed.set(change.path, current.get(change.path) as Entry);
       origin.set(change.path, change.path);
     }
     // A file whose old path the commit let go of has nothing left to come from.
@@ -381,6 +512,18 @@ export function createMemoryPort(
     status,
     changes,
     commit,
-    files: () => Object.fromEntries(current),
+    files: () => {
+      const texts: Record<string, string> = {};
+      for (const [path, entry] of current) {
+        const text = textOf(entry);
+        if (text !== null) texts[path] = text;
+      }
+      return texts;
+    },
+    bytes: (path) => {
+      const entry = current.get(path);
+      if (entry === undefined) return null;
+      return typeof entry === 'string' ? encoder.encode(entry) : entry.slice();
+    },
   };
 }

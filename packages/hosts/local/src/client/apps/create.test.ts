@@ -233,12 +233,17 @@ describe('creating an instance', () => {
     menuOn('docs', 'folder');
     expect(entries().map((entry) => entry.label)).toEqual([
       'New file…',
+      'Add files…',
       'Rename…',
       'Delete…',
       'Create a board here…',
     ]);
     menuOn('', 'folder');
-    expect(entries().map((entry) => entry.label)).toEqual(['New file…', 'Create a board here…']);
+    expect(entries().map((entry) => entry.label)).toEqual([
+      'New file…',
+      'Add files…',
+      'Create a board here…',
+    ]);
     // Not in a separate repository, and not on a file.
     menuOn('vendor', 'folder');
     expect(entries().map((entry) => entry.label)).not.toContain('Create a board here…');

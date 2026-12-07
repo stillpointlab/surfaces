@@ -5,6 +5,8 @@
 // `fetch` or `EventSource` (an ESLint rule in the root config fails any other).
 // A later spec adds a method here, never a second way to reach the server.
 
+import { MAX_BYTES_BODY } from '../server/limits';
+
 import type {
   AppLockAnswer,
   AppOpAnswer,
@@ -13,7 +15,7 @@ import type {
   FoundInstance,
   LocalHostEvent,
 } from '../shared/apps';
-import type { CannotUndoNotice, JournalLabels, JournalMove } from '../shared/journal';
+import type { CannotUndoNotice, JournalLabels, JournalMove, UnkeptReason } from '../shared/journal';
 import type { FolderNode, Result } from '@stillpointlab/common-format/app';
 import type {
   FileStatus,
@@ -83,6 +85,23 @@ export interface HostClient {
     changes: readonly PortChange[],
     options?: PutOptions
   ): Promise<Result<{ versions: Record<string, string> }>>;
+  /**
+   * Write one file's bytes, all or none: over the file at the validator its
+   * reader holds (`{ base }`, what `probe` answered), or as a new file where
+   * none is (`{ create: true }`). Answers the file's new validator. A `Blob`
+   * over the host's bound is refused here, `HOST_BODY_TOO_LARGE`, with no
+   * request. A write is not a step undo takes back; a create is, and one the
+   * host could not keep (another disk, too large) is written all the same and
+   * answers why in `unkept`. An aborted `signal` stops the bytes on their way:
+   * the connection closes, the host writes nothing, and the answer is a
+   * failure (`HOST_UNREACHABLE` over HTTP).
+   */
+  putBytes(
+    path: string,
+    bytes: Blob,
+    how: { base: string } | { create: true },
+    options?: { signal?: AbortSignal }
+  ): Promise<Result<{ version: string; unkept?: UnkeptReason }>>;
   /** The labels of the steps undo and redo would take next. */
   journal(): Promise<Result<JournalLabels>>;
   /**
@@ -262,9 +281,10 @@ export function createHttpClient(base = ''): HostClient {
     // which a browser does not send with a `HEAD` to its own origin. For its first
     // byte alone: a whole file let go is still sent in part before the cancel
     // lands (half a megabyte of a long one, measured). An empty file has no first
-    // byte and is answered 416, which is a file there all the same, with no
-    // validator. Asked past the browser's cache, which it neither reads (the
-    // answer is about the disk now) nor fills.
+    // byte and is answered 416, which is a file there all the same, its validator
+    // on the 416 (none from a host that sends none there). Asked past the
+    // browser's cache, which it neither reads (the answer is about the disk now)
+    // nor fills.
     probe: (path) =>
       result(
         rawAddress(path),
@@ -272,7 +292,7 @@ export function createHttpClient(base = ''): HostClient {
         (response) => {
           if (response.status === 416) {
             void response.body?.cancel().catch(() => undefined);
-            return { ok: true, validator: null };
+            return { ok: true, validator: response.headers.get('etag') };
           }
           if (!response.ok) return null;
           void response.body?.cancel().catch(() => undefined);
@@ -306,6 +326,38 @@ export function createHttpClient(base = ''): HostClient {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(options?.unjournaled ? { changes, unjournaled: true } : { changes }),
       }),
+    // One file's bytes as the body, to the address it is read from. The bound is
+    // the server's own constant: past it no request is made.
+    putBytes: async (path, bytes, how, options) => {
+      if (bytes.size > MAX_BYTES_BODY) {
+        return {
+          ok: false,
+          code: 'HOST_BODY_TOO_LARGE',
+          message: `A file's bytes may be at most ${MAX_BYTES_BODY / 1024 ** 3} GiB; this is ${bytes.size} bytes.`,
+        };
+      }
+      const answer = await result<{
+        versions: Record<string, string>;
+        unkept?: UnkeptReason;
+      }>(rawAddress(path), {
+        method: 'PUT',
+        headers: 'create' in how ? { 'if-none-match': '*' } : { 'if-match': how.base },
+        body: bytes,
+        ...(options?.signal ? { signal: options.signal } : {}),
+      });
+      if (!answer.ok) return answer;
+      const version = answer.versions?.[path];
+      if (typeof version !== 'string') {
+        return {
+          ok: false,
+          code: UNREACHABLE,
+          message: `The host answered no version for ${JSON.stringify(path)}.`,
+        };
+      }
+      return answer.unkept === undefined
+        ? { ok: true, version }
+        : { ok: true, version, unkept: answer.unkept };
+    },
     journal: () => result('/api/journal'),
     undo: () => result('/api/undo', post({})),
     redo: () => result('/api/redo', post({})),
