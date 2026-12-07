@@ -39,6 +39,9 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-06 (the bytes write), older than it: a `move` with no content answers the file's
   SHA-256, hashing it under the write lock (about 2 s for 2 GiB), and so answers a text's kind
   of version for a film.
+  - Jamie, 2026-12-07: "build - what is the plan though, background worker or other?". No
+    worker: a file over the text bound is never read as text, so its move answers the bytes
+    version, which is one `stat`, and hashes nothing.
 - 2026-12-06 (the journal keeps bytes by link): a delete that carries the writer's own `base` is
   sent at that base, not at the kept file's version. A file replaced between the keep and the
   delete by one at exactly the writer's version would leave a kept file that is not what was
@@ -53,12 +56,16 @@ The log is drained at each phase's close, and a phase carries on at most three e
 - 2026-12-06 (the journal keeps bytes by link): while its step lives, a file brought back by an
   undo shares its inode with the kept file and has a link count of 2. A program that minds
   the count would see it.
+  - Closed 2026-12-07 (Jamie: "close"). A program that writes such a file in place changes
+    the kept one too; the journal then finds another version and refuses the step as a
+    conflict.
 
 ## Phase 3
 
 - 2026-12-06 (the bytes editor contract): `describeFormatDescriptor` decides an editor's content
   check by the descriptor's `needs`, not the entry's. Nothing runs a descriptor whose editor has
   its own `needs` through that suite yet; the SVG's is the local host's.
+  - Jamie, 2026-12-07: "build".
 - 2026-12-06 (the pane edits bytes): Save, "Save a copy" and the banner for an editor of bytes
   have not been tried in a browser. No format names such an editor until the image editor, in
   phase 4, where they are tried by hand.
