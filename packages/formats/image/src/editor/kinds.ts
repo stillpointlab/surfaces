@@ -1,0 +1,198 @@
+// What can be saved of a picture, by what its bytes say it is: the one table the
+// editor reads, and the README's table is tested against. Adding a kind the
+// browsers learn to write is a row here and a test, not a branch in the editor.
+
+import type { Header } from './headers';
+import type { BytesSaves } from '@stillpointlab/common-format';
+
+/** The most pixels a picture the editor opens may have, and the longest side. */
+export const MAX_PIXELS = 100_000_000;
+export const MAX_SIDE = 65_535;
+
+/** How a picture is written: the type asked of the browser, and the quality passed with it. */
+export interface Writing {
+  /** What the type is called in words. */
+  name: string;
+  type: 'image/jpeg' | 'image/png' | 'image/webp';
+  /**
+   * Passed every time, since a browser's default differs by call. PNG ignores it;
+   * WebP at 1 is lossless.
+   */
+  quality: number;
+  /** The ending a file of this type has, for a copy where the name gives none. */
+  ending: string;
+}
+
+export const JPEG: Writing = { name: 'JPEG', type: 'image/jpeg', quality: 0.92, ending: '.jpg' };
+export const PNG: Writing = { name: 'PNG', type: 'image/png', quality: 1, ending: '.png' };
+export const WEBP_LOSSLESS: Writing = {
+  name: 'WebP',
+  type: 'image/webp',
+  quality: 1,
+  ending: '.webp',
+};
+export const WEBP_LOSSY: Writing = {
+  name: 'WebP',
+  type: 'image/webp',
+  quality: 0.92,
+  ending: '.webp',
+};
+
+export type RowId =
+  | 'jpeg'
+  | 'png'
+  | 'webp-lossless'
+  | 'webp-lossy'
+  | 'png-16'
+  | 'copied'
+  | 'moving'
+  | 'too-large'
+  | 'svg'
+  | 'unreadable';
+
+/** One row of the table: a kind of file, what it offers, and how it is written. */
+export interface KindRow {
+  id: RowId;
+  /** What the file is, in the README's words. */
+  file: string;
+  /** Over the file (and a copy beside it), a copy alone, or nothing. */
+  saves: 'over' | 'copy' | 'none';
+  /** How a save writes it; `null` where nothing is saved. */
+  writes: Writing | null;
+  /** How it is written, or why it is not, in the README's words. */
+  written: string;
+  /** Why it offers a copy alone, or nothing: the README's lists. */
+  why?: string;
+}
+
+export const KINDS: readonly KindRow[] = [
+  { id: 'jpeg', file: 'a JPEG', saves: 'over', writes: JPEG, written: 'JPEG at 0.92' },
+  {
+    id: 'png',
+    file: 'a PNG of 8 bits a channel, or fewer',
+    saves: 'over',
+    writes: PNG,
+    written: 'PNG',
+  },
+  {
+    id: 'webp-lossless',
+    file: 'a WebP, lossless (a `VP8L` chunk)',
+    saves: 'over',
+    writes: WEBP_LOSSLESS,
+    written: 'WebP at 1, which is lossless',
+  },
+  {
+    id: 'webp-lossy',
+    file: 'a WebP, lossy',
+    saves: 'over',
+    writes: WEBP_LOSSY,
+    written: 'WebP at 0.92',
+  },
+  {
+    id: 'png-16',
+    file: 'a PNG of 16 bits a channel',
+    saves: 'copy',
+    writes: PNG,
+    written: 'PNG of 8 bits',
+    why: 'the browser reads it as 8 bits a channel, so a save over it would drop half of each sample',
+  },
+  {
+    id: 'copied',
+    file: 'a GIF, an AVIF, a BMP',
+    saves: 'copy',
+    writes: PNG,
+    written: 'PNG',
+    why: 'the browsers cannot write it (Chromium writes no GIF, AVIF or BMP, and a save must not depend on the browser)',
+  },
+  {
+    id: 'moving',
+    file: 'moving (more than one frame), any kind',
+    saves: 'none',
+    writes: null,
+    written: 'not edited: the editor says why',
+    why: 'a canvas holds its first frame alone, so a save would write that frame as a still',
+  },
+  {
+    id: 'too-large',
+    file: 'over 100 megapixels, or a side over 65,535',
+    saves: 'none',
+    writes: null,
+    written: 'not opened: the editor says why',
+    why: 'it is past the bound, checked from its header before it is decoded',
+  },
+  {
+    id: 'svg',
+    file: 'an SVG',
+    saves: 'none',
+    writes: null,
+    written: 'not edited here: see below',
+    why: 'an SVG is shapes and text, and is edited as its source',
+  },
+  {
+    id: 'unreadable',
+    file: 'not a kind named here, or cut short',
+    saves: 'none',
+    writes: null,
+    written: 'not opened: the editor says why',
+    why: 'its header gives no kind known here, or no size',
+  },
+];
+
+/** The table's row by its id. */
+export function rowById(id: RowId): KindRow {
+  return KINDS.find((row) => row.id === id)!;
+}
+
+/** Whether a picture of this size is past the editor's bound. */
+export function overBound(width: number, height: number): boolean {
+  return width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS;
+}
+
+/** Whether `ImageDecoder` is asked if a file of this kind moves: a GIF, a PNG and a WebP. */
+export function mayMove(header: Header): boolean {
+  return header.kind === 'gif' || header.kind === 'png' || header.kind === 'webp';
+}
+
+/**
+ * The row a file's header puts it in: its kind, then its size against the
+ * bound, then whether it moves (`moving`, asked of `ImageDecoder` after the size
+ * check), then what its kind's row needs (a PNG's bit depth, a WebP's chunk).
+ */
+export function rowOf(header: Header | null, moving = false): KindRow {
+  if (!header) return rowById('unreadable');
+  if (header.kind === 'svg') return rowById('svg');
+  const { width, height } = header;
+  if (width === null || height === null) return rowById('unreadable');
+  if (overBound(width, height)) return rowById('too-large');
+  if (moving || header.sequence) return rowById('moving');
+  switch (header.kind) {
+    case 'jpeg':
+      return rowById('jpeg');
+    case 'png':
+      return rowById(header.bitDepth === 16 ? 'png-16' : 'png');
+    case 'webp':
+      return rowById(header.lossless ? 'webp-lossless' : 'webp-lossy');
+    default:
+      return rowById('copied');
+  }
+}
+
+const NO_SAVES: BytesSaves = { over: false, copy: null };
+
+/**
+ * What a file of this row, named `name`, offers: over it and a copy with the
+ * name's own ending as written (`.JPG`, `.jpeg`), or the type's where the name
+ * has none; a copy alone as the type it is written as; or nothing.
+ */
+export function savesOf(row: KindRow, name: string): BytesSaves {
+  if (row.saves === 'none' || !row.writes) return { ...NO_SAVES };
+  if (row.saves === 'copy') return { over: false, copy: row.writes.ending };
+  return { over: true, copy: endingOf(name) || row.writes.ending };
+}
+
+/** A name's ending as it has it, with its dot (`photo.JPG` → `.JPG`), or `''`. */
+export function endingOf(name: string): string {
+  const file = name.slice(name.lastIndexOf('/') + 1);
+  const dot = file.lastIndexOf('.');
+  return dot === -1 ? '' : file.slice(dot);
+}
