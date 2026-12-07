@@ -22,9 +22,11 @@ The log is drained at each phase's close, and a phase carries on at most three e
   system's clock is coarse (a few milliseconds on older kernels), two writes of one size inside
   one tick share a validator, and a stale `If-Match` between them would pass. The spike's
   ruling 2 accepted the rare same-size, same-time file; the suite's stale cases use other sizes.
+  - Closed 2026-12-07 (Jamie: "close").
 - 2026-12-06 (the bytes write): a body refused before it is read is still read away whole, so
   a script that declares 100 GiB is answered 413 at once and then has all of it taken and
   dropped. The page's `putBytes` refuses such a file with no request.
+  - Closed 2026-12-07 (Jamie: "close").
 - 2026-12-06 (the bytes write): a failure of the write that is not a full disk (a folder that
   cannot be written) answers 500 and does not read the body away, so a browser still sending
   may report a network error and not the answer.
