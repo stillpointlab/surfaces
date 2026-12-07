@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-07T16:30:00-07:00
 tags: [formats, feature, code]
 ---
