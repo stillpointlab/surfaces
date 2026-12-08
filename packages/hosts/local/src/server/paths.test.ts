@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isGitName, pathProblem } from './paths';
+import { isGitName, pathProblem, pathRefusal } from './paths';
 
 describe('pathProblem', () => {
   it.each([
@@ -53,5 +53,16 @@ describe('isGitName', () => {
     expect(isGitName('.gitignore')).toBe(false);
     expect(isGitName('.github')).toBe(false);
     expect(isGitName('git')).toBe(false);
+  });
+});
+
+describe('pathRefusal', () => {
+  const temp = 'docs/.a.md.surfaces-tmp-0123456789abcdef';
+
+  it('takes a name of the host’s temporary files for a read, and not for a write (review L2)', () => {
+    expect(pathRefusal(temp)).toBeNull();
+    expect(pathRefusal(temp, true)).toMatchObject({ ok: false, code: 'HOST_PATH_INVALID' });
+    expect(pathRefusal('docs/.a.md.surfaces-tmp-notours', true)).toBeNull();
+    expect(pathRefusal('docs/a.md', true)).toBeNull();
   });
 });

@@ -603,9 +603,15 @@ export function createNodePort(options: NodePortOptions): NodePort {
     return toNodes(listed);
   }
 
-  /** A path's location, or the refusal its text or its place earns. */
-  async function place(path: unknown): Promise<Failure | { path: string; at: Location }> {
-    const refused = pathRefusal(path);
+  /**
+   * A path's location, or the refusal its text or its place earns. `writing`
+   * for a path a write makes a file at (`pathRefusal`'s).
+   */
+  async function place(
+    path: unknown,
+    writing = false
+  ): Promise<Failure | { path: string; at: Location }> {
+    const refused = pathRefusal(path, writing);
     if (refused !== null) return refused;
     const at = await locate(root, path as string);
     if (at.kind === 'outside') {
@@ -701,7 +707,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       const source = change.kind === 'move' ? await place(change.from) : null;
       if (source && 'ok' in source) return source;
       if (source && source.at.kind !== 'file') return notFound((change as { from: string }).from);
-      const placed = await place(change.path);
+      const placed = await place(change.path, change.kind !== 'delete');
       if ('ok' in placed) return placed;
       const { at } = placed;
       const bytes: Payload | null =
@@ -840,7 +846,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
   }
 
   async function receivingFolder(path: string): Promise<Failure | { folder: string }> {
-    const placed = await place(path);
+    const placed = await place(path, true);
     if ('ok' in placed) return placed;
     const { at } = placed;
     if (at.kind === 'file') return { folder: dirname(at.real) };

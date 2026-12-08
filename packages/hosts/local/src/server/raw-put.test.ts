@@ -340,6 +340,13 @@ describe('PUT /api/raw/<path>', () => {
         'HOST_PATH_INVALID',
       ],
       [
+        'a create at the name of the host’s temporary files (review L2)',
+        'img/.new.png.surfaces-tmp-0123456789abcdef',
+        () => ({ 'if-none-match': '*' }),
+        400,
+        'HOST_PATH_INVALID',
+      ],
+      [
         'a path that does not decode',
         '%E0%A4%A.png',
         () => ({ 'if-none-match': '*' }),

@@ -10,6 +10,12 @@
 // that would hold it) must be inside the real path of the root. A symbolic link
 // that leaves the root fails the second check wherever it stands on the path, so
 // it is listed and cannot be opened, written through, moved or deleted.
+//
+// A path a write makes a file at (a create, a move's target, a write) may not
+// end in the name the host gives a file while it writes (`TEMP_NAME`), which
+// the listing, the changes and the watcher pass over: such a file would be on
+// disk and never shown. Reading one, deleting one and listing are as for any
+// other name.
 
 import { lstat, readlink, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -41,6 +47,13 @@ interface Problem {
   why: string;
   leaves: boolean;
 }
+
+/**
+ * The name a write's temporary file has: `.<name>.surfaces-tmp-` and its own
+ * part. The listing, the changes and the watcher pass over it, and a write may
+ * not make a file so named (`pathRefusal`'s `writing`).
+ */
+export const TEMP_NAME = /\.surfaces-tmp-[0-9a-f]{16}$/;
 
 const written = (why: string): Problem => ({ why, leaves: false });
 const leaving = (why: string): Problem => ({ why, leaves: true });
@@ -79,9 +92,15 @@ export function outsideRoot(path: string, why: string): Failure {
  * The first check as a refusal, or `null` for a path that passes it:
  * `HOST_PATH_OUTSIDE_ROOT` for a path that would leave the root, and
  * `HOST_PATH_INVALID` for one that stays inside and is not a path the host takes.
+ * With `writing`, for a path a write makes a file at, a name of the host's
+ * temporary files is `HOST_PATH_INVALID` too.
  */
-export function pathRefusal(path: unknown): Failure | null {
-  const problem = problemOf(path);
+export function pathRefusal(path: unknown, writing = false): Failure | null {
+  const problem =
+    problemOf(path) ??
+    (writing && TEMP_NAME.test(path as string)
+      ? written('The name is the one the host gives a file while it writes it.')
+      : null);
   if (problem === null) return null;
   const shown = typeof path === 'string' ? path : String(path);
   if (problem.leaves) return outsideRoot(shown, problem.why);

@@ -7,12 +7,9 @@ import { join } from 'node:path';
 
 import { runGit } from './git/run';
 import { WALK_LIMIT } from './limits';
-import { isGitName, pathProblem } from './paths';
+import { isGitName, pathProblem, TEMP_NAME } from './paths';
 
 import type { FolderNode } from '@stillpointlab/common-format/app';
-
-/** The name a write's temporary file has, so a listing, the changes and the watcher pass over it. */
-export const TEMP_NAME = /\.surfaces-tmp-[0-9a-f]{16}$/;
 
 /** One listed path: a file (or a link, which is listed as one), or a folder git lists as one entry. */
 export interface ListedPath {

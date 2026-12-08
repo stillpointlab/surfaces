@@ -425,7 +425,9 @@ shown again it opens one and says the same three words.
 - **All or nothing.** Every change is checked first (paths, `base`s, what exists); one refusal
   refuses the call and writes nothing. A path is named once per call.
 - **Writes** go through a temporary file (`.<name>.surfaces-tmp-<hex>`, passed over by the listing,
-  the changes and the marks `/api/status` answers, and the watcher) and a rename. A bytes change
+  the changes and the marks `/api/status` answers, and the watcher) and a rename. A create, a move
+  or a write to a path whose name is of that form is refused, `HOST_PATH_INVALID`, since the page
+  would never show the file; one already there is read and deleted as any other. A bytes change
   (`bytes: Blob`) is streamed to that file before the write lock is taken, once the call has been
   checked, so under the lock it is a check and a rename; the raw route hands the port a body it has
   already received there (`receive`). Its version is the file's validator, and a `base` of that form
