@@ -19,7 +19,7 @@
 import { carriesFiles } from '../tree/host-file-tree';
 import { words } from '../words';
 
-import { pathProblem, type ListingIndex } from './paths';
+import { isWithin, pathProblem, type ListingIndex } from './paths';
 
 import type { Address } from '../address';
 import type { Notice } from '../apps/app-pane';
@@ -226,9 +226,14 @@ export function createBringIn(
     const { name } = file;
     const problem = nameProblem(folder, name);
     if (problem !== null) return refuse(problem);
+    // A separate repository is listed with nothing under it, so a file sent into
+    // it would land out of sight: refused as "Add files…" is there.
+    const index = context.listing();
+    if ([...index.separate].some((repository) => isWithin(folder, repository))) {
+      return refuse(said.badName(name, words.menu.separate));
+    }
     // Taken: listed, landed in this run, or answered as there since.
     const taken = new Set(report.landed);
-    const index = context.listing();
     const isTaken = (path: string) =>
       taken.has(path) || index.files.has(path) || index.folders.has(path);
     let n = 1;

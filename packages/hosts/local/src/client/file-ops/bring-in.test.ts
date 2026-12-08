@@ -562,6 +562,25 @@ describe('Add files…', () => {
     expect(add.label).toBe('Add files…');
     expect(add.disabled).toBe(true);
   });
+
+  it('refuses a drop or a paste into a separate repository, which the tree shows nothing under', async () => {
+    await start();
+    host.separate.add('vendor');
+    await page.refresh();
+    drop('vendor', [png('photo.png'), png('a.txt')]);
+    await settle();
+    expect(sent()).toEqual([]);
+    expect(notice()).toEqual({
+      text: words.bringIn.added(0),
+      lines: [
+        words.bringIn.badName('photo.png', words.menu.separate),
+        words.bringIn.badName('a.txt', words.menu.separate),
+      ],
+      tone: 'error',
+    });
+    await page.bringIn.add('vendor/deep', [{ kind: 'file', file: png('b.png') }]);
+    expect(sent()).toEqual([]);
+  });
 });
 
 describe('a drop that misses the tree', () => {
