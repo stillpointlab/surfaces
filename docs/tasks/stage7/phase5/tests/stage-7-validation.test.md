@@ -50,6 +50,9 @@ To be written at the stage's close. Held for it:
       and Save. Open the saved file in the desktop's own image viewer, outside the browser →
       it shows turned, as the Preview does. The save set the file's orientation tag and
       encoded nothing, and no script here drives a desktop viewer.
+- [ ] **Carried (phase 4):** open a large photo (20 megapixels or more) in Edit, crop it, and
+      Save → the save feels prompt, about a second. The scripts measured 0.6 to 1.6 s for 24
+      megapixels in Chromium and could not say why it varied; this step is how it feels.
 
 ---
 

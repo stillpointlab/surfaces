@@ -1,5 +1,7 @@
 ---
-column: in-progress
+column: done
+pr: 249
+completed: 2026-12-08
 created: 2026-12-07T16:30:00-07:00
 tags: [formats, feature, code]
 ---

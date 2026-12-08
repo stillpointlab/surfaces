@@ -130,32 +130,71 @@ The log is drained at each phase's close, and a phase carries on at most three e
   it read itself. A file replaced between the read and the write by one at exactly the writer's
   version would leave an undo that puts back text that was not there. It is the race the same
   build closed for bytes. Found by reading; no test shows it.
+  - Jamie, 2026-12-08: "build".
+  - Built 2026-12-08 ([#251](https://github.com/stillpointlab/surfaces/pull/251)): a writer's
+    own base of the text kind must be the version the journal read, or the step is refused as
+    a conflict, and the change is sent at the version read. A base of the bytes kind given
+    for a file read as text is the entry below.
 - 2026-12-07 (the follow-ups' build), older than it: `HOST_WRITE_FAILED`'s message carries the
   server's temporary path in full (`open '/home/…/.name.surfaces-tmp-…'`), and the page shows
   it, for text and bytes alike. A text save into a folder made read-only shows it.
+  - Jamie, 2026-12-08: "build".
+  - Built 2026-12-08 ([#251](https://github.com/stillpointlab/surfaces/pull/251)): the
+    message names the file that was saved and says why in words, from the error's code
+    ("permission denied, EACCES"). Where a write could not be taken back, what is left is
+    listed as paths in the folder.
 - 2026-12-07 (the image editor): after "Save a copy", the explorer's Undo takes the copy away
   and the pane is left empty ("Select a file in the explorer."). The file the copy came from is
   not opened again.
+  - Closed 2026-12-08 (Jamie: "close"). It is what the Undo of any newly made file that is
+    open does.
 - 2026-12-07 (the image editor), older than it: switching the view to Edit with the keyboard
   leaves the focus on the Edit button, for a text editor too. The pane moves the focus into an
   editor only when the tree opens a file in its Edit view, and after a copy lands.
+  - Closed 2026-12-08 (Jamie: "close"). One more Tab reaches the editor, as in a tab control.
 - 2026-12-07 (the image editor): the harness (`npm run dev`) cannot mount an editor of bytes.
   It reads every editor's `getContent()` and listens for `content-change`, so the image
   package's fixtures leave its editor out, and the editor is seen only in the local host.
+  - Closed 2026-12-08 (Jamie: "close for now, that dev harness is probably more for agents
+    working on formats and less for me doing validaton, etc.").
 - 2026-12-07 (the image editor): `describeFormatDescriptor`'s editor case proves only that an
   editor of bytes settles. In jsdom its read of the file fails, and nothing in that suite
   checks what it holds; the bytes editor's own suite does, in the browser run.
+  - Closed 2026-12-08 (Jamie: "this isn't a big deal because the browser pass will fail if
+    that happens. If that is basically accurate, this is a close"). It is: jsdom has no server
+    for the sample and decodes no picture, so the case passes on the ready signal alone, and
+    the package's browser run checks the bytes.
 - 2026-12-07 (the image editor): a save of 24 megapixels took 0.6 s in Chromium when measured
   by a probe in the page, and 1.4 to 1.6 s in the script that drives the checks by hand. The
   difference was not explained. Firefox took 0.6 to 1.0 s in both.
+  - **Moved** to [the stage's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md)
+    (Jamie, 2026-12-08: "Let's add to user validation and see how it feels"). He asked whether
+    a folder in `/tmp`, which is kept in memory here, made one run faster. Both runs wrote to
+    the same disk, under `~/.cache`, so that is not the cause.
 - 2026-12-07 (the image editor): the crop's handles have pointer events of their own, since
   `common`'s pointer drag moves an item between containers and reports only the drop. A second
   editor with handles would want a drag that reports each move, in `common`.
+  - Closed 2026-12-08 (Jamie: "close - crop handles feel distinct from other drag cases we've
+    had").
 - 2026-12-07 (a JPEG turned by its tag), older than it: Firefox 159 reads a JPEG's
   orientation from its first `APP1` segment alone. A file whose XMP packet comes before its
   EXIF block is shown unturned in Firefox and turned in Chromium, in the Preview and in the
   editor. And where a file has two EXIF blocks, the browsers and Pillow read the first, and
   ImageMagick the last. The editor encodes both kinds of file and does not set their tag.
+  - Closed 2026-12-08 (Jamie: "as long as the functionality still works, if we fail to do
+    the lossless rotate in some cases that is fine"). It works: such a file is turned and
+    saved by an encode, from the picture as that browser showed it.
 - 2026-12-07 (a JPEG turned by its tag): a turned JPEG was not opened in a desktop image
   viewer, which no script here drives.
   - **Moved** to [the stage's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md).
+- 2026-12-08 (phase 4's fixes, [#251](https://github.com/stillpointlab/surfaces/pull/251)), older
+  than it: a writer may give a base of the bytes kind (a validator) for a file the host reads
+  as text. The journal's read gives no validator to compare it with, so the change is sent as
+  it is, and the race the fix closed for a text base stays open for this one. The page sends
+  the text kind for such a file, so nothing in it reaches this.
+  - Closed 2026-12-08 (Jamie: "close").
+- 2026-12-08 (phase 4's fixes), older than it: where a write fails and the changes before it
+  cannot be taken back, the temporary file of the change that failed stays on disk too. The
+  message names the others and covers this one only by its closing line ("Other files kept on
+  the way are beside them").
+  - Closed 2026-12-08 (Jamie: "close").
