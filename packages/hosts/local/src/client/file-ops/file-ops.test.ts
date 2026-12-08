@@ -209,7 +209,7 @@ describe('New file', () => {
     ['docs/', 'Enter a name after the last slash.'],
     ['a.md', 'There is already a file at a.md.'],
     ['docs', 'There is already a folder at docs.'],
-    ['a.md/x.md', 'a.md is a file, so it cannot hold another.'],
+    ['a.md/x.md', '\u2068a.md\u2069 is a file, so it cannot hold another.'],
   ])('checks %j before sending anything', async (path, message) => {
     await start();
     await choose('', 'folder', 'New file…');
@@ -537,7 +537,7 @@ describe('Delete', () => {
   it('a folder: “Delete <name> and the <n> files in it?”, one delete per file in one put', async () => {
     await start();
     await choose('docs', 'folder', 'Delete…');
-    expect(dialog().title).toBe('Delete docs and the 2 files in it?');
+    expect(dialog().title).toBe('Delete \u2068docs\u2069 and the 2 files in it?');
     await press('confirm');
     expect(host.puts).toEqual([
       [
@@ -553,7 +553,7 @@ describe('Delete', () => {
     await openInEditor('a.md');
     editor().type('mine');
     await choose('a.md', 'file', 'Delete…');
-    expect(dialog().title).toBe('a.md has unsaved edits. Delete it anyway?');
+    expect(dialog().title).toBe('\u2068a.md\u2069 has unsaved edits. Delete it anyway?');
     await press('cancel');
     expect(host.puts).toEqual([]);
     expect(editor().getContent()).toBe('# A\nmine');
@@ -583,9 +583,9 @@ describe('Delete', () => {
     await openInEditor('docs/b.md');
     editor().type('mine');
     await choose('docs', 'folder', 'Delete…');
-    expect(dialog().title).toBe('Delete docs and the 2 files in it?');
+    expect(dialog().title).toBe('Delete \u2068docs\u2069 and the 2 files in it?');
     expect(dialog().querySelector('.confirm-detail')!.textContent).toBe(
-      'b.md has unsaved edits, which will be lost.'
+      '\u2068b.md\u2069 has unsaved edits, which will be lost.'
     );
     expect(dialog().querySelector<HTMLElement>('.file-op-body')!.hidden).toBe(false);
     await press('confirm');

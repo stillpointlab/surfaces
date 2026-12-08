@@ -501,7 +501,7 @@ describe('an editor of bytes: Save', () => {
     await page.pane.save();
     await settle();
     expect(errorLine()).toBe(
-      'This file belongs to Art tasks, whose files are locked, so it cannot be saved. Show the app’s files to save it.'
+      'This file belongs to \u2068Art tasks\u2069, whose files are locked, so it cannot be saved. Show the app’s files to save it.'
     );
   });
 

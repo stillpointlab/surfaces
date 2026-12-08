@@ -74,7 +74,7 @@ describe('the path check', () => {
     ['a.md', 'There is already a file at a.md.'],
     ['docs', 'There is already a folder at docs.'],
     ['docs/deep', 'There is already a folder at docs/deep.'],
-    ['a.md/inner.md', 'a.md is a file, so it cannot hold another.'],
+    ['a.md/inner.md', '\u2068a.md\u2069 is a file, so it cannot hold another.'],
   ])('refuses %j', (path, message) => {
     expect(pathProblem(index, path)).toBe(message);
   });

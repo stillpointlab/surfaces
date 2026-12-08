@@ -317,6 +317,20 @@ describe('the names that land', () => {
       tone: 'warning',
     });
   });
+
+  it('keeps each name apart from the words around it, so a right-to-left mark turns the name alone', async () => {
+    await start({ 'evil\u202egnp.png': BINARY });
+    host.holdBytes = true;
+    drop('', [png('evil\u202egnp.png'), folder('\u202esotohp')]);
+    await settle();
+    expect(notice().text).toBe('Adding \u2068evil\u202egnp.png\u2069…');
+    host.releaseBytes();
+    await settle();
+    expect(notice().lines).toEqual([
+      '\u2068evil\u202egnp.png\u2069 was added as \u2068evil\u202egnp 2.png\u2069: the name was taken.',
+      '\u2068\u202esotohp\u2069 is a folder. Only files can be added.',
+    ]);
+  });
 });
 
 describe('the run', () => {

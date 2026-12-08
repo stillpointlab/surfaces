@@ -19,6 +19,13 @@ export interface Confirmation {
   cancel: string;
 }
 
+/**
+ * A name from outside (a file's, an app's) kept apart from the words around it
+ * for direction, between U+2068 and U+2069: a name holding a right-to-left mark
+ * then turns itself alone, not the rest of its line.
+ */
+export const isolated = (name: string): string => `\u2068${name}\u2069`;
+
 /** A line ending's name in a sentence. */
 const endingWord = (ending: string): string => (ending === 'mixed' ? 'mixed endings' : ending);
 
@@ -133,7 +140,7 @@ export const words = {
     tooLarge: 'This would be a file over 2 GiB, too large to save here.',
     noSpace: 'The disk is full, so this could not be saved.',
     locked: (label: string) =>
-      `This file belongs to ${label}, whose files are locked, so it cannot be saved. Show the app’s files to save it.`,
+      `This file belongs to ${isolated(label)}, whose files are locked, so it cannot be saved. Show the app’s files to save it.`,
     /** A host that answers no validator, so a write cannot say which file it replaces. */
     noValidator: 'The host did not say which version of the file is on disk.',
   },
@@ -165,10 +172,11 @@ export const words = {
     deleteConfirm: 'Delete',
     deleteFile: (name: string) => `Delete ${name}?`,
     deleteFolder: (name: string, count: number) =>
-      `Delete ${name} and the ${count} ${count === 1 ? 'file' : 'files'} in it?`,
-    deleteUnsaved: (name: string) => `${name} has unsaved edits. Delete it anyway?`,
+      `Delete ${isolated(name)} and the ${count} ${count === 1 ? 'file' : 'files'} in it?`,
+    deleteUnsaved: (name: string) => `${isolated(name)} has unsaved edits. Delete it anyway?`,
     /** A folder's delete when the open file, with unsaved edits, is inside it. */
-    deleteUnsavedInside: (name: string) => `${name} has unsaved edits, which will be lost.`,
+    deleteUnsavedInside: (name: string) =>
+      `${isolated(name)} has unsaved edits, which will be lost.`,
     /**
      * The undo-journal spec's: asked when the host cannot keep a delete to undo,
      * by its reason (the second is the spec's draft, the third a draft in its
@@ -189,7 +197,7 @@ export const words = {
       insideItself: 'A folder cannot move inside itself.',
       fileExists: (path: string) => `There is already a file at ${path}.`,
       folderExists: (path: string) => `There is already a folder at ${path}.`,
-      fileInTheWay: (path: string) => `${path} is a file, so it cannot hold another.`,
+      fileInTheWay: (path: string) => `${isolated(path)} is a file, so it cannot hold another.`,
     },
   },
 
@@ -214,14 +222,14 @@ export const words = {
     unlockedTitle: 'Unlocked: this app’s files are listed, and changes to them skip its rules',
     holdsChanges: 'Holds changes',
     /** The notice after "Lock files": the problems the lifecycle reports follow it. */
-    locked: (label: string) => `The files of ${label} are locked again.`,
+    locked: (label: string) => `The files of ${isolated(label)} are locked again.`,
     lockedProblems: (label: string) =>
-      `The files of ${label} are locked again. The app reports problems with them:`,
+      `The files of ${isolated(label)} are locked again. The app reports problems with them:`,
     lockFailed: (message: string) => `The files could not be locked. ${message}`,
     unlockFailed: (message: string) => `The files could not be shown. ${message}`,
     /** The pane's line over a locked file, which opens in its preview. */
     lockedLine: (label: string) =>
-      `This file belongs to ${label}, whose files are locked, so it opens in its preview. Show the app’s files to edit it here.`,
+      `This file belongs to ${isolated(label)}, whose files are locked, so it opens in its preview. Show the app’s files to edit it here.`,
     /** The app pane, when it has nothing to mount. */
     loading: 'Opening the app…',
     noApp: 'There is no app at this address.',
@@ -310,7 +318,7 @@ export const words = {
     details: 'Details (optional)',
     detached: 'HEAD is detached (not on a branch), so the commit goes on a new branch.',
     unsaved: (name: string) =>
-      `Your unsaved edits to ${name} are not in this commit. Save them first to include them.`,
+      `Your unsaved edits to ${isolated(name)} are not in this commit. Save them first to include them.`,
     check: {
       noFiles: 'Choose at least one file to commit.',
       noSummary: 'Write a summary for the commit.',
@@ -333,7 +341,7 @@ export const words = {
     cancel: 'Cancel',
     /** The notice while it runs: the file on its way, and how many wait behind it. */
     adding: (name: string, left: number) =>
-      left === 0 ? `Adding ${name}…` : `Adding ${name}… ${left} more after it.`,
+      left === 0 ? `Adding ${isolated(name)}…` : `Adding ${isolated(name)}… ${left} more after it.`,
     /** The notice after, by count. */
     added: (count: number) =>
       count === 0 ? 'No file was added.' : `Added ${count === 1 ? '1 file' : `${count} files`}.`,
@@ -342,25 +350,29 @@ export const words = {
         ? 'Stopped. No file was added.'
         : `Stopped. ${count === 1 ? '1 file was' : `${count} files were`} added before it.`,
     /** Its lines: a name that was taken, and a file whose step could not be kept. */
-    renamed: (name: string, as: string) => `${name} was added as ${as}: the name was taken.`,
+    renamed: (name: string, as: string) =>
+      `${isolated(name)} was added as ${isolated(as)}: the name was taken.`,
     cannotUndo: (name: string, reason: 'too-large' | 'not-text' | 'link') =>
       reason === 'too-large'
-        ? `Adding ${name} cannot be undone: it is too large to keep.`
-        : `Adding ${name} cannot be undone.`,
+        ? `Adding ${isolated(name)} cannot be undone: it is too large to keep.`
+        : `Adding ${isolated(name)} cannot be undone.`,
     /** What was not added, each with why. */
-    folder: (name: string) => `${name} is a folder. Only files can be added.`,
-    backslash: (name: string) => `${name} was not added: a name here cannot have a backslash.`,
-    gitName: (name: string) => `${name} was not added: that name is git’s own.`,
-    dots: (name: string) => `${name} was not added: a name cannot be dots alone.`,
-    badName: (name: string, why: string) => `${name} was not added. ${why}`,
-    tooLarge: (name: string) => `${name} was not added: it is over 2 GiB.`,
-    noSpace: (name: string) => `${name} was not added: the disk is full.`,
+    folder: (name: string) => `${isolated(name)} is a folder. Only files can be added.`,
+    backslash: (name: string) =>
+      `${isolated(name)} was not added: a name here cannot have a backslash.`,
+    gitName: (name: string) => `${isolated(name)} was not added: that name is git’s own.`,
+    dots: (name: string) => `${isolated(name)} was not added: a name cannot be dots alone.`,
+    badName: (name: string, why: string) => `${isolated(name)} was not added. ${why}`,
+    tooLarge: (name: string) => `${isolated(name)} was not added: it is over 2 GiB.`,
+    noSpace: (name: string) => `${isolated(name)} was not added: the disk is full.`,
     locked: (name: string, label: string) =>
-      `${name} was not added: the files of ${label} are locked.`,
-    failed: (name: string, message: string) => `${name} was not added. ${message}`,
-    noFreeName: (name: string) => `${name} was not added: no free name was found beside it.`,
+      `${isolated(name)} was not added: the files of ${isolated(label)} are locked.`,
+    failed: (name: string, message: string) => `${isolated(name)} was not added. ${message}`,
+    noFreeName: (name: string) =>
+      `${isolated(name)} was not added: no free name was found beside it.`,
     /** After Cancel: the file on its way, and those that waited behind it. */
-    stoppedOnItsWay: (name: string) => `${name} was stopped on its way, and nothing of it kept.`,
+    stoppedOnItsWay: (name: string) =>
+      `${isolated(name)} was stopped on its way, and nothing of it kept.`,
     notSent: (count: number) =>
       `${count} more ${count === 1 ? 'file was' : 'files were'} not sent.`,
   },
