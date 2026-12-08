@@ -332,6 +332,10 @@ and a create has the bits a text's create has). The file may have changed while 
 the early checks are a courtesy, and the port's is the guard. The port gives the received file its
 bits through a handle on the file it made, never by its name, and puts in place that file alone:
 another file or a link put at its name is refused, `HOST_WRITE_FAILED`, with the old file whole.
+It knows that file by its device and inode number, so on a file system that gives a file a new
+inode number when it is renamed every save would be refused with those words ("another program
+replaced the new file before it was put in place"). None such was tried; ordinary disks, NFS, SMB
+and sshfs keep the number.
 A body that sends nothing for 30 seconds (`BODY_IDLE_MS`: Firefox, sending a file that shrank on
 the way, stops without ending the request) is refused as one that stopped before it was whole,
 `HOST_BAD_REQUEST`. A refusal, or a connection that closes before its declared length, writes
