@@ -497,6 +497,59 @@ describe('the run', () => {
     });
   });
 
+  it('keeps the run’s line and its Cancel when another notice comes, which shows under it', async () => {
+    await start();
+    host.holdBytes = true;
+    drop('docs', [png('1.png'), png('2.png')]);
+    await settle();
+    page.notify({ text: 'Could not move the card.', tone: 'error' });
+    expect(notice()).toEqual({
+      text: words.bringIn.adding('1.png', 1),
+      lines: ['Could not move the card.'],
+      tone: 'error',
+    });
+    expect(cancelButton()).not.toBeNull();
+    // The next file's line keeps it under; closing it (as nothing else can) shows the run's alone.
+    host.releaseBytes();
+    await settle();
+    expect(notice().text).toBe(words.bringIn.adding('2.png', 0));
+    expect(notice().lines).toEqual(['Could not move the card.']);
+    page.notify(null);
+    expect(notice()).toEqual({ text: words.bringIn.adding('2.png', 0), lines: [], tone: 'info' });
+    cancelButton()!.click();
+    await settle();
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(1),
+      lines: [words.bringIn.stoppedOnItsWay('2.png')],
+      tone: 'info',
+    });
+    // The run is over: a notice now is the notice.
+    page.notify({ text: 'Moved.', tone: 'success' });
+    expect(notice()).toEqual({ text: 'Moved.', lines: [], tone: 'success' });
+  });
+
+  it('does not count a file an Undo took back during the run', async () => {
+    await start();
+    host.holdBytes = true;
+    drop('', [png('small.png'), png('big.png'), png('last.png')]);
+    await settle();
+    host.releaseBytes();
+    await settle();
+    expect(sent()).toEqual(['small.png', 'big.png']);
+    // Undo while the second is on its way: the first goes.
+    expect(await page.undo()).toBe(true);
+    await settle();
+    expect(host.disk.has('small.png')).toBe(false);
+    expect(notice().text).toBe(words.bringIn.adding('big.png', 1));
+    expect(notice().lines).toEqual([words.journal.done('undo', 'Step 1')]);
+    expect(cancelButton()).not.toBeNull();
+    host.holdBytes = false;
+    host.releaseBytes();
+    await settle();
+    expect(notice()).toEqual({ text: words.bringIn.added(2), lines: [], tone: 'success' });
+    expect(focusedRow()).toBe('big.png');
+  });
+
   it('gives the focus back to the tree when Cancel had it and nothing landed', async () => {
     await start();
     host.holdBytes = true;

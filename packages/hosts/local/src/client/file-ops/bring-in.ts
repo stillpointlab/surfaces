@@ -29,9 +29,14 @@ import type { HostFileTree, TreeFilesDetail } from '../tree/host-file-tree';
 /** One thing a drop, a paste or a pick carries: a file, or a folder, which is not brought in. */
 export type Brought = { kind: 'file'; file: File } | { kind: 'folder'; name: string };
 
-/** A notice with a button of its own in place of the close button: a run's Cancel. */
+/**
+ * A notice with a button of its own in place of the close button: a run's
+ * Cancel. `ongoing` marks a run's line while it is on its way: a notice from
+ * elsewhere meanwhile shows under it, and the line and its button stay.
+ */
 export interface ActionNotice extends Notice {
   action?: { label: string; run(): void };
+  ongoing?: boolean;
 }
 
 export interface BringInContext {
@@ -43,7 +48,7 @@ export interface BringInContext {
   refresh(): Promise<void>;
   /** Open what an address names, asking first when edits would be lost. */
   navigate(address: Address, how: 'push', focus: boolean): Promise<boolean>;
-  /** Show a line in the page's one notice. */
+  /** Show a line in the page's one notice: the run's line, or what it says at its end. */
   notify(notice: ActionNotice): void;
   /** The label of the app whose locked files hold `path`, or null. */
   lockedBy(path: string): string | null;
@@ -236,6 +241,7 @@ export function createBringIn(
       text: said.adding(name, filesLeft()),
       tone: 'info',
       action: { label: said.cancel, run: cancel },
+      ongoing: true,
     });
   }
 
@@ -308,7 +314,7 @@ export function createBringIn(
       const there = await client.probe(path);
       if (there.ok) return there.size === size;
       if (there.code !== 'HOST_FILE_NOT_FOUND' || Date.now() >= until) return false;
-      if (!looked) context.notify({ text: said.stopping(name), tone: 'info' });
+      if (!looked) context.notify({ text: said.stopping(name), tone: 'info', ongoing: true });
       await new Promise((go) => setTimeout(go, LOOK_EVERY_MS));
     }
   }
@@ -328,10 +334,16 @@ export function createBringIn(
     }
   }
 
-  /** List again, say what happened, then show what landed: one opens, several are shown. */
+  /**
+   * List again, say what happened, then show what landed: one opens, several
+   * are shown. What landed is what is still there: an Undo during the run may
+   * have taken a file back, and it is not counted.
+   */
   async function finish(report: Report): Promise<void> {
     await context.refresh();
-    const count = report.landed.length;
+    const index = context.listing();
+    const landed = report.landed.filter((path) => index.truncated || index.files.has(path));
+    const count = landed.length;
     context.notify({
       text: report.stopped ? said.stopped(count) : said.added(count),
       ...(report.lines.length > 0 ? { lines: report.lines } : {}),
@@ -352,8 +364,8 @@ export function createBringIn(
       return;
     }
     // The last first, so the first ends selected.
-    for (const path of [...report.landed].reverse()) tree.reveal(path);
-    const [first] = report.landed;
+    for (const path of [...landed].reverse()) tree.reveal(path);
+    const [first] = landed;
     if (count === 1 && !report.stopped) {
       // As New file opens what it made; declined (unsaved edits elsewhere), its row has focus.
       if (!(await context.navigate({ path: first, view: 'edit' }, 'push', true))) {

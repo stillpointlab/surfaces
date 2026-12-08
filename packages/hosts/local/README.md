@@ -186,11 +186,12 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   answers its size), for about a second each 256 MiB and ten at most, and counts one of the size
   sent as added before Cancel took effect. A drop, paste or pick made meanwhile waits its
   turn. After the last, the tree lists again: one file brought in opens, as New file's does
-  (asking first when edits elsewhere would be lost; declined, its row has the focus), and several are shown, the first with the focus. The notice then says
-  how many landed, with a line for each file that did not and why, each name that was
-  changed, and each file whose step the host could not keep ("cannot be undone", and that
-  nothing done before it can be undone now where Undo had steps, which it emptied). **Each file
-  is one step** of Undo and redo ("Create image.png"): five files dropped are five steps.
+  (asking first when edits elsewhere would be lost; declined, its row has the focus), and
+  several are shown, the first with the focus. The notice then says how many landed and are
+  still there (an Undo during the run may have taken one back), with a line for each file that
+  did not and why, each name that was changed, and each file whose step the host could not keep
+  ("cannot be undone", and that nothing done before it can be undone now where Undo had steps,
+  which it emptied). **Each file is one step** of Undo and redo ("Create image.png"): five files dropped are five steps.
   A drag of files that misses the tree is cancelled, so the browser does not leave the page to
   show the file; a drag of text is left alone.
 - **The menu** (`page.menu`) is the host's only one: `menu.open({ x, y, entries, label? })`
@@ -223,9 +224,10 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   app's root consent where it asks one, and the app's own form.
 - **The notice** under the explorer's header is the page's one: a commit, an app's
   notification, what a lock reports, or files being brought in (with Cancel in place of its
-  close button while they are on their way). A page left open while its server started again says
-  "This page’s server was started again. Open the address its terminal printed." there, with no
-  close button, and nothing replaces it.
+  close button while they are on their way). While a run is on its way its line and Cancel stay:
+  another notice shows as lines under it until the run ends, the newest in place of the last. A
+  page left open while its server started again says "This page’s server was started again.
+  Open the address its terminal printed." there, with no close button, and nothing replaces it.
 - **Markdown is untrusted:** the page installs a renderer that sanitizes with DOMPurify before any
   md element mounts.
 - **The content security policy** (`PAGE_POLICY` in `src/server/page.ts`, and the same `<meta>` in
