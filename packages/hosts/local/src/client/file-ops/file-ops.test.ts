@@ -1,18 +1,20 @@
 // @vitest-environment jsdom
+import { createFormatRegistry } from '@stillpointlab/common-format/format';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { startPage } from '../page';
-import { BINARY, fakeHost, fakeRegistry } from '../test-support';
+import { BINARY, fakeHost, fakeRegistry, picFormat, textFormat } from '../test-support';
 import { words } from '../words';
 
 import type { HostPage } from '../page';
 import type { FakeEditor, FakeHost } from '../test-support';
+import type { FormatDescriptor } from '@stillpointlab/common-format/format';
 import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 
 let host: FakeHost;
 let page: HostPage;
 
-async function start(hash = ''): Promise<void> {
+async function start(hash = '', registry = fakeRegistry()): Promise<void> {
   history.replaceState(null, '', `/${hash}`);
   host = fakeHost({
     'a.md': '# A\n',
@@ -20,7 +22,7 @@ async function start(hash = ''): Promise<void> {
     'docs/c.txt': 'c',
     'pic.png': BINARY,
   });
-  page = startPage({ client: host, registry: fakeRegistry(), root: document.body });
+  page = startPage({ client: host, registry, root: document.body });
   await page.ready;
   await settle();
 }
@@ -346,6 +348,29 @@ describe('Rename', () => {
     await enter();
     expect(host.puts).toEqual([[{ kind: 'move', from: 'pic.png', path: 'img/pic.png' }]]);
     expect(host.disk.get('img/pic.png')).toBe(BINARY);
+  });
+
+  it('a picture renamed in its preview keeps its own address: only a note’s pictures are pointed again', async () => {
+    await start('#/file/pic.png');
+    // A preview that shows the file at its own address, in a shadow root.
+    shown().attachShadow({ mode: 'open' }).innerHTML = '<img src="/api/raw/pic.png">';
+    await choose('pic.png', 'file', 'Rename…');
+    type('pic2.png');
+    await enter();
+    expect($('.pane-path').textContent).toBe('pic2.png');
+    expect(shown().shadowRoot!.querySelector('img')!.getAttribute('src')).toBe('/api/raw/pic.png');
+  });
+
+  it('a note moved in its preview reads its pictures’ addresses from where it is now', async () => {
+    const md: FormatDescriptor = { ...textFormat, id: 'md', opens: ['.md'] };
+    await start('#/file/docs/b.md', createFormatRegistry([md, textFormat, picFormat]));
+    shown().attachShadow({ mode: 'open' }).innerHTML = '<img src="pic.png">';
+    await choose('docs/b.md', 'file', 'Rename…');
+    type('notes/b.md');
+    await enter();
+    expect(shown().shadowRoot!.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/raw/notes/pic.png'
+    );
   });
 
   it('the open file follows, keeping its element and its unsaved edits; Save writes the new path', async () => {

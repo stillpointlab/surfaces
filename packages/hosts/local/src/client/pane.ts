@@ -693,8 +693,12 @@ export class FilePane {
       if (!s.dirty && !editsBytes(s))
         this.apply(s.format, s.element, to, s.view, s.text, s.validator);
       else s.format.applyPath?.(s.element, to);
-      // A note that moved reads its pictures' addresses from where it is now.
-      if (s.element.shadowRoot) resolveNoteImages(s.element.shadowRoot, to);
+      // A note that moved reads its pictures' addresses from where it is now: in
+      // its preview alone, the one whose pictures the pane points at the file
+      // (another element's own address is the file's already).
+      if (s.format.id === 'md' && s.view === 'preview' && s.element.shadowRoot) {
+        resolveNoteImages(s.element.shadowRoot, to);
+      }
     } else if (!s.dirty) {
       // Another format, or a message: open the file again where it is now.
       void this.open(to, s.view, { force: true });
