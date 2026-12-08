@@ -412,14 +412,63 @@ type Planned =
     }
   | { kind: 'delete'; path: string; entry: string };
 
-/** A failure while writing, after the checks passed. */
+/**
+ * An error the port throws itself while writing: its message is written to be
+ * shown, and names no path.
+ */
+class PortError extends Error {}
+
+/** What the file system's error codes mean, in words. */
+const REASONS = new Map([
+  ['EACCES', 'permission denied'],
+  ['EPERM', 'not permitted'],
+  ['EROFS', 'the disk is read-only'],
+  ['ENOSPC', 'no room left on the disk'],
+  ['EDQUOT', 'the disk quota is used up'],
+  ['EIO', 'the disk could not be read or written'],
+  ['ENOENT', 'a file or folder on the way is gone'],
+  ['ENOTDIR', 'something on the way is not a folder'],
+  ['EISDIR', 'a folder is in the way'],
+  ['EEXIST', 'something is already there'],
+  ['ENOTEMPTY', 'a folder is not empty'],
+  ['EBUSY', 'the file is in use'],
+  ['ETXTBSY', 'the file is in use'],
+  ['EMFILE', 'too many files are open'],
+  ['ENFILE', 'too many files are open'],
+  ['ENAMETOOLONG', 'a name is too long'],
+  ['ELOOP', 'symbolic links lead round in a loop'],
+  ['EXDEV', 'it would cross to another disk'],
+]);
+
+/**
+ * Why a write failed, in words a person can read: what the error's code means,
+ * and the code. Never Node's own message, which names the server's absolute
+ * paths and the port's temporary files.
+ */
+function reasonOf(error: unknown): string {
+  if (error instanceof PortError) return error.message;
+  const code = errorCode(error);
+  if (typeof code === 'string' && /^E[A-Z0-9]+$/.test(code)) {
+    return `${REASONS.get(code) ?? 'the file system refused it'}, ${code}`;
+  }
+  return 'an unexpected error';
+}
+
+/** `HOST_WRITE_FAILED` for a write that was taken back whole: the path named, and why. */
+const writeFailed = (path: string, reason: string): Failure =>
+  fail(
+    'HOST_WRITE_FAILED',
+    `Could not write ${JSON.stringify(path)} (${reason}); nothing was changed.`
+  );
+
+/** A failure while writing, after the checks passed. Its message is why, in words. */
 class WriteFailure extends Error {
   constructor(
     readonly path: string,
     readonly cause: unknown,
     readonly refusal?: Failure
   ) {
-    super(cause instanceof Error ? cause.message : String(cause));
+    super(reasonOf(cause));
   }
 }
 
@@ -774,10 +823,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       // The file system's refusal (a folder that cannot be written): what a
       // text's write answers for it.
       if (typeof (error as NodeJS.ErrnoException | null)?.syscall === 'string') {
-        return fail(
-          'HOST_WRITE_FAILED',
-          `Could not write ${JSON.stringify(path)} (${(error as Error).message}); nothing was changed.`
-        );
+        return writeFailed(path, reasonOf(error));
       }
       throw error;
     } finally {
@@ -794,10 +840,17 @@ export function createNodePort(options: NodePortOptions): NodePort {
 
   /** Steps 2 and 3. */
   async function write(planned: Planned[]): Promise<Result<{ versions: Record<string, string> }>> {
-    const undo: Array<() => Promise<unknown>> = [];
+    // Each change written, newest last: how to take it back, and what stays when that fails.
+    const undo: Array<{ run: () => Promise<unknown>; left: string }> = [];
     const kept: string[] = [];
     const emptied = new Set<string>();
     const versions: Record<string, string> = {};
+
+    /** A path on disk as a path in the folder, for a message: never the server's own. */
+    const shown = (path: string): string => relative(root, path).split(sep).join('/');
+
+    const newFileLeft = (path: string): string =>
+      `the new file ${JSON.stringify(path)} is still there`;
 
     /** Make the folders a new path needs, each one undone if the call fails. */
     async function folderFor(base: string, rest: string[]): Promise<string> {
@@ -807,7 +860,10 @@ export function createNodePort(options: NodePortOptions): NodePort {
         try {
           await mkdir(folder);
           const made = folder;
-          undo.push(() => rmdir(made));
+          undo.push({
+            run: () => rmdir(made),
+            left: `the new folder ${JSON.stringify(shown(made))} is still there`,
+          });
         } catch (error) {
           if (errorCode(error) !== 'EEXIST') throw error;
         }
@@ -815,7 +871,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       // A folder made on the way must still be the root's (nothing swapped a link in).
       const real = await realpath(folder);
       if (!isInside(root, real))
-        throw new Error('a folder on the path now leads out of the served folder');
+        throw new PortError('a folder on the path now leads out of the served folder');
       return real;
     }
 
@@ -849,7 +905,9 @@ export function createNodePort(options: NodePortOptions): NodePort {
       mode?: number
     ): Promise<string> {
       if (Buffer.isBuffer(bytes)) return temp(folder, name, bytes, mode);
-      if (!isReceived(bytes)) throw new Error('a Blob reached the write without being received');
+      if (!isReceived(bytes)) {
+        throw new PortError('a Blob reached the write without being received');
+      }
       if (mode !== undefined) await chmod(bytes.file, mode);
       return bytes.file;
     }
@@ -889,7 +947,10 @@ export function createNodePort(options: NodePortOptions): NodePort {
     async function keepAside(entry: string): Promise<void> {
       const aside = tempName(dirname(entry), basename(entry));
       await rename(entry, aside);
-      undo.push(() => rename(aside, entry));
+      undo.push({
+        run: () => rename(aside, entry),
+        left: `${JSON.stringify(shown(entry))} is kept as ${JSON.stringify(shown(aside))}`,
+      });
       kept.push(aside);
     }
 
@@ -914,7 +975,10 @@ export function createNodePort(options: NodePortOptions): NodePort {
             await unlink(fresh).catch(() => undefined);
             throw error;
           }
-          undo.push(() => rename(aside, change.real));
+          undo.push({
+            run: () => rename(aside, change.real),
+            left: `${JSON.stringify(change.path)} holds what was written, and its earlier file is kept as ${JSON.stringify(shown(aside))}`,
+          });
           versions[change.path] = await versionAt(change.bytes, change.real);
         } else if (change.kind === 'create') {
           const folder = await folderFor(change.base, change.rest);
@@ -939,7 +1003,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
               throw error;
             }
           }
-          undo.push(() => unlink(target));
+          undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
           versions[change.path] = await versionAt(change.bytes, target);
         } else if (change.kind === 'move') {
           const folder = await folderFor(change.base, change.rest);
@@ -947,7 +1011,10 @@ export function createNodePort(options: NodePortOptions): NodePort {
           if (change.bytes === null) {
             // The same bytes under a new name: the entry itself moves (a link stays a link).
             await placeAt(change.entry, target, change.path);
-            undo.push(() => rename(target, change.entry));
+            undo.push({
+              run: () => rename(target, change.entry),
+              left: `${JSON.stringify(shown(change.entry))} is still at ${JSON.stringify(change.path)}`,
+            });
             // A relative link moved to another folder may lead nowhere now: no version.
             const version = await versionOfMoved(target).catch(() => null);
             if (version !== null) versions[change.path] = version;
@@ -959,7 +1026,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
               await unlink(fresh).catch(() => undefined);
               throw error;
             }
-            undo.push(() => unlink(target));
+            undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
             await keepAside(change.entry);
             versions[change.path] = versionOf(change.bytes);
           }
@@ -973,18 +1040,19 @@ export function createNodePort(options: NodePortOptions): NodePort {
       const failure = error instanceof WriteFailure ? error : new WriteFailure(current, error);
       const stuck: string[] = [];
       for (const step of undo.reverse()) {
-        await step().catch((undoError: unknown) => stuck.push(String(undoError)));
+        await step
+          .run()
+          .catch((undoError: unknown) => stuck.push(`${step.left} (${reasonOf(undoError)})`));
       }
       if (stuck.length === 0) {
         for (const aside of kept) await unlink(aside).catch(() => undefined);
-        if (failure.refusal) return failure.refusal;
+        return failure.refusal ?? writeFailed(failure.path, failure.message);
       }
-      // When something could not be taken back, the kept files stay, for a person to recover.
+      // When something could not be taken back, the kept files stay, for a person
+      // to recover: each one named as a path in the folder, never the server's own.
       return fail(
         'HOST_WRITE_FAILED',
-        stuck.length === 0
-          ? `Could not write ${JSON.stringify(failure.path)} (${failure.message}); nothing was changed.`
-          : `Could not write ${JSON.stringify(failure.path)} (${failure.message}), and ${stuck.length} of the changes before it could not be taken back (${stuck.join('; ')}). The earlier files are kept beside them as .<name>.surfaces-tmp-*.`
+        `Could not write ${JSON.stringify(failure.path)} (${failure.message}), and ${stuck.length} of the changes before it could not be taken back: ${stuck.join('; ')}. Other files kept on the way are beside them as .<name>.surfaces-tmp-*.`
       );
     }
 
