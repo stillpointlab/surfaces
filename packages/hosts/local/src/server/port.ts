@@ -56,7 +56,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, readFileSync, realpathSync, statSync } from 'node:fs';
 import {
-  chmod,
   constants,
   copyFile,
   link,
@@ -199,8 +198,9 @@ export interface NodePort extends StoragePort {
   /**
    * What the journal asks of a file beyond its text: its permission bits, or
    * that it is a symbolic link, read before a delete; and setting the bits
-   * again after an undo, under the write lock. A failure to set them is a
-   * warning.
+   * again after an undo, under the write lock, through a handle on the regular
+   * file at the name (never through a link put there since). A failure to set
+   * them is a warning.
    */
   readonly files: JournalFiles;
   /**
@@ -1299,10 +1299,23 @@ export function createNodePort(options: NodePortOptions): NodePort {
         try {
           const placed = await place(path);
           if ('ok' in placed || placed.at.kind !== 'file') return;
-          const { entry } = placed.at;
-          // Never through a link put there since: only the file the undo made.
-          if ((await lstat(entry)).isSymbolicLink()) return;
-          await chmod(entry, mode);
+          // Through a handle on the file at the name, never by the name: not
+          // through a link put there since, and on a regular file alone.
+          let handle: FileHandle;
+          try {
+            handle = await open(
+              placed.at.entry,
+              constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+            );
+          } catch (error) {
+            if (errorCode(error) === 'ELOOP' || errorCode(error) === 'ENOENT') return;
+            throw error;
+          }
+          try {
+            if ((await handle.stat()).isFile()) await handle.chmod(mode);
+          } finally {
+            await handle.close();
+          }
         } catch (error) {
           warn(
             `${JSON.stringify(path)} was put back, but its permissions could not be set: ${String(error)}`

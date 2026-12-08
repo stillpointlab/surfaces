@@ -14,7 +14,7 @@ import {
   statSync,
   symlinkSync,
 } from 'node:fs';
-import { link, rename } from 'node:fs/promises';
+import { link, lstat, open, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,7 +26,13 @@ import type { NodePortChange, ReceivedBytes } from './port';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
-  return { ...actual, link: vi.fn(actual.link), rename: vi.fn(actual.rename) };
+  return {
+    ...actual,
+    link: vi.fn(actual.link),
+    lstat: vi.fn(actual.lstat),
+    open: vi.fn(actual.open),
+    rename: vi.fn(actual.rename),
+  };
 });
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
@@ -48,6 +54,8 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.mocked(link).mockReset();
+  vi.mocked(lstat).mockReset();
+  vi.mocked(open).mockReset();
   vi.mocked(rename).mockReset();
   folder.cleanup();
 });
@@ -205,5 +213,36 @@ describe('a create across disks', () => {
       message: expect.stringContaining(MESSAGE),
     });
     untouched();
+  });
+});
+
+describe('the bits an undo gives a file back (review L23)', () => {
+  it('are set on the file at the name, never through a link put there after the port looked', async () => {
+    const p = createNodePort({ root, warn: () => undefined });
+    const entry = join(root, 'bait.png');
+    // The other program swaps the file for a link out just before the port's
+    // last look at the name: its second `lstat` of it, or its open.
+    let looks = 0;
+    vi.mocked(lstat).mockImplementation((async (path: string, options?: object) => {
+      const info = await actual.lstat(path, options);
+      if (String(path) === entry && ++looks === 2) linkOut(entry);
+      return info;
+    }) as typeof lstat);
+    vi.mocked(open).mockImplementation((async (path: string, ...rest: unknown[]) => {
+      if (String(path) === entry && looks < 2) {
+        looks = 2;
+        linkOut(entry);
+      }
+      return (actual.open as (...args: unknown[]) => unknown)(path, ...rest);
+    }) as typeof open);
+    await p.files.setMode('bait.png', 0o777);
+    expect(statSync(outside).mode & 0o7777).toBe(0o600);
+    expect(lstatSync(entry).isSymbolicLink()).toBe(true);
+  });
+
+  it('are set on a regular file through its handle', async () => {
+    const p = createNodePort({ root, warn: () => undefined });
+    await p.files.setMode('bait.png', 0o604);
+    expect(statSync(join(root, 'bait.png')).mode & 0o7777).toBe(0o604);
   });
 });
