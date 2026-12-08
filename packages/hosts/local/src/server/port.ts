@@ -40,11 +40,14 @@
 // taken back whole, `HOST_WRITE_FAILED`.
 //
 // The journal's folder (`keep`, with `keepIn`): a file kept for undo by a hard
-// link in a folder of this run's own (`journal-<pid>-<random>`, made `0700` with
-// the first), so keeping a picture or a film reads nothing. A `create` whose
+// link in a folder of this run's own (`journal-<tag>-<pid>-<random>`, made
+// `0700` with the first; the tag is the machine's and the process namespace's,
+// `run.ts`), so keeping a picture or a film reads nothing. A `create` whose
 // bytes are a kept file links it back. A link across file systems cannot be
-// made, and such a file is not kept. `closeKept` removes the folder at the
-// host's stop; `sweepKept` removes, at a start, the folders of runs that are over.
+// made, and such a file is not kept. A keep that finds the run's folder gone
+// (removed under the host) makes it again. `closeKept` removes the folder at
+// the host's stop; `sweepKept` removes, at a start, the folders of runs that
+// are over, and only those it can place.
 //
 // Its version is the raw route's validator (`validatorOf`), the file's size and
 // time from one `stat`, so a picture or a film is never hashed. A `base` of that
@@ -80,6 +83,7 @@ import { createGit } from './git/repository';
 import { BODY_IDLE_MS, MAX_TEXT_BYTES } from './limits';
 import { gitPaths, toNodes, walkPaths } from './listing';
 import { intoGit, isInside, locate, outsideRoot, pathRefusal, whereOpened } from './paths';
+import { runIsOver, runName } from './run';
 import { decodeText } from './text';
 
 import type { HostGitAccess } from './git/repository';
@@ -311,6 +315,18 @@ const issued = new WeakMap<object, Made>();
 const isReceived = (value: unknown): value is ReceivedBytes =>
   typeof value === 'object' && value !== null && issued.has(value);
 
+/** Whether nothing is at `path` now, or at a folder on the way to it. */
+async function isGone(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return false;
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === 'ENOENT' || code === 'ENOTDIR') return true;
+    throw error;
+  }
+}
+
 /** Whether `path` is the file `made` itself: not a link, and not another file put at its name. */
 async function isMade(path: string, made: Made): Promise<boolean> {
   try {
@@ -382,16 +398,24 @@ const keptIssued = new WeakSet<object>();
 const isKept = (value: unknown): value is ReceivedBytes =>
   typeof value === 'object' && value !== null && keptIssued.has(value);
 
-/** A run's folder of kept files: `journal-<process id>-<random>`. */
-const RUN_FOLDER = /^journal-(\d+)-[0-9a-f]+$/;
+/**
+ * A run's folder of kept files: `journal-<tag>-<process id>-<random>`, the tag
+ * the machine and process namespace it ran in (`run.ts`). A folder of the
+ * shape before the tag, `journal-<process id>-<random>`, cannot be placed (its
+ * process id may be another namespace's), and is never swept: a person may
+ * remove one once no host of an older version runs.
+ */
+const RUN_FOLDER = /^journal-([0-9a-f]{8})-([1-9][0-9]*)-[0-9a-f]+$/;
 
 /** The errors that mean a hard link cannot be made here: another file system, or none at all. */
 const NO_LINK = new Set(['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EMLINK', 'ENOSYS']);
 
 /**
- * Remove the runs' folders in `parent` whose process is no longer running, and
- * no other: several hosts run at once, each with its own. A folder whose
- * process id another program now holds waits for a later start.
+ * Remove the runs' folders in `parent` that are over (`runIsOver`: of this
+ * machine and process namespace, and no longer running), and no other: several
+ * hosts run at once, each with its own, some perhaps in a container or on
+ * another machine that shares the folder. A folder whose process id another
+ * program now holds waits for a later start.
  */
 export async function sweepKept(parent: string): Promise<void> {
   let names: string[];
@@ -402,20 +426,8 @@ export async function sweepKept(parent: string): Promise<void> {
   }
   for (const name of names) {
     const match = RUN_FOLDER.exec(name);
-    if (!match) continue;
-    const pid = Number(match[1]);
-    if (pid === process.pid || running(pid)) continue;
+    if (!match || !runIsOver(match[1], Number(match[2]))) continue;
     await rm(join(parent, name), { recursive: true, force: true }).catch(() => undefined);
-  }
-}
-
-/** Whether a process is running: one that exists, whoever's it is. */
-function running(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return errorCode(error) === 'EPERM';
   }
 }
 
@@ -1344,7 +1356,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
   function folderForKept(parent: string): Promise<string> {
     runFolder ??= (async () => {
       await mkdir(parent, { recursive: true, ...forOneself });
-      const made = join(parent, `journal-${process.pid}-${randomBytes(6).toString('hex')}`);
+      const made = join(parent, `journal-${runName()}-${randomBytes(6).toString('hex')}`);
       await mkdir(made, forOneself);
       return made;
     })();
@@ -1365,10 +1377,21 @@ export function createNodePort(options: NodePortOptions): NodePort {
               if ('ok' in placed || placed.at.kind !== 'file') return null;
               // The name itself must be the file: a link is not kept as its target.
               if ((await lstat(placed.at.entry)).isSymbolicLink()) return null;
-              const folder = await folderForKept(keepIn);
-              const file = join(folder, `${randomBytes(8).toString('hex')}-${basename(path)}`);
+              const name = `${randomBytes(8).toString('hex')}-${basename(path)}`;
+              let file: string;
               try {
-                await link(placed.at.real, file);
+                let folder = await folderForKept(keepIn);
+                try {
+                  await link(placed.at.real, join(folder, name));
+                } catch (error) {
+                  // The run's folder removed under the host (a cache cleaner):
+                  // made again, once.
+                  if (errorCode(error) !== 'ENOENT' || !(await isGone(folder))) throw error;
+                  runFolder = null;
+                  folder = await folderForKept(keepIn);
+                  await link(placed.at.real, join(folder, name));
+                }
+                file = join(folder, name);
               } catch (error) {
                 if (NO_LINK.has(errorCode(error) ?? '')) return null;
                 throw error;
@@ -1379,6 +1402,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
               keptIssued.add(bytes);
               return { bytes, version: validatorOf(info), size: Number(info.size) };
             }),
+          has: async (kept) => !isKept(kept.bytes) || !(await isGone(kept.bytes.file)),
           drop: async (kept) => {
             if (isKept(kept.bytes)) await unlink(kept.bytes.file).catch(() => undefined);
           },

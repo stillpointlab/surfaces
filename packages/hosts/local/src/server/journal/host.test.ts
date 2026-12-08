@@ -10,6 +10,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -319,6 +320,35 @@ describe('a file that is not text, kept by link', () => {
     } finally {
       await second.close();
     }
+  });
+});
+
+describe('kept files removed under a running host (review M5)', () => {
+  const parent = () => join(folder.path, 'cache');
+  const bytes = (path: string) => new Uint8Array(readFileSync(join(root, path)));
+
+  it('an undo that needs one drops its step and says so, the older steps stay, and the next keep makes the folder again', async () => {
+    await start({ 'dot.png': PNG, 'next.png': PNG, 'a.md': 'a\n' }, true, parent());
+    expect((await put([{ kind: 'create', path: 'older.md', content: 'x\n' }])).status).toBe(200);
+    expect((await put([{ kind: 'delete', path: 'dot.png' }])).status).toBe(200);
+    // A cache cleaner empties the cache folder.
+    rmSync(parent(), { recursive: true, force: true });
+    expect(await undo()).toEqual({
+      status: 409,
+      ok: false,
+      code: 'HOST_UNDO_CONFLICT',
+      message:
+        '"Delete dot.png" cannot be undone: the file kept for it is gone from the journal\'s folder, so the step was dropped. Nothing was written.',
+    });
+    expect(there('dot.png')).toBe(false);
+    expect(await labels()).toMatchObject({ undo: 'Create older.md', redo: null });
+    expect(await undo()).toMatchObject({ status: 200, label: 'Create older.md' });
+    expect(there('older.md')).toBe(false);
+    // The next picture's delete is kept again, in a folder made again.
+    expect(await put([{ kind: 'delete', path: 'next.png' }])).toMatchObject({ status: 200 });
+    expect(readdirSync(parent())).toHaveLength(1);
+    expect(await undo()).toMatchObject({ status: 200, label: 'Delete next.png' });
+    expect(bytes('next.png')).toEqual(PNG);
   });
 });
 

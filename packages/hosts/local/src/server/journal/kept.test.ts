@@ -28,7 +28,13 @@ async function bytesVersion(bytes: Uint8Array): Promise<string> {
  */
 function memoryKeep(
   port: MemoryPort,
-  options: { able?: boolean; before?: () => Promise<void>; after?: () => Promise<void> } = {}
+  options: {
+    able?: boolean;
+    before?: () => Promise<void>;
+    after?: () => Promise<void>;
+    /** Whether the kept files are gone from under the journal (a cache cleaner). */
+    gone?: () => boolean;
+  } = {}
 ) {
   const live = new Set<KeptFile>();
   const keep: JournalKeep = {
@@ -45,6 +51,9 @@ function memoryKeep(
       live.add(kept);
       await options.after?.();
       return kept;
+    },
+    async has(kept) {
+      return live.has(kept) && !(options.gone?.() ?? false);
     },
     async drop(kept) {
       live.delete(kept);
@@ -300,6 +309,56 @@ describe('a bytes create', () => {
     expect(creating.unkept).toBe('not-text');
     expect(bytesAt(port, 'new.png')).toEqual(Array.from(PNG));
     expect(journal.labels()).toEqual({ undo: null, redo: null });
+  });
+});
+
+describe('a kept file removed under the journal (review M5)', () => {
+  it('drops the step its undo needs it for, says so, and leaves the older steps within reach', async () => {
+    const port = await withPicture({ 'a.md': 'a' });
+    let gone = false;
+    const { keep, live } = memoryKeep(port, { gone: () => gone });
+    const journal = createJournal({ port, keep });
+    expect(
+      (await journal.port('Create b.md').put([{ kind: 'create', path: 'b.md', content: 'b' }])).ok
+    ).toBe(true);
+    expect(
+      (await journal.port('Delete pic.png').put([{ kind: 'delete', path: 'pic.png' }])).ok
+    ).toBe(true);
+    gone = true;
+    expect(await journal.undo()).toEqual({
+      ok: false,
+      code: 'HOST_UNDO_CONFLICT',
+      message:
+        '"Delete pic.png" cannot be undone: the file kept for it is gone from the journal\'s folder, so the step was dropped. Nothing was written.',
+    });
+    expect(bytesAt(port, 'pic.png')).toBeNull();
+    expect(live.size).toBe(0);
+    expect(journal.labels()).toEqual({ undo: 'Create b.md', redo: null });
+    expect(await journal.undo()).toMatchObject({ ok: true, label: 'Create b.md' });
+    expect(port.files()).toEqual({ 'a.md': 'a' });
+  });
+
+  it('drops the step its redo needs it for, and leaves the undo side as it was', async () => {
+    const port = createMemoryPort({ 'a.md': 'a' });
+    let gone = false;
+    const { keep } = memoryKeep(port, { gone: () => gone });
+    const journal = createJournal({ port, keep });
+    expect(
+      (await journal.port('Write a.md').put([{ kind: 'write', path: 'a.md', content: 'A' }])).ok
+    ).toBe(true);
+    const created = journal.port('Create dot.png');
+    expect(
+      (await created.put([{ kind: 'create', path: 'dot.png', bytes: new Blob([PNG]) }])).ok
+    ).toBe(true);
+    expect((await journal.undo()).ok).toBe(true);
+    gone = true;
+    expect(await journal.redo()).toMatchObject({
+      ok: false,
+      code: 'HOST_UNDO_CONFLICT',
+      message: expect.stringContaining('cannot be done again: the file kept for it is gone'),
+    });
+    expect(bytesAt(port, 'dot.png')).toBeNull();
+    expect(journal.labels()).toEqual({ undo: 'Write a.md', redo: null });
   });
 });
 

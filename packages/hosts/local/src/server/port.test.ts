@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { validatorOf } from './conditional';
 import { MAX_TEXT_BYTES } from './limits';
 import { createNodePort, isValidator, sweepKept, versionOf } from './port';
+import { runTag } from './run';
 import { git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
 
 import type { NodePort } from './port';
@@ -742,7 +743,7 @@ describe("the journal's folder", () => {
     const kept = await p.keep!.keep('pic.png');
     if (kept === null) throw new Error('not kept');
     const [run] = runFolders();
-    expect(run).toMatch(new RegExp(`^journal-${process.pid}-[0-9a-f]+$`));
+    expect(run).toMatch(new RegExp(`^journal-${runTag()}-${process.pid}-[0-9a-f]+$`));
     expect(statSync(join(parent, run)).mode & 0o777).toBe(0o700);
     const file = statSync(join(root, 'pic.png'), { bigint: true });
     const copy = readdirSync(join(parent, run)).map((name) =>
@@ -810,20 +811,48 @@ describe("the journal's folder", () => {
     expect(port(root).keep).toBeNull();
   });
 
-  it('at the start removes the folders whose process is gone, and no other', async () => {
+  it('at the start removes the folders of this machine and namespace whose process is gone, and no other', async () => {
     const gone = spawnSync(process.execPath, ['-e', '0']).pid!;
     const running = process.ppid;
-    mkdirSync(join(parent, `journal-${gone}-abc123`, ''), { recursive: true });
-    writeFiles(join(parent, `journal-${gone}-abc123`), { 'x-pic.png': PNG });
-    writeFiles(join(parent, `journal-${running}-def456`), { 'y-pic.png': PNG });
-    writeFiles(join(parent, `journal-${process.pid}-0a0b0c`), { 'z-pic.png': PNG });
+    const here = runTag();
+    // Another process namespace or machine: its process ids are not this one's.
+    const elsewhere = here === '00000000' ? '11111111' : '00000000';
+    mkdirSync(join(parent, `journal-${here}-${gone}-abc123`, ''), { recursive: true });
+    writeFiles(join(parent, `journal-${here}-${gone}-abc123`), { 'x-pic.png': PNG });
+    writeFiles(join(parent, `journal-${here}-${running}-def456`), { 'y-pic.png': PNG });
+    writeFiles(join(parent, `journal-${here}-${process.pid}-0a0b0c`), { 'z-pic.png': PNG });
+    writeFiles(join(parent, `journal-${elsewhere}-${gone}-0d0e0f`), { 'w-pic.png': PNG });
+    // A folder of the shape before the tag cannot be placed, and is left.
+    writeFiles(join(parent, `journal-${gone}-abc123`), { 'v-pic.png': PNG });
     writeFiles(parent, { 'not-a-run/file': 'kept' });
     await sweepKept(parent);
     expect(runFolders().sort()).toEqual(
-      [`journal-${process.pid}-0a0b0c`, `journal-${running}-def456`, 'not-a-run'].sort()
+      [
+        `journal-${here}-${process.pid}-0a0b0c`,
+        `journal-${here}-${running}-def456`,
+        `journal-${elsewhere}-${gone}-0d0e0f`,
+        `journal-${gone}-abc123`,
+        'not-a-run',
+      ].sort()
     );
     // No parent yet: nothing to do.
     await sweepKept(join(folder.path, 'none'));
+  });
+
+  it('makes the run’s folder again when it was removed under the host (review M5)', async () => {
+    const p = port(root, { keepIn: parent });
+    const first = (await p.keep!.keep('pic.png'))!;
+    expect(await p.keep!.has(first)).toBe(true);
+    rmSync(parent, { recursive: true, force: true });
+    expect(await p.keep!.has(first)).toBe(false);
+    const kept = await p.keep!.keep('pic.png');
+    if (kept === null) throw new Error('not kept');
+    expect(await p.keep!.has(kept)).toBe(true);
+    const [run] = runFolders();
+    expect(run).toMatch(new RegExp(`^journal-${runTag()}-${process.pid}-[0-9a-f]+$`));
+    expect(statSync(join(parent, run)).mode & 0o777).toBe(0o700);
+    await p.closeKept();
+    expect(runFolders()).toEqual([]);
   });
 
   it.runIf(otherDevice())('keeps nothing across file systems', async () => {

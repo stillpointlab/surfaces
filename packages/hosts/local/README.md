@@ -473,6 +473,9 @@ memory port.
   `git update-index --index-info`. A file changed since (by anyone) refuses it with
   `HOST_UNDO_CONFLICT`, naming the file; the step stays and nothing is written. **Redo** is the
   same with the step's forward changes. Neither is refused by the lock, and neither adds a step.
+  An undo or a redo that needs a file the journal's folder kept, removed since (a cache cleaner),
+  drops its step and answers `HOST_UNDO_CONFLICT` saying so, with nothing written; the steps
+  before it can still be undone.
 - **A file that is not text is kept by link,** not read, so keeping one costs no time and no
   memory. A delete of a picture, or of any file the port cannot read as text (one over 2 MiB
   too): before the delete the journal's folder keeps the file as a hard link, and the delete is
@@ -490,10 +493,16 @@ memory port.
 - **The journal's folder** is the run's own, in the person's cache folder, outside the served
   one: `$XDG_CACHE_HOME/surfaces/` (or `~/.cache/surfaces/`) on Linux,
   `~/Library/Caches/surfaces/` on a Mac, `%LOCALAPPDATA%\surfaces\Cache\` on Windows (the
-  last two written for and not run). In it each run makes `journal-<pid>-<random>` (`0700`)
-  with the first file it keeps, and removes it when it stops (an interrupt, a termination, or a
-  hangup when its terminal closes); at its start a host removes the folders whose process is no
-  longer running, and no other, so several hosts can run at once. A link is made only within one file system: a project under the home folder, not one on
+  last two written for and not run). In it each run makes `journal-<tag>-<pid>-<random>`
+  (`0700`) with the first file it keeps, and removes it when it stops (an interrupt, a
+  termination, or a hangup when its terminal closes). The tag is a hash of the machine (its name
+  and `/etc/machine-id`) and, on Linux, the process namespace, since a process id says whether a
+  run is over only where it was given: at its start a host removes the folders of its own tag
+  whose process is no longer running, and no other, so several hosts can run at once, in a
+  container or on another machine that shares the home folder too. A folder of the shape before
+  the tag (`journal-<pid>-<random>`) cannot be placed and is never removed; a person may remove
+  one once no host of an older version runs. A keep that finds the run's folder gone (a cache
+  cleaner emptied it) makes it again. A link is made only within one file system: a project under the home folder, not one on
   another disk (or, on btrfs, in another subvolume; on Windows, another drive or a FAT disk).
 - **What a kept file costs** is its disk, until its step is dropped or the host stops: deleting
   a film through the explorer does not free its space at once. A dropped step's files are

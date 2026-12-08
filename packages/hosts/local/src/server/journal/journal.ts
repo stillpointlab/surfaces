@@ -68,7 +68,11 @@
 // file moved on (`HOST_FILE_CHANGED`, `HOST_PATH_EXISTS`, `HOST_FILE_NOT_FOUND`)
 // is `HOST_UNDO_CONFLICT` with the file named; the step stays and nothing is
 // written. Redo is the same with the forward changes, at the versions the undo
-// left. Undo's and redo's writes go to the port itself and add no step.
+// left. Undo's and redo's writes go to the port itself and add no step. A step
+// whose undo or redo makes a file again from one the folder kept, and that file
+// is gone (removed under the host: a cache cleaner), is dropped, and answered
+// `HOST_UNDO_CONFLICT` saying so with nothing written: the steps before it stay
+// within reach.
 //
 // Every step, undo and redo runs one at a time, so a step's read and its write
 // are never split by another of the journal's own.
@@ -131,6 +135,11 @@ export interface JournalKeep {
    * links).
    */
   keep(path: string): Promise<KeptFile | null>;
+  /**
+   * Whether a kept file is still there: `false` once it has been removed under
+   * the journal (a cache cleaner), so the step that needs it cannot be taken.
+   */
+  has(kept: KeptFile): Promise<boolean>;
   /** Let a kept file go. */
   drop(kept: KeptFile): Promise<void>;
 }
@@ -804,10 +813,43 @@ export function createJournal(options: JournalOptions): Journal {
     return conflict;
   }
 
+  /**
+   * Whether a file `changes` make again from what `step` kept is gone from the
+   * folder that kept it: `false` when the folder cannot say.
+   */
+  async function keptGone(step: JournalStep, changes: readonly JournalChange[]): Promise<boolean> {
+    if (!keep || !step.kept) return false;
+    for (const file of step.kept) {
+      if (!changes.some((change) => change.kind === 'create' && change.bytes === file.bytes)) {
+        continue;
+      }
+      try {
+        if (!(await keep.has(file))) return true;
+      } catch {
+        // The folder cannot say: the port's write will.
+      }
+    }
+    return false;
+  }
+
+  /** The refusal of a step dropped because a file it kept is gone. */
+  const droppedForGone = (label: string, what: 'undo' | 'redo'): UndoConflict =>
+    fail(
+      'HOST_UNDO_CONFLICT',
+      `${JSON.stringify(label)} cannot be ${what === 'undo' ? 'undone' : 'done again'}: the file kept for it is gone from the journal's folder, so the step was dropped. Nothing was written.`
+    );
+
   function undo(): Promise<Result<JournalMove>> {
     return exclusive(async () => {
       const last = done.at(-1);
       if (!last) return fail('HOST_NOTHING_TO_UNDO', 'There is nothing to undo.');
+      if (await keptGone(last, last.inverse)) {
+        // Dropped, so the steps before it can still be undone.
+        done.pop();
+        dropKept(last.kept);
+        changed();
+        return droppedForGone(last.label, 'undo');
+      }
       const taken = await take(last.label, last.inverse, last.after, 'undo');
       if (!taken.ok) return taken;
       done.pop();
@@ -830,6 +872,12 @@ export function createJournal(options: JournalOptions): Journal {
       const next = undone.at(-1);
       if (!next) return fail('HOST_NOTHING_TO_REDO', 'There is nothing to redo.');
       const { step: last, before, removed } = next;
+      if (await keptGone(last, last.forward)) {
+        undone.pop();
+        dropKept(last.kept);
+        changed();
+        return droppedForGone(last.label, 'redo');
+      }
       const taken = await take(last.label, last.forward, before, 'redo');
       if (!taken.ok) return taken;
       undone.pop();
