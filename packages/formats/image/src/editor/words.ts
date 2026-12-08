@@ -6,6 +6,12 @@ import type { Signature } from './headers';
 
 const grouped = (value: number) => value.toLocaleString('en-US');
 
+/** A count of bytes as a person reads it: in GiB from 1 GiB, in MiB below, to a tenth. */
+const inBytes = (value: number) => {
+  const [unit, size] = value >= 2 ** 30 ? ['GiB', 2 ** 30] : ['MiB', 2 ** 20];
+  return `${(value / size).toLocaleString('en-US', { maximumFractionDigits: 1 })} ${unit}`;
+};
+
 /** A kind's name with its article: "a GIF", "an AVIF". */
 const KIND_NAMES: Record<Signature, string> = {
   jpeg: 'a JPEG',
@@ -48,6 +54,10 @@ export const words = {
     `This picture is ${grouped(width)} × ${grouped(height)} pixels, ` +
     `${grouped(Math.round((width * height) / 100_000) / 10)} megapixels. The editor opens pictures ` +
     'of up to 100 megapixels, with no side over 65,535 pixels.',
+  /** A file longer than the editor reads: its length where the answer said it, or `null`. */
+  tooLong: (length: number | null, limit: number) =>
+    `This file is ${length === null ? `over ${inBytes(limit)}` : inBytes(length)}. The editor ` +
+    `opens files of up to ${inBytes(limit)}, and reads no more of one that is longer.`,
   moving: (kind: Signature, frames: number) =>
     `This is ${KIND_NAMES[kind]} that moves: it has ${grouped(frames)} frames. The editor edits ` +
     'a still picture, and a save would keep the first frame alone, so it offers no tool.',

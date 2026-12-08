@@ -5,11 +5,20 @@
 import { type Header, readHeader, type Signature } from './headers';
 import { words } from './words';
 
+import type { Verdict } from './read';
 import type { BytesSaves } from '@stillpointlab/common-format';
 
 /** The most pixels a picture the editor opens may have, and the longest side. */
 export const MAX_PIXELS = 100_000_000;
 export const MAX_SIDE = 65_535;
+/** The most bytes of a file the editor reads: a longer file is refused, and not read whole. */
+export const MAX_BYTES = 512 * 1024 * 1024;
+/**
+ * How many first bytes are enough to say a file names no kind known here: every
+ * signature is in its first 12 bytes (an AVIF's brands in its `ftyp` box, of a
+ * few dozen), and an SVG's first tag in its first 4,096.
+ */
+export const FIRST_BYTES = 64 * 1024;
 
 /** How a picture is written: the type asked of the browser, and the quality passed with it. */
 export interface Writing {
@@ -151,11 +160,11 @@ export const KINDS: readonly KindRow[] = [
   },
   {
     id: 'too-large',
-    file: 'over 100 megapixels, or a side over 65,535',
+    file: 'over 512 MiB, or over 100 megapixels, or a side over 65,535',
     saves: 'none',
     writes: null,
     written: 'not opened: the editor says why',
-    why: 'it is past the bound, checked from its header before it is decoded and from the decoded picture after',
+    why: 'it is past the bound: its length is counted as it is read, and its size checked from its header before it is decoded and from the decoded picture after',
   },
   {
     id: 'svg',
@@ -216,6 +225,23 @@ export function writtenProblem(
   }
   if (header.width === width && header.height === height) return null;
   return words.wroteSize(writing.name, width, height, header.width, header.height);
+}
+
+/**
+ * What a file's first bytes, as far as they have come, say before the rest is
+ * read: `refuse` where they give a size past the bound, or, once `enough` have
+ * come, name no kind known here. Each is what the whole file's header would say,
+ * since a header reader answers a size only from bytes it has whole. `read`
+ * where they give a size within the bound, or name a kind whose size comes later
+ * (a JPEG's frame header past a large EXIF block, a GIF's first frame past long
+ * extensions), or an SVG; `more` while they may yet say.
+ */
+export function firstBytesVerdict(bytes: Uint8Array, enough: boolean): Verdict {
+  const header = readHeader(bytes);
+  if (!header) return enough ? 'refuse' : 'more';
+  if (header.kind === 'svg') return 'read';
+  if (header.width === null || header.height === null) return enough ? 'read' : 'more';
+  return overBound(header.width, header.height) ? 'refuse' : 'read';
 }
 
 /** Whether `ImageDecoder` is asked if a file of this kind moves: a GIF, a PNG and a WebP. */

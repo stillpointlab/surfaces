@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { readHeader } from './headers';
-import { JPEG, WEBP_LOSSY, type Writing } from './kinds';
+import { FIRST_BYTES, JPEG, MAX_BYTES, WEBP_LOSSY, type Writing } from './kinds';
 import { canvasWorks, encode } from './picture';
 import { resize } from './transform';
 import { words } from './words';
@@ -417,6 +417,55 @@ describe('nothing to save', () => {
     } finally {
       decode.mockRestore();
     }
+  });
+
+  describe('a file past the byte limit, or refused by its first bytes, is not read whole', () => {
+    /** A body that gives `chunk` each time it is asked, with no end, and counts what it gave. */
+    function endless(chunk: Uint8Array) {
+      const seen = { pulled: 0, cancelled: false };
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            seen.pulled += 1;
+            controller.enqueue(chunk);
+          },
+          cancel() {
+            seen.cancelled = true;
+          },
+        },
+        { highWaterMark: 0 }
+      );
+      return { body, seen };
+    }
+
+    it('a length past 512 MiB: refused in words with its size, and nothing read', async () => {
+      const { body, seen } = endless(new Uint8Array(64 * 1024));
+      const length = 600 * 1024 * 1024;
+      const answer = new Response(body, { headers: { 'content-length': String(length) } });
+      const read = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(answer);
+      try {
+        const el = await opened('/big.png', 'big.png');
+        expect(statusOf(el)).toBe(words.tooLong(length, MAX_BYTES));
+        expect(statusOf(el)).toContain('600 MiB');
+        expect(seen).toEqual({ pulled: 0, cancelled: true });
+        expect(el.getSaves()).toEqual({ over: false, copy: null });
+      } finally {
+        read.mockRestore();
+      }
+    });
+
+    it('first bytes of no kind, with no length and no end: refused after them', async () => {
+      const { body, seen } = endless(new Uint8Array(16 * 1024).fill(0x41));
+      const read = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(body));
+      try {
+        const el = await opened('/noise.png', 'noise.png');
+        expect(statusOf(el)).toBe(words.unreadable);
+        expect(seen.cancelled).toBe(true);
+        expect(seen.pulled * 16 * 1024).toBeLessThanOrEqual(FIRST_BYTES + 32 * 1024);
+      } finally {
+        read.mockRestore();
+      }
+    });
   });
 
   it('a file that is not a picture, and one that is missing, each say so', async () => {

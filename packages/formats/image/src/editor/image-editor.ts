@@ -1,10 +1,11 @@
 /// <reference lib="dom" />
 // <image-editor>: an editor of a picture's bytes (`BytesEditorElement`). It reads
-// the whole file by the URL a preview is given, says what the file is from its
-// first bytes before decoding it, and shows the edits (crop, turn, flip, resize)
-// as one net transform on a canvas fitted to its space. The full-size picture is
-// worked once, at `getBytes`, from the decoded source; what can be saved is the
-// table in `kinds.ts`.
+// the file by the URL a preview is given (up to a byte limit, and no further
+// than first bytes that say it is refused: `read.ts`), says what the file is
+// from its first bytes before decoding it, and shows the edits (crop, turn,
+// flip, resize) as one net transform on a canvas fitted to its space. The
+// full-size picture is worked once, at `getBytes`, from the decoded source; what
+// can be saved is the table in `kinds.ts`.
 
 import {
   createReadyGate,
@@ -22,7 +23,10 @@ import { Edits } from './edits';
 import { type Header, readHeader, type Signature } from './headers';
 import { turnedByTag } from './jpeg-tag';
 import {
+  FIRST_BYTES,
+  firstBytesVerdict,
   type KindRow,
+  MAX_BYTES,
   MAX_SIDE,
   mayMove,
   overBound,
@@ -33,6 +37,7 @@ import {
 } from './kinds';
 import { isOrientationAlone } from './orientation-tag';
 import { decode, drawShown, encode, frameCount, render as renderFull, shownCopy } from './picture';
+import { readSource, type SourceRead } from './read';
 import { fetchSource } from './source';
 import {
   crop,
@@ -292,16 +297,23 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
 
   /** Read, check and decode the source; each step heard only while it is still the current one. */
   private async read(signal: AbortSignal, current: () => boolean): Promise<void> {
-    let bytes: Uint8Array<ArrayBuffer>;
+    let read: SourceRead;
     try {
       const answer = await fetchSource(this.src, signal);
       if (!answer.ok) throw new Error(`The source answered ${answer.status}.`);
-      bytes = new Uint8Array(await answer.arrayBuffer());
+      read = await readSource(answer, {
+        limit: MAX_BYTES,
+        first: FIRST_BYTES,
+        verdict: firstBytesVerdict,
+      });
     } catch {
       if (current()) this.refuse('failed', words.failed);
       return;
     }
     if (!current()) return;
+    if (read.kind === 'over') return this.refuse('refused', words.tooLong(read.length, MAX_BYTES));
+    // The whole file, or first bytes whose row below refuses them (`firstBytesVerdict`).
+    const { bytes } = read;
     const header = readHeader(bytes);
     let row = rowOf(header);
     if (row.saves === 'none' || !header) {
