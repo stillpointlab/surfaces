@@ -670,6 +670,20 @@ describe('a server started again', () => {
   });
 });
 
+describe('the notice', () => {
+  it('scrolls its many lines inside a longest height, with its button outside them', async () => {
+    start();
+    await page.ready;
+    const lines = Array.from({ length: 300 }, (_, n) => `f${n}.txt was added as f${n} 2.txt.`);
+    page.notify({ text: 'Added 300 files.', lines, tone: 'warning' });
+    const list = $('.page-notice-lines');
+    expect(list.querySelectorAll('li')).toHaveLength(300);
+    expect(getComputedStyle(list).maxHeight).not.toBe('none');
+    expect(getComputedStyle(list).overflowY).toBe('auto');
+    expect(list.contains($('.page-notice-close'))).toBe(false);
+  });
+});
+
 describe('leaving unsaved edits', () => {
   beforeEach(async () => {
     start('#/edit/a.md');
