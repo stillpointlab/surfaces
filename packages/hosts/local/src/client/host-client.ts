@@ -65,9 +65,10 @@ export interface HostClient {
    * reads text, and refuses an image. A refusal is the server's, as `get`'s is.
    * A success carries the file's `validator` (the raw route's `ETag`, its size
    * and time), which changes when the file does; `null` from a host that sends
-   * none.
+   * none. And its `size` in bytes, where the host says it (the raw route's
+   * `Content-Range`).
    */
-  probe(path: string): Promise<Result<{ validator: string | null }>>;
+  probe(path: string): Promise<Result<{ validator: string | null; size?: number }>>;
   /**
    * A URL an element can load the file from, in ranges; an address relative to
    * it resolves to the file's neighbour. Given the `validator` `probe` answered,
@@ -292,17 +293,18 @@ export function createHttpClient(base = ''): HostClient {
     // browser's cache, which it neither reads (the answer is about the disk now)
     // nor fills.
     probe: (path) =>
-      result(
+      result<{ validator: string | null; size?: number }>(
         rawAddress(path),
         { cache: 'no-store', headers: { range: 'bytes=0-0' } },
         (response) => {
-          if (response.status === 416) {
-            void response.body?.cancel().catch(() => undefined);
-            return { ok: true, validator: response.headers.get('etag') };
-          }
-          if (!response.ok) return null;
+          if (response.status !== 416 && !response.ok) return null;
           void response.body?.cancel().catch(() => undefined);
-          return { ok: true, validator: response.headers.get('etag') };
+          const validator = response.headers.get('etag');
+          // `bytes 0-0/<size>`, or `bytes */<size>` on the 416 of an empty file.
+          const size = /\/(\d+)$/.exec(response.headers.get('content-range') ?? '')?.[1];
+          return size === undefined
+            ? { ok: true as const, validator }
+            : { ok: true as const, validator, size: Number(size) };
         }
       ),
     // The server reads the address's path alone, and no query: `rev` is for the

@@ -80,6 +80,16 @@ export interface FakeHost extends HostClient {
    */
   holdBytes: boolean;
   releaseBytes(): void;
+  /**
+   * The body of each `putBytes` has all arrived when an abort comes: it answers
+   * a failure all the same, and the file is still written, as the server goes
+   * on once it has the whole body. With `landLate` the write waits for the next
+   * `releaseBytes()`, as one that syncs a large file to disk does.
+   */
+  sentWhole: boolean;
+  landLate: boolean;
+  /** The size `probe` answers for a file written by `putBytes`: its bytes' size. */
+  readonly sizes: Map<string, number>;
   /** Folders listed with nothing under them, as a submodule is. */
   readonly separate: Set<string>;
   /** Answer the listing as cut. */
@@ -167,6 +177,9 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
     putOptions: [],
     bytesPuts: [],
     holdBytes: false,
+    sentWhole: false,
+    landLate: false,
+    sizes: new Map(),
     releaseBytes() {
       const waiting = heldBytes;
       heldBytes = [];
@@ -274,11 +287,13 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
       return { ok: true, text, version: versions.get(path)! };
     },
     // The validator is the file's version: both change when it is written.
-    async probe(path): Promise<Result<{ validator: string | null }>> {
+    async probe(path): Promise<Result<{ validator: string | null; size?: number }>> {
       host.probes.push(path);
-      return disk.has(path)
-        ? { ok: true, validator: versions.get(path) ?? null }
-        : { ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'none' };
+      if (!disk.has(path)) return { ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'none' };
+      const content = disk.get(path)!;
+      const size =
+        host.sizes.get(path) ?? (content === BINARY ? 3 : new TextEncoder().encode(content).length);
+      return { ok: true, validator: versions.get(path) ?? null, size };
     },
     urlFor: (path, validator) => `${rawAddress(path)}${validator ? `?rev=${validator}` : ''}`,
     async putBytes(path, bytes, how, options) {
@@ -301,16 +316,26 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
           signal?.addEventListener('abort', () => go(), { once: true });
         });
       }
-      if (signal?.aborted) return stopped;
       const change = create
         ? { kind: 'create' as const, path, bytes }
         : { kind: 'write' as const, path, bytes, base: how.base };
       // A bytes `write` is no step; a `create` is, unless it cannot be kept.
       const unkept = create ? host.unkeptBytes : undefined;
-      const written = await host.put(
-        [change],
-        create && !unkept ? undefined : { unjournaled: true }
-      );
+      const write = async () => {
+        const written = await host.put(
+          [change],
+          create && !unkept ? undefined : { unjournaled: true }
+        );
+        if (written.ok) host.sizes.set(path, bytes.size);
+        return written;
+      };
+      if (signal?.aborted) {
+        if (!host.sentWhole) return stopped;
+        if (!host.landLate) await write();
+        else void new Promise<void>((go) => heldBytes.push(go)).then(write);
+        return stopped;
+      }
+      const written = await write();
       if (!written.ok) return written;
       const version = written.versions[path];
       return unkept ? { ok: true, version, unkept } : { ok: true, version };

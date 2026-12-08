@@ -35,7 +35,7 @@ export interface ActionNotice extends Notice {
 }
 
 export interface BringInContext {
-  client: Pick<HostClient, 'putBytes'>;
+  client: Pick<HostClient, 'putBytes' | 'probe'>;
   tree: HostFileTree;
   /** The listing the tree shows. */
   listing(): ListingIndex;
@@ -141,6 +141,16 @@ function pathIn(folder: string, name: string): string {
 
 /** How many times a name is tried again when the host says a file is there now. */
 const TRIES = 20;
+
+/**
+ * How long a file stopped by Cancel is looked for, in case the host had it
+ * whole and goes on to put it in place: about a second for each 256 MiB sent,
+ * the time a disk may take to sync it, and 10 seconds at most. A small file is
+ * asked for once.
+ */
+const LOOK_MS_PER_BYTE = 1000 / 256 / 1024 ** 2;
+const LOOK_MAX_MS = 10_000;
+const LOOK_EVERY_MS = 250;
 
 /** What one run did, for the notice after it. */
 interface Report {
@@ -274,13 +284,33 @@ export function createBringIn(
         return;
       }
       if (stop.aborted) {
-        report.lines.push(said.stoppedOnItsWay(name));
+        // Cancel ends the request; a host that had the whole body goes on and
+        // puts the file in place, as a step. A file of the size sent, at a path
+        // the listing showed free, is this one.
+        if (await landedAnyway(name, path, file.size)) {
+          report.landed.push(path);
+          report.lines.push(said.addedBeforeCancel(name, as));
+        } else {
+          report.lines.push(said.stoppedOnItsWay(name));
+        }
         return;
       }
       if (answer.code !== 'HOST_PATH_EXISTS') return refuse(refusal(name, path, answer));
       taken.add(path);
     }
     refuse(said.noFreeName(name));
+  }
+
+  /** Whether a file stopped on its way is at `path` all the same, with `size` bytes. */
+  async function landedAnyway(name: string, path: string, size: number): Promise<boolean> {
+    const until = Date.now() + Math.min(LOOK_MAX_MS, size * LOOK_MS_PER_BYTE);
+    for (let looked = false; ; looked = true) {
+      const there = await client.probe(path);
+      if (there.ok) return there.size === size;
+      if (there.code !== 'HOST_FILE_NOT_FOUND' || Date.now() >= until) return false;
+      if (!looked) context.notify({ text: said.stopping(name), tone: 'info' });
+      await new Promise((go) => setTimeout(go, LOOK_EVERY_MS));
+    }
   }
 
   function refusal(name: string, path: string, answer: { code: string; message: string }): string {

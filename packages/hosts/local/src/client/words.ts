@@ -377,6 +377,13 @@ export const words = {
     failed: (name: string, message: string) => `${isolated(name)} was not added. ${message}`,
     noFreeName: (name: string) =>
       `${isolated(name)} was not added: no free name was found beside it.`,
+    /** After Cancel, while the page looks whether the file on its way landed all the same. */
+    stopping: (name: string) => `Stopping ${isolated(name)}…`,
+    /** A file that had all been sent when Cancel was pressed, which the host added. */
+    addedBeforeCancel: (name: string, as: string) =>
+      as === name
+        ? `${isolated(name)} was added: it had all been sent before Cancel took effect.`
+        : `${isolated(name)} was added as ${isolated(as)}: it had all been sent before Cancel took effect, and the name was taken.`,
     /** After Cancel: the file on its way, and those that waited behind it. */
     stoppedOnItsWay: (name: string) =>
       `${isolated(name)} was stopped on its way, and nothing of it kept.`,

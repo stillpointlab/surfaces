@@ -434,6 +434,69 @@ describe('the run', () => {
     expect(focusedRow()).toBe('docs/1.png');
   });
 
+  it('counts a file the host had whole when Cancel was pressed, which it added as a step', async () => {
+    await start();
+    host.holdBytes = true;
+    host.sentWhole = true;
+    drop('docs', [png('1.png'), png('2.png'), png('3.png')]);
+    await settle();
+    cancelButton()!.click();
+    await settle();
+    // The run still stops: nothing after it is sent.
+    expect(sent()).toEqual(['docs/1.png']);
+    expect(host.disk.has('docs/1.png')).toBe(true);
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(1),
+      lines: [words.bringIn.addedBeforeCancel('1.png', '1.png'), words.bringIn.notSent(2)],
+      tone: 'info',
+    });
+    expect(focusedRow()).toBe('docs/1.png');
+    // Its step is the page's to undo.
+    const undoButton = $<HTMLButtonElement>('.explorer-undo');
+    expect(undoButton.disabled).toBe(false);
+    expect(undoButton.title).toBe(`Undo: ${host.steps[0].label}`);
+    expect(await page.undo()).toBe(true);
+    expect(host.disk.has('docs/1.png')).toBe(false);
+  });
+
+  it('looks a while for a large file the host had whole, which lands after Cancel', async () => {
+    await start();
+    host.holdBytes = true;
+    host.sentWhole = true;
+    host.landLate = true;
+    // About two seconds to look, at a second for each 256 MiB.
+    drop('', [png('big.png', 512 * 1024 ** 2)]);
+    await settle();
+    cancelButton()!.click();
+    await settle();
+    expect(notice().text).toBe(words.bringIn.stopping('big.png'));
+    expect(cancelButton()).toBeNull();
+    host.releaseBytes();
+    await new Promise((done) => setTimeout(done, 400));
+    await settle();
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(1),
+      lines: [words.bringIn.addedBeforeCancel('big.png', 'big.png')],
+      tone: 'info',
+    });
+  });
+
+  it('says nothing was kept when the file at the path after Cancel is not of the size sent', async () => {
+    await start();
+    host.holdBytes = true;
+    drop('docs', [png('1.png')]);
+    await settle();
+    // Another program's file, there since the listing.
+    host.disk.set('docs/1.png', 'another program');
+    cancelButton()!.click();
+    await settle();
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(0),
+      lines: [words.bringIn.stoppedOnItsWay('1.png')],
+      tone: 'info',
+    });
+  });
+
   it('gives the focus back to the tree when Cancel had it and nothing landed', async () => {
     await start();
     host.holdBytes = true;

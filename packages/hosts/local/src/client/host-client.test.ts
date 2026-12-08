@@ -509,11 +509,19 @@ describe('createHttpClient', () => {
     const bytes = new ReadableStream<Uint8Array>({ cancel: () => void (cancelled = true) });
     const fetch = vi.fn(
       async (_url: string, _init?: RequestInit) =>
-        new Response(bytes, { status: 200, headers: { etag: '"4-1"' } })
+        new Response(bytes, {
+          status: 206,
+          headers: { etag: '"4-1"', 'content-range': 'bytes 0-0/1234' },
+        })
     );
     vi.stubGlobal('fetch', fetch);
     const client = createHttpClient();
-    expect(await client.probe('img/a b.png')).toEqual({ ok: true, validator: '"4-1"' });
+    // Its size, from the range's answer.
+    expect(await client.probe('img/a b.png')).toEqual({
+      ok: true,
+      validator: '"4-1"',
+      size: 1234,
+    });
     expect(fetch.mock.calls[0][0]).toBe('/api/raw/img/a%20b.png');
     // A GET for the first byte, past the browser's cache: it answers for the disk now.
     expect(fetch.mock.calls[0][1]).toEqual({ cache: 'no-store', headers: { range: 'bytes=0-0' } });
@@ -525,10 +533,10 @@ describe('createHttpClient', () => {
       async () =>
         new Response(JSON.stringify({ ok: false, code: 'HOST_RANGE_NOT_SATISFIABLE' }), {
           status: 416,
-          headers: { etag: '"0-5"' },
+          headers: { etag: '"0-5"', 'content-range': 'bytes */0' },
         })
     );
-    expect(await client.probe('empty.mp3')).toEqual({ ok: true, validator: '"0-5"' });
+    expect(await client.probe('empty.mp3')).toEqual({ ok: true, validator: '"0-5"', size: 0 });
     // From a host that sends none there, no validator.
     answering({ ok: false, code: 'HOST_RANGE_NOT_SATISFIABLE', message: 'empty' }, 416);
     expect(await client.probe('empty.mp3')).toEqual({ ok: true, validator: null });
