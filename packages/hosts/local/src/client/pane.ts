@@ -150,6 +150,12 @@ interface Session {
    * file's is another, so a track that plays plays on.
    */
   validator?: string | null;
+  /**
+   * How many sources the pane has given the element (the first, and each
+   * Reload or change on disk since): a save of bytes lands for the source it
+   * read its bytes from alone.
+   */
+  sources?: number;
   /** In the Changes view, the text at `HEAD`. */
   base?: string;
   /** In the Changes view, what to say about whitespace the view does not mark. */
@@ -394,7 +400,8 @@ export class FilePane {
           };
     const saving = this.options.client.put([change]);
     this.saving = saving;
-    this.saveButton.disabled = true;
+    // Save, and the banner's Reload, are disabled while it runs.
+    this.renderChrome();
     let result: Awaited<typeof saving>;
     try {
       result = await saving;
@@ -449,6 +456,7 @@ export class FilePane {
     editor: BytesEditorElement,
     banner: Banner | null
   ): Promise<void> {
+    const source = s.sources;
     let saved: { bytes: Blob; edit: number };
     try {
       saved = await editor.getBytes('over');
@@ -490,6 +498,10 @@ export class FilePane {
     }
     const answer = await this.options.client.putBytes(s.path, saved.bytes, how);
     if (this.session !== s) return;
+    // The editor was given a new source while this save was on its way: what it
+    // holds now is not what was saved, so the save's version is not its file's.
+    // The change event for the save, heard once it lands, compares the two.
+    if (answer.ok && s.sources !== source) return;
     if (answer.ok) {
       s.validator = answer.version;
       s.banner = null;
@@ -913,6 +925,8 @@ export class FilePane {
     text: string | null,
     validator: string | null = null
   ): void {
+    const s = this.session;
+    if (s?.element === element) s.sources = (s.sources ?? 0) + 1;
     format.apply(
       element,
       needsIn(format, view) === 'url'
@@ -1114,12 +1128,15 @@ export class FilePane {
     else s.banner = { kind: 'changed', version: null };
   }
 
-  /** The banner's Reload: the file from disk, over the unsaved edits, once asked. */
+  /**
+   * The banner's Reload: the file from disk, over the unsaved edits, once asked.
+   * Not while a save is on its way, whose file would then not be the one shown.
+   */
   private async reload(): Promise<void> {
     const s = this.session;
-    if (!s?.element || !s.format || s.banner?.kind !== 'changed') return;
+    if (!s?.element || !s.format || s.banner?.kind !== 'changed' || this.saving) return;
     if (!(await this.options.confirm(words.reload))) return;
-    if (this.session !== s) return;
+    if (this.session !== s || this.saving) return;
     if (editsBytes(s)) return this.reloadBytes(s);
     const got = await this.options.client.get(s.path);
     if (this.session !== s) return;
@@ -1204,6 +1221,7 @@ export class FilePane {
     this.banner.hidden = banner === null;
     this.bannerText.textContent = banner ? words.banner[banner.kind] : '';
     this.reloadButton.hidden = banner?.kind !== 'changed';
+    this.reloadButton.disabled = this.saving !== null;
     this.error.hidden = !s?.saveError;
     this.error.textContent = s?.saveError ?? '';
     const holder = s && s.view === 'preview' ? this.lockedBy(s.path) : null;

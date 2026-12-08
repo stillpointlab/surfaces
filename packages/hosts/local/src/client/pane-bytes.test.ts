@@ -847,6 +847,69 @@ describe('an editor of bytes: a change on disk', () => {
     expect(banner()).toBeNull();
   });
 
+  it('disables Reload while a save under the banner is on its way, and the save lands as asked', async () => {
+    await start('#/edit/art/photo.smp');
+    edit();
+    host.writeOutside('art/photo.smp', 'theirs!!');
+    await settle();
+    const sent = recordBytes();
+    host.holdBytes = true;
+    void page.pane.save();
+    await settle();
+    await answer('confirm');
+    expect($<HTMLButtonElement>('.pane-reload').disabled).toBe(true);
+    $<HTMLButtonElement>('.pane-reload').click();
+    await settle();
+    expect(asking()).toBeNull();
+    host.holdBytes = false;
+    host.releaseBytes();
+    await settle();
+    expect(await sent[0].text).toBe('photo*');
+    expect(sampleSize()).toBe('6 bytes');
+    expect(unsaved()).toBe(false);
+    expect(banner()).toBeNull();
+    expect($<HTMLButtonElement>('.pane-reload').disabled).toBe(false);
+  });
+
+  it('a save that lands after the editor was given a new source takes nothing of it as saved', async () => {
+    await start('#/edit/art/photo.smp');
+    edit();
+    host.writeOutside('art/photo.smp', 'theirs!!');
+    await settle();
+    // Back to the file as opened, under the banner: Save still writes it over theirs.
+    undo();
+    await settle();
+    expect([unsaved(), banner() !== null]).toEqual([false, true]);
+    // A check of the file that began before the save, its answer held.
+    const probe = host.probe.bind(host);
+    let answerProbe!: () => void;
+    const probeHeld = new Promise<void>((go) => (answerProbe = go));
+    host.probe = async (path) => {
+      await probeHeld;
+      return probe(path);
+    };
+    host.emit({ type: 'changed', paths: ['art/photo.smp'] });
+    await settle();
+    const sent = recordBytes();
+    host.holdBytes = true;
+    void page.pane.save();
+    await settle();
+    await answer('confirm');
+    // The check lands while the save is on its way: the editor is given the file on disk.
+    answerProbe();
+    await settle();
+    expect(sampleSize()).toBe('8 bytes');
+    host.holdBytes = false;
+    host.releaseBytes();
+    await settle();
+    // The save wrote the file as opened; the editor then shows what is on disk.
+    expect(await sent[0].text).toBe('photo');
+    expect(fetched.at(-1)).toBe(`/api/raw/art/photo.smp?rev=${host.versions.get('art/photo.smp')}`);
+    expect(sampleSrc()).toBe(`/api/raw/art/photo.smp?rev=${host.versions.get('art/photo.smp')}`);
+    expect(unsaved()).toBe(false);
+    expect(banner()).toBeNull();
+  });
+
   it('gone under unsaved edits: the "deleted" banner; gone with none: the pane’s message', async () => {
     await start('#/edit/art/photo.smp');
     edit();

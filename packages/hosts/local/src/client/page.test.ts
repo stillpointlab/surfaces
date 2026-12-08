@@ -422,6 +422,30 @@ describe('a change on disk', () => {
     expect(unsaved()).toBe(false);
   });
 
+  it('disables Reload while a save under the banner is on its way', async () => {
+    await openInEditor('a.md');
+    editor().type('mine');
+    host.writeOutside('a.md', 'theirs');
+    await settle();
+    host.holdPut = true;
+    void page.pane.save();
+    await settle();
+    await answer('confirm');
+    expect(banner()).not.toBeNull();
+    expect($<HTMLButtonElement>('.pane-reload').disabled).toBe(true);
+    $<HTMLButtonElement>('.pane-reload').click();
+    await settle();
+    expect(asking()).toBeNull();
+    host.holdPut = false;
+    host.releasePut();
+    await settle();
+    expect(host.disk.get('a.md')).toBe('# A\nmine');
+    expect(editor().getContent()).toBe('# A\nmine');
+    expect(banner()).toBeNull();
+    expect(unsaved()).toBe(false);
+    expect($<HTMLButtonElement>('.pane-reload').disabled).toBe(false);
+  });
+
   it('when the disk now holds exactly the edits, nothing is unsaved', async () => {
     await openInEditor('a.md');
     editor().type('same');

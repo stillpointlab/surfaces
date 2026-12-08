@@ -96,8 +96,10 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 - **Saving** (Save, Ctrl+S, Cmd+S) sends one `write` whose `base` is the version the file was
   opened or last saved at. A change on disk to the open file is read again and compared by
   version: with no unsaved edits it shows in place; with edits a banner offers Reload, and Save
-  asks before it writes over the newer file. Leaving unsaved edits asks first. While one of the
-  page's dialogs is open, Ctrl+S and Cmd+S save nothing.
+  asks before it writes over the newer file. Reload is disabled while a save is on its way, and a
+  save of bytes that lands after the editor was given another source takes nothing of it as
+  saved. Leaving unsaved edits asks first. While one of the page's dialogs is open, Ctrl+S and
+  Cmd+S save nothing.
 - **What a view is given** is its element's own: an editor entry's `needs` where it has one, the
   descriptor's otherwise (`needsOf` in `common`). An element given text is opened from
   `GET /api/file`; one given a URL as a preview is (below).
