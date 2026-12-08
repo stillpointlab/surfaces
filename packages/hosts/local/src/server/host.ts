@@ -675,10 +675,11 @@ export function createHost(options: HostOptions): LocalHost {
 
   /**
    * `PUT /api/raw/<path>`: a file's bytes, all or none. In order, before a byte
-   * of the body is read: which change the two headers name; the path's
-   * refusals; the bound and the room on the disk, from the declared length;
-   * the app's lock; and the file itself (there and at the named validator for
-   * a write, not there for a create). Each such refusal reads the rest of the
+   * of the body is read: the request checks every route has (in `fetch`);
+   * which change the two headers name; the path's refusals; the bound and the
+   * room on the disk, from the declared length; the app's lock; and the file
+   * itself (there and at the named validator for a write, not there for a
+   * create). Each such refusal, the request checks' too, reads the rest of the
    * body away (`drain`), so a browser still sending receives it. Then the body
    * is received beside the target, and the lock and the port check again: the
    * early checks are a courtesy, and the port's under its lock is the guard. A
@@ -980,9 +981,16 @@ export function createHost(options: HostOptions): LocalHost {
     } catch {
       return refuse('HOST_BAD_REQUEST', 'The request has no usable URL.', 400);
     }
-    // A refusal, or the exchange's redirect: either is the whole answer.
+    // A refusal, or the exchange's redirect: either is the whole answer. A file's
+    // bytes refused here (a page holding an old run's secret) are read away
+    // first, as the raw route's own refusals are, so the page gets the code.
     const checked = check(request);
-    if (checked) return checked;
+    if (checked) {
+      if (request.method === 'PUT' && url.pathname.startsWith(RAW_PREFIX)) {
+        drain(request.body, declaredLength(request) ?? maxBytesBody);
+      }
+      return checked;
+    }
     const route = routeFor(url.pathname);
     if (!route && options.page && !url.pathname.startsWith('/api/')) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {

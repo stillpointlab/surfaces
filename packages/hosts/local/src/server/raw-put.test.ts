@@ -67,6 +67,7 @@ async function start(
     maxBytesBody?: number;
     freeSpace?: (folder: string) => Promise<number>;
     journalFolder?: string;
+    token?: string | null;
   } = {}
 ): Promise<LocalHost> {
   host = createHost({
@@ -680,6 +681,26 @@ describe('the bounds', () => {
       'content-length': String(2 ** 50),
     });
     expect(await answer(response)).toMatchObject({ status: 507, body: { code: 'HOST_NO_SPACE' } });
+  });
+
+  it('reads the body away for a refusal of the request checks (review M7)', async () => {
+    await start({ token: 's'.repeat(32) });
+    const size = 64 * 1024;
+    const body = countedBody(size);
+    // A page holding an old run's secret: its save is refused before any route.
+    const response = await soon(
+      put('img/dot.png', body.stream, {
+        'if-match': validator('img/dot.png'),
+        'content-length': String(size),
+        authorization: `Bearer ${'o'.repeat(32)}`,
+      })
+    );
+    expect(await answer(response)).toMatchObject({
+      status: 403,
+      body: { code: 'HOST_TOKEN_REQUIRED' },
+    });
+    await until(() => body.sent() === size);
+    expect(everything()).toEqual(BEFORE);
   });
 
   it('reads the body away after a failure no refusal names, too', async () => {
