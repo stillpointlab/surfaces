@@ -53,9 +53,13 @@ preview.setSource('/image.png', 'Screenshot');
     **Flip down** (top to bottom).
   - **Resize** shows the width and height in pixels, with the proportions kept unless **Keep
     proportions** is unchecked, and **Apply** and **Cancel**. It may make a picture larger as well
-    as smaller, up to the bound: 100 megapixels, and no side over 65,535 pixels. A size past it is
-    refused in the fields' own line, and so is a field that holds no whole number of 1 or more,
-    each in its own words.
+    as smaller, up to the bound: 100 megapixels, and no side longer than the type it is written as
+    allows, 16,383 pixels for a WebP, 65,500 for a JPEG and 65,535 for a PNG (the table below).
+    Chromium's encoders cut a WebP or a JPEG past that with no error. A size past it is refused in
+    the fields' own line, in words that name the type and its side, and so is a field that holds
+    no whole number of 1 or more, each in its own words. A JPEG may open with a side of up to
+    65,535: turned or flipped alone it keeps its own bytes, and any other save of it past 65,500
+    is refused by the check below.
   - **Undo** and **Redo**, and the keys Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac; Ctrl+Y too where
     Ctrl is the key) while the focus is in the editor. A number field keeps the keys for its own
     text. While Crop or Resize is open, the other tools wait for its Apply or Cancel.
@@ -76,9 +80,10 @@ preview.setSource('/image.png', 'Screenshot');
 - **`getBytes`** answers the file's own bytes, with no loss, where nothing is done to a file whose
   kind is kept, and a JPEG's own bytes with its orientation tag set where it is only turned or
   flipped (see "What a save does to a picture"). Otherwise it checks that the browser can make a
-  canvas of the result's size before drawing on it, and checks what the encoder answers: nothing,
-  no bytes, or a type other than the one asked for (a browser that cannot write a type answers PNG,
-  silently) each reject with words a host may show, and change nothing.
+  canvas of the result's size before drawing on it, and checks what the encoder answers. Nothing,
+  no bytes, a type other than the one asked for (a browser that cannot write a type answers PNG,
+  silently), and a file whose first bytes give another size than the one asked for (an encoder
+  may cut a picture and say nothing) each reject with words a host may show, and change nothing.
 - **`readonly="true"`** disables every tool. A file that cannot be read or decoded, and one that
   offers nothing, say why in place of the picture, with no tool.
 - **There is no worker yet,** so a save of a large picture holds the page while it is worked.
@@ -102,18 +107,18 @@ the browser's `ImageDecoder` after that; where a browser has none, such a file i
 The table is `src/editor/kinds.ts`, which the editor reads; `src/readme.test.ts` holds this one to
 it.
 
-| The file is                                | `getSaves()`                         | Written as                                                                        |
-| ------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------- |
-| a JPEG                                     | over, and a copy with its own ending | JPEG at 0.92; turned or flipped alone, its own bytes with the orientation tag set |
-| a PNG of 8 bits a channel, or fewer        | over, and a copy with its own ending | PNG                                                                               |
-| a WebP, lossless (a `VP8L` chunk)          | over, and a copy with its own ending | WebP at 1, which is lossless                                                      |
-| a WebP, lossy                              | over, and a copy with its own ending | WebP at 0.92                                                                      |
-| a PNG of 16 bits a channel                 | a copy alone, `.png`                 | PNG of 8 bits                                                                     |
-| a GIF, an AVIF, a BMP                      | a copy alone, `.png`                 | PNG                                                                               |
-| moving (more than one frame), any kind     | nothing                              | not edited: the editor says why                                                   |
-| over 100 megapixels, or a side over 65,535 | nothing                              | not opened: the editor says why                                                   |
-| an SVG                                     | nothing                              | not edited here: see below                                                        |
-| not a kind named here, or cut short        | nothing                              | not opened: the editor says why                                                   |
+| The file is                                | `getSaves()`                         | Written as                                                                                             |
+| ------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| a JPEG                                     | over, and a copy with its own ending | JPEG at 0.92, no side over 65,500; turned or flipped alone, its own bytes with the orientation tag set |
+| a PNG of 8 bits a channel, or fewer        | over, and a copy with its own ending | PNG, no side over 65,535                                                                               |
+| a WebP, lossless (a `VP8L` chunk)          | over, and a copy with its own ending | WebP at 1, which is lossless; no side over 16,383                                                      |
+| a WebP, lossy                              | over, and a copy with its own ending | WebP at 0.92, no side over 16,383                                                                      |
+| a PNG of 16 bits a channel                 | a copy alone, `.png`                 | PNG of 8 bits, no side over 65,535                                                                     |
+| a GIF, an AVIF, a BMP                      | a copy alone, `.png`                 | PNG, no side over 65,535                                                                               |
+| moving (more than one frame), any kind     | nothing                              | not edited: the editor says why                                                                        |
+| over 100 megapixels, or a side over 65,535 | nothing                              | not opened: the editor says why                                                                        |
+| an SVG                                     | nothing                              | not edited here: see below                                                                             |
+| not a kind named here, or cut short        | nothing                              | not opened: the editor says why                                                                        |
 
 - **A copy's ending** is the file's own as written (`.JPG`, `.jpeg`) where the kind is kept. A
   file whose ending is not its kind (a `.jpg` that is a PNG) is written as what it is, and its copy

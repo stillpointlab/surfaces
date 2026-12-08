@@ -21,7 +21,15 @@ import { editorStyles } from './editor.styles';
 import { Edits } from './edits';
 import { type Header, readHeader, type Signature } from './headers';
 import { turnedByTag } from './jpeg-tag';
-import { type KindRow, mayMove, overBound, rowOf, savesOf, type Writing } from './kinds';
+import {
+  type KindRow,
+  MAX_SIDE,
+  mayMove,
+  overWriting,
+  rowOf,
+  savesOf,
+  type Writing,
+} from './kinds';
 import { isOrientationAlone } from './orientation-tag';
 import { decode, drawShown, encode, frameCount, render as renderFull, shownCopy } from './picture';
 import { fetchSource } from './source';
@@ -411,6 +419,8 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
       this.fillCrop();
     } else {
       const form = this.form('resize');
+      const longest = String(this.row?.writes?.longest ?? MAX_SIDE);
+      for (const side of ['width', 'height']) this.input(form, side).max = longest;
       this.input(form, 'width').value = String(t.width);
       this.input(form, 'height').value = String(t.height);
       this.input(form, 'keep').checked = true;
@@ -446,14 +456,18 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
 
   /** The form has `novalidate`: a field that holds no whole number is said in the editor's words. */
   private applyResize(): void {
-    if (!this.edits) return;
+    // A picture that offers a save has a type it is written as, which Save and a copy share.
+    const writing = this.row?.writes;
+    if (!this.edits || !writing) return;
     const form = this.form('resize');
     const width = wholeNumber(this.input(form, 'width').value);
     const height = wholeNumber(this.input(form, 'height').value);
     if (width === null || height === null || width < 1 || height < 1) {
       return this.problem(words.notWhole);
     }
-    if (overBound(width, height)) return this.problem(words.overBound);
+    if (overWriting(writing, width, height)) {
+      return this.problem(words.overBound(writing.name, writing.longest));
+    }
     const next = resize(this.edits.current, width, height);
     this.closeTool();
     this.push(next);

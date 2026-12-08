@@ -7,13 +7,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { readHeader } from './headers';
+import { JPEG, WEBP_LOSSY, type Writing } from './kinds';
 import { canvasWorks, encode } from './picture';
+import { resize } from './transform';
 import { words } from './words';
 
 import './index';
 
+import type { Edits } from './edits';
 import type { ImageEditor } from './image-editor';
-import type { Writing } from './kinds';
 
 const media = (name: string) => new URL(`../../dev/media/${name}`, import.meta.url).href;
 
@@ -187,9 +189,33 @@ describe('resize', () => {
   it('refuses a size past the bound, in words, and changes nothing', async () => {
     const el = await opened(media('quarters.png'));
     await resizeTo(el, 20_000, 20_000);
-    expect($(el, '.image-editor__problem').textContent).toBe(words.overBound);
+    expect($(el, '.image-editor__problem').textContent).toBe(words.overBound('PNG', 65_535));
     expect($(el, 'form[name="resize"]').hidden).toBe(false);
     expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
+  });
+
+  it.each([
+    ['quarters.webp', 'WebP', 16_383, [16_384, 2]],
+    ['quarters-lossless.webp', 'WebP', 16_383, [2, 16_384]],
+    ['quarters.jpg', 'JPEG', 65_500, [65_501, 2]],
+  ])(
+    '%s: refuses a side past the longest its type is written with, in words',
+    async (file, name, longest, [width, height]) => {
+      const el = await opened(media(file));
+      await resizeTo(el, width, height);
+      expect($(el, '.image-editor__problem').textContent).toBe(words.overBound(name, longest));
+      expect($(el, 'form[name="resize"]').hidden).toBe(false);
+      expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
+    }
+  );
+
+  it('a WebP at its longest side is written at the size asked', async () => {
+    const el = await opened(media('quarters.webp'));
+    await resizeTo(el, 16_383, 2);
+    expect($(el, '.image-editor__size').textContent).toBe('16,383 × 2');
+    const { bytes } = await el.getBytes('over');
+    const header = readHeader(new Uint8Array(await bytes.slice(0, 64).arrayBuffer()));
+    expect(header).toMatchObject({ kind: 'webp', width: 16_383, height: 2 });
   });
 
   it.each([
@@ -311,6 +337,7 @@ describe('writing', () => {
     type: type as Writing['type'],
     quality: 0.92,
     ending: `.${type.slice(6)}`,
+    longest: 65_535,
   });
 
   it('rejects an answer of another type than asked: a browser writes PNG for a type it cannot', async () => {
@@ -329,6 +356,37 @@ describe('writing', () => {
     await expect(encode(empty as unknown as OffscreenCanvas, asked('image/png'))).rejects.toThrow(
       words.wroteNothing('PNG')
     );
+  });
+
+  // Chromium's encoders, which the browser run uses, cut these with no error.
+  it.each<[string, number, number, number, Writing]>([
+    ['WebP', 16_384, 2, 16_383, WEBP_LOSSY],
+    ['JPEG', 65_501, 2, 65_500, JPEG],
+  ])(
+    'rejects a picture the encoder cut: a %s of %i × %i written %i wide',
+    async (_, width, height, cut, writing) => {
+      const canvas = new OffscreenCanvas(width, height);
+      canvas.getContext('2d')!.fillRect(0, 0, width, height);
+      await expect(encode(canvas, writing)).rejects.toThrow(
+        words.wroteSize(writing.name, width, height, cut, height)
+      );
+    }
+  );
+
+  it('a save the encoder cut rejects, over and as a copy, and nothing is answered', async () => {
+    const el = await opened(media('quarters.webp'));
+    const dirty: boolean[] = [];
+    el.addEventListener('dirty-change', (event) =>
+      dirty.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
+    );
+    // Past the resize's own check, as a transform given to the element's history.
+    const edits = (el as unknown as { edits: Edits }).edits;
+    edits.push(resize(edits.current, 16_384, 2));
+    const cut = words.wroteSize('WebP', 16_384, 2, 16_383, 2);
+    await expect(el.getBytes('over')).rejects.toThrow(cut);
+    await expect(el.getBytes('copy')).rejects.toThrow(cut);
+    expect(dirty).toEqual([]);
+    expect(el.getSaves()).toEqual({ over: true, copy: '.webp' });
   });
 
   it('knows a canvas over the browser’s limit before drawing on it', () => {

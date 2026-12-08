@@ -9,7 +9,22 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { readHeader } from './headers';
-import { KINDS, MAX_PIXELS, MAX_SIDE, overBound, rowOf, savesOf } from './kinds';
+import {
+  JPEG,
+  KINDS,
+  MAX_PIXELS,
+  MAX_SIDE,
+  overBound,
+  overWriting,
+  PNG,
+  rowOf,
+  savesOf,
+  WEBP_LOSSLESS,
+  WEBP_LOSSY,
+  type Writing,
+  writtenProblem,
+} from './kinds';
+import { words } from './words';
 
 const media = (name: string) =>
   new Uint8Array(readFileSync(new URL(`../../dev/media/${name}`, import.meta.url)));
@@ -67,6 +82,30 @@ function jpeg(width: number, height: number): Uint8Array {
     width & 0xff,
     3,
   ]);
+}
+
+/** A WebP's RIFF header and a first chunk of `type` holding `data`. */
+function webp(type: string, data: number[]): Uint8Array {
+  const bytes = new Uint8Array(20 + data.length);
+  const view = new DataView(bytes.buffer);
+  bytes.set(ascii('RIFF'));
+  view.setUint32(4, bytes.length - 8, true);
+  bytes.set(ascii(`WEBP${type}`), 8);
+  view.setUint32(16, data.length, true);
+  bytes.set(data, 20);
+  return bytes;
+}
+
+/** A `VP8X` WebP, as Chromium writes one with a colour profile: its canvas's sides less one, 24 bits each. */
+function webpX(width: number, height: number): Uint8Array {
+  const side = (n: number) => [(n - 1) & 0xff, ((n - 1) >> 8) & 0xff, ((n - 1) >> 16) & 0xff];
+  return webp('VP8X', [0x20, 0, 0, 0, ...side(width), ...side(height)]);
+}
+
+/** A lossless WebP: the signature, then its sides less one, 14 bits each. */
+function webpL(width: number, height: number): Uint8Array {
+  const bits = ((width - 1) | ((height - 1) << 14)) >>> 0;
+  return webp('VP8L', [0x2f, bits & 0xff, (bits >> 8) & 0xff, (bits >> 16) & 0xff, bits >>> 24]);
 }
 
 function bmp(width: number, height: number, infoSize = 40): Uint8Array {
@@ -200,13 +239,16 @@ describe('what each row offers', () => {
     expect(written('quarters.gif')).toMatchObject({ type: 'image/png' });
   });
 
-  it('the words of each row name what it writes', () => {
+  it('the words of each row name what it writes, and its longest side', () => {
     for (const row of KINDS) {
       if (!row.writes) continue;
       expect(row.written.startsWith(row.writes.name), row.id).toBe(true);
       if (row.writes.type !== 'image/png') {
         expect(row.written, row.id).toContain(`at ${row.writes.quality}`);
       }
+      expect(row.written, row.id).toContain(
+        `no side over ${row.writes.longest.toLocaleString('en-US')}`
+      );
     }
   });
 });
@@ -312,5 +354,82 @@ describe('the bound', () => {
     expect(rowFor(bmp(20_000, -20_000))).toBe('too-large');
     // Too large is said before it moves: ImageDecoder is not asked.
     expect(rowFor(png(10_000, 10_001), true)).toBe('too-large');
+  });
+});
+
+describe('the longest side a save writes, by the type it is written as', () => {
+  it('is 16,383 for a WebP, 65,500 for a JPEG and 65,535 for a PNG', () => {
+    expect([WEBP_LOSSY, WEBP_LOSSLESS, JPEG, PNG].map((w) => w.longest)).toEqual([
+      16_383,
+      16_383,
+      65_500,
+      MAX_SIDE,
+    ]);
+    const longest = (file: string) => rowOf(readHeader(media(file))).writes?.longest;
+    expect(longest('quarters.webp')).toBe(16_383);
+    expect(longest('quarters-lossless.webp')).toBe(16_383);
+    expect(longest('quarters.jpg')).toBe(65_500);
+    expect(longest('quarters.png')).toBe(65_535);
+    // A copy alone is a PNG, whatever the file is.
+    expect(longest('quarters.gif')).toBe(65_535);
+    expect(longest('quarters-16.png')).toBe(65_535);
+  });
+
+  it.each<[string, Writing, number]>([
+    ['WebP', WEBP_LOSSY, 16_383],
+    ['WebP', WEBP_LOSSLESS, 16_383],
+    ['JPEG', JPEG, 65_500],
+    ['PNG', PNG, 65_535],
+  ])('a resize of a %s is refused past %i a side, either way, and past the bound', (_, w, side) => {
+    expect(overWriting(w, side, 100)).toBe(false);
+    expect(overWriting(w, 100, side)).toBe(false);
+    expect(overWriting(w, side + 1, 2)).toBe(true);
+    expect(overWriting(w, 2, side + 1)).toBe(true);
+    expect(overWriting(w, 10_000, 10_000)).toBe(false);
+    expect(overWriting(w, 10_000, 10_001)).toBe(true);
+  });
+
+  it('says the type and its side in its words', () => {
+    expect(words.overBound('WebP', 16_383)).toBe(
+      'The largest picture here is 100 megapixels, and a WebP is written with no side over 16,383 pixels.'
+    );
+  });
+});
+
+describe('the size of a file a save wrote', () => {
+  it.each<[string, Writing, (width: number, height: number) => Uint8Array]>([
+    ['a PNG', PNG, (width, height) => png(width, height)],
+    ['a JPEG', JPEG, jpeg],
+    ['a WebP with a colour profile (VP8X)', WEBP_LOSSY, webpX],
+    ['a lossless WebP (VP8L)', WEBP_LOSSLESS, webpL],
+  ])('%s: none at the size asked; at another, both sizes in words', (_, writing, made) => {
+    expect(writtenProblem(made(16_383, 4_000), writing, 16_383, 4_000)).toBeNull();
+    expect(writtenProblem(made(16_383, 4_000), writing, 20_000, 4_000)).toBe(
+      words.wroteSize(writing.name, 20_000, 4_000, 16_383, 4_000)
+    );
+    expect(writtenProblem(made(4_000, 16_383), writing, 4_000, 20_000)).toBe(
+      words.wroteSize(writing.name, 4_000, 20_000, 4_000, 16_383)
+    );
+    // Turned: the same sides, the other way round, is another picture.
+    expect(writtenProblem(made(200, 300), writing, 300, 200)).not.toBeNull();
+  });
+
+  it('the files in dev/media, at their own size', () => {
+    expect(writtenProblem(media('quarters.png'), PNG, 120, 80)).toBeNull();
+    expect(writtenProblem(media('quarters.jpg'), JPEG, 120, 80)).toBeNull();
+    expect(writtenProblem(media('quarters.webp'), WEBP_LOSSY, 120, 80)).toBeNull();
+    expect(writtenProblem(media('quarters-lossless.webp'), WEBP_LOSSLESS, 120, 80)).toBeNull();
+    expect(writtenProblem(media('quarters.webp'), WEBP_LOSSY, 121, 80)).toBe(
+      words.wroteSize('WebP', 121, 80, 120, 80)
+    );
+  });
+
+  it('a file of another kind than asked, or one that gives no size, is refused', () => {
+    expect(writtenProblem(png(10, 10), JPEG, 10, 10)).toBe(words.wroteUnread('JPEG'));
+    expect(writtenProblem(jpeg(10, 10), WEBP_LOSSY, 10, 10)).toBe(words.wroteUnread('WebP'));
+    expect(writtenProblem(media('quarters.png').subarray(0, 20), PNG, 120, 80)).toBe(
+      words.wroteUnread('PNG')
+    );
+    expect(writtenProblem(new Uint8Array(0), PNG, 120, 80)).toBe(words.wroteUnread('PNG'));
   });
 });

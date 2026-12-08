@@ -60,7 +60,10 @@ export const words = {
     `The browsers cannot write ${KIND_NAMES[kind]}, so this picture is saved as a copy, a PNG.`,
   /** A resize field that holds no whole number of 1 or more: empty, 0, or a fraction. */
   notWhole: 'Width and height are whole numbers of pixels, 1 or more.',
-  overBound: 'The largest picture here is 100 megapixels, with no side over 65,535 pixels.',
+  /** A resize past the bound, or past the longest side the picture's type is written with. */
+  overBound: (name: string, longest: number) =>
+    `The largest picture here is 100 megapixels, and a ${name} is written with no side over ` +
+    `${grouped(longest)} pixels.`,
   noSaveOver: 'This picture cannot be saved over.',
   noCopy: 'No copy of this picture can be made.',
   tooLargeToWork: (width: number, height: number) =>
@@ -71,4 +74,16 @@ export const words = {
     `The browser wrote no ${name} for this picture, so nothing was saved.`,
   wroteOther: (name: string, type: string) =>
     `The browser wrote ${type || 'a file of no type'} where ${name} was asked for, so nothing was saved.`,
+  /** The encoder answered a picture of another size than asked: Chromium cuts a large WebP or JPEG. */
+  wroteSize: (
+    name: string,
+    width: number,
+    height: number,
+    wroteWidth: number,
+    wroteHeight: number
+  ) =>
+    `The browser wrote a ${name} of ${grouped(wroteWidth)} × ${grouped(wroteHeight)} pixels where ` +
+    `${grouped(width)} × ${grouped(height)} was asked for, so nothing was saved.`,
+  wroteUnread: (name: string) =>
+    `The browser wrote a file that does not read as a ${name}, so nothing was saved.`,
 } as const;

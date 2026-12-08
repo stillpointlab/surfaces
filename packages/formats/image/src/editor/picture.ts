@@ -3,13 +3,15 @@
 // transform on the fitted canvas, work the full-size picture at a save, and write
 // it. Everything here needs a canvas, so it is tested in the browser run.
 
+import { type Writing, writtenProblem } from './kinds';
 import { isResampled, orientationMatrix, type Transform } from './transform';
 import { words } from './words';
 
-import type { Writing } from './kinds';
-
 /** The longest side of the copy the editor shows from, so an edit is drawn at once. */
 const SHOWN_SIDE_MAX = 4096;
+
+/** How much of a written file is read for its size first: a canvas's encoder writes its header early. */
+const HEAD_BYTES = 64 * 1024;
 
 /** The source decoded as the browser shows it: its orientation tag applied. */
 export function decode(blob: Blob): Promise<ImageBitmap> {
@@ -170,8 +172,10 @@ export async function render(blob: Blob, t: Transform): Promise<OffscreenCanvas>
 
 /**
  * Write the canvas as `writing` says, passing its quality every time, and check
- * the answer: a browser that cannot write a type answers PNG with no error, and
- * one over its limit answers nothing. Either rejects, in words a host may show.
+ * the answer: a browser that cannot write a type answers PNG with no error, one
+ * over its limit answers nothing, and one may cut the picture to a size it can
+ * write (Chromium's WebP and JPEG), so the size is read from the file's first
+ * bytes and must be the canvas's. Each rejects, in words a host may show.
  */
 export async function encode(
   canvas: HTMLCanvasElement | OffscreenCanvas,
@@ -190,5 +194,13 @@ export async function encode(
   }
   if (!blob || blob.size === 0) throw new Error(words.wroteNothing(writing.name));
   if (blob.type !== writing.type) throw new Error(words.wroteOther(writing.name, blob.type));
+  const { width, height } = canvas;
+  const head = new Uint8Array(await blob.slice(0, HEAD_BYTES).arrayBuffer());
+  let problem = writtenProblem(head, writing, width, height);
+  // A header past the first bytes, as no browser writes one: read the whole file.
+  if (problem && blob.size > HEAD_BYTES) {
+    problem = writtenProblem(new Uint8Array(await blob.arrayBuffer()), writing, width, height);
+  }
+  if (problem) throw new Error(problem);
   return blob;
 }
