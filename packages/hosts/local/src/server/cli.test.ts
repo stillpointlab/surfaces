@@ -1,7 +1,7 @@
 // The `surfaces` command, through `runCli` (what the bin calls) and a real
 // listener on port 0: the adapter from `node:http`, end to end.
 
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import { PassThrough } from 'node:stream';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { runCli } from './cli';
+import { runCli, stopOnSignal } from './cli';
 import { eventReader, git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
 
 import type { Serving } from './cli';
@@ -335,6 +335,39 @@ describe('surfaces', () => {
     serving = null;
     expect(process.listeners('SIGCONT')).toHaveLength(0);
   });
+
+  const STOPS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+  it.each(STOPS)(
+    'stops at %s, removing the run’s kept files, and then exits (review L5)',
+    async (signal) => {
+      const { url, auth } = await serve(['site', '--port', '0']);
+      // A file brought in is kept by link in the run's own folder.
+      const created = await fetch(`${url}api/raw/dot.bin`, {
+        method: 'PUT',
+        headers: { ...auth, origin: url.slice(0, -1), 'if-none-match': '*' },
+        body: new Uint8Array([0, 1, 2]),
+      });
+      expect(created.status).toBe(200);
+      expect(readdirSync(join(folder.path, 'journal'))).toHaveLength(1);
+      const exits: number[] = [];
+      const before = STOPS.map((other) => process.listenerCount(other));
+      const off = stopOnSignal(serving!, (code) => exits.push(code));
+      try {
+        process.emit(signal);
+        for (let i = 0; i < 200 && exits.length === 0; i++) {
+          await new Promise((done) => setTimeout(done, 10));
+        }
+      } finally {
+        off();
+      }
+      serving = null;
+      expect(exits).toEqual([0]);
+      expect(readdirSync(join(folder.path, 'journal'))).toEqual([]);
+      // Each listener is taken off once one of them has stopped the host.
+      expect(STOPS.map((other) => process.listenerCount(other))).toEqual(before);
+    }
+  );
 
   it('does not read stdin when it is not a terminal', async () => {
     const stdin = terminal(false);

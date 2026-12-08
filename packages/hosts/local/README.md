@@ -489,9 +489,9 @@ memory port.
   one: `$XDG_CACHE_HOME/surfaces/` (or `~/.cache/surfaces/`) on Linux,
   `~/Library/Caches/surfaces/` on a Mac, `%LOCALAPPDATA%\surfaces\Cache\` on Windows (the
   last two written for and not run). In it each run makes `journal-<pid>-<random>` (`0700`)
-  with the first file it keeps, and removes it when it stops; at its start a host removes the
-  folders whose process is no longer running, and no other, so several hosts can run at once. A
-  link is made only within one file system: a project under the home folder, not one on
+  with the first file it keeps, and removes it when it stops (an interrupt, a termination, or a
+  hangup when its terminal closes); at its start a host removes the folders whose process is no
+  longer running, and no other, so several hosts can run at once. A link is made only within one file system: a project under the home folder, not one on
   another disk (or, on btrfs, in another subvolume; on Windows, another drive or a FAT disk).
 - **What a kept file costs** is its disk, until its step is dropped or the host stops: deleting
   a film through the explorer does not free its space at once. A dropped step's files are
