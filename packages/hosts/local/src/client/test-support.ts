@@ -287,13 +287,14 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
       return { ok: true, text, version: versions.get(path)! };
     },
     // The validator is the file's version: both change when it is written.
-    async probe(path): Promise<Result<{ validator: string | null; size?: number }>> {
+    async probe(path, options): Promise<Result<{ validator: string | null; size?: number }>> {
       host.probes.push(path);
       if (!disk.has(path)) return { ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'none' };
       const content = disk.get(path)!;
       const size =
         host.sizes.get(path) ?? (content === BINARY ? 3 : new TextEncoder().encode(content).length);
-      return { ok: true, validator: versions.get(path) ?? null, size };
+      const validator = versions.get(path) ?? null;
+      return options?.size ? { ok: true, validator, size } : { ok: true, validator };
     },
     urlFor: (path, validator) => `${rawAddress(path)}${validator ? `?rev=${validator}` : ''}`,
     async putBytes(path, bytes, how, options) {

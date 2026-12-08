@@ -311,7 +311,7 @@ export function createBringIn(
   async function landedAnyway(name: string, path: string, size: number): Promise<boolean> {
     const until = Date.now() + Math.min(LOOK_MAX_MS, size * LOOK_MS_PER_BYTE);
     for (let looked = false; ; looked = true) {
-      const there = await client.probe(path);
+      const there = await client.probe(path, { size: true });
       if (there.ok) return there.size === size;
       if (there.code !== 'HOST_FILE_NOT_FOUND' || Date.now() >= until) return false;
       if (!looked) context.notify({ text: said.stopping(name), tone: 'info', ongoing: true });
