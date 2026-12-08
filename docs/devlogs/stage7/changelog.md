@@ -280,3 +280,120 @@ he merged them on 2026-12-07 without ruling on each. The ones a person would mee
 - The board's pointer moves to phase 4, whose spec is ruled and whose build has begun.
 - The follow-ups' build ([#246](https://github.com/stillpointlab/surfaces/pull/246)) found two more
   entries, older than it, which open the log's [Phase 4](followups.md#phase-4).
+
+---
+
+## Phase 4: The image editor, and a JPEG turned with no loss (`stage7-phase4-complete`)
+
+Range: `8a1e635..df7b4bd`, built 2026-12-07, merged 2026-12-08. The range also holds the image
+editor's spec ([#243](https://github.com/stillpointlab/surfaces/pull/243)), the close of phases
+1 to 3 ([#245](https://github.com/stillpointlab/surfaces/pull/245)) and the follow-ups' build
+([#246](https://github.com/stillpointlab/surfaces/pull/246)), which are told above. The phase's
+own three PRs are 23 commits, 64 files, +5,153/−64. Under `packages/` that is 59 files,
++4,771/−50, all in the image format's package but three lines of the local host's README.
+
+### Shipped
+
+- The image editor ([#247](https://github.com/stillpointlab/surfaces/pull/247);
+  [spec](../../tasks/stage7/phase4/specs/the-image-editor.md)), `<image-editor>` in the image
+  package's new `./editor` entry:
+  - crop by a box with handles or by four number fields, then Apply or Cancel; turn a quarter
+    left or right; flip across or down; resize by width and height, larger or smaller, up to
+    100 megapixels;
+  - undo and redo of its own, by button and by key while the focus is in it;
+  - Save writes over a JPEG, a PNG or a WebP; "Save a copy" is the only save for a GIF, an
+    AVIF, a BMP and a 16-bit PNG, which are copied as PNG; a moving picture, an SVG and a
+    picture over the bound say why and offer no tool;
+  - the edits are one net transform over the source, so a save resamples once at most and
+    encodes once, and a second save in a sitting adds no second loss;
+  - what can be saved is one table, read from the file's first bytes, and the README's table
+    is tested against it;
+  - it keeps `common`'s bytes editor contract, so the pane from phase 3 drives it unchanged.
+- A JPEG turned by its tag ([#249](https://github.com/stillpointlab/surfaces/pull/249);
+  [spec](../../tasks/stage7/phase4/specs/a-jpeg-turned-by-its-tag.md), ruled in
+  [#248](https://github.com/stillpointlab/surfaces/pull/248)):
+  - a JPEG that is only turned or flipped is saved as its own bytes with its orientation tag
+    set: no pixel is encoded again, and what the camera wrote stays in the file;
+  - where the file has no EXIF block, one of 36 bytes is written in;
+  - anything else is encoded, as a crop is: an EXIF block with no tag in it, a file whose
+    segments cannot be read with certainty, and a file whose EXIF block comes after another
+    `APP1`.
+- The root README says what an editor of bytes is; it had said a format given a URL has no
+  editor.
+
+### Decisions
+
+Jamie's, on the two specs:
+
+- **A crop is a box, then Apply or Cancel** ("box with apply").
+- **A resize may enlarge** ("resize can make bigger up to a bound"). The bound is 100
+  megapixels, and 65,535 pixels a side.
+- **The lossless turn is in this phase,** as a spec of its own after the editor ("in this
+  phase").
+- **The editor does not say which way a save will go** ("no, might confuse the user"). The
+  README alone says it.
+- **A JPEG with an EXIF block and no orientation tag in it is encoded** ("re-encode"),
+  against the draft's lean to add the tag.
+
+The builds' own calls are in each spec's "As built". The ones a person would meet:
+
+- **A step of undo is a whole edit:** one crop or resize applied, or one turn or flip.
+- **Resize is a panel with Apply and Cancel,** as the crop is.
+- **With no edit, a file whose kind is kept answers its own bytes,** so a copy of an untouched
+  JPEG is that JPEG.
+- **A JPEG whose EXIF block comes after an XMP packet is encoded, not tagged,** since Firefox
+  and Chromium read such a file's orientation differently.
+
+### Testing & review
+
+- `npm run check` from a clean tree: 4,782 tests on the editor, 4,923 on the turn. The image
+  package's browser run, new in this phase: 75 passed on the editor, 96 on the turn, and 4
+  skipped by the contract's suite for a file that cannot be saved over.
+- GitHub's CI on #247, and by hand on the stack's tip (`706f785`): the check and both browser
+  jobs.
+- The orientation's numbers: all 64 pairs of a file's value and an editor's orientation,
+  against a grid of numbers moved the long way. With the file's own value ignored, six browser
+  tests fail; with the order reversed, two.
+- By hand on the built command, in Chromium 159 and Firefox 159, light and dark:
+  - the editor, 165 checks, each seen in a screenshot. **This was the first run in a browser
+    of the pane's Save, "Save a copy" and "changed on disk" banner for an editor of bytes,**
+    carried from phase 3;
+  - a JPEG saved twice with an edit between: the second file is, byte for byte, one save of
+    that edit from the source;
+  - a made photo with a camera-like EXIF block, turned and saved: the same length to the
+    byte, and `exiv2`'s listing differs in the orientation line alone; the two browsers wrote
+    identical files; `exiv2`, ImageMagick and Pillow each lay the picture as the browsers do;
+  - a picture of 24 megapixels, from Save to saved: Firefox 0.6 to 1.0 s, Chromium 0.6 to
+    1.6 s.
+- Three faults found by the orchestrating agent's reading and fixed before the PR: the crop
+  did not shade what it would cut away; an empty resize field showed the bound's message; and
+  the browser's own validation held back a crop field past the picture.
+- Not tried: Safari; touch; a Mac's keys; a real camera's file (the photo was made with
+  Pillow); a desktop image viewer, which is a step on Jamie's validation card.
+
+### Deferred
+
+- Twelve entries in the [follow-up log](followups.md#phase-4), each ruled by Jamie on
+  2026-12-08. Ten are from the two builds and the follow-ups' build before them, and two were
+  found by this phase's own fixes.
+  - Two built ([#251](https://github.com/stillpointlab/surfaces/pull/251)): a failed write
+    says why in words and names only the file that was saved, where it had shown the server's
+    temporary path; and a text change's own version must be the one the journal read for its
+    undo, which closes for text the race #246 closed for bytes.
+  - Eight closed: undoing a copy that is open leaves the pane empty; the focus stays on the
+    Edit button after a switch by the keyboard; the dev harness cannot mount an editor of
+    bytes; the descriptor suite proves only that an editor of bytes settles; the crop's
+    handles have pointer events of their own; Firefox reads a JPEG's orientation from its
+    first `APP1` alone; the journal's race for a base of the bytes kind on a text file; and a
+    temporary file the message does not name after a write that could not be taken back.
+  - Two moved to [Jamie's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md):
+    a turned JPEG opened in a desktop image viewer, and how a save of a large photo feels.
+
+### At the phase's close
+
+- The tag is on the stack's merge (`df7b4bd`).
+- The board's pointer moves to phase 5, the stage's close: the release review, the release
+  walk, Jamie's validation, and Context Manager's pin.
+- For the pin: the image format's descriptor now names an editor. Context Manager's pages
+  offer Edit where a descriptor names one, and it cannot save bytes yet, so its next pin must
+  not offer an editor that is given a URL.
