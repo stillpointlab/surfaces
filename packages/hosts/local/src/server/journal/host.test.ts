@@ -237,6 +237,17 @@ describe('a file that is not text, kept by link', () => {
     expect(git(root, env, 'status', '--porcelain')).toBe('');
   });
 
+  it('undo of an image’s delete brings back the same file, its bits and its inode', async () => {
+    await start({ 'pics/dot.png': PNG, 'a.md': 'a\n' }, false, parent());
+    chmodSync(join(root, 'pics/dot.png'), 0o640);
+    const { ino } = statSync(join(root, 'pics/dot.png'));
+    expect((await put([{ kind: 'delete', path: 'pics/dot.png' }])).status).toBe(200);
+    expect((await undo()).status).toBe(200);
+    expect(statSync(join(root, 'pics/dot.png')).mode & 0o7777).toBe(0o640);
+    expect(statSync(join(root, 'pics/dot.png')).ino).toBe(ino);
+    expect(bytes('pics/dot.png')).toEqual(PNG);
+  });
+
   it('a folder with a picture and a note is one step, and undo brings both back', async () => {
     await start({ 'docs/dot.png': PNG, 'docs/note.md': '# Note\n', 'b.md': 'b' }, false, parent());
     expect(

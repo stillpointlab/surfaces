@@ -231,6 +231,40 @@ describe('PUT /api/raw/<path>', () => {
     expect(readFileSync(join(root, 'img/dot.png'))).toHaveLength(0);
   });
 
+  it.each([0o640, 0o755])('a write keeps the replaced file’s bits, %o', async (mode) => {
+    chmodSync(join(root, 'img/dot.png'), mode);
+    const response = await put('img/dot.png', new Blob([PNG_2]), {
+      'if-match': validator('img/dot.png'),
+    });
+    expect(response.status).toBe(200);
+    expect(statSync(join(root, 'img/dot.png')).mode & 0o7777).toBe(mode);
+  });
+
+  it('a create has the bits a text’s create has', async () => {
+    const text = await host.fetch(
+      new Request(`${origin}/api/files`, {
+        method: 'PUT',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ changes: [{ kind: 'create', path: 'img/new.md', content: 'x' }] }),
+      })
+    );
+    expect(text.status).toBe(200);
+    expect((await put('img/new.png', new Blob([PNG]), { 'if-none-match': '*' })).status).toBe(200);
+    expect(statSync(join(root, 'img/new.png')).mode & 0o7777).toBe(
+      statSync(join(root, 'img/new.md')).mode & 0o7777
+    );
+  });
+
+  it('keeps the bytes readable by their owner alone while they arrive (review L1)', async () => {
+    const body = heldBody();
+    const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });
+    await receiving(join(root, 'img'));
+    const [name] = readdirSync(join(root, 'img')).filter((n) => n.includes('.surfaces-tmp-'));
+    expect(statSync(join(root, 'img', name)).mode & 0o7777).toBe(0o600);
+    body.send(PNG_2);
+    expect((await soon(pending)).status).toBe(200);
+  });
+
   it.each<[string, Record<string, string>]>([
     ['neither condition', {}],
     ['both conditions', { 'if-match': '"c-1"', 'if-none-match': '*' }],

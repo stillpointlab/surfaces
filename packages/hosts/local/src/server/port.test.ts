@@ -599,6 +599,8 @@ describe('bytes', () => {
     ): Promise<{ file: string; size: number }> {
       const got = await p.receive(root, path, body([PNG, PNG]), { limit: 100 });
       if (!got.ok) throw new Error(got.message);
+      // Readable by its owner alone while it waits to be put in place.
+      expect(statSync(got.bytes.file).mode & 0o777).toBe(0o600);
       swap(got.bytes.file);
       return got.bytes;
     }

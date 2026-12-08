@@ -32,11 +32,12 @@
 //
 // A file the port makes to put in place (a received body, a text's temporary
 // file) sits in the served folder, where another program that can write there
-// may put a link or another file at its name. So it is given its bits through a
-// handle on the file the port made and never by its name, and it is known by
-// its device and inode: a rename or a link puts in place whatever is at a name,
-// so the name is checked before and the target after, and a write that finds
-// another file there is taken back whole, `HOST_WRITE_FAILED`.
+// may put a link or another file at its name. So it is readable by its owner
+// alone until it is in place, it is given its bits through a handle on the file
+// the port made and never by its name, and it is known by its device and inode:
+// a rename or a link puts in place whatever is at a name, so the name is checked
+// before and the target after, and a write that finds another file there is
+// taken back whole, `HOST_WRITE_FAILED`.
 //
 // The journal's folder (`keep`, with `keepIn`): a file kept for undo by a hard
 // link in a folder of this run's own (`journal-<pid>-<random>`, made `0700` with
@@ -53,7 +54,7 @@
 // read as text, and the SHA-256 for one at or under it.
 
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, realpathSync, statSync } from 'node:fs';
+import { createReadStream, readFileSync, realpathSync, statSync } from 'node:fs';
 import {
   chmod,
   constants,
@@ -343,6 +344,28 @@ async function openMade(fresh: Fresh): Promise<FileHandle> {
   }
 }
 
+let umask: number | null = null;
+
+/**
+ * The permission bits a new file is given: `0666` less the process's umask,
+ * read once. Linux says the umask in `/proc/self/status`, which leaves it
+ * alone; elsewhere `process.umask()` reads it by setting it and setting it
+ * back, so a file made in between would be made with no umask, and it is read
+ * when the first port is made, before that port makes a file.
+ */
+function newFileMode(): number {
+  if (umask === null) {
+    try {
+      const said = /^Umask:\s*([0-7]+)$/m.exec(readFileSync('/proc/self/status', 'utf8'));
+      if (said) umask = parseInt(said[1], 8);
+    } catch {
+      // Not Linux: asked below.
+    }
+    umask ??= process.umask();
+  }
+  return 0o666 & ~umask;
+}
+
 // What `keep` made: a file in the journal's folder, linked back and never moved.
 const keptIssued = new WeakSet<object>();
 
@@ -537,6 +560,8 @@ class WriteFailure extends Error {
 
 export function createNodePort(options: NodePortOptions): NodePort {
   const root = realpathSyncChecked(options.root);
+  // Before this port makes a file: see `newFileMode`.
+  newFileMode();
   const env = options.env;
   const warn = options.warn ?? ((message: string) => console.warn(`surfaces: ${message}`));
   const git = createGit({ root, env, warn, commitTimeoutMs: options.commitTimeoutMs });
@@ -843,7 +868,9 @@ export function createNodePort(options: NodePortOptions): NodePort {
     let size = 0;
     let kept = false;
     try {
-      handle = await open(file, 'wx', 0o666);
+      // Readable by its owner alone while it arrives: it takes its bits when it
+      // is put in place, through a handle on this file (`freshFile`).
+      handle = await open(file, 'wx', 0o600);
       const { dev, ino } = await handle.stat({ bigint: true });
       for (;;) {
         let read: Awaited<ReturnType<typeof reader.read>>;
@@ -946,8 +973,9 @@ export function createNodePort(options: NodePortOptions): NodePort {
     };
 
     /**
-     * Write bytes to a temporary file in `folder`, given `mode` (the replaced
-     * file's bits) through the open file.
+     * Write bytes to a temporary file in `folder`. Given `mode` (the replaced
+     * file's bits), it is readable by its owner alone until it is given them
+     * through the open file; without, it is made with a new file's bits.
      */
     async function temp(
       folder: string,
@@ -956,7 +984,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       mode?: number
     ): Promise<Fresh> {
       const file = tempName(folder, name);
-      const handle = await open(file, 'wx', mode ?? 0o666);
+      const handle = await open(file, 'wx', mode === undefined ? 0o666 : 0o600);
       try {
         await handle.writeFile(bytes);
         if (mode !== undefined) await handle.chmod(mode);
@@ -973,8 +1001,8 @@ export function createNodePort(options: NodePortOptions): NodePort {
 
     /**
      * The file to put in place: a text's bytes written to a temporary file in
-     * `folder`, or the file received for it, given the replaced file's bits
-     * through a handle on that file, never by its name.
+     * `folder`, or the file received for it, given the replaced file's bits (a
+     * new file's for a create) through a handle on that file, never by its name.
      */
     async function freshFile(
       folder: string,
@@ -989,7 +1017,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       const fresh: Fresh = { file: bytes.file, ...(issued.get(bytes) as Made) };
       const handle = await openMade(fresh);
       try {
-        if (mode !== undefined) await handle.chmod(mode);
+        await handle.chmod(mode ?? newFileMode());
       } finally {
         await handle.close();
       }
