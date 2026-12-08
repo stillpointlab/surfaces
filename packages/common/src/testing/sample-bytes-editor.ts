@@ -94,8 +94,13 @@ export function defineSampleBytesEditor(tag: string, options: SampleBytesEditorO
     private states: number[] = [0];
     private clean = 0;
     private nextState = 1;
-    /** The contract's count. It never goes back, across sources too, so a save of an old source is ignored. */
+    /** The contract's count. It never goes back, across sources too. */
     private edits = 0;
+    /**
+     * The state `getBytes('over')` answered, by its count, since the source: what
+     * `markSaved` says the file holds. A test's editor keeps them all.
+     */
+    private answered = new Map<number, number>();
     private dirty = false;
     private saves: BytesSaves = NO_SAVES;
 
@@ -145,6 +150,7 @@ export function defineSampleBytesEditor(tag: string, options: SampleBytesEditorO
       this.appended = [];
       this.states = [this.nextState++];
       this.clean = this.states[0];
+      this.answered.clear();
       this.edits += 1;
       this.status = src ? 'loading' : 'empty';
       this.setDirty(false);
@@ -163,13 +169,16 @@ export function defineSampleBytesEditor(tag: string, options: SampleBytesEditorO
       if (as === 'over' && !this.saves.over) throw new Error('This file cannot be saved over.');
       if (as === 'copy' && this.saves.copy === null)
         throw new Error('No copy of this file can be made.');
+      // A copy is another file: what it answers is never what this file holds.
+      if (as === 'over') this.answered.set(this.edits, this.states[this.states.length - 1]);
       return { bytes: new Blob([this.bytes()]), edit: this.edits };
     }
 
     markSaved(edit: number): void {
-      if (this.status !== 'loaded' || edit !== this.edits) return;
-      this.clean = this.states[this.states.length - 1];
-      this.setDirty(false);
+      const saved = this.answered.get(edit);
+      if (this.status !== 'loaded' || saved === undefined) return;
+      this.clean = saved;
+      this.setDirty(this.states[this.states.length - 1] !== this.clean);
     }
 
     override focus(focusOptions?: FocusOptions): void {

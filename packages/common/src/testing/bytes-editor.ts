@@ -252,20 +252,65 @@ export function describeBytesEditorContract<T extends BytesEditorElement = Bytes
       }
     );
 
-    withOver(`ignores markSaved with a stale count${noOver}`, async () => {
+    (undo && saves.over ? it : it.skip)(
+      `takes what its getBytes answered as saved: an undo of an edit made since is clean${noUndo || noOver}`,
+      async () => {
+        const el = await opened();
+        const dirty = dirtyChanges(el);
+        await step(el, edit);
+
+        const { edit: sent } = await answer(el, 'over');
+        await step(el, edit);
+        el.markSaved(sent);
+        expect(dirty.values, 'the file holds the first edit alone').toEqual([true]);
+
+        await step(el, undo!);
+        expect(dirty.values, 'back at what the file holds').toEqual([true, false]);
+      }
+    );
+
+    (undo && saves.over ? it : it.skip)(
+      `sends true on markSaved after an undo back to what it was given since its getBytes${noUndo || noOver}`,
+      async () => {
+        const el = await opened();
+        const dirty = dirtyChanges(el);
+        await step(el, edit);
+
+        const { edit: sent } = await answer(el, 'over');
+        await step(el, undo!);
+        expect(dirty.values).toEqual([true, false]);
+
+        // The save lands: the file holds the edit, and the editor holds what it was given.
+        el.markSaved(sent);
+        expect(dirty.values).toEqual([true, false, true]);
+
+        // A save of what it holds now makes it clean again.
+        el.markSaved((await answer(el, 'over')).edit);
+        expect(dirty.values).toEqual([true, false, true, false]);
+      }
+    );
+
+    withOver(`changes nothing on markSaved with a count it never answered${noOver}`, async () => {
       const el = await opened();
       const dirty = dirtyChanges(el);
       await step(el, edit);
-      const { edit: older } = await answer(el, 'over');
+      const { edit: sent } = await answer(el, 'over');
       await step(el, edit);
-      const { edit: saved } = await answer(el, 'over');
-      el.markSaved(saved);
-      expect(dirty.values).toEqual([true, false]);
 
+      // Numbers it never gave from getBytes('over'): the count now among them, likely.
+      for (const count of [sent + 1, sent + 1000, -1]) el.markSaved(count);
+      if (saves.copy !== null) el.markSaved((await answer(el, 'copy')).edit);
+      expect(dirty.values, 'still unsaved').toEqual([true]);
+
+      // A count answered for the source before this one.
+      const { edit: before } = await answer(el, 'over');
+      el.setSource(second, name);
+      load(el);
+      await settled(el);
       await step(el, edit);
-      el.markSaved(older);
-      el.markSaved(saved);
       expect(dirty.values).toEqual([true, false, true]);
+      el.markSaved(before);
+      expect(dirty.values, 'still unsaved').toEqual([true, false, true]);
 
       el.markSaved((await answer(el, 'over')).edit);
       expect(dirty.values).toEqual([true, false, true, false]);
