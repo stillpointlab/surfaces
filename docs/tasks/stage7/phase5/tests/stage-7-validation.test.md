@@ -44,7 +44,12 @@ tags: [local-host, formats]
 
 ## 2. The image editor
 
-To be written at the stage's close.
+To be written at the stage's close. Held for it:
+
+- [ ] **Carried (phase 4):** open a JPEG from a camera or a phone in Edit, press Turn right,
+      and Save. Open the saved file in the desktop's own image viewer, outside the browser →
+      it shows turned, as the Preview does. The save set the file's orientation tag and
+      encoded nothing, and no script here drives a desktop viewer.
 
 ---
 

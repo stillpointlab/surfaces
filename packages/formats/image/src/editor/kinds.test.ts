@@ -1,0 +1,316 @@
+// @vitest-environment node
+/// <reference types="node" />
+// The kinds, as functions of bytes: each row of the table from a small file of
+// that kind (the pictures in `dev/media/`), a `.jpg` that is a PNG, files cut
+// short, each header's size, and the bound. What only a browser can say (whether
+// a GIF moves) comes in as `rowOf`'s second argument; the browser run asks it.
+import { readFileSync } from 'node:fs';
+
+import { describe, expect, it } from 'vitest';
+
+import { readHeader } from './headers';
+import { KINDS, MAX_PIXELS, MAX_SIDE, overBound, rowOf, savesOf } from './kinds';
+
+const media = (name: string) =>
+  new Uint8Array(readFileSync(new URL(`../../dev/media/${name}`, import.meta.url)));
+
+const rowFor = (bytes: Uint8Array, moving = false) => rowOf(readHeader(bytes), moving).id;
+
+/** A PNG's signature and `IHDR`, with no picture after it: enough for its header. */
+function png(width: number, height: number, bitDepth = 8): Uint8Array {
+  const bytes = new Uint8Array(33);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+  bytes.set(
+    [...'IHDR'].map((c) => c.charCodeAt(0)),
+    12
+  );
+  new DataView(bytes.buffer).setUint32(16, width);
+  new DataView(bytes.buffer).setUint32(20, height);
+  bytes[24] = bitDepth;
+  bytes[25] = 2;
+  return bytes;
+}
+
+/** A JPEG's start, an APP0 segment, then a baseline frame header of this size. */
+function jpeg(width: number, height: number): Uint8Array {
+  return new Uint8Array([
+    0xff,
+    0xd8,
+    0xff,
+    0xe0,
+    0,
+    16,
+    0x4a,
+    0x46,
+    0x49,
+    0x46,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    // Fill bytes before the marker are allowed.
+    0xff,
+    0xff,
+    0xc0,
+    0,
+    17,
+    8,
+    height >> 8,
+    height & 0xff,
+    width >> 8,
+    width & 0xff,
+    3,
+  ]);
+}
+
+function bmp(width: number, height: number, infoSize = 40): Uint8Array {
+  const bytes = new Uint8Array(14 + infoSize);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x42, 0x4d]);
+  view.setUint32(14, infoSize, true);
+  if (infoSize === 12) {
+    view.setUint16(18, width, true);
+    view.setUint16(20, height, true);
+  } else {
+    view.setInt32(18, width, true);
+    view.setInt32(22, height, true);
+  }
+  return bytes;
+}
+
+const box = (type: string, ...contents: Uint8Array[]): Uint8Array => {
+  const size = 8 + contents.reduce((sum, part) => sum + part.length, 0);
+  const bytes = new Uint8Array(size);
+  new DataView(bytes.buffer).setUint32(0, size);
+  bytes.set(
+    [...type].map((c) => c.charCodeAt(0)),
+    4
+  );
+  let at = 8;
+  for (const part of contents) {
+    bytes.set(part, at);
+    at += part.length;
+  }
+  return bytes;
+};
+
+const ascii = (text: string) => new Uint8Array([...text].map((c) => c.charCodeAt(0)));
+
+const ispe = (width: number, height: number) => {
+  const bytes = new Uint8Array(12);
+  new DataView(bytes.buffer).setUint32(4, width);
+  new DataView(bytes.buffer).setUint32(8, height);
+  return box('ispe', bytes);
+};
+
+/** An AVIF's `ftyp` and `meta`, holding `ispe` boxes for the picture and its tiles. */
+function avif(brand: string, sizes: [number, number][]): Uint8Array {
+  const ftyp = box('ftyp', ascii(brand), new Uint8Array(4), ascii('mif1'), ascii('miaf'));
+  const meta = box(
+    'meta',
+    new Uint8Array(4),
+    box('hdlr', new Uint8Array(25)),
+    box('iprp', box('ipco', ...sizes.map(([w, h]) => ispe(w, h))))
+  );
+  const file = new Uint8Array(ftyp.length + meta.length);
+  file.set(ftyp);
+  file.set(meta, ftyp.length);
+  return file;
+}
+
+describe('each row of the table, from a file of that kind', () => {
+  it.each([
+    ['quarters.jpg', 'jpeg', { kind: 'jpeg', width: 120, height: 80 }],
+    ['quarters.png', 'png', { kind: 'png', width: 120, height: 80, bitDepth: 8 }],
+    [
+      'quarters-lossless.webp',
+      'webp-lossless',
+      { kind: 'webp', width: 120, height: 80, lossless: true },
+    ],
+    ['quarters.webp', 'webp-lossy', { kind: 'webp', width: 120, height: 80, lossless: false }],
+    // A WebP with alpha is a `VP8X` file: its size from that chunk, its kind from the picture's.
+    ['alpha.webp', 'webp-lossy', { kind: 'webp', width: 120, height: 80, lossless: false }],
+    ['quarters-16.png', 'png-16', { kind: 'png', width: 120, height: 80, bitDepth: 16 }],
+    ['quarters.gif', 'copied', { kind: 'gif', width: 120, height: 80 }],
+    ['quarters.avif', 'copied', { kind: 'avif', width: 120, height: 80, sequence: false }],
+    ['quarters.bmp', 'copied', { kind: 'bmp', width: 12, height: 8 }],
+    ['square.svg', 'svg', { kind: 'svg', width: null, height: null }],
+  ])('%s is the %s row', (file, row, header) => {
+    expect(readHeader(media(file))).toEqual(header);
+    expect(rowFor(media(file))).toBe(row);
+  });
+
+  it.each(['moving.gif', 'moving.png', 'moving.webp'])(
+    '%s is the moving row once it is known to move, whatever its kind',
+    (file) => {
+      expect(rowFor(media(file), true)).toBe('moving');
+      // Its header alone does not say: ImageDecoder is asked (the browser run).
+      expect(rowFor(media(file))).not.toBe('moving');
+    }
+  );
+
+  it('an AVIF image sequence moves by its brand', () => {
+    expect(rowFor(avif('avis', [[120, 80]]))).toBe('moving');
+    expect(rowFor(avif('avif', [[120, 80]]))).toBe('copied');
+  });
+
+  it('every row is reached, and the rows name each id once', () => {
+    expect(new Set(KINDS.map((row) => row.id)).size).toBe(KINDS.length);
+  });
+});
+
+describe('what each row offers', () => {
+  it('over, and a copy with the name’s own ending as written, where the kind is kept', () => {
+    const jpg = rowOf(readHeader(media('quarters.jpg')));
+    expect(savesOf(jpg, 'photo.JPG')).toEqual({ over: true, copy: '.JPG' });
+    expect(savesOf(jpg, 'photo.jpeg')).toEqual({ over: true, copy: '.jpeg' });
+    // A name with no ending: the type's.
+    expect(savesOf(jpg, 'photo')).toEqual({ over: true, copy: '.jpg' });
+  });
+
+  it('a copy alone, as a PNG, for a kind not written back', () => {
+    for (const file of ['quarters-16.png', 'quarters.gif', 'quarters.avif', 'quarters.bmp']) {
+      expect(savesOf(rowOf(readHeader(media(file))), file), file).toEqual({
+        over: false,
+        copy: '.png',
+      });
+    }
+  });
+
+  it('nothing for a picture that moves, is too large, is an SVG or cannot be read', () => {
+    for (const id of ['moving', 'too-large', 'svg', 'unreadable'] as const) {
+      const row = KINDS.find((r) => r.id === id)!;
+      expect(savesOf(row, 'x.gif'), id).toEqual({ over: false, copy: null });
+      expect(row.writes, id).toBeNull();
+    }
+  });
+
+  it('writes each kept kind as itself, with the quality the table names', () => {
+    const written = (file: string) => rowOf(readHeader(media(file))).writes;
+    expect(written('quarters.jpg')).toMatchObject({ type: 'image/jpeg', quality: 0.92 });
+    expect(written('quarters.png')).toMatchObject({ type: 'image/png' });
+    expect(written('quarters-lossless.webp')).toMatchObject({ type: 'image/webp', quality: 1 });
+    expect(written('quarters.webp')).toMatchObject({ type: 'image/webp', quality: 0.92 });
+    expect(written('quarters.gif')).toMatchObject({ type: 'image/png' });
+  });
+
+  it('the words of each row name what it writes', () => {
+    for (const row of KINDS) {
+      if (!row.writes) continue;
+      expect(row.written.startsWith(row.writes.name), row.id).toBe(true);
+      if (row.writes.type !== 'image/png') {
+        expect(row.written, row.id).toContain(`at ${row.writes.quality}`);
+      }
+    }
+  });
+});
+
+describe('a .jpg that is a PNG', () => {
+  it('is a PNG: saved over as a PNG, its copy keeping the name’s ending', () => {
+    const row = rowOf(readHeader(media('quarters.png')));
+    expect(row.id).toBe('png');
+    expect(row.writes?.type).toBe('image/png');
+    expect(savesOf(row, 'holiday.jpg')).toEqual({ over: true, copy: '.jpg' });
+  });
+
+  it('and a .png that is a JPEG is a JPEG', () => {
+    expect(rowFor(media('quarters.jpg'))).toBe('jpeg');
+  });
+});
+
+describe('a file cut short', () => {
+  it.each([
+    ['a PNG before its IHDR is whole', media('quarters.png').subarray(0, 20)],
+    ['a JPEG before its frame header', media('quarters.jpg').subarray(0, 24)],
+    ['a GIF before its screen size', media('quarters.gif').subarray(0, 8)],
+    ['a WebP before its size', media('quarters.webp').subarray(0, 24)],
+    ['a lossless WebP before its size', media('quarters-lossless.webp').subarray(0, 22)],
+    ['a BMP before its size', media('quarters.bmp').subarray(0, 20)],
+    ['an AVIF before its ispe', media('quarters.avif').subarray(0, 40)],
+  ])('%s cannot be read', (_, bytes) => {
+    expect(readHeader(bytes)).not.toBeNull();
+    expect(rowFor(bytes)).toBe('unreadable');
+  });
+
+  it('nothing, or bytes of no kind known here, cannot be read', () => {
+    expect(rowFor(new Uint8Array(0))).toBe('unreadable');
+    expect(rowFor(ascii('just some text'))).toBe('unreadable');
+    expect(readHeader(ascii('<html><svg></svg></html>'))).toBeNull();
+  });
+});
+
+describe('each header’s size', () => {
+  it('PNG: from IHDR, with its bit depth', () => {
+    expect(readHeader(png(300, 200, 16))).toEqual({
+      kind: 'png',
+      width: 300,
+      height: 200,
+      bitDepth: 16,
+    });
+    expect(rowFor(png(300, 200, 4)), 'fewer than 8 bits is the 8-bit row').toBe('png');
+  });
+
+  it('JPEG: from the frame header, past fill bytes; a height given later (0) is none', () => {
+    expect(readHeader(jpeg(4000, 3000))).toEqual({ kind: 'jpeg', width: 4000, height: 3000 });
+    expect(rowFor(jpeg(4000, 0))).toBe('unreadable');
+  });
+
+  it('GIF and BMP: little-endian; a BMP stored top down, and the old 12-byte header', () => {
+    const gif = ascii('GIF89a\x40\x01\xc8\x00');
+    expect(readHeader(gif)).toEqual({ kind: 'gif', width: 320, height: 200 });
+    expect(readHeader(bmp(640, -480))).toEqual({ kind: 'bmp', width: 640, height: 480 });
+    expect(readHeader(bmp(64, 48, 12))).toEqual({ kind: 'bmp', width: 64, height: 48 });
+  });
+
+  it('AVIF: the largest ispe, which is the picture’s and not a tile’s', () => {
+    expect(
+      readHeader(
+        avif('avif', [
+          [512, 512],
+          [2048, 1536],
+          [512, 512],
+        ])
+      )
+    ).toEqual({
+      kind: 'avif',
+      width: 2048,
+      height: 1536,
+      sequence: false,
+    });
+  });
+
+  it('SVG: past a declaration, a comment and a doctype; no size', () => {
+    const svg = new TextEncoder().encode(
+      '\uFEFF<?xml version="1.0"?>\n<!-- drawn -->\n<!DOCTYPE svg>\n<svg viewBox="0 0 2 2"/>'
+    );
+    expect(readHeader(svg)).toEqual({ kind: 'svg', width: null, height: null });
+  });
+});
+
+describe('the bound', () => {
+  it('is 100 megapixels, and no side over 65,535', () => {
+    expect(MAX_PIXELS).toBe(100_000_000);
+    expect(MAX_SIDE).toBe(65_535);
+    expect(overBound(10_000, 10_000)).toBe(false);
+    expect(overBound(10_000, 10_001)).toBe(true);
+    expect(overBound(65_535, 1_525)).toBe(false);
+    expect(overBound(65_536, 1)).toBe(true);
+    expect(overBound(1, 65_536)).toBe(true);
+  });
+
+  it('is checked from the header, before the kind’s own row', () => {
+    expect(rowFor(png(10_000, 10_001))).toBe('too-large');
+    expect(rowFor(png(65_536, 1))).toBe('too-large');
+    expect(rowFor(png(10_000, 10_000))).toBe('png');
+    expect(rowFor(jpeg(12_000, 9_000))).toBe('too-large');
+    expect(rowFor(bmp(20_000, -20_000))).toBe('too-large');
+    // Too large is said before it moves: ImageDecoder is not asked.
+    expect(rowFor(png(10_000, 10_001), true)).toBe('too-large');
+  });
+});

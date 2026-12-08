@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-06T14:30:00-07:00
 tags: [formats, local-host, feature, code]
 ---
@@ -172,22 +172,22 @@ is tested against:
 
 ## Acceptance / completion checklist
 
-- [ ] `describeBytesEditorContract` passes on `<image-editor>`, in the browser run, for a kind
+- [x] `describeBytesEditorContract` passes on `<image-editor>`, in the browser run, for a kind
       that saves over and for one that only copies.
-- [ ] Tests, the kinds, in the ordinary run: each row of the table from a small file of that
+- [x] Tests, the kinds, in the ordinary run: each row of the table from a small file of that
       kind; a `.jpg` that is a PNG; a file cut short; each header's size; over the bound.
-- [ ] Tests, the net transform, in the ordinary run: every pair of edits folded in either
+- [x] Tests, the net transform, in the ordinary run: every pair of edits folded in either
       order gives the same picture as doing them one after the other; four turns, two flips and
       an undo each come back to "nothing to save"; a crop made after a turn and after a resize
       lands on the right source pixels.
-- [ ] Tests, in the browser run, on the spike's four-quarter picture: a crop, each flip and
+- [x] Tests, in the browser run, on the spike's four-quarter picture: a crop, each flip and
       each turn give the expected corners with no blended pixel; a resize gives the size asked;
       a JPEG, a PNG and a WebP are each written as their own type; a lossless WebP comes back
       bit for bit; a 16-bit PNG and a GIF offer a copy alone and write a PNG; a moving GIF
       offers nothing; an encoder's wrong type rejects.
-- [ ] A test that the README's table is the package's table.
-- [ ] Tests that `./format` and `./preview` load nothing of the editor.
-- [ ] By hand, on the built host in Chromium and Firefox, in a repository, each seen in a
+- [x] A test that the README's table is the package's table.
+- [x] Tests that `./format` and `./preview` load nothing of the editor.
+- [x] By hand, on the built host in Chromium and Firefox, in a repository, each seen in a
       screenshot, light and dark:
   - a JPEG cropped, turned and saved: the tree marks it changed, the commit dialog lists it,
     the Preview shows it, and the file on disk has the new size;
@@ -201,7 +201,7 @@ is tested against:
   - leaving with unsaved edits asks first;
   - a picture of 24 megapixels: the time from Save to saved, written in the PR;
   - the keyboard alone: a crop by its number fields, a turn, Save.
-- [ ] `npm run check` passes, and the package's browser run passes.
+- [x] `npm run check` passes, and the package's browser run passes.
 
 ## Implementation plan
 
@@ -235,3 +235,85 @@ Jamie, 2026-12-07, on the draft's three questions:
 3. **The lossless turn of a JPEG by its tag is in this phase.** "in this phase". Read with the
    draft's lean as a spec of its own straight after this one, so the first editor lands sooner
    and the tag's byte work is reviewed alone. It is not in this spec.
+
+## As built
+
+Built by an Opus 5.5 sub-agent; read and checked by the orchestrating agent.
+
+What the spec left to the build:
+
+- **A step of undo is a whole transform.** Each crop or resize applied is one step, and so is
+  each turn or flip. An edit that changes nothing is no step. "Unsaved" is the transform now
+  against the one last given or saved.
+- **Resize is a panel with Apply and Cancel,** as the crop is, so typing a size makes no steps.
+  While either panel is open the other tools and the undo are disabled. Enter applies, Escape
+  cancels, and the focus goes back to the tool's button.
+- **The keys:** Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac), and Ctrl+Y for redo where Ctrl is the
+  key, as the page's own. A number field keeps them for its text.
+- **The fitted canvas** fits the space and never grows past the picture's own size, as the
+  preview does. It is drawn at the screen's density from a copy whose longer side is at most
+  4,096 pixels, made once with the resize that is good in both browsers.
+- **A save draws once:** one decode; where there is a resize, the crop and the resample in one
+  `createImageBitmap` in the source's axes; then one exact move of pixels for the orientation.
+  The result's canvas is tried first, by drawing one pixel and reading it back, and its pixels
+  are let go as soon as the file is written.
+- **Nothing done, nothing encoded.** With no edit, a file whose kind is kept answers its own
+  bytes, for a save and for a copy, so a copy of an untouched JPEG is that JPEG.
+- **The words** are in `src/editor/words.ts`: the tools (Crop, Turn left, Turn right, Flip
+  across, Flip down, Resize, Undo, Redo), the panels' fields, and each refusal. A file that is
+  read and offers nothing (moving, an SVG, over the bound) says so as a plain line; one that
+  could not be loaded, read or decoded says so as an error.
+
+Where it departs, or adds:
+
+- **The crop's handles do not use `common`'s pointer drag.** That helper moves an item between
+  containers and reports only the drop. The handles use pointer events and pointer capture of
+  their own, as the sheet editor's do.
+- **`keyIsThePage` did not change.** Since phase 3 it leaves the keys to whatever has the focus
+  inside the pane's body while the Edit view is open, which covers this editor. Shown by hand
+  in both browsers: Ctrl+Z in the editor undoes a turn and leaves the journal's step alone.
+- **The table has a tenth row:** a file that is no kind named here, or is cut short, offers
+  nothing. It is the spec's "cannot be read", listed so the README's table is whole.
+- **A PNG of fewer than 8 bits a channel** (a palette, 1 to 4 bits) saves over, as one of 8
+  does.
+- **An AVIF that says it is a sequence** (the `avis` brand) is taken as moving from its header.
+  `ImageDecoder` is asked for a GIF, a PNG and a WebP, as the spec says.
+- **No `applyPath`.** After a rename the editor keeps the name it was given, as its label and
+  as the copy's ending, until the file is opened again. The pane gives an editor of bytes no
+  new source on a rename.
+- **From the orchestrating agent's read, built before the PR:** the crop shades what it will
+  cut away; a resize field that holds no whole number says so in its own words, where it gave
+  the bound's; and both panels take their own numbers, where the browser's check of a field
+  stopped Apply and said so in its own bubble (a crop width of 0 is now a width of 1).
+- **The harness shows the preview alone.** It drives every editor as an editor of text, so the
+  package's fixtures leave the editor out. The editor is tried in the local host.
+
+Checked:
+
+- `npm run check` from a clean tree, on main with the follow-ups' fixes: 4,782 tests. The
+  package's browser run: 75 passed, and 4 skipped (the suite's own, for a file that cannot be
+  saved over).
+- By hand on the built command, in Chromium 159 and Firefox 159, light and dark, in a
+  repository, each seen in a screenshot. **This was the first run in a browser of the pane's
+  Save, "Save a copy" and banner for an editor of bytes,** carried from phase 3:
+  - a JPEG cropped by a drag of a handle and by its fields, turned and saved: 600 × 1,000 on
+    disk, the tree marks it changed, the commit dialog lists it, the Preview shows it;
+  - saved twice in one sitting with an edit between: the second file is, byte for byte, one
+    save of that edit from the source;
+  - an edit and its undo: nothing unsaved, and leaving asks nothing;
+  - a GIF: no Save; "Save a copy" offers `anim.png`, writes a PNG and opens it; the explorer's
+    Undo takes the copy away;
+  - a 16-bit PNG and a moving GIF: each says why, in words;
+  - a change on disk under unsaved edits: the banner, the edits kept; Reload gives the file as
+    it is;
+  - leaving with unsaved edits asks first;
+  - the keyboard alone: a crop by its fields, a turn, Ctrl+S.
+- **A picture of 24 megapixels, from Save to saved:** Firefox 0.6 to 1.0 s; Chromium 0.6 to
+  1.6 s. The spread in Chromium was not explained: a probe in the same page measured 0.6 s
+  each time, and the driver's own page 1.4 to 1.6 s.
+- After each host stopped, `~/.cache/surfaces` held nothing.
+
+Not tried: Safari; touch; Ctrl+Y on a Mac; a result too large for the browser's canvas through
+the pane (the check itself is tested, a canvas that large would take hundreds of megabytes in
+a test). The package's browser run is Chromium alone, as every package's is; Firefox is by
+hand.
