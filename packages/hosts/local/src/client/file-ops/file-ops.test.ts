@@ -228,12 +228,12 @@ describe('New file', () => {
   it('shows the server’s refusal under the field, and keeps the dialog and what was typed', async () => {
     await start();
     await choose('docs', 'folder', 'New file…');
-    host.refuseNextPut = { code: 'HOST_BAD_REQUEST', message: 'The path has a "." segment.' };
-    type('docs/./x.md');
+    host.refuseNextPut = { code: 'HOST_PATH_INVALID', message: 'The path has a backslash.' };
+    type('docs/x\\y.md');
     await enter();
-    expect(error()).toBe('The path has a "." segment.');
+    expect(error()).toBe('The path has a backslash.');
     expect(dialog().isOpen).toBe(true);
-    expect(field().value).toBe('docs/./x.md');
+    expect(field().value).toBe('docs/x\\y.md');
     expect(document.activeElement).toBe(field());
     type('docs/x.md');
     await enter();

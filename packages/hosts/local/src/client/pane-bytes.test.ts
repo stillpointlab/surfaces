@@ -597,6 +597,12 @@ describe('an editor of bytes: Save a copy', () => {
     pathDialog().querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();
     await settle();
     expect(pathError()).toBe('The copy is a .smp file, so its name must end in .smp.');
+    // The address would drop a `.` segment, and the copy land under another name.
+    pathField().value = 'art/./dot.smp';
+    pathDialog().querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();
+    await settle();
+    expect(pathError()).toBe('A path cannot have a “.” segment.');
+    expect(host.bytesPuts).toEqual([]);
     // An ending in another case is the copy's.
     pathField().value = 'art/shout.SMP';
     pathDialog().querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();

@@ -185,6 +185,7 @@ export const words = {
       noName: 'Enter a name after the last slash.',
       leadingSlash: 'Start the path inside the served folder, without a leading slash.',
       dotDot: 'A path cannot have a “..” segment.',
+      dot: 'A path cannot have a “.” segment.',
       insideItself: 'A folder cannot move inside itself.',
       fileExists: (path: string) => `There is already a file at ${path}.`,
       folderExists: (path: string) => `There is already a folder at ${path}.`,

@@ -615,6 +615,18 @@ describe('createHttpClient', () => {
     expect(await sent).toMatchObject({ ok: false, code: UNREACHABLE });
   });
 
+  it('refuses a path the address would not keep as written, with no request', async () => {
+    const fetch = answering({ ok: true, versions: { 'x.png': '"1-1"' } });
+    const client = createHttpClient();
+    for (const path of ['./x.png', 'a/../x.png', 'a//x.png', '/x.png', '']) {
+      expect(await client.putBytes(path, new Blob(['x']), { create: true })).toMatchObject({
+        ok: false,
+        code: 'HOST_PATH_INVALID',
+      });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('refuses bytes over the bound with no request', async () => {
     const fetch = answering({ ok: true, versions: {} });
     const client = createHttpClient();

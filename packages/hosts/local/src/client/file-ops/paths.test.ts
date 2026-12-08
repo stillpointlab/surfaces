@@ -67,6 +67,9 @@ describe('the path check', () => {
     ['/abs.md', 'Start the path inside the served folder, without a leading slash.'],
     ['docs/../x.md', 'A path cannot have a “..” segment.'],
     ['..', 'A path cannot have a “..” segment.'],
+    ['./x.png', 'A path cannot have a “.” segment.'],
+    ['docs/./x.md', 'A path cannot have a “.” segment.'],
+    ['.', 'A path cannot have a “.” segment.'],
     ['docs/', 'Enter a name after the last slash.'],
     ['a.md', 'There is already a file at a.md.'],
     ['docs', 'There is already a folder at docs.'],
@@ -77,7 +80,7 @@ describe('the path check', () => {
   });
 
   it('lets by a new path, a name with dots in it, and what only the server refuses', () => {
-    for (const path of ['new.md', 'docs/new/n.md', 'a..b.md', 'docs/./x.md', 'x\\y.md']) {
+    for (const path of ['new.md', 'docs/new/n.md', 'a..b.md', '.hidden.md', 'x\\y.md']) {
       expect(pathProblem(index, path)).toBeNull();
     }
   });
