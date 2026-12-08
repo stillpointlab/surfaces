@@ -92,6 +92,8 @@ export interface FakeHost extends HostClient {
   readonly sizes: Map<string, number>;
   /** Folders listed with nothing under them, as a submodule is. */
   readonly separate: Set<string>;
+  /** Files on disk the listing leaves out, as git's does for the files it ignores. */
+  ignored: RegExp | null;
   /** Answer the listing as cut. */
   truncated: boolean;
   /** Hold every `get` until `release()`. */
@@ -195,6 +197,7 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
     },
     hold: false,
     holdPut: false,
+    ignored: null,
     separate: new Set(),
     truncated: false,
     gitInfo: { state: 'no-repository', branch: null },
@@ -266,6 +269,7 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
       const nodes: FolderNode[] = [];
       const folders = new Set<string>();
       for (const path of disk.keys()) {
+        if (host.ignored?.test(path)) continue;
         nodes.push({ path, type: 'blob' });
         for (let cut = path.indexOf('/'); cut > 0; cut = path.indexOf('/', cut + 1)) {
           folders.add(path.slice(0, cut));

@@ -22,7 +22,10 @@ import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 let host: FakeHost;
 let page: HostPage;
 
-async function start(files: Record<string, string | typeof BINARY> = {}): Promise<void> {
+async function start(
+  files: Record<string, string | typeof BINARY> = {},
+  setUp?: (host: FakeHost) => void
+): Promise<void> {
   history.replaceState(null, '', '/');
   host = fakeHost({
     'a.md': '# A\n',
@@ -31,6 +34,7 @@ async function start(files: Record<string, string | typeof BINARY> = {}): Promis
     'pic.png': BINARY,
     ...files,
   });
+  setUp?.(host);
   page = startPage({ client: host, registry: fakeRegistry(), root: document.body });
   await page.ready;
   await settle();
@@ -569,6 +573,63 @@ describe('the run', () => {
     await settle();
     expect(notice()).toEqual({ text: words.bringIn.added(2), lines: [], tone: 'success' });
     expect(focusedRow()).toBe('big.png');
+  });
+
+  it('counts a file git ignores, which the tree does not show, and says so; it opens as any other', async () => {
+    await start({}, (fake) => {
+      fake.gitInfo = { state: 'repository', branch: 'main' };
+      fake.ignored = /\.log$/;
+    });
+    drop('', [png('debug.log')]);
+    await settle();
+    expect(host.disk.has('debug.log')).toBe(true);
+    expect(notice()).toEqual({
+      text: words.bringIn.added(1),
+      lines: [words.bringIn.notListed('debug.log', true)],
+      tone: 'warning',
+    });
+    expect(notice().lines[0]).toBe(
+      '\u2068debug.log\u2069 was added. Git ignores it, so the tree does not show it.'
+    );
+    // Opened, as one file brought in is.
+    expect($('.pane-path').textContent).toBe('debug.log');
+  });
+
+  it('tells a file git ignores from one an Undo took back during the run', async () => {
+    await start({}, (fake) => {
+      fake.gitInfo = { state: 'repository', branch: 'main' };
+      fake.ignored = /\.log$/;
+    });
+    host.holdBytes = true;
+    drop('', [png('small.png'), png('debug.log'), png('last.png')]);
+    await settle();
+    host.releaseBytes();
+    await settle();
+    expect(await page.undo()).toBe(true);
+    host.holdBytes = false;
+    host.releaseBytes();
+    await settle();
+    expect(host.disk.has('small.png')).toBe(false);
+    expect(notice()).toEqual({
+      text: words.bringIn.added(2),
+      lines: [words.bringIn.notListed('debug.log', true)],
+      tone: 'warning',
+    });
+  });
+
+  it('says nothing of what the tree shows where the listing is cut, or outside a repository', async () => {
+    await start({}, (fake) => {
+      fake.ignored = /\.log$/;
+      fake.truncated = true;
+    });
+    drop('', [png('a.log'), png('b.log')]);
+    await settle();
+    expect(notice()).toEqual({ text: words.bringIn.added(2), lines: [], tone: 'success' });
+    host.truncated = false;
+    drop('', [png('c.log')]);
+    await settle();
+    expect(notice().lines).toEqual([words.bringIn.notListed('c.log', false)]);
+    expect(notice().lines[0]).toBe('\u2068c.log\u2069 was added, but the tree does not show it.');
   });
 
   it('gives the focus back to the tree when Cancel had it and nothing landed', async () => {

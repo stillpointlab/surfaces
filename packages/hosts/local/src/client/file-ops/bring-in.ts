@@ -54,6 +54,8 @@ export interface BringInContext {
   lockedBy(path: string): string | null;
   /** Whether Undo has a step, as the page last read the journal. */
   undoable(): boolean;
+  /** Whether the folder is a git repository, whose listing leaves out what git ignores. */
+  inRepository(): boolean;
 }
 
 export interface BringIn {
@@ -335,13 +337,26 @@ export function createBringIn(
 
   /**
    * List again, say what happened, then show what landed: one opens, several
-   * are shown. What landed is what is still there: an Undo during the run may
-   * have taken a file back, and it is not counted.
+   * are shown. What landed is what is still there. A file the listing does not
+   * show was taken back by an Undo during the run, and is not counted, or is
+   * there and left out of the listing (git ignores it), and is counted, with a
+   * line that says so: the host is asked which. A cut listing says neither.
    */
   async function finish(report: Report): Promise<void> {
     await context.refresh();
     const index = context.listing();
-    const landed = report.landed.filter((path) => index.truncated || index.files.has(path));
+    const listed = (path: string) => index.truncated || index.files.has(path);
+    const unlisted = new Set<string>();
+    for (const path of report.landed) {
+      if (listed(path)) continue;
+      const there = await client.probe(path);
+      if (!there.ok) continue;
+      unlisted.add(path);
+      report.lines.push(
+        said.notListed(path.slice(path.lastIndexOf('/') + 1), context.inRepository())
+      );
+    }
+    const landed = report.landed.filter((path) => listed(path) || unlisted.has(path));
     const count = landed.length;
     context.notify({
       text: report.stopped ? said.stopped(count) : said.added(count),

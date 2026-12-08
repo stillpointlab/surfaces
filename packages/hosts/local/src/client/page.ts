@@ -959,6 +959,7 @@ export function startPage(options: PageOptions): HostPage {
       notify: (shown) => showNotice(shown, true),
       lockedBy: (path) => lockedBy(instances, path)?.label ?? null,
       undoable: () => journal.undo !== null,
+      inRepository: () => git?.state === 'repository',
     },
     signal
   );

@@ -377,6 +377,11 @@ export const words = {
     failed: (name: string, message: string) => `${isolated(name)} was not added. ${message}`,
     noFreeName: (name: string) =>
       `${isolated(name)} was not added: no free name was found beside it.`,
+    /** A file that landed and that the tree does not show: git ignores it, or the walk passes it over. */
+    notListed: (name: string, git: boolean) =>
+      git
+        ? `${isolated(name)} was added. Git ignores it, so the tree does not show it.`
+        : `${isolated(name)} was added, but the tree does not show it.`,
     /** After Cancel, while the page looks whether the file on its way landed all the same. */
     stopping: (name: string) => `Stopping ${isolated(name)}…`,
     /** A file that had all been sent when Cancel was pressed, which the host added. */

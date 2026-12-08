@@ -189,7 +189,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   (asking first when edits elsewhere would be lost; declined, its row has the focus), and
   several are shown, the first with the focus. The notice then says how many landed and are
   still there (an Undo during the run may have taken one back), with a line for each file that
-  did not and why, each name that was changed, and each file whose step the host could not keep
+  did not and why, each file that is there and the tree does not show (git ignores it: the
+  host is asked whether a file the listing left out is there), each name that was changed, and each file whose step the host could not keep
   ("cannot be undone", and that nothing done before it can be undone now where Undo had steps,
   which it emptied). **Each file is one step** of Undo and redo ("Create image.png"): five files dropped are five steps.
   A drag of files that misses the tree is cancelled, so the browser does not leave the page to
