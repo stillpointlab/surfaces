@@ -2,10 +2,13 @@ import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -575,6 +578,78 @@ describe('bytes', () => {
       versions: { 'pictures/new/dot.png': validator(join(folder.path, 'pictures/new/dot.png')) },
     });
     expect(everything(folder.path)).toEqual(['pictures', 'pictures/new', 'pictures/new/dot.png']);
+  });
+
+  describe('a received file another program took the place of (review H3)', () => {
+    let root: string;
+    let outside: string;
+    beforeEach(() => {
+      root = join(folder.path, 'served');
+      outside = join(folder.path, 'outside.txt');
+      writeFiles(folder.path, { 'served/bait.png': PNG, 'outside.txt': 'private' });
+      chmodSync(join(root, 'bait.png'), 0o640);
+      chmodSync(outside, 0o600);
+    });
+
+    /** Receive a body for `path`, then put `swap` at the received file's name. */
+    async function receivedThenSwapped(
+      p: NodePort,
+      path: string,
+      swap: (file: string) => void
+    ): Promise<{ file: string; size: number }> {
+      const got = await p.receive(root, path, body([PNG, PNG]), { limit: 100 });
+      if (!got.ok) throw new Error(got.message);
+      swap(got.bytes.file);
+      return got.bytes;
+    }
+
+    const toLink = (file: string) => {
+      rmSync(file);
+      symlinkSync(outside, file);
+    };
+
+    /** Put another file, readable by its owner alone, at the received file's name. */
+    const toOther = (file: string) => {
+      rmSync(file);
+      writeFiles(root, { 'theirs.png': 'theirs' });
+      chmodSync(join(root, 'theirs.png'), 0o600);
+      // A second name, to read its bits once the port has removed the first.
+      linkSync(join(root, 'theirs.png'), join(folder.path, 'theirs-seen.png'));
+      renameSync(join(root, 'theirs.png'), file);
+    };
+
+    it.each<[string, (file: string) => void, string]>([
+      ['a symbolic link to a file outside the folder', toLink, 'outside.txt'],
+      ['another file', toOther, 'theirs-seen.png'],
+    ])(
+      'refuses a write when it is %s, changes no bits, and leaves the file whole',
+      async (_what, swap, theirs) => {
+        const p = port(root);
+        const bytes = await receivedThenSwapped(p, 'bait.png', swap);
+        const answer = await p.put([{ kind: 'write', path: 'bait.png', bytes: bytes as never }]);
+        expect(answer).toEqual({
+          ok: false,
+          code: 'HOST_WRITE_FAILED',
+          message:
+            'Could not write "bait.png" (another program replaced the new file before it was put in place); nothing was changed.',
+        });
+        expect(statSync(join(folder.path, theirs)).mode & 0o777).toBe(0o600);
+        expect(read(folder.path, 'outside.txt')).toBe('private');
+        expect(lstatSync(join(root, 'bait.png')).isFile()).toBe(true);
+        expect(statSync(join(root, 'bait.png')).mode & 0o777).toBe(0o640);
+        expect(readFileSync(join(root, 'bait.png'))).toEqual(Buffer.from(PNG));
+        expect(everything(root)).toEqual(['bait.png']);
+      }
+    );
+
+    it('refuses a create when it is a symbolic link, and makes nothing', async () => {
+      const p = port(root);
+      const bytes = await receivedThenSwapped(p, 'new/dot.png', toLink);
+      const answer = await p.put([{ kind: 'create', path: 'new/dot.png', bytes: bytes as never }]);
+      expect(answer).toMatchObject({ ok: false, code: 'HOST_WRITE_FAILED' });
+      expect(statSync(outside).mode & 0o777).toBe(0o600);
+      expect(everything(root)).toEqual(['bait.png']);
+    });
   });
 
   it('removes a received file when the call is refused', async () => {

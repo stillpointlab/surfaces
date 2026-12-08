@@ -7,8 +7,10 @@
 
 import {
   chmodSync,
+  lstatSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -417,6 +419,34 @@ describe('PUT /api/raw/<path>', () => {
     await receiving(join(root, 'img'));
     body.fail();
     expect((await soon(pending)).status).toBe(400);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('refuses a write whose received file another program made a link out of the folder (review H3)', async () => {
+    const outside = join(folder.path, 'outside.txt');
+    writeFileSync(outside, 'private');
+    chmodSync(outside, 0o600);
+    chmodSync(join(root, 'img/dot.png'), 0o777);
+    const body = heldBody();
+    const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });
+    await receiving(join(root, 'img'));
+    const [name] = readdirSync(join(root, 'img')).filter((n) => n.includes('.surfaces-tmp-'));
+    rmSync(join(root, 'img', name));
+    symlinkSync(outside, join(root, 'img', name));
+    body.send(PNG_2);
+    expect(await answer(await soon(pending))).toEqual({
+      status: 500,
+      body: {
+        ok: false,
+        code: 'HOST_WRITE_FAILED',
+        message:
+          'Could not write "img/dot.png" (another program replaced the new file before it was put in place); nothing was changed.',
+      },
+    });
+    expect(statSync(outside).mode & 0o7777).toBe(0o600);
+    expect(lstatSync(join(root, 'img/dot.png')).isFile()).toBe(true);
+    expect(statSync(join(root, 'img/dot.png')).mode & 0o7777).toBe(0o777);
     expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
     expect(everything()).toEqual(BEFORE);
   });

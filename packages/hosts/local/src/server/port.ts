@@ -30,6 +30,14 @@
 // port's own and not in `common`'s type. Either way `put` takes the file over:
 // it is renamed into place, or removed.
 //
+// A file the port makes to put in place (a received body, a text's temporary
+// file) sits in the served folder, where another program that can write there
+// may put a link or another file at its name. So it is given its bits through a
+// handle on the file the port made and never by its name, and it is known by
+// its device and inode: a rename or a link puts in place whatever is at a name,
+// so the name is checked before and the target after, and a write that finds
+// another file there is taken back whole, `HOST_WRITE_FAILED`.
+//
 // The journal's folder (`keep`, with `keepIn`): a file kept for undo by a hard
 // link in a folder of this run's own (`journal-<pid>-<random>`, made `0700` with
 // the first), so keeping a picture or a film reads nothing. A `create` whose
@@ -62,7 +70,6 @@ import {
   stat,
   statfs,
   unlink,
-  writeFile,
 } from 'node:fs/promises';
 import { basename, dirname, join, relative, sep } from 'node:path';
 
@@ -274,11 +281,67 @@ async function atBase(path: string, base: string): Promise<boolean> {
     : (await versionOfFile(path)) === base;
 }
 
-// What `receive` made, so `put` takes no other file as received bytes.
-const issued = new WeakSet<object>();
+/**
+ * A file the port made itself, known by its device and inode from the open
+ * file: a link or another file put at its name since is not it.
+ */
+interface Made {
+  readonly dev: bigint;
+  readonly ino: bigint;
+}
+
+/** A file the port made, at its temporary name. */
+type Fresh = Made & { readonly file: string };
+
+// What `receive` made, and which file it is, so `put` takes no other file as
+// received bytes, nor another file put at its name.
+const issued = new WeakMap<object, Made>();
 
 const isReceived = (value: unknown): value is ReceivedBytes =>
   typeof value === 'object' && value !== null && issued.has(value);
+
+/** Whether `path` is the file `made` itself: not a link, and not another file put at its name. */
+async function isMade(path: string, made: Made): Promise<boolean> {
+  try {
+    const info = await lstat(path, { bigint: true });
+    return info.isFile() && info.dev === made.dev && info.ino === made.ino;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+/** The answer for a file the port made that another program took the place of. */
+const replaced = (): PortError =>
+  new PortError('another program replaced the new file before it was put in place');
+
+/**
+ * The file the port made at `fresh.file`, open: never through a link, and
+ * never another file put at its name since (checked on the open file).
+ */
+async function openMade(fresh: Fresh): Promise<FileHandle> {
+  if (!(await isMade(fresh.file, fresh))) throw replaced();
+  let handle: FileHandle;
+  try {
+    // Not through a link, and not waiting on a pipe put there since the check.
+    handle = await open(
+      fresh.file,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+    );
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === 'ELOOP' || code === 'ENOENT') throw replaced();
+    throw error;
+  }
+  try {
+    const info = await handle.stat({ bigint: true });
+    if (info.dev !== fresh.dev || info.ino !== fresh.ino) throw replaced();
+    return handle;
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
 
 // What `keep` made: a file in the journal's folder, linked back and never moved.
 const keptIssued = new WeakSet<object>();
@@ -781,6 +844,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
     let kept = false;
     try {
       handle = await open(file, 'wx', 0o666);
+      const { dev, ino } = await handle.stat({ bigint: true });
       for (;;) {
         let read: Awaited<ReturnType<typeof reader.read>>;
         try {
@@ -815,7 +879,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       await handle.close();
       handle = null;
       const bytes: ReceivedBytes = { file, size };
-      issued.add(bytes);
+      issued.set(bytes, { dev, ino });
       kept = true;
       return ok({ bytes });
     } catch (error) {
@@ -881,39 +945,106 @@ export function createNodePort(options: NodePortOptions): NodePort {
       return validatorOfFile(at);
     };
 
-    /** Write bytes to a temporary file in `folder`. */
+    /**
+     * Write bytes to a temporary file in `folder`, given `mode` (the replaced
+     * file's bits) through the open file.
+     */
     async function temp(
       folder: string,
       name: string,
       bytes: Buffer,
       mode?: number
-    ): Promise<string> {
-      const path = tempName(folder, name);
-      await writeFile(path, bytes, { flag: 'wx', mode: mode ?? 0o666, flush: true });
-      if (mode !== undefined) await chmod(path, mode);
-      return path;
+    ): Promise<Fresh> {
+      const file = tempName(folder, name);
+      const handle = await open(file, 'wx', mode ?? 0o666);
+      try {
+        await handle.writeFile(bytes);
+        if (mode !== undefined) await handle.chmod(mode);
+        await handle.sync();
+        const { dev, ino } = await handle.stat({ bigint: true });
+        return { file, dev, ino };
+      } catch (error) {
+        await unlink(file).catch(() => undefined);
+        throw error;
+      } finally {
+        await handle.close();
+      }
     }
 
     /**
      * The file to put in place: a text's bytes written to a temporary file in
-     * `folder`, or the file received for it, given the replaced file's bits.
+     * `folder`, or the file received for it, given the replaced file's bits
+     * through a handle on that file, never by its name.
      */
     async function freshFile(
       folder: string,
       name: string,
       bytes: Payload,
       mode?: number
-    ): Promise<string> {
+    ): Promise<Fresh> {
       if (Buffer.isBuffer(bytes)) return temp(folder, name, bytes, mode);
       if (!isReceived(bytes)) {
         throw new PortError('a Blob reached the write without being received');
       }
-      if (mode !== undefined) await chmod(bytes.file, mode);
-      return bytes.file;
+      const fresh: Fresh = { file: bytes.file, ...(issued.get(bytes) as Made) };
+      const handle = await openMade(fresh);
+      try {
+        if (mode !== undefined) await handle.chmod(mode);
+      } finally {
+        await handle.close();
+      }
+      return fresh;
     }
 
-    /** Give `from` the name `to` only if `to` is free; `from` is gone afterwards. */
-    async function placeAt(from: string, to: string, path: string): Promise<void> {
+    /**
+     * A copy at `to` of the file the port made, read through a handle on it,
+     * with its bits: what `placeAt` makes across disks. Answers the copy.
+     */
+    async function copyMade(fresh: Fresh, to: string): Promise<Made> {
+      const source = await openMade(fresh);
+      try {
+        const copy = await open(to, 'wx', 0o600);
+        try {
+          await copy.writeFile(source.createReadStream({ autoClose: false }));
+          await copy.chmod(Number((await source.stat()).mode) & 0o7777);
+          await copy.sync();
+          const { dev, ino } = await copy.stat({ bigint: true });
+          return { dev, ino };
+        } catch (error) {
+          await unlink(to).catch(() => undefined);
+          throw error;
+        } finally {
+          await copy.close();
+        }
+      } finally {
+        await source.close();
+      }
+    }
+
+    /**
+     * Put the file the port made at `to` as `placeAt` does, if it is still that
+     * file. Answers the file now at `to`: itself, or its copy across disks.
+     * The caller checks `to` is that file once it has said how to take it back.
+     */
+    async function placeMade(fresh: Fresh, to: string, path: string): Promise<Made> {
+      if (!(await isMade(fresh.file, fresh))) throw replaced();
+      let placed: Made = fresh;
+      await placeAt(fresh.file, to, path, async () => {
+        placed = await copyMade(fresh, to);
+      });
+      return placed;
+    }
+
+    /**
+     * Give `from` the name `to` only if `to` is free; `from` is gone afterwards.
+     * Across disks `copy` makes the copy.
+     */
+    async function placeAt(
+      from: string,
+      to: string,
+      path: string,
+      copy: () => Promise<unknown> = () => copyFile(from, to, constants.COPYFILE_EXCL)
+    ): Promise<void> {
       try {
         await link(from, to);
       } catch (error) {
@@ -934,7 +1065,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
           () => false
         );
         if (taken) throw new WriteFailure(path, error, exists(path));
-        if (c === 'EXDEV') await copyFile(from, to, constants.COPYFILE_EXCL);
+        if (c === 'EXDEV') await copy();
         else {
           await rename(from, to);
           return;
@@ -970,15 +1101,19 @@ export function createNodePort(options: NodePortOptions): NodePort {
           kept.push(aside);
           const fresh = await freshFile(folder, basename(change.real), change.bytes, change.mode);
           try {
-            await rename(fresh, change.real);
+            if (!(await isMade(fresh.file, fresh))) throw replaced();
+            await rename(fresh.file, change.real);
           } catch (error) {
-            await unlink(fresh).catch(() => undefined);
+            await unlink(fresh.file).catch(() => undefined);
             throw error;
           }
           undo.push({
             run: () => rename(aside, change.real),
             left: `${JSON.stringify(change.path)} holds what was written, and its earlier file is kept as ${JSON.stringify(shown(aside))}`,
           });
+          // A rename goes by name: what it put there must be the port's file,
+          // or the earlier file is put back.
+          if (!(await isMade(change.real, fresh))) throw replaced();
           versions[change.path] = await versionAt(change.bytes, change.real);
         } else if (change.kind === 'create') {
           const folder = await folderFor(change.base, change.rest);
@@ -994,16 +1129,19 @@ export function createNodePort(options: NodePortOptions): NodePort {
               }
               throw error;
             }
+            undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
           } else {
             const fresh = await freshFile(folder, basename(target), change.bytes);
+            let placed: Made;
             try {
-              await placeAt(fresh, target, change.path);
+              placed = await placeMade(fresh, target, change.path);
             } catch (error) {
-              await unlink(fresh).catch(() => undefined);
+              await unlink(fresh.file).catch(() => undefined);
               throw error;
             }
+            undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
+            if (!(await isMade(target, placed))) throw replaced();
           }
-          undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
           versions[change.path] = await versionAt(change.bytes, target);
         } else if (change.kind === 'move') {
           const folder = await folderFor(change.base, change.rest);
@@ -1020,13 +1158,15 @@ export function createNodePort(options: NodePortOptions): NodePort {
             if (version !== null) versions[change.path] = version;
           } else {
             const fresh = await temp(folder, basename(target), change.bytes, change.mode);
+            let placed: Made;
             try {
-              await placeAt(fresh, target, change.path);
+              placed = await placeMade(fresh, target, change.path);
             } catch (error) {
-              await unlink(fresh).catch(() => undefined);
+              await unlink(fresh.file).catch(() => undefined);
               throw error;
             }
             undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
+            if (!(await isMade(target, placed))) throw replaced();
             await keepAside(change.entry);
             versions[change.path] = versionOf(change.bytes);
           }
