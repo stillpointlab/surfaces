@@ -117,7 +117,16 @@ export interface PaneOptions {
 export interface PaneCopies {
   askPath(request: FieldRequest): Promise<boolean>;
   listing(): ListingIndex;
-  landed(path: string, unkept?: UnkeptReason): Promise<void>;
+  /** Whether Undo has a step, asked just before the copy is written. */
+  undoable(): boolean;
+  /** `unkept`: the host kept no step, and whether Undo had steps that went with it. */
+  landed(path: string, unkept?: CopyUnkept): Promise<void>;
+}
+
+/** Why a copy that landed cannot be undone, and whether it emptied Undo of older steps. */
+export interface CopyUnkept {
+  reason: UnkeptReason;
+  emptied: boolean;
 }
 
 type Banner = { kind: 'changed'; version: string | null } | { kind: 'deleted' };
@@ -539,7 +548,7 @@ export class FilePane {
     if (ending === null) return;
     const value = freeCopyName(copies.listing(), s.path, ending);
     const folder = value.lastIndexOf('/') + 1;
-    let made: { path: string; unkept?: UnkeptReason } | null = null;
+    let made: { path: string; unkept?: CopyUnkept } | null = null;
     const landed = await copies.askPath({
       title: words.bytes.copyTitle,
       confirm: words.bytes.copyConfirm,
@@ -565,7 +574,7 @@ export class FilePane {
         return null;
       },
     });
-    const copy = made as { path: string; unkept?: UnkeptReason } | null;
+    const copy = made as { path: string; unkept?: CopyUnkept } | null;
     if (!landed || copy === null) {
       if (this.session === s) this.copyButton.focus();
       return;
@@ -581,7 +590,7 @@ export class FilePane {
     s: Session,
     editor: BytesEditorElement,
     path: string
-  ): Promise<{ unkept?: UnkeptReason } | string> {
+  ): Promise<{ unkept?: CopyUnkept } | string> {
     let copy: { bytes: Blob };
     try {
       copy = await editor.getBytes('copy');
@@ -589,8 +598,14 @@ export class FilePane {
       return words.bytes.copyFailed(messageOf(error));
     }
     if (this.session !== s) return words.bytes.copyGone;
+    // Asked before the write: the journal's event may be read before its answer.
+    const undoable = this.options.copies?.undoable() ?? false;
     const answer = await this.options.client.putBytes(path, copy.bytes, { create: true });
-    if (answer.ok) return answer.unkept === undefined ? {} : { unkept: answer.unkept };
+    if (answer.ok) {
+      return answer.unkept === undefined
+        ? {}
+        : { unkept: { reason: answer.unkept, emptied: undoable } };
+    }
     if (answer.code === 'HOST_PATH_EXISTS') return words.fileOps.check.fileExists(path);
     return this.bytesRefusal(path, answer, words.bytes.copyFailed);
   }

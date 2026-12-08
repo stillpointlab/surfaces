@@ -137,6 +137,9 @@ export const words = {
     /** The file was closed while the dialog was open. */
     copyGone: 'The file is no longer open, so there is nothing to copy.',
     copyCannotUndo: 'The copy was saved, but it cannot be undone.',
+    /** The same, where Undo had steps before it, which went with it. */
+    copyCannotUndoEmptied:
+      'The copy was saved, but it cannot be undone, and nothing done before it can be undone now.',
     tooLarge: 'This would be a file over 2 GiB, too large to save here.',
     noSpace: 'The disk is full, so this could not be saved.',
     locked: (label: string) =>
@@ -349,13 +352,17 @@ export const words = {
       count === 0
         ? 'Stopped. No file was added.'
         : `Stopped. ${count === 1 ? '1 file was' : `${count} files were`} added before it.`,
-    /** Its lines: a name that was taken, and a file whose step could not be kept. */
+    /**
+     * Its lines: a name that was taken, and a file whose step could not be kept;
+     * `emptied` where Undo had steps before it, which went with it.
+     */
     renamed: (name: string, as: string) =>
       `${isolated(name)} was added as ${isolated(as)}: the name was taken.`,
-    cannotUndo: (name: string, reason: 'too-large' | 'not-text' | 'link') =>
-      reason === 'too-large'
+    cannotUndo: (name: string, reason: 'too-large' | 'not-text' | 'link', emptied = false) =>
+      (reason === 'too-large'
         ? `Adding ${isolated(name)} cannot be undone: it is too large to keep.`
-        : `Adding ${isolated(name)} cannot be undone.`,
+        : `Adding ${isolated(name)} cannot be undone.`) +
+      (emptied ? ' Nothing done before it can be undone now.' : ''),
     /** What was not added, each with why. */
     folder: (name: string) => `${isolated(name)} is a folder. Only files can be added.`,
     backslash: (name: string) =>

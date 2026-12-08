@@ -119,7 +119,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   with a free name beside the file (`photo copy.jpg`, `photo copy 2.jpg`; `photo.png` first for
   a copy of another ending), refuses what New file refuses and a path of another ending, and
   writes the editor's `getBytes('copy')` there as a new file. The copy is a step Undo takes
-  back (the notice says so where the host could not keep it); the tree shows it and the pane
+  back (the notice says so where the host could not keep it, and that the steps before it went
+  too where Undo had some, since such a write empties the journal); the tree shows it and the pane
   opens it in its editor, with the edits in it and the file it came from as it is on disk.
   Nothing is asked on the way, and the file it came from shows its edits unsaved until the copy
   is open. A change on disk under unsaved edits raises the banner and leaves the editor alone;
@@ -183,7 +184,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   opens, as New file's does (asking first when edits elsewhere would be lost; declined, its
   row has the focus), and several are shown, the first with the focus. The notice then says
   how many landed, with a line for each file that did not and why, each name that was
-  changed, and each file whose step the host could not keep ("cannot be undone"). **Each file
+  changed, and each file whose step the host could not keep ("cannot be undone", and that
+  nothing done before it can be undone now where Undo had steps, which it emptied). **Each file
   is one step** of Undo and redo ("Create image.png"): five files dropped are five steps.
   A drag of files that misses the tree is cancelled, so the browser does not leave the page to
   show the file; a drag of text is left alone.

@@ -277,8 +277,16 @@ export function startPage(options: PageOptions): HostPage {
     copies: {
       askPath: (request) => fileOps.dialog.askPath(request),
       listing: () => (listingIndex ??= indexListing(nodes, truncated)),
+      undoable: () => journal.undo !== null,
       landed: async (path, unkept) => {
-        if (unkept) showNotice({ text: words.bytes.copyCannotUndo, tone: 'warning' });
+        // A copy the host could not keep empties the journal, and with it the
+        // steps before it, where there were any.
+        if (unkept) {
+          showNotice({
+            text: unkept.emptied ? words.bytes.copyCannotUndoEmptied : words.bytes.copyCannotUndo,
+            tone: 'warning',
+          });
+        }
         await refresh();
         tree.reveal(path);
         // The original's edits are in the copy: no question on the way to it.
@@ -925,6 +933,7 @@ export function startPage(options: PageOptions): HostPage {
       navigate: (address, how, focus) => navigate(address, how, focus),
       notify: (shown) => showNotice(shown),
       lockedBy: (path) => lockedBy(instances, path)?.label ?? null,
+      undoable: () => journal.undo !== null,
     },
     signal
   );

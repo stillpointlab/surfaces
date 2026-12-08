@@ -47,6 +47,8 @@ export interface BringInContext {
   notify(notice: ActionNotice): void;
   /** The label of the app whose locked files hold `path`, or null. */
   lockedBy(path: string): string | null;
+  /** Whether Undo has a step, as the page last read the journal. */
+  undoable(): boolean;
 }
 
 export interface BringIn {
@@ -147,6 +149,11 @@ interface Report {
   /** Lines about a problem (not a rename, a step that was not kept, or Cancel). */
   refused: number;
   stopped: boolean;
+  /**
+   * Whether Undo has a step, as this run's last landing left it (a file kept
+   * as a step, or one that emptied the journal), or null before one landed.
+   */
+  undoable: boolean | null;
 }
 
 interface Waiting {
@@ -184,7 +191,13 @@ export function createBringIn(
   /** Runs until nothing waits: a drop made while one ends starts the next run. */
   async function drain(): Promise<void> {
     while (queue.length > 0) {
-      const report: Report = { landed: [], lines: [], refused: 0, stopped: false };
+      const report: Report = {
+        landed: [],
+        lines: [],
+        refused: 0,
+        stopped: false,
+        undoable: null,
+      };
       controller = new AbortController();
       const stop = controller.signal;
       while (queue.length > 0 && !stop.aborted) {
@@ -246,13 +259,18 @@ export function createBringIn(
       if (app !== null) return refuse(said.locked(name, app));
       onItsWay = name;
       showProgress(name);
+      // Asked before the write: the journal's event may be read before its answer.
+      const undoable = report.undoable ?? context.undoable();
       const answer = await client
         .putBytes(path, file, { create: true }, { signal: stop })
         .finally(() => (onItsWay = null));
       if (answer.ok) {
         report.landed.push(path);
         if (as !== name) report.lines.push(said.renamed(name, as));
-        if (answer.unkept) report.lines.push(said.cannotUndo(as, answer.unkept));
+        // A create the host could not keep empties the journal, and with it the
+        // steps before it, where there were any.
+        if (answer.unkept) report.lines.push(said.cannotUndo(as, answer.unkept, undoable));
+        report.undoable = answer.unkept === undefined;
         return;
       }
       if (stop.aborted) {

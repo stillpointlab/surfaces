@@ -515,6 +515,31 @@ describe('after', () => {
       lines: [words.bringIn.cannotUndo('far.png', 'not-text')],
       tone: 'warning',
     });
+    expect(notice().lines[0]).not.toContain('before it');
+  });
+
+  it('says the earlier steps of Undo went too, where there were some', async () => {
+    await start();
+    // A step to undo, then a run whose first file is kept and whose next two are not.
+    drop('', [png('kept.png')]);
+    await settle();
+    expect(host.steps).toHaveLength(1);
+    host.holdBytes = true;
+    drop('', [png('one.png'), png('far.png'), png('farther.png')]);
+    await settle();
+    host.releaseBytes();
+    await settle();
+    host.unkeptBytes = 'not-text';
+    host.holdBytes = false;
+    host.releaseBytes();
+    await settle();
+    expect(host.steps).toHaveLength(0);
+    expect(notice().lines).toEqual([
+      words.bringIn.cannotUndo('far.png', 'not-text', true),
+      // The journal was empty by then: nothing more went.
+      words.bringIn.cannotUndo('farther.png', 'not-text'),
+    ]);
+    expect(notice().lines[0]).toContain('Nothing done before it can be undone now.');
   });
 });
 

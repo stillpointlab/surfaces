@@ -11,6 +11,7 @@ import { startPage } from './page';
 import { freeCopyName } from './pane';
 import { svgFormatOf } from './registry';
 import { BINARY, fakeHost, picFormat, textFormat } from './test-support';
+import { words } from './words';
 
 import type { HostPage } from './page';
 import type { FakeEditor, FakeHost } from './test-support';
@@ -727,8 +728,23 @@ describe('an editor of bytes: Save a copy', () => {
     await settle();
     pathDialog().querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();
     await settle();
-    expect($('.page-notice').textContent).toContain('The copy was saved, but it cannot be undone.');
+    expect($('.page-notice').textContent).toBe('The copy was saved, but it cannot be undone.×');
     expect($('.pane-path').textContent).toBe('art/photo copy.smp');
+  });
+
+  it('says the earlier steps of Undo went too, where the copy emptied them', async () => {
+    await start('#/edit/art/photo.smp');
+    // A step to undo: a create of the explorer's, read by the page's Undo.
+    await host.put([{ kind: 'create', path: 'notes.md', content: '' }]);
+    await settle();
+    expect(host.steps).toHaveLength(1);
+    host.unkeptBytes = 'not-text';
+    copyButton().click();
+    await settle();
+    pathDialog().querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();
+    await settle();
+    expect(host.steps).toHaveLength(0);
+    expect($('.page-notice-text').textContent).toBe(words.bytes.copyCannotUndoEmptied);
   });
 
   it('Cancel writes nothing and keeps the edits', async () => {
