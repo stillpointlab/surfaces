@@ -337,6 +337,83 @@ describe('writing', () => {
   });
 });
 
+describe('a save that lands after an edit or an undo', () => {
+  const dirtyChanges = (el: ImageEditor) => {
+    const values: boolean[] = [];
+    el.addEventListener('dirty-change', (event) =>
+      values.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
+    );
+    return values;
+  };
+
+  it('an undo back to the picture as given, while the save is on its way: unsaved once it lands', async () => {
+    const el = await opened(media('quarters.png'));
+    const dirty = dirtyChanges(el);
+    tool(el, 'flip-across').click();
+    const sent = await el.getBytes('over');
+    expect((await corners(sent.bytes)).corners).toEqual([GREEN, RED, WHITE, BLUE]);
+    tool(el, 'undo').click();
+    expect(dirty).toEqual([true, false]);
+
+    el.markSaved(sent.edit);
+    expect(dirty, 'the file holds the flip').toEqual([true, false, true]);
+
+    // Saved again: the picture as given, and clean.
+    const again = await el.getBytes('over');
+    expect((await corners(again.bytes)).corners).toEqual([RED, GREEN, BLUE, WHITE]);
+    el.markSaved(again.edit);
+    expect(dirty).toEqual([true, false, true, false]);
+  });
+
+  it('an edit made while the save is on its way stays unsaved, and its undo is clean', async () => {
+    const el = await opened(media('quarters.png'));
+    const dirty = dirtyChanges(el);
+    tool(el, 'flip-across').click();
+    const sent = await el.getBytes('over');
+    tool(el, 'turn-right').click();
+    el.markSaved(sent.edit);
+    expect(dirty).toEqual([true]);
+    tool(el, 'undo').click();
+    expect(dirty).toEqual([true, false]);
+    // And an undo past the save is unsaved again.
+    tool(el, 'undo').click();
+    expect(dirty).toEqual([true, false, true]);
+  });
+
+  it('a count it never answered for a save over changes nothing', async () => {
+    const el = await opened(media('quarters.png'));
+    const dirty = dirtyChanges(el);
+    tool(el, 'flip-across').click();
+    const copy = await el.getBytes('copy');
+    el.markSaved(copy.edit);
+    el.markSaved(copy.edit + 1);
+    el.markSaved(-1);
+    expect(dirty, 'a copy is another file').toEqual([true]);
+
+    const before = await el.getBytes('over');
+    el.setSource(media('quarters.png'), 'quarters.png');
+    await el.whenReady();
+    tool(el, 'flip-across').click();
+    el.markSaved(before.edit);
+    expect(dirty, 'a count of the source before').toEqual([true, false, true]);
+  });
+
+  it('keeps the latest answers alone', async () => {
+    const el = await opened(media('quarters.png'));
+    // Flipped and flipped back, ten times: each even count answered the flip.
+    const counts: number[] = [];
+    for (let i = 0; i < 10; i += 1) {
+      tool(el, 'flip-across').click();
+      counts.push((await el.getBytes('over')).edit);
+    }
+    const dirty = dirtyChanges(el);
+    el.markSaved(counts[0]);
+    expect(dirty, 'the first is let go').toEqual([]);
+    el.markSaved(counts[8]);
+    expect(dirty, 'a late one is kept: the file holds the flip').toEqual([true]);
+  });
+});
+
 describe('the keys and the tools', () => {
   const key = (target: Element, init: KeyboardEventInit) =>
     target.dispatchEvent(

@@ -62,6 +62,10 @@ preview.setSource('/image.png', 'Screenshot');
   - The picture's size now, beside them.
 - **The history** lasts while the source is held, across saves: a save is not a step. Each crop
   or resize applied, each turn and each flip is one step.
+- **A save is of the transform `getBytes('over')` read.** The editor keeps it by the count it
+  answered (the latest few, until a new source), and `markSaved` with that count makes it the
+  saved one, whatever has been done since: an undo made while the save was on its way is unsaved,
+  since the file holds the edit. A copy keeps nothing: it is another file.
 - **The edits are one net transform:** a crop box in the source's pixels, the quarter turns and
   flips, and the size. Each edit folds into it whatever the order it was made in. So a save works
   the picture from the decoded source once: one crop, at most one resample (the browsers'

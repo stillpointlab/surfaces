@@ -288,7 +288,7 @@ describe('the history', () => {
 
   it('a save is not a step: an undo past it is unsaved again', () => {
     const edits = run([(t) => turn(t, 'right')]);
-    edits.markSaved();
+    edits.markSaved(edits.current);
     expect(edits.dirty).toBe(false);
     edits.push(flip(edits.current, 'down'));
     expect(edits.dirty).toBe(true);
@@ -297,6 +297,31 @@ describe('the history', () => {
     edits.undo();
     expect(edits.dirty).toBe(true);
     expect(isIdentity(edits.current)).toBe(true);
+  });
+
+  it('a save of a transform before an edit made since: still unsaved, and clean back at it', () => {
+    const edits = run([(t) => turn(t, 'right')]);
+    const saved = edits.current;
+    edits.push(flip(edits.current, 'down'));
+    edits.markSaved(saved);
+    expect(edits.dirty).toBe(true);
+    edits.undo();
+    expect(edits.dirty).toBe(false);
+  });
+
+  it('a save of a transform an undo has since left: unsaved, and clean again at it', () => {
+    const edits = run([(t) => flip(t, 'across')]);
+    const saved = edits.current;
+    edits.undo();
+    expect(edits.dirty).toBe(false);
+    edits.markSaved(saved);
+    // The file holds the flip; the transform now is the source as given.
+    expect(edits.dirty).toBe(true);
+    edits.redo();
+    expect(edits.dirty).toBe(false);
+    edits.undo();
+    edits.push(flip(edits.current, 'across'));
+    expect(edits.dirty, 'the same transform made again').toBe(false);
   });
 
   it('an edit that changes nothing is no step, and a new one drops what could be redone', () => {

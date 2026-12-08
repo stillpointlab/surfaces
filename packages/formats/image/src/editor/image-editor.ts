@@ -21,7 +21,7 @@ import { editorStyles } from './editor.styles';
 import { Edits } from './edits';
 import { type Header, readHeader, type Signature } from './headers';
 import { turnedByTag } from './jpeg-tag';
-import { type KindRow, mayMove, overBound, rowOf, savesOf } from './kinds';
+import { type KindRow, mayMove, overBound, rowOf, savesOf, type Writing } from './kinds';
 import { isOrientationAlone } from './orientation-tag';
 import { decode, drawShown, encode, frameCount, render as renderFull, shownCopy } from './picture';
 import { fetchSource } from './source';
@@ -49,6 +49,12 @@ type Tool = 'crop' | 'resize';
 type Handle = 'move' | 'n' | 'e' | 's' | 'w' | 'ne' | 'se' | 'sw' | 'nw';
 
 const NO_SAVES: BytesSaves = Object.freeze({ over: false, copy: null });
+
+/**
+ * How many of the transforms `getBytes('over')` answered are kept for
+ * `markSaved`: the latest. A host waits for one save before the next.
+ */
+const ANSWERS_KEPT = 8;
 
 const TYPES: Record<Signature, string> = {
   jpeg: 'image/jpeg',
@@ -122,6 +128,11 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
   private edits: Edits | null = null;
   /** The contract's count: every change to what the editor holds. It never goes back. */
   private count = 0;
+  /**
+   * The transform `getBytes('over')` read, by the count it answered, since the
+   * source: what `markSaved` says the file now holds. The latest few alone.
+   */
+  private answered = new Map<number, Transform>();
   private dirty = false;
   private saves: BytesSaves = NO_SAVES;
   private tool: Tool | null = null;
@@ -234,28 +245,17 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
     if (!source || !row?.writes || !edits) throw new Error(words.noCopy);
     const edit = this.count;
     const t = edits.current;
-    // Nothing done to a file whose kind is kept: its own bytes, with no loss.
-    if (row.saves === 'over' && isIdentity(t)) return { bytes: source, edit };
-    // A JPEG only turned or flipped: its own bytes with the orientation tag set,
-    // nothing decoded. Where the tag cannot be set, it is encoded as any edit is.
-    if (row.id === 'jpeg' && isOrientationAlone(t)) {
-      const tagged = turnedByTag(new Uint8Array(await source.arrayBuffer()), t);
-      if (tagged) return { bytes: new Blob([tagged], { type: source.type }), edit };
-    }
-    const canvas = await renderFull(source, t);
-    try {
-      return { bytes: await encode(canvas, row.writes), edit };
-    } finally {
-      // Its pixels let go now, not when the collector comes: a full-size picture is large.
-      canvas.width = 0;
-      canvas.height = 0;
-    }
+    const bytes = await bytesOf(source, row, row.writes, t);
+    // Kept only where the source is the one it was read from: a copy is another file.
+    if (as === 'over' && this.edits === edits) this.remember(edit, t);
+    return { bytes, edit };
   }
 
   markSaved(edit: number): void {
-    if (this.status !== 'loaded' || !this.edits || edit !== this.count) return;
-    this.edits.markSaved();
-    this.setDirty(false);
+    const saved = this.answered.get(edit);
+    if (this.status !== 'loaded' || !this.edits || !saved) return;
+    this.edits.markSaved(saved);
+    this.setDirty(this.edits.dirty);
   }
 
   override focus(options?: FocusOptions): void {
@@ -345,6 +345,17 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
     this.source = null;
     this.row = null;
     this.edits = null;
+    this.answered.clear();
+  }
+
+  /** Keep the transform `getBytes('over')` answered with `edit`, and let the oldest go past the few kept. */
+  private remember(edit: number, t: Transform): void {
+    this.answered.delete(edit);
+    this.answered.set(edit, t);
+    for (const old of this.answered.keys()) {
+      if (this.answered.size <= ANSWERS_KEPT) break;
+      this.answered.delete(old);
+    }
   }
 
   // -- Edits ---------------------------------------------------------------
@@ -783,6 +794,29 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
     this.dispatchEvent(
       new CustomEvent<BytesSaves>('saves-change', { detail: { ...saves }, bubbles: false })
     );
+  }
+}
+
+/**
+ * The file a save writes of the source under `t`. Nothing done to a file whose
+ * kind is kept: its own bytes, with no loss. A JPEG only turned or flipped: its
+ * own bytes with the orientation tag set, nothing decoded; where the tag cannot
+ * be set, it is encoded as any edit is. Otherwise the full-size picture is
+ * worked and written as `writing` says.
+ */
+async function bytesOf(source: Blob, row: KindRow, writing: Writing, t: Transform): Promise<Blob> {
+  if (row.saves === 'over' && isIdentity(t)) return source;
+  if (row.id === 'jpeg' && isOrientationAlone(t)) {
+    const tagged = turnedByTag(new Uint8Array(await source.arrayBuffer()), t);
+    if (tagged) return new Blob([tagged], { type: source.type });
+  }
+  const canvas = await renderFull(source, t);
+  try {
+    return await encode(canvas, writing);
+  } finally {
+    // Its pixels let go now, not when the collector comes: a full-size picture is large.
+    canvas.width = 0;
+    canvas.height = 0;
   }
 }
 
