@@ -30,6 +30,14 @@ export interface BytesEditorContractOptions<
    */
   readBytes?: (bytes: Blob) => void | Promise<void>;
   /**
+   * How many times the element has asked for a source so far: each read the
+   * test's stand-in for the network was asked, answered or not. The suite reads
+   * it before and after, so where it counts from is the test's. Without it the
+   * case that holds the element to one read of each source is skipped, and says
+   * so in its name.
+   */
+  reads?: () => number;
+  /**
    * Whether `readonly="true"` blocks `edit`. Default true; an editor that does
    * not yet honour the attribute passes false and says why.
    */
@@ -83,7 +91,7 @@ export function describeBytesEditorContract<T extends BytesEditorElement = Bytes
   tag: string,
   options: BytesEditorContractOptions<T>
 ): void {
-  const { src, name, load, edit, undo, saves, prepare } = options;
+  const { src, name, load, fail, edit, undo, saves, prepare, reads } = options;
   const second = options.second ?? `${src}#second`;
   const readBytes = options.readBytes ?? (() => {});
   const offered = KINDS.filter((kind) => (kind === 'over' ? saves.over : saves.copy !== null));
@@ -131,6 +139,7 @@ export function describeBytesEditorContract<T extends BytesEditorElement = Bytes
   const noUndo = undo ? '' : ' (skipped: no `undo` hook)';
   const withOver = saves.over ? it : it.skip;
   const noOver = saves.over ? '' : ' (skipped: `saves.over` is false, so nothing is saved over)';
+  const noReads = reads ? '' : ' (skipped: no `reads` hook, so the suite cannot see a read)';
 
   describe(`<${tag}> bytes editor contract`, () => {
     afterEach(() => document.body.replaceChildren());
@@ -366,6 +375,35 @@ export function describeBytesEditorContract<T extends BytesEditorElement = Bytes
       await step(el, edit);
       expect(dirty.values, 'clean before this edit').toEqual([true, false, true]);
     });
+
+    (reads ? it : it.skip)(
+      `reads its source once: a second read is refused, and an edit, getBytes and markSaved still work${noReads}`,
+      async () => {
+        const before = reads!();
+        const el = await opened();
+        expect(reads!() - before, 'one read of the source').toBe(1);
+        const dirty = dirtyChanges(el);
+        // From here on a read of the address is refused, as one whose file was
+        // renamed or replaced since may be: the editor answers from what it read.
+        const refuseAnyRead = () => fail(el);
+        refuseAnyRead();
+
+        await step(el, edit);
+        refuseAnyRead();
+        expect(dirty.values).toEqual([true]);
+        for (const kind of offered) {
+          await answer(el, kind);
+          refuseAnyRead();
+        }
+        if (saves.over) {
+          el.markSaved((await answer(el, 'over')).edit);
+          refuseAnyRead();
+          expect(dirty.values, 'saved').toEqual([true, false]);
+        }
+        await settled(el);
+        expect(reads!() - before, 'no second read').toBe(1);
+      }
+    );
 
     it(
       options.readonly === false

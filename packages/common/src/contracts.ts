@@ -104,6 +104,11 @@ export interface DirtyChangeDetail {
  *
  * - A new source drops the edits and the editor's own history, and is never an
  *   edit. The empty source lets the file go, as for a preview.
+ * - It reads its address once for each source it is given, and `getBytes`
+ *   answers from what it read: it never asks for that address again while it
+ *   holds the source. A host may leave it on an address whose file has since
+ *   been renamed, changed or saved over (the address may then answer another
+ *   file, or none), and only a new source is a new read.
  * - `dirty-change`, a non-bubbling `CustomEvent<DirtyChangeDetail>`, is sent when
  *   what the editor holds stops or starts being its clean state: what it was
  *   last given, or what `markSaved` last said the file holds. On an edit, on its

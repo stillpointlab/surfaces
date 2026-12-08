@@ -89,6 +89,7 @@ const hooks = {
     for (const request of requests) expect(request.answered || request.signal.aborted).toBe(true);
   },
   edit: press('append'),
+  reads: () => requests.length,
   readBytes: async (bytes: Blob) => {
     const read = [...new Uint8Array(await bytes.arrayBuffer())];
     expect(read.slice(0, SOURCE.length)).toEqual(SOURCE);
