@@ -55,7 +55,11 @@
 // writes nothing; one made with `unkept: 'write'` writes it with no step and says
 // why in `unkept`. A write with no step empties the journal, since an older step
 // could no longer be undone in order (`write` is the same, for a write the
-// person agreed cannot be undone).
+// person agreed cannot be undone). A file the read finds gone or not usable is
+// the port's to refuse: one made with `unkept: 'write'` sends the call on, and
+// should the file be back by then (a `git checkout` under way) it is written
+// with no step; one made with `unkept: 'refuse'` answers the read's refusal
+// and writes nothing.
 //
 // Undo writes the newest step's inverse in one `put`, each change at the version
 // the step left (a `create` needs none: a path that exists refuses it), then
@@ -522,7 +526,7 @@ export function createJournal(options: JournalOptions): Journal {
         keepAfter: string[];
       }
     | { kind: 'unkept'; reason: UnkeptReason; path?: string }
-    | { kind: 'port' }
+    | { kind: 'port'; failure: Failure }
     | { kind: 'refused'; failure: Failure }
   > {
     const sent: JournalChange[] = [];
@@ -595,7 +599,7 @@ export function createJournal(options: JournalOptions): Journal {
           continue;
         }
         // Missing, or not a usable path: the port refuses the call as it would anyway.
-        return giveUp({ kind: 'port' });
+        return giveUp({ kind: 'port', failure: read });
       }
       // A writer's base of the text kind must be what was read: sent at it, a
       // file put back at that version after the read would be written over with
@@ -644,6 +648,10 @@ export function createJournal(options: JournalOptions): Journal {
     const planned = await plan(changes);
     if (planned.kind === 'refused') return planned.failure;
     if (planned.kind === 'port') {
+      // A writer that asked to be asked is never written with no step: the
+      // read's refusal is the answer, what the port says of the file as it was
+      // read, and nothing is written.
+      if (mode === 'refuse') return planned.failure;
       const written = await port.put(changes);
       // Only a race lands here (the file came back between the read and the write).
       if (written.ok) {
