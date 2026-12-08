@@ -2,9 +2,10 @@
 // 120 × 80): a crop, each flip and each turn give the expected corners with no
 // blended pixel; a resize gives the size asked; each kept kind is written as
 // itself; a lossless WebP comes back bit for bit; a 16-bit PNG and a GIF offer a
-// copy alone and write a PNG; a moving picture offers nothing; an encoder's wrong
-// answer rejects. Each test waits for the element's ready signal, never a time.
-import { afterEach, describe, expect, it } from 'vitest';
+// copy alone and write a PNG; a moving picture offers nothing; a picture over the
+// bound, by its header or as decoded, is refused; an encoder's wrong answer
+// rejects. Each test waits for the element's ready signal, never a time.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { readHeader } from './headers';
 import { JPEG, WEBP_LOSSY, type Writing } from './kinds';
@@ -78,6 +79,64 @@ async function corners(blob: Blob) {
     size: [width, height],
     corners: [at(0, 0), at(width - 1, 0), at(0, height - 1), at(width - 1, height - 1)],
   };
+}
+
+/**
+ * A GIF89a of red alone, its screen `screen` and its one frame `frame`, at 0, 0.
+ * Its picture has a clear code before every two pixels, so each code is 3 bits
+ * and no table is built. The first `pixels` are coded, all of them by default;
+ * fewer leave the rest of the frame out, as a file cut short does.
+ */
+function redGif(screen: [number, number], frame: [number, number], pixels = frame[0] * frame[1]) {
+  const u16 = (n: number) => [n & 0xff, n >> 8];
+  const CLEAR = 4;
+  const END = 5;
+  const codes: number[] = [];
+  for (let left = pixels; left > 0; left -= 2) codes.push(CLEAR, ...(left > 1 ? [0, 0] : [0]));
+  codes.push(END);
+  // The codes, 3 bits each, the first in the lowest bits of the first byte.
+  const data = new Uint8Array(Math.ceil((codes.length * 3) / 8));
+  codes.forEach((code, index) => {
+    for (let bit = 0; bit < 3; bit += 1) {
+      if (code & (1 << bit)) data[(index * 3 + bit) >> 3] |= 1 << ((index * 3 + bit) & 7);
+    }
+  });
+  const blocks: number[] = [];
+  for (let at = 0; at < data.length; at += 255) {
+    const block = data.subarray(at, at + 255);
+    blocks.push(block.length, ...block);
+  }
+  return new Blob(
+    [
+      new Uint8Array([
+        ...[...'GIF89a'].map((c) => c.charCodeAt(0)),
+        ...u16(screen[0]),
+        ...u16(screen[1]),
+        // A global colour table of two colours: red, and black.
+        0x80,
+        0,
+        0,
+        255,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0x2c,
+        ...u16(0),
+        ...u16(0),
+        ...u16(frame[0]),
+        ...u16(frame[1]),
+        0,
+        // The codes' smallest size: 2 bits, so a code is 3.
+        2,
+        ...blocks,
+        0,
+        0x3b,
+      ]),
+    ],
+    { type: 'image/gif' }
+  );
 }
 
 describe('crop, flip and turn are exact moves of pixels', () => {
@@ -321,6 +380,43 @@ describe('nothing to save', () => {
     expect(statusOf(el)).toContain('20,000 × 10,000 pixels, 200 megapixels');
     expect(el.getSaves()).toEqual({ over: false, copy: null });
     URL.revokeObjectURL(url);
+  });
+
+  it('a GIF whose frame is larger than its screen opens at the frame’s size', async () => {
+    const url = URL.createObjectURL(redGif([40, 30], [120, 80]));
+    const el = await opened(url, 'frame.gif');
+    expect($(el, '.image-editor__size').textContent).toBe(words.size(120, 80));
+    expect(el.getSaves()).toEqual({ over: false, copy: '.png' });
+    const copy = await pixelsOf((await el.getBytes('copy')).bytes);
+    expect([copy.width, copy.height]).toEqual([120, 80]);
+    expect([copy.at(0, 0), copy.at(119, 79)]).toEqual([RED, RED]);
+    URL.revokeObjectURL(url);
+  });
+
+  it('a GIF over the bound by its frame, not its screen, is refused with the frame’s size', async () => {
+    const url = URL.createObjectURL(redGif([100, 100], [12_000, 12_000], 2));
+    const el = await opened(url, 'bomb.gif');
+    expect(statusOf(el)).toBe(words.tooLarge(12_000, 12_000));
+    expect(el.getSaves()).toEqual({ over: false, copy: null });
+    expect($(el, '.image-editor__toolbar').hidden).toBe(true);
+    URL.revokeObjectURL(url);
+  });
+
+  it('a picture that decodes over the bound is refused, whatever its header said, and let go', async () => {
+    // The browser's answer for a header that says less than it decodes, of a kind nobody has found.
+    const close = vi.fn();
+    const decoded = { width: 20_000, height: 10_000, close } as unknown as ImageBitmap;
+    const decode = vi.spyOn(globalThis, 'createImageBitmap').mockResolvedValueOnce(decoded);
+    try {
+      const el = await opened(media('quarters.png'));
+      expect(decode).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(statusOf(el)).toBe(words.tooLarge(20_000, 10_000));
+      expect(el.getSaves()).toEqual({ over: false, copy: null });
+      expect($(el, '.image-editor__toolbar').hidden).toBe(true);
+    } finally {
+      decode.mockRestore();
+    }
   });
 
   it('a file that is not a picture, and one that is missing, each say so', async () => {

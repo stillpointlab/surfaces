@@ -25,6 +25,7 @@ import {
   type KindRow,
   MAX_SIDE,
   mayMove,
+  overBound,
   overWriting,
   rowOf,
   savesOf,
@@ -320,6 +321,11 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
       const bitmap = await decode(blob);
       size = [bitmap.width, bitmap.height];
       if (!current()) return bitmap.close();
+      // Checked again as decoded, whatever the header said, and let go at once if over.
+      if (overBound(...size)) {
+        bitmap.close();
+        return this.refuse('refused', words.tooLarge(...size));
+      }
       shown = await shownCopy(bitmap);
       if (shown !== bitmap) bitmap.close();
     } catch {

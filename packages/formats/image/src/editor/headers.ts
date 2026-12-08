@@ -1,7 +1,8 @@
 // What a picture's first bytes say it is, read with no DOM and nothing decoded:
 // the kind by its signature, and its size by its header. The editor reads these
 // before it decodes anything, so a picture over the bound is refused before it
-// can take the memory a decode would.
+// can take the memory a decode would. It checks the decoded picture's size
+// after, for a header that says less than a browser decodes.
 //
 // Each reader takes the file's bytes and answers what it found, or `null` for a
 // size the header does not give (a file cut short, a field out of place).
@@ -87,12 +88,42 @@ export function readJpeg(bytes: Uint8Array): Header {
   return header;
 }
 
-/** A GIF: the logical screen's size, little-endian, after the signature. */
+/**
+ * A GIF: the larger of its logical screen and how far its first frame reaches
+ * (the frame's left plus its width, its top plus its height), each side. The
+ * frame may be larger than the screen, and the browsers decode it then at more
+ * than the screen says. Tried in Chromium 159 and Firefox 159, which agree in
+ * `createImageBitmap`, an `<img>` and `ImageDecoder`: Chromium decodes at that
+ * larger size, each side, the frame at its place. Firefox decodes at the
+ * frame's own size, its place dropped, where the frame is wider or taller than
+ * the screen or the file is a GIF87a, and at the screen's otherwise, cutting a
+ * frame that reaches past it. So the answer is Chromium's size, and Firefox's
+ * is never past it.
+ *
+ * The frame's descriptor comes after the screen's fields, the global colour
+ * table (at most 768 bytes), and any extensions (a comment, an application's
+ * block, a frame's timing), each of sub-blocks of any number. The editor gives
+ * the whole file, so the walk is bounded by its bytes alone: each step moves on
+ * by at least one byte, and none reads past the end. A file cut before the
+ * descriptor's size, a block of no kind a GIF has, or the end of the file
+ * before any frame gives no size, as a cut file of any kind does.
+ */
 export function readGif(bytes: Uint8Array): Header {
   const header: Header = { kind: 'gif', width: null, height: null };
-  if (bytes.length < 10) return header;
-  header.width = positive(u16le(bytes, 6));
-  header.height = positive(u16le(bytes, 8));
+  if (bytes.length < 13) return header;
+  // The flags after the screen's size: whether a global colour table follows, and its size.
+  const flags = bytes[10];
+  let at = 13 + (flags & 0x80 ? 3 * (2 << (flags & 7)) : 0);
+  // An extension: 0x21 and its label, then sub-blocks, each its length and its bytes, to a 0.
+  while (bytes[at] === 0x21) {
+    at += 2;
+    while (at < bytes.length && bytes[at] !== 0) at += 1 + bytes[at];
+    at += 1;
+  }
+  // The image descriptor: 0x2C, then the frame's left, top, width and height.
+  if (bytes[at] !== 0x2c || at + 9 > bytes.length) return header;
+  header.width = positive(Math.max(u16le(bytes, 6), u16le(bytes, at + 1) + u16le(bytes, at + 5)));
+  header.height = positive(Math.max(u16le(bytes, 8), u16le(bytes, at + 3) + u16le(bytes, at + 7)));
   return header;
 }
 

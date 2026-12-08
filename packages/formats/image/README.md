@@ -100,12 +100,15 @@ const { bytes, edit } = await editor.getBytes('over');
 ## What can be saved
 
 The kind is read from the file's bytes, not its ending: the signature, then the size from the
-header (a PNG's first chunk, a JPEG's frame header, a GIF's and a BMP's header, a WebP's first
-chunk, an AVIF's `ispe` box), a PNG's bit depth and a WebP's `VP8L` chunk. The size is checked
-against the bound before the picture is decoded. Whether a GIF, a PNG or a WebP moves is asked of
-the browser's `ImageDecoder` after that; where a browser has none, such a file is taken as still.
-The table is `src/editor/kinds.ts`, which the editor reads; `src/readme.test.ts` holds this one to
-it.
+header (a PNG's first chunk, a JPEG's frame header, a BMP's header, a WebP's first chunk, an
+AVIF's `ispe` box, and for a GIF the larger of its screen and how far its first frame reaches,
+since the browsers decode a frame larger than the screen at more than the screen), a PNG's bit
+depth and a WebP's `VP8L` chunk. The size is checked against the bound before the picture is
+decoded, and the decoded picture's size after, so a header that says less than a browser decodes
+is refused all the same, the decoded picture let go at once. Whether a GIF, a PNG or a WebP moves
+is asked of the browser's `ImageDecoder` after the first check; where a browser has none, such a
+file is taken as still. The table is `src/editor/kinds.ts`, which the editor reads;
+`src/readme.test.ts` holds this one to it.
 
 | The file is                                | `getSaves()`                         | Written as                                                                                             |
 | ------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
@@ -140,7 +143,7 @@ it.
 - **moving (more than one frame), any kind**: a canvas holds its first frame alone, so a save would
   write that frame as a still.
 - **over 100 megapixels, or a side over 65,535**: it is past the bound, checked from its header
-  before it is decoded.
+  before it is decoded and from the decoded picture after.
 - **an SVG**: an SVG is shapes and text, and is edited as its source.
 - **not a kind named here, or cut short**: its header gives no kind known here, or no size.
 

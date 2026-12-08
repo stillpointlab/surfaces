@@ -108,6 +108,38 @@ function webpL(width: number, height: number): Uint8Array {
   return webp('VP8L', [0x2f, bits & 0xff, (bits >> 8) & 0xff, (bits >> 16) & 0xff, bits >>> 24]);
 }
 
+/**
+ * A GIF89a's screen of `screen` and a global colour table of 4 colours, then
+ * the `before` blocks, then its first frame's descriptor, placed and sized by
+ * `frame` (left, top, width, height), with no picture after it.
+ */
+function gif(screen: [number, number], frame: number[], before: number[] = []): Uint8Array {
+  const u16 = (n: number) => [n & 0xff, n >> 8];
+  return new Uint8Array([
+    ...ascii('GIF89a'),
+    ...u16(screen[0]),
+    ...u16(screen[1]),
+    0x81,
+    0,
+    0,
+    ...new Array<number>(12).fill(0),
+    ...before,
+    0x2c,
+    ...frame.flatMap(u16),
+    0,
+  ]);
+}
+
+/** An extension block: 0x21, its label, its bytes in sub-blocks of up to 255, then a 0. */
+function extension(label: number, length: number): number[] {
+  const blocks: number[] = [0x21, label];
+  for (let left = length; left > 0; left -= 255) {
+    const size = Math.min(255, left);
+    blocks.push(size, ...new Array<number>(size).fill(0x41));
+  }
+  return [...blocks, 0];
+}
+
 function bmp(width: number, height: number, infoSize = 40): Uint8Array {
   const bytes = new Uint8Array(14 + infoSize);
   const view = new DataView(bytes.buffer);
@@ -304,10 +336,70 @@ describe('each header’s size', () => {
   });
 
   it('GIF and BMP: little-endian; a BMP stored top down, and the old 12-byte header', () => {
-    const gif = ascii('GIF89a\x40\x01\xc8\x00');
-    expect(readHeader(gif)).toEqual({ kind: 'gif', width: 320, height: 200 });
+    expect(readHeader(gif([320, 200], [0, 0, 320, 200]))).toEqual({
+      kind: 'gif',
+      width: 320,
+      height: 200,
+    });
     expect(readHeader(bmp(640, -480))).toEqual({ kind: 'bmp', width: 640, height: 480 });
     expect(readHeader(bmp(64, 48, 12))).toEqual({ kind: 'bmp', width: 64, height: 48 });
+  });
+
+  // The browsers decode a GIF's first frame at more than its screen where the
+  // frame is larger: Chromium at the size answered here, Firefox at the frame's
+  // own or the screen's (`headers.ts`), so never past it.
+  describe('GIF: the larger of the screen and how far the first frame reaches', () => {
+    const size = (bytes: Uint8Array) => {
+      const header = readHeader(bytes);
+      return header && [header.width, header.height];
+    };
+
+    it.each([
+      ['a frame larger than the screen', [100, 100], [0, 0, 12_000, 12_000], [12_000, 12_000]],
+      ['a frame wider alone', [100, 100], [0, 0, 200, 50], [200, 100]],
+      ['a frame smaller than the screen', [300, 200], [20, 30, 100, 50], [300, 200]],
+      ['a frame placed so it reaches past the screen', [100, 100], [50, 60, 100, 100], [150, 160]],
+      ['a screen of no size', [0, 0], [0, 0, 120, 80], [120, 80]],
+    ])('%s', (_, screen, frame, answer) => {
+      expect(size(gif(screen as [number, number], frame))).toEqual(answer);
+    });
+
+    it('a frame that takes it past the bound puts it in the too-large row', () => {
+      expect(rowFor(gif([100, 100], [0, 0, 12_000, 12_000]))).toBe('too-large');
+      expect(rowFor(gif([100, 100], [65_535, 0, 2, 1]))).toBe('too-large');
+    });
+
+    it('past a long comment, an application block and a frame’s timing before the frame', () => {
+      const before = [...extension(0xfe, 100_000), ...extension(0xff, 11), ...extension(0xf9, 4)];
+      expect(size(gif([100, 100], [0, 0, 300, 200], before))).toEqual([300, 200]);
+    });
+
+    it('with no global colour table, the descriptor straight after the screen', () => {
+      const bytes = gif([10, 10], [0, 0, 40, 30]);
+      const bare = new Uint8Array([...bytes.subarray(0, 10), 0, 0, 0, ...bytes.subarray(25)]);
+      expect(size(bare)).toEqual([40, 30]);
+    });
+
+    // The screen (13 bytes), the table (12), a comment of 270 (275 with its framing), the descriptor (10).
+    it.each([
+      ['inside the colour table', 20],
+      ['inside an extension', 25 + 40],
+      ['inside the descriptor', 25 + 275 + 5],
+    ])('cut %s: no size, and so unreadable', (_, length) => {
+      const bytes = gif([100, 100], [0, 0, 300, 200], extension(0xfe, 270));
+      expect(bytes.length).toBe(25 + 275 + 10);
+      expect(size(bytes)).toEqual([300, 200]);
+      expect(size(bytes.subarray(0, length))).toEqual([null, null]);
+      expect(rowFor(bytes.subarray(0, length))).toBe('unreadable');
+    });
+
+    it('a block of no kind a GIF has, or the file’s end before any frame: no size', () => {
+      const bytes = gif([100, 100], [0, 0, 300, 200]);
+      bytes[25] = 0x3b;
+      expect(size(bytes)).toEqual([null, null]);
+      bytes[25] = 0x00;
+      expect(size(bytes)).toEqual([null, null]);
+    });
   });
 
   it('AVIF: the largest ispe, which is the picture’s and not a tile’s', () => {

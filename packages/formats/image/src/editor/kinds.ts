@@ -155,7 +155,7 @@ export const KINDS: readonly KindRow[] = [
     saves: 'none',
     writes: null,
     written: 'not opened: the editor says why',
-    why: 'it is past the bound, checked from its header before it is decoded',
+    why: 'it is past the bound, checked from its header before it is decoded and from the decoded picture after',
   },
   {
     id: 'svg',
