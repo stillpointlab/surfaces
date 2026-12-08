@@ -768,29 +768,31 @@ export function createHost(options: HostOptions): LocalHost {
       return got.code === 'HOST_BODY_TOO_LARGE' ? tooLarge() : refusal(got);
     }
 
-    // Where `PUT /api/files` goes: the lock again, and the port, under its lock.
-    const received = { ...change, bytes: got.bytes } as NodePortChange;
-    const lockedNow = await apps.checkWrite([change]);
-    if (lockedNow) {
+    // Whatever happens to it from here (a refusal, a write, a check that
+    // throws), nothing received is left behind: the port takes the file over,
+    // or it is let go.
+    try {
+      // Where `PUT /api/files` goes: the lock again, and the port, under its lock.
+      const received = { ...change, bytes: got.bytes } as NodePortChange;
+      const lockedNow = await apps.checkWrite([change]);
+      if (lockedNow) return refusal(lockedNow);
+      if (change.kind === 'write') {
+        // An editor's save: not a step.
+        const answer = await port.put([received]);
+        return answer.ok ? json(answer) : refusal(answer);
+      }
+      // A create is a step, labelled as the explorer's are. The body has arrived
+      // and cannot be asked for again, so one that cannot be kept is written
+      // with no step, and the answer says why.
+      const writes = journal.port(labelFor([{ kind: 'create', path, content: '' }]), {
+        unkept: 'write',
+      });
+      const answer = await writes.put([received]);
+      if (!answer.ok) return refusal(answer);
+      return json(writes.unkept === null ? answer : { ...answer, unkept: writes.unkept });
+    } finally {
       await port.discard(got.bytes);
-      return refusal(lockedNow);
     }
-    if (change.kind === 'write') {
-      // An editor's save: not a step.
-      const answer = await port.put([received]);
-      return answer.ok ? json(answer) : refusal(answer);
-    }
-    // A create is a step, labelled as the explorer's are. The body has arrived
-    // and cannot be asked for again, so one that cannot be kept is written
-    // with no step, and the answer says why.
-    const writes = journal.port(labelFor([{ kind: 'create', path, content: '' }]), {
-      unkept: 'write',
-    });
-    const answer = await writes.put([received]);
-    // Whatever the journal did with it, nothing received is left behind.
-    await port.discard(got.bytes);
-    if (!answer.ok) return refusal(answer);
-    return json(writes.unkept === null ? answer : { ...answer, unkept: writes.unkept });
   }
 
   function tooLarge(): Response {

@@ -455,6 +455,22 @@ describe('PUT /api/raw/<path>', () => {
     expect(everything()).toEqual(BEFORE);
   });
 
+  it('removes what arrived when the journal throws after the body is received (review L4)', async () => {
+    const journalPort = host.journal.port.bind(host.journal);
+    const spy = vi.spyOn(host.journal, 'port').mockImplementation((label, options) => ({
+      ...journalPort(label, options),
+      put: async () => {
+        // The body is whole and in its temporary file by now.
+        expect(everything().some((name) => name.includes('.surfaces-tmp-'))).toBe(true);
+        throw new Error('the journal failed');
+      },
+    }));
+    const response = await put('img/new.png', new Blob([PNG]), { 'if-none-match': '*' });
+    spy.mockRestore();
+    expect(await answer(response)).toMatchObject({ status: 500, body: { code: 'HOST_ERROR' } });
+    expect(everything()).toEqual(BEFORE);
+  });
+
   it('leaves nothing when the body stops part-way', async () => {
     const body = heldBody();
     const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });

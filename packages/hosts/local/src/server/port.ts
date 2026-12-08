@@ -181,7 +181,11 @@ export interface NodePort extends StoragePort {
     body: ReadableStream<Uint8Array>,
     options: ReceiveOptions
   ): Promise<Result<{ bytes: ReceivedBytes }>>;
-  /** Remove a received file that will not be put (a lock that came while it arrived). */
+  /**
+   * Remove a received file that `put` has not taken over (a lock that came
+   * while it arrived, a check that threw); one `put` was given is gone already,
+   * and this does nothing.
+   */
   discard(bytes: ReceivedBytes): Promise<void>;
   /** The folder's git: its state, changes, `HEAD` text and staging. */
   readonly git: HostGitAccess;
@@ -797,7 +801,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
         return written;
       });
     } finally {
-      for (const bytes of received) await unlink(bytes.file).catch(() => undefined);
+      for (const bytes of received) await discard(bytes);
     }
   }
 
@@ -929,6 +933,16 @@ export function createNodePort(options: NodePortOptions): NodePort {
       await handle?.close().catch(() => undefined);
       if (!kept) await unlink(file).catch(() => undefined);
     }
+  }
+
+  /**
+   * Let a received file go: it is removed, if it is still at its name, and
+   * is received bytes no more, so a second call does nothing.
+   */
+  async function discard(bytes: ReceivedBytes): Promise<void> {
+    if (!isReceived(bytes)) return;
+    issued.delete(bytes);
+    await unlink(bytes.file).catch(() => undefined);
   }
 
   function commit(request: HostCommitRequest): Promise<Result<HostCommit>> {
@@ -1368,9 +1382,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
     receivingFolder,
     freeSpace,
     receive,
-    discard: async (bytes) => {
-      if (isReceived(bytes)) await unlink(bytes.file).catch(() => undefined);
-    },
+    discard,
     status,
     commit,
   };
