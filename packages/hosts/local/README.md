@@ -436,9 +436,11 @@ shown again it opens one and says the same three words.
   gone), as it passes over it, and leaves every other; so a file that git ignores, or past the
   walk's bound, is not found. A file kept aside during a write (`.<name>.surfaces-tmp-<hex>`, the
   shape of every temporary file before the run's part) may hold a file's earlier bytes, and is
-  never removed but by its write. A create, a move or a write to a path whose name is of either
-  form is refused, `HOST_PATH_INVALID`, since the page would never show the file; one already
-  there is read and deleted as any other. A bytes change
+  never removed but by its write. In either, `<name>` is the file's name cut (by bytes, at a
+  character) so the whole is at most 255 bytes, so any name the disk takes can be written. A
+  create, a move or a write to a path whose name is of either form is refused,
+  `HOST_PATH_INVALID`, since the page would never show the file; one already there is read and
+  deleted as any other. A bytes change
   (`bytes: Blob`) is streamed to that file before the write lock is taken, once the call has been
   checked, so under the lock it is a check and a rename; the raw route hands the port a body it has
   already received there (`receive`). Its version is the file's validator, and a `base` of that form

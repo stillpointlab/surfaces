@@ -459,13 +459,39 @@ function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code;
 }
 
+/** The most bytes of UTF-8 a name may have: Linux's and a Mac's 255. */
+const NAME_MAX = 255;
+
+/** `name` cut to at most `room` bytes of UTF-8, never inside a character. */
+export function cutName(name: string, room: number): string {
+  if (Buffer.byteLength(name) <= room) return name;
+  let cut = '';
+  let bytes = 0;
+  for (const character of name) {
+    const size = Buffer.byteLength(character);
+    if (bytes + size > room) break;
+    cut += character;
+    bytes += size;
+  }
+  return cut;
+}
+
+/**
+ * A temporary name beside `name` in `folder`, ending in `ending`: the name cut
+ * so the whole is a name the disk allows, whatever the file's own name, and
+ * `TEMP_NAME` still finds it by its ending.
+ */
+function besideName(folder: string, name: string, ending: string): string {
+  return join(folder, `.${cutName(name, NAME_MAX - 1 - Buffer.byteLength(ending))}${ending}`);
+}
+
 /**
  * The name of a file the port makes to put in place, beside `name` in
  * `folder`: it carries this run (`TEMP_NAME`), so a later run can remove one a
  * host stopped by force left.
  */
 function freshName(folder: string, name: string): string {
-  return join(folder, `.${name}.surfaces-tmp-${runName()}-${randomBytes(4).toString('hex')}`);
+  return besideName(folder, name, `.surfaces-tmp-${runName()}-${randomBytes(4).toString('hex')}`);
 }
 
 /**
@@ -473,7 +499,7 @@ function freshName(folder: string, name: string): string {
  * write, since it may hold the file's earlier bytes.
  */
 function asideName(folder: string, name: string): string {
-  return join(folder, `.${name}.surfaces-tmp-${randomBytes(8).toString('hex')}`);
+  return besideName(folder, name, `.surfaces-tmp-${randomBytes(8).toString('hex')}`);
 }
 
 /** A write asked of a host that is stopping. */
@@ -1469,7 +1495,8 @@ export function createNodePort(options: NodePortOptions): NodePort {
               if ('ok' in placed || placed.at.kind !== 'file') return null;
               // The name itself must be the file: a link is not kept as its target.
               if ((await lstat(placed.at.entry)).isSymbolicLink()) return null;
-              const name = `${randomBytes(8).toString('hex')}-${basename(path)}`;
+              const id = `${randomBytes(8).toString('hex')}-`;
+              const name = id + cutName(basename(path), NAME_MAX - id.length);
               let file: string;
               try {
                 let folder = await folderForKept(keepIn);

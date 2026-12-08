@@ -15,13 +15,14 @@ import {
   utimesSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { validatorOf } from './conditional';
 import { MAX_TEXT_BYTES } from './limits';
-import { createNodePort, isValidator, sweepKept, versionOf } from './port';
+import { TEMP_NAME } from './paths';
+import { createNodePort, cutName, isValidator, sweepKept, versionOf } from './port';
 import { runTag } from './run';
 import { git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
 
@@ -825,6 +826,71 @@ describe('the stop, and what a run stopped by force left (review M1)', () => {
         ].sort()
       );
     });
+  });
+});
+
+describe('a name as long as the disk allows (review L16)', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+  // 255 bytes each: the longest name the disk takes.
+  const ascii = `${'a'.repeat(251)}.png`;
+  const wide = '語'.repeat(85);
+
+  /** A temporary name is a name the disk takes, the rule finds it, and it is whole UTF-8. */
+  function fits(file: string): void {
+    const name = basename(file);
+    expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255);
+    expect(name).toMatch(TEMP_NAME);
+    expect(Buffer.from(name).toString('utf8')).toBe(name);
+    expect(name).not.toContain('\ufffd');
+  }
+
+  it.each([
+    ['ASCII', ascii],
+    ['three-byte characters', wide],
+  ])(
+    'of %s: a create and a write, of text and of bytes, land and leave nothing',
+    async (_what, name) => {
+      expect(Buffer.byteLength(name)).toBe(255);
+      const root = join(folder.path, 'served');
+      mkdirSync(root);
+      const p = port(root, { keepIn: join(folder.path, 'keep') });
+      expect((await p.put([{ kind: 'create', path: `t/${name}`, content: 'x' }])).ok).toBe(true);
+      expect((await p.put([{ kind: 'write', path: `t/${name}`, content: 'y' }])).ok).toBe(true);
+      expect(read(root, `t/${name}`)).toBe('y');
+      mkdirSync(join(root, 'b'));
+      const received = await p.receive(join(root, 'b'), `b/${name}`, new Blob([PNG]).stream(), {
+        limit: 100,
+      });
+      if (!received.ok) throw new Error(received.message);
+      fits(received.bytes.file);
+      expect((await p.put([{ kind: 'create', path: `b/${name}`, bytes: received.bytes }])).ok).toBe(
+        true
+      );
+      const validator = validatorOf(statSync(join(root, 'b', name), { bigint: true }));
+      const again = await p.put([
+        { kind: 'write', path: `b/${name}`, base: validator, bytes: new Blob([PNG, PNG]) },
+      ]);
+      expect(again.ok).toBe(true);
+      expect(statSync(join(root, 'b', name)).size).toBe(PNG.length * 2);
+      // Kept for undo by link, under a name the disk takes too.
+      const kept = await p.keep!.keep(`b/${name}`);
+      if (kept === null) throw new Error('not kept');
+      expect(
+        Buffer.byteLength(basename((kept.bytes as unknown as { file: string }).file))
+      ).toBeLessThanOrEqual(255);
+      await p.closeKept();
+      expect(everything(root)).toEqual(['b', `b/${name}`, 't', `t/${name}`]);
+    }
+  );
+
+  it('cuts a name by bytes, never inside a character', () => {
+    expect(cutName('abc', 10)).toBe('abc');
+    expect(cutName('abcdef', 4)).toBe('abcd');
+    // Three bytes each: 7 bytes of room take two.
+    expect(cutName('語語語', 7)).toBe('語語');
+    // A character outside the BMP is four bytes, two UTF-16 units: whole or not at all.
+    expect(cutName('a😀b', 4)).toBe('a');
+    expect(cutName('a😀b', 5)).toBe('a😀');
   });
 });
 
