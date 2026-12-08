@@ -17,10 +17,13 @@ interface Request {
 }
 
 const requests = vi.hoisted(() => [] as Request[]);
+/** Every read the editor asked for, answered or not: the suite's `reads`. */
+const reads = vi.hoisted(() => ({ count: 0 }));
 
 vi.mock('./source', () => ({
   fetchSource: (url: string) =>
     new Promise<SourceAnswer>((resolve) => {
+      reads.count += 1;
       requests.push({
         url,
         answer: (outcome) => {
@@ -69,6 +72,7 @@ const common = {
   edit: (el: ImageEditor) => button(el, 'turn-right').click(),
   undo: (el: ImageEditor) => button(el, 'undo').click(),
   readBytes: isPng,
+  reads: () => reads.count,
 };
 
 describe('a PNG: saved over, and copied', () => {
