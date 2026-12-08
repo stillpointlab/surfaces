@@ -19,7 +19,8 @@ export interface ListedPath {
 
 /**
  * `git ls-files` in `root`: tracked and untracked files, not ignored ones, with
- * files missing from disk left out. `null` when git fails.
+ * files missing from disk left out. `null` when git fails. The names of
+ * writes' temporary files it passes over go into `temporary`, when given.
  *
  * A submodule, and a repository nested inside without being one, are each one
  * entry, a folder on disk: they are listed as a folder with nothing under it,
@@ -27,7 +28,8 @@ export interface ListedPath {
  */
 export async function gitPaths(
   root: string,
-  env?: NodeJS.ProcessEnv
+  env?: NodeJS.ProcessEnv,
+  temporary?: string[]
 ): Promise<ListedPath[] | null> {
   const run = await runGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: root,
@@ -44,6 +46,7 @@ export async function gitPaths(
       .map((name) => name.replace(/\/$/, ''))
   );
   const listed: ListedPath[] = [];
+  if (temporary) for (const name of names) if (isTemporary(name)) temporary.push(name);
   const queue = [...names].filter((name) => listable(name));
   // lstat in batches: tens of thousands at once would open as many requests.
   for (let start = 0; start < queue.length; start += 256) {
@@ -68,9 +71,10 @@ export async function gitPaths(
 /**
  * Every file under `root`, skipping `.git` and `node_modules`, stopping after
  * `WALK_LIMIT` files. A link is listed as a file and not followed, so a link to a
- * folder cannot walk out of the root or loop.
+ * folder cannot walk out of the root or loop. The writes' temporary files it
+ * passes over go into `temporary`, when given.
  */
-export async function walkPaths(root: string): Promise<ListedPath[]> {
+export async function walkPaths(root: string, temporary?: string[]): Promise<ListedPath[]> {
   const listed: ListedPath[] = [];
   const folders = [''];
   while (folders.length > 0 && listed.length < WALK_LIMIT) {
@@ -85,7 +89,10 @@ export async function walkPaths(root: string): Promise<ListedPath[]> {
     for (const entry of entries) {
       if (entry.name === 'node_modules' || isGitName(entry.name)) continue;
       const path = folder === '' ? entry.name : `${folder}/${entry.name}`;
-      if (!listable(path)) continue;
+      if (!listable(path)) {
+        if (temporary && entry.isFile() && isTemporary(path)) temporary.push(path);
+        continue;
+      }
       if (entry.isDirectory()) folders.push(path);
       else if (entry.isFile() || entry.isSymbolicLink()) listed.push({ path, type: 'blob' });
     }
@@ -101,6 +108,11 @@ export async function walkPaths(root: string): Promise<ListedPath[]> {
  */
 export function listable(path: string): boolean {
   return pathProblem(path) === null && !TEMP_NAME.test(path);
+}
+
+/** A path the port would answer whose name is a write's temporary file's. */
+function isTemporary(path: string): boolean {
+  return pathProblem(path) === null && TEMP_NAME.test(path);
 }
 
 /** The listed paths with every folder above them, sorted by path, so a folder comes before what is in it. */

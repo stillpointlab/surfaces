@@ -1,7 +1,9 @@
 // What tells this run of the host from another that shares a folder with it: its
 // process id, and a tag of the machine and the process namespace it runs in. A
-// run's folder of kept files (`port.ts`, `journal-<tag>-<pid>-<random>`) carries
-// both, so a start can remove what a run that is over left, and nothing else.
+// run's folder of kept files (`port.ts`, `journal-<tag>-<pid>-<random>`) and the
+// files a write makes to put in place in the served folder (`paths.ts`,
+// `TEMP_NAME`) carry both, so a later run can remove what a run that is over
+// left, and nothing else.
 //
 // A process id says whether a run is over only in the namespace that gave it: a
 // host in a container with the home folder mounted, or under `unshare`, or on

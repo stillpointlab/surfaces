@@ -82,7 +82,15 @@ import { validatorOf } from './conditional';
 import { createGit } from './git/repository';
 import { BODY_IDLE_MS, MAX_TEXT_BYTES } from './limits';
 import { gitPaths, toNodes, walkPaths } from './listing';
-import { intoGit, isInside, locate, outsideRoot, pathRefusal, whereOpened } from './paths';
+import {
+  intoGit,
+  isInside,
+  locate,
+  outsideRoot,
+  pathRefusal,
+  tempRunOf,
+  whereOpened,
+} from './paths';
 import { runIsOver, runName } from './run';
 import { decodeText } from './text';
 
@@ -221,6 +229,13 @@ export interface NodePort extends StoragePort {
   readonly keep: JournalKeep | null;
   /** Empty and remove this run's folder of kept files: when the host stops. */
   closeKept(): Promise<void>;
+  /**
+   * The host stops: a write under way finishes (or is taken back), and none
+   * starts after; the files the port is receiving, or has received for a write
+   * not yet made, are removed; then `closeKept`. Once it has resolved, the port
+   * has left nothing of its own in the served folder.
+   */
+  close(): Promise<void>;
   /** How the port lists. The first call asks `git`; later calls answer the same. */
   start(): Promise<PortStart>;
   /**
@@ -444,9 +459,26 @@ function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code;
 }
 
-function tempName(folder: string, name: string): string {
+/**
+ * The name of a file the port makes to put in place, beside `name` in
+ * `folder`: it carries this run (`TEMP_NAME`), so a later run can remove one a
+ * host stopped by force left.
+ */
+function freshName(folder: string, name: string): string {
+  return join(folder, `.${name}.surfaces-tmp-${runName()}-${randomBytes(4).toString('hex')}`);
+}
+
+/**
+ * The name a file is kept aside under during a write: never removed but by the
+ * write, since it may hold the file's earlier bytes.
+ */
+function asideName(folder: string, name: string): string {
   return join(folder, `.${name}.surfaces-tmp-${randomBytes(8).toString('hex')}`);
 }
+
+/** A write asked of a host that is stopping. */
+const stoppingNow = (): Failure =>
+  fail('HOST_CLOSED', 'The host is stopping; nothing was written.');
 
 const notFound = (path: string): Failure =>
   fail('HOST_FILE_NOT_FOUND', `There is no file at ${JSON.stringify(path)}.`);
@@ -620,9 +652,33 @@ export function createNodePort(options: NodePortOptions): NodePort {
 
   async function list(): Promise<FolderNode[]> {
     const { listing } = await start();
+    const temporary: string[] = [];
     const listed =
-      (listing === 'git' ? await gitPaths(root, env) : null) ?? (await walkPaths(root));
+      (listing === 'git' ? await gitPaths(root, env, temporary) : null) ??
+      (await walkPaths(root, temporary));
+    await sweepTemporary(temporary);
     return toNodes(listed);
+  }
+
+  /**
+   * Remove the temporary files the listing passed over that a run now over
+   * made (`runIsOver`: of this machine and process namespace, and not
+   * running): what a host stopped by force left while it received a body. A
+   * name that cannot be placed (another run's, a file kept aside, the shape
+   * before the run's part) is left. It rides on the listing, so it reads no
+   * folder the listing did not.
+   */
+  async function sweepTemporary(paths: readonly string[]): Promise<void> {
+    for (const path of paths) {
+      const run = tempRunOf(path);
+      if (run === null || !runIsOver(run.tag, run.pid)) continue;
+      try {
+        const placed = await place(path);
+        if (!('ok' in placed) && placed.at.kind === 'file') await unlink(placed.at.entry);
+      } catch {
+        // Gone already, or not this host's to remove: the listing stands.
+      }
+    }
   }
 
   /**
@@ -811,12 +867,22 @@ export function createNodePort(options: NodePortOptions): NodePort {
       const streamed = await streamBlobs(changes, received);
       if (!Array.isArray(streamed)) return streamed;
       return await exclusive(async () => {
-        const planned = await plan(streamed);
-        if (!Array.isArray(planned)) return planned;
-        const written = await write(planned);
-        // Inside the lock, so the next call's staging reads the index this one left.
-        if (written.ok) await stage(streamed as readonly PortChange[]);
-        return written;
+        if (stopping) return stoppingNow();
+        const task = (async () => {
+          const planned = await plan(streamed);
+          if (!Array.isArray(planned)) return planned;
+          const written = await write(planned);
+          // Inside the lock, so the next call's staging reads the index this one left.
+          if (written.ok) await stage(streamed as readonly PortChange[]);
+          return written;
+        })();
+        // A write under way: the stop waits for it.
+        writing.add(task);
+        try {
+          return await task;
+        } finally {
+          writing.delete(task);
+        }
       });
     } finally {
       for (const bytes of received) await discard(bytes);
@@ -890,7 +956,10 @@ export function createNodePort(options: NodePortOptions): NodePort {
     body: ReadableStream<Uint8Array>,
     options: ReceiveOptions
   ): Promise<Result<{ bytes: ReceivedBytes }>> {
-    const file = tempName(folder, basename(path));
+    if (stopping) return stoppingNow();
+    const file = freshName(folder, basename(path));
+    // Known before it is made, so a stop meanwhile removes it.
+    receiving.add(file);
     let handle: FileHandle | null = null;
     const reader = body.getReader();
     let size = 0;
@@ -899,6 +968,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       // Readable by its owner alone while it arrives: it takes its bits when it
       // is put in place, through a handle on this file (`freshFile`).
       handle = await open(file, 'wx', 0o600);
+      if (stopping) return stoppingNow();
       const { dev, ino } = await handle.stat({ bigint: true });
       const stopped = (): Failure =>
         fail(
@@ -955,7 +1025,10 @@ export function createNodePort(options: NodePortOptions): NodePort {
       // The rest of a body refused for its size, the room or the file system is left to the caller.
       reader.releaseLock();
       await handle?.close().catch(() => undefined);
-      if (!kept) await unlink(file).catch(() => undefined);
+      if (!kept) {
+        await unlink(file).catch(() => undefined);
+        receiving.delete(file);
+      }
     }
   }
 
@@ -967,6 +1040,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
     if (!isReceived(bytes)) return;
     issued.delete(bytes);
     await unlink(bytes.file).catch(() => undefined);
+    receiving.delete(bytes.file);
   }
 
   function commit(request: HostCommitRequest): Promise<Result<HostCommit>> {
@@ -1027,7 +1101,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       bytes: Buffer,
       mode?: number
     ): Promise<Fresh> {
-      const file = tempName(folder, name);
+      const file = freshName(folder, name);
       const handle = await open(file, 'wx', mode === undefined ? 0o666 : 0o600);
       try {
         await handle.writeFile(bytes);
@@ -1148,7 +1222,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
 
     /** Set `entry` aside under a temporary name, put back if the call fails. */
     async function keepAside(entry: string): Promise<void> {
-      const aside = tempName(dirname(entry), basename(entry));
+      const aside = asideName(dirname(entry), basename(entry));
       await rename(entry, aside);
       undo.push({
         run: () => rename(aside, entry),
@@ -1164,7 +1238,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
         if (change.kind === 'write') {
           // The old bytes stay under a second name until the end.
           const folder = dirname(change.real);
-          const aside = tempName(folder, basename(change.real));
+          const aside = asideName(folder, basename(change.real));
           try {
             await link(change.real, aside);
           } catch {
@@ -1348,6 +1422,22 @@ export function createNodePort(options: NodePortOptions): NodePort {
       }),
   };
 
+  // What `receive` is receiving, or has received and `put` or `discard` has not
+  // done with: removed at the stop.
+  const receiving = new Set<string>();
+  // The writes under way, which the stop waits for; none starts once it is `stopping`.
+  const writing = new Set<Promise<unknown>>();
+  let stopping = false;
+
+  async function close(): Promise<void> {
+    stopping = true;
+    // A write under way puts its files in place, or takes them back: its own.
+    await Promise.allSettled([...writing]);
+    for (const file of receiving) await unlink(file).catch(() => undefined);
+    receiving.clear();
+    await closeKept();
+  }
+
   // This run's folder of kept files, made with the first: `null` until then.
   let runFolder: Promise<string> | null = null;
   const keepIn = options.keepIn;
@@ -1373,6 +1463,8 @@ export function createNodePort(options: NodePortOptions): NodePort {
       : {
           keep: (path) =>
             exclusive(async (): Promise<KeptFile | null> => {
+              // Its folder is removed at the stop: nothing is kept after.
+              if (stopping) return null;
               const placed = await place(path);
               if ('ok' in placed || placed.at.kind !== 'file') return null;
               // The name itself must be the file: a link is not kept as its target.
@@ -1422,6 +1514,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
     files,
     keep,
     closeKept,
+    close,
     start,
     leadsTo,
     list,

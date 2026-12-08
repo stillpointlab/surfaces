@@ -1027,9 +1027,10 @@ export function createHost(options: HostOptions): LocalHost {
   async function close(): Promise<void> {
     if (closed) return;
     closed = true;
-    // The journal's steps go with the run, and the files they kept with them.
+    // The journal's steps go with the run, and the files they kept with them;
+    // what the port was receiving goes too, once a write under way is done.
     journal.clear();
-    await port.closeKept();
+    await port.close();
     apps.close();
     clearInterval(keepAlive);
     watcher.close();

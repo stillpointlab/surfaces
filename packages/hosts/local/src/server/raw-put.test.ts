@@ -524,6 +524,17 @@ describe('PUT /api/raw/<path>', () => {
     expect(statSync(join(root, 'img/dot.png')).size).toBe(PNG.length * 5);
   });
 
+  it('a host stopped while a body arrives leaves nothing of it in the folder (review M1)', async () => {
+    const body = heldBody();
+    const pending = put('img/new.png', body.stream, { 'if-none-match': '*' });
+    await receiving(join(root, 'img'));
+    await host.close();
+    expect(everything()).toEqual(BEFORE);
+    body.send(PNG);
+    expect((await soon(pending)).ok).toBe(false);
+    expect(everything()).toEqual(BEFORE);
+  });
+
   it('leaves nothing when the body stops part-way', async () => {
     const body = heldBody();
     const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });

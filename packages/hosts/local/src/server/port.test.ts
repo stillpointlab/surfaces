@@ -565,9 +565,12 @@ describe('bytes', () => {
     );
     if (!got.ok) throw new Error(got.message);
     expect(got.bytes.size).toBe(PNG.length);
+    // Named for the run that receives it: a later run removes it if this one is killed.
     expect(everything(folder.path)).toEqual([
       'pictures',
-      expect.stringMatching(/^pictures\/\.dot\.png\.surfaces-tmp-/),
+      expect.stringMatching(
+        new RegExp(`^pictures/\\.dot\\.png\\.surfaces-tmp-${runTag()}-${process.pid}-[0-9a-f]{8}$`)
+      ),
     ]);
     // The listing passes over the file on its way.
     expect(paths(await p.list())).toEqual([]);
@@ -722,6 +725,106 @@ describe('bytes', () => {
     ['a//b.png', 'HOST_PATH_INVALID'],
   ])('refuses to receive for %s', async (path, code) => {
     expect(await port(folder.path).receivingFolder(path)).toMatchObject({ ok: false, code });
+  });
+});
+
+describe('the stop, and what a run stopped by force left (review M1)', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+
+  /** A body that sends `first`, then nothing until it is ended. */
+  function heldBody(first: Uint8Array) {
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+        c.enqueue(first);
+      },
+    });
+    return { stream, end: () => controller.close() };
+  }
+
+  it('removes what it is receiving and what it received for no write yet, and writes nothing after', async () => {
+    writeFiles(folder.path, { 'a.md': 'a' });
+    const p = port(folder.path);
+    const done = await p.receive(folder.path, 'done.png', new Blob([PNG]).stream(), {
+      limit: 100,
+    });
+    if (!done.ok) throw new Error(done.message);
+    const held = heldBody(PNG);
+    const arriving = p.receive(folder.path, 'held.png', held.stream, { limit: 100 });
+    for (let i = 0; i < 100 && everything(folder.path).length < 3; i++) {
+      await new Promise((wait) => setTimeout(wait, 10));
+    }
+    expect(everything(folder.path)).toHaveLength(3);
+    await p.close();
+    expect(everything(folder.path)).toEqual(['a.md']);
+    held.end();
+    // What arrives after the stop is let go, and no write is made.
+    const late = await arriving;
+    if (late.ok) {
+      expect(await p.put([{ kind: 'create', path: 'held.png', bytes: late.bytes }])).toMatchObject({
+        code: 'HOST_CLOSED',
+      });
+    }
+    expect(await p.put([{ kind: 'create', path: 'done.png', bytes: done.bytes }])).toMatchObject({
+      ok: false,
+      code: 'HOST_CLOSED',
+    });
+    expect(await p.put([{ kind: 'write', path: 'a.md', content: 'A' }])).toMatchObject({
+      code: 'HOST_CLOSED',
+    });
+    expect(
+      await p.receive(folder.path, 'new.png', new Blob([PNG]).stream(), { limit: 100 })
+    ).toMatchObject({ ok: false, code: 'HOST_CLOSED' });
+    expect(everything(folder.path)).toEqual(['a.md']);
+    expect(read(folder.path, 'a.md')).toBe('a');
+  });
+
+  it('waits for a write under way to land', async () => {
+    writeFiles(folder.path, { 'a.md': 'a' });
+    const p = port(folder.path);
+    const writing = p.put([{ kind: 'write', path: 'a.md', content: 'A' }]);
+    await new Promise((wait) => setImmediate(wait));
+    await p.close();
+    expect(everything(folder.path)).toEqual(['a.md']);
+    expect(read(folder.path, 'a.md')).toBe('A');
+    expect((await writing).ok).toBe(true);
+  });
+
+  describe.each([
+    ['in a repository', true],
+    ['outside one', false],
+  ])('the listing %s', (_where, repository) => {
+    it('removes the files a run now over made to put in place, and leaves every other', async () => {
+      const gone = spawnSync(process.execPath, ['-e', '0']).pid!;
+      const here = runTag();
+      const elsewhere = here === '00000000' ? '11111111' : '00000000';
+      const files = {
+        'a.md': 'a',
+        // A run of this machine and namespace that is over: removed.
+        [`pics/.big.png.surfaces-tmp-${here}-${gone}-0a0b0c0d`]: 'part',
+        // A run still running here, this one, and one in another namespace: left.
+        [`.b.png.surfaces-tmp-${here}-${process.ppid}-0a0b0c0d`]: 'part',
+        [`.c.png.surfaces-tmp-${here}-${process.pid}-0a0b0c0d`]: 'part',
+        [`.d.png.surfaces-tmp-${elsewhere}-${gone}-0a0b0c0d`]: 'part',
+        // A file kept aside during a write, or of the shape before: left.
+        '.e.md.surfaces-tmp-0123456789abcdef': 'earlier bytes',
+      };
+      if (repository) makeRepository(folder.path, env, { 'a.md': 'a' });
+      writeFiles(folder.path, files);
+      const p = port(folder.path);
+      expect(paths(await p.list())).toEqual(['f a.md']);
+      expect(everything(folder.path)).toEqual(
+        [
+          '.b.png.surfaces-tmp-' + `${here}-${process.ppid}-0a0b0c0d`,
+          '.c.png.surfaces-tmp-' + `${here}-${process.pid}-0a0b0c0d`,
+          '.d.png.surfaces-tmp-' + `${elsewhere}-${gone}-0a0b0c0d`,
+          '.e.md.surfaces-tmp-0123456789abcdef',
+          'a.md',
+          'pics',
+        ].sort()
+      );
+    });
   });
 });
 

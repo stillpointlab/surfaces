@@ -319,9 +319,9 @@ true, versions: { "<path>": "<validator>" } }`, the validator the route then sen
 Each of those reads the rest of the body away and drops it before the connection is used again:
 a browser still sending reports a failed request, not the answer, until its body has gone
 (Firefox does, and Chromium answers late), so the page's `fetch` gets the code. Then the body is
-streamed to a temporary file beside the target (the same `.<name>.surfaces-tmp-<hex>` a text
-write uses, passed over by the listing, the changes and the watcher, and readable by its owner
-alone while it arrives), counted as it arrives, outside the write lock: a body with no declared
+streamed to a temporary file beside the target (the same `.<name>.surfaces-tmp-<run>-<hex>` a
+text write uses, below, passed over by the listing, the changes and the watcher, and readable by
+its owner alone while it arrives), counted as it arrives, outside the write lock: a body with no declared
 length is refused as it passes 2 GiB, one that runs the disk out of room, `HOST_NO_SPACE`, and one
 for a folder the file system will not write in (no permission, a read-only disk),
 `HOST_WRITE_FAILED`, as a text's write there is. Each of these reads the rest of the body away
@@ -335,7 +335,10 @@ another file or a link put at its name is refused, `HOST_WRITE_FAILED`, with the
 A body that sends nothing for 30 seconds (`BODY_IDLE_MS`: Firefox, sending a file that shrank on
 the way, stops without ending the request) is refused as one that stopped before it was whole,
 `HOST_BAD_REQUEST`. A refusal, or a connection that closes before its declared length, writes
-nothing and leaves no temporary file.
+nothing and leaves no temporary file, and nor does a host stopped while a body arrives (by an
+interrupt, a termination or a hangup): the stop removes what it was receiving, and waits for a
+write under way. What a host stopped by force (`kill -9`, a crash) left is removed by the next
+host that lists the folder from the same machine and process namespace (below).
 A write (`If-Match`) is an editor's save and not a step of the journal. A create
 (`If-None-Match: *`) is one step, labelled as the explorer's creates ("Create dot.png"), and
 kept by link; one that cannot be kept (another disk, or over the journal's bound) is written all
@@ -426,10 +429,16 @@ shown again it opens one and says the same three words.
 
 - **All or nothing.** Every change is checked first (paths, `base`s, what exists); one refusal
   refuses the call and writes nothing. A path is named once per call.
-- **Writes** go through a temporary file (`.<name>.surfaces-tmp-<hex>`, passed over by the listing,
-  the changes and the marks `/api/status` answers, and the watcher) and a rename. A create, a move
-  or a write to a path whose name is of that form is refused, `HOST_PATH_INVALID`, since the page
-  would never show the file; one already there is read and deleted as any other. A bytes change
+- **Writes** go through a temporary file (`.<name>.surfaces-tmp-<run>-<hex>`, passed over by the
+  listing, the changes and the marks `/api/status` answers, and the watcher) and a rename. `<run>`
+  is the tag of the machine and process namespace and the process id (`run.ts`, as the journal's
+  folder has): a listing removes such a file of a run that is over (of its own tag, its process
+  gone), as it passes over it, and leaves every other; so a file that git ignores, or past the
+  walk's bound, is not found. A file kept aside during a write (`.<name>.surfaces-tmp-<hex>`, the
+  shape of every temporary file before the run's part) may hold a file's earlier bytes, and is
+  never removed but by its write. A create, a move or a write to a path whose name is of either
+  form is refused, `HOST_PATH_INVALID`, since the page would never show the file; one already
+  there is read and deleted as any other. A bytes change
   (`bytes: Blob`) is streamed to that file before the write lock is taken, once the call has been
   checked, so under the lock it is a check and a rename; the raw route hands the port a body it has
   already received there (`receive`). Its version is the file's validator, and a `base` of that form
