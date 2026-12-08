@@ -361,6 +361,38 @@ describe('an editor of bytes: Save', () => {
     expect(saveButton().disabled).toBe(false);
   });
 
+  it('leaves an undo made while the save was on its way unsaved: the file holds the edit', async () => {
+    await start('#/edit/art/photo.smp');
+    const sent = recordBytes();
+    edit();
+    host.holdPut = true;
+    const saving = page.pane.save();
+    await settle();
+    undo();
+    // Back at the file as opened, while the edit is on its way to it.
+    expect(unsaved()).toBe(false);
+    host.holdPut = false;
+    host.releasePut();
+    await saving;
+    await settle();
+    expect(await sent[0].text).toBe('photo*');
+    expect(unsaved()).toBe(true);
+    expect(document.title).toBe('● photo.smp — served');
+    expect(saveButton().disabled).toBe(false);
+
+    void page.navigate({ path: 'a.md', view: 'preview' });
+    await settle();
+    expect(asking()).toBe('Discard your unsaved edits to photo.smp?');
+    await answer('cancel');
+
+    // Save again: the file is as it was opened, and nothing is unsaved.
+    saveButton().click();
+    await settle();
+    expect(await sent[1].text).toBe('photo');
+    expect(unsaved()).toBe(false);
+    expect(saveButton().disabled).toBe(true);
+  });
+
   it('raises the "changed" banner on HOST_FILE_CHANGED, at the validator the probe answers now; Save asks and writes at it', async () => {
     await start('#/edit/art/photo.smp');
     const sent = recordBytes();
