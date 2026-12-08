@@ -332,8 +332,10 @@ and a create has the bits a text's create has). The file may have changed while 
 the early checks are a courtesy, and the port's is the guard. The port gives the received file its
 bits through a handle on the file it made, never by its name, and puts in place that file alone:
 another file or a link put at its name is refused, `HOST_WRITE_FAILED`, with the old file whole.
-A refusal, or a connection that closes before its declared length, writes nothing and leaves no
-temporary file.
+A body that sends nothing for 30 seconds (`BODY_IDLE_MS`: Firefox, sending a file that shrank on
+the way, stops without ending the request) is refused as one that stopped before it was whole,
+`HOST_BAD_REQUEST`. A refusal, or a connection that closes before its declared length, writes
+nothing and leaves no temporary file.
 A write (`If-Match`) is an editor's save and not a step of the journal. A create
 (`If-None-Match: *`) is one step, labelled as the explorer's creates ("Create dot.png"), and
 kept by link; one that cannot be kept (another disk, or over the journal's bound) is written all

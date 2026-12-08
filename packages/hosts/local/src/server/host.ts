@@ -157,6 +157,11 @@ export interface HostOptions {
    */
   maxBytesBody?: number;
   /**
+   * How long a body of `PUT /api/raw/<path>` may send nothing before it is
+   * refused (`BODY_IDLE_MS` when absent), so a test meets it in milliseconds.
+   */
+  bodyIdleMs?: number;
+  /**
    * The bytes free on the file system that holds a folder (the port's
    * `freeSpace`, from `statfs`, when absent), so a test can play a full disk.
    */
@@ -684,7 +689,9 @@ export function createHost(options: HostOptions): LocalHost {
    * is received beside the target, and the lock and the port check again: the
    * early checks are a courtesy, and the port's under its lock is the guard. A
    * refusal on the way (the size, the room, a folder the file system will not
-   * write in, `HOST_WRITE_FAILED`) reads the rest away as well.
+   * write in, `HOST_WRITE_FAILED`) reads the rest away as well. A body that
+   * sends nothing for `BODY_IDLE_MS` is refused as one that stopped before it
+   * was whole.
    */
   async function rawPut(request: Request, url: URL): Promise<Response> {
     const declared = declaredLength(request);
@@ -760,6 +767,7 @@ export function createHost(options: HostOptions): LocalHost {
     const got = await port.receive(where.folder, path, body, {
       limit: maxBytesBody,
       ...(declared === null ? {} : { length: declared }),
+      ...(options.bodyIdleMs === undefined ? {} : { idleMs: options.bodyIdleMs }),
     });
     if (!got.ok) {
       // Refused on the way (its size, the room, a folder that cannot be

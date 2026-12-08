@@ -24,6 +24,14 @@ export const MAX_BODY_BYTES = 64 * 1024 * 1024;
  */
 export const MAX_BYTES_BODY = 2 * 1024 * 1024 * 1024;
 
+/**
+ * `PUT /api/raw/<path>` refuses a body that has sent nothing for this long, as
+ * one that stopped before it was whole, and removes what arrived of it: a
+ * browser whose file shrank while it was sent may stop sending without ending
+ * the request.
+ */
+export const BODY_IDLE_MS = 30_000;
+
 /** The watcher joins events this close together into one burst... */
 export const BURST_MS = 100;
 /** ...and sends a burst that keeps going at least this often. */

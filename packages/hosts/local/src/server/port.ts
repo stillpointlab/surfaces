@@ -77,7 +77,7 @@ import { fail, ok } from '@stillpointlab/common-format/app';
 
 import { validatorOf } from './conditional';
 import { createGit } from './git/repository';
-import { MAX_TEXT_BYTES } from './limits';
+import { BODY_IDLE_MS, MAX_TEXT_BYTES } from './limits';
 import { gitPaths, toNodes, walkPaths } from './listing';
 import { intoGit, isInside, locate, outsideRoot, pathRefusal, whereOpened } from './paths';
 import { decodeText } from './text';
@@ -139,6 +139,11 @@ export interface ReceiveOptions {
   limit: number;
   /** The length the request declared: a body that ends short of it is refused. */
   length?: number;
+  /**
+   * A body that sends nothing for this long is refused as one that stopped
+   * before it was whole (`BODY_IDLE_MS` when absent).
+   */
+  idleMs?: number;
 }
 
 export interface NodePort extends StoragePort {
@@ -169,7 +174,8 @@ export interface NodePort extends StoragePort {
    * outside the write lock. `HOST_BODY_TOO_LARGE` past `limit`,
    * `HOST_NO_SPACE` when the disk fills, `HOST_WRITE_FAILED` when the file
    * system refuses the file (a folder that cannot be written),
-   * `HOST_BAD_REQUEST` when the body fails or ends short of `length`; a
+   * `HOST_BAD_REQUEST` when the body fails, ends short of `length`, or sends
+   * nothing for `idleMs` (and is then cancelled); a
    * refusal leaves no file. On a refusal for the size, the space or the file
    * system, the rest of the body is left unread, so the caller may read it
    * away.
@@ -882,15 +888,21 @@ export function createNodePort(options: NodePortOptions): NodePort {
       // is put in place, through a handle on this file (`freshFile`).
       handle = await open(file, 'wx', 0o600);
       const { dev, ino } = await handle.stat({ bigint: true });
+      const stopped = (): Failure =>
+        fail(
+          'HOST_BAD_REQUEST',
+          `The body of ${JSON.stringify(path)} stopped before it was whole; nothing was written.`
+        );
       for (;;) {
-        let read: Awaited<ReturnType<typeof reader.read>>;
+        let read: Awaited<ReturnType<typeof reader.read>> | 'idle';
         try {
-          read = await reader.read();
+          read = await readWithin(reader, options.idleMs ?? BODY_IDLE_MS);
         } catch {
-          return fail(
-            'HOST_BAD_REQUEST',
-            `The body of ${JSON.stringify(path)} stopped before it was whole; nothing was written.`
-          );
+          return stopped();
+        }
+        if (read === 'idle') {
+          await reader.cancel().catch(() => undefined);
+          return stopped();
         }
         if (read.done) break;
         size += read.value.byteLength;
@@ -1399,6 +1411,24 @@ export function createNodePort(options: NodePortOptions): NodePort {
     status,
     commit,
   };
+}
+
+/** The next chunk `reader` reads, or `'idle'` when none comes within `ms`. */
+async function readWithin<T>(
+  reader: ReadableStreamDefaultReader<T>,
+  ms: number
+): Promise<Awaited<ReturnType<ReadableStreamDefaultReader<T>['read']>> | 'idle'> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      reader.read(),
+      new Promise<'idle'>((done) => {
+        timer = setTimeout(() => done('idle'), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** A bound in words: whole MiB or GiB, as the refusals say it. */

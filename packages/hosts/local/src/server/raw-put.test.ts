@@ -68,6 +68,7 @@ async function start(
     freeSpace?: (folder: string) => Promise<number>;
     journalFolder?: string;
     token?: string | null;
+    bodyIdleMs?: number;
   } = {}
 ): Promise<LocalHost> {
   host = createHost({
@@ -469,6 +470,58 @@ describe('PUT /api/raw/<path>', () => {
     spy.mockRestore();
     expect(await answer(response)).toMatchObject({ status: 500, body: { code: 'HOST_ERROR' } });
     expect(everything()).toEqual(BEFORE);
+  });
+
+  it('refuses a body that has sent nothing for a time, and leaves nothing (review M8)', async () => {
+    await host.close();
+    await start({ bodyIdleMs: 100 });
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const stalled = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+        // The first bytes, then nothing: a file that shrank while it was sent.
+        c.enqueue(PNG);
+      },
+    });
+    const response = await soon(
+      put('img/dot.png', stalled, {
+        'if-match': validator('img/dot.png'),
+        'content-length': String(PNG.length * 4),
+      })
+    );
+    expect(await answer(response)).toEqual({
+      status: 400,
+      body: {
+        ok: false,
+        code: 'HOST_BAD_REQUEST',
+        message: 'The body of "img/dot.png" stopped before it was whole; nothing was written.',
+      },
+    });
+    expect(() => controller.enqueue(PNG)).toThrow();
+    expect(everything()).toEqual(BEFORE);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+  });
+
+  it('takes a body whose bytes come slower than the time, each within it', async () => {
+    await host.close();
+    await start({ bodyIdleMs: 100 });
+    let sent = 0;
+    const slow = new ReadableStream<Uint8Array>(
+      {
+        async pull(c) {
+          await new Promise((done) => setTimeout(done, 40));
+          c.enqueue(PNG);
+          if (++sent === 5) c.close();
+        },
+      },
+      { highWaterMark: 0 }
+    );
+    const response = await put('img/dot.png', slow, {
+      'if-match': validator('img/dot.png'),
+      'content-length': String(PNG.length * 5),
+    });
+    expect(response.status).toBe(200);
+    expect(statSync(join(root, 'img/dot.png')).size).toBe(PNG.length * 5);
   });
 
   it('leaves nothing when the body stops part-way', async () => {
