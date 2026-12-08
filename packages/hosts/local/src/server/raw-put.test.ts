@@ -474,9 +474,7 @@ describe.skipIf(process.getuid?.() === 0)('a folder the file system will not wri
         body: {
           ok: false,
           code: 'HOST_WRITE_FAILED',
-          message: expect.stringMatching(
-            new RegExp(`^Could not write "${path}" \\(EACCES: .*\\); nothing was changed\\.$`)
-          ),
+          message: `Could not write "${path}" (permission denied, EACCES); nothing was changed.`,
         },
       });
       await until(() => body.sent() === size);
@@ -492,7 +490,10 @@ describe.skipIf(process.getuid?.() === 0)('a folder the file system will not wri
       );
       expect(await answer(text)).toMatchObject({
         status: 500,
-        body: { code: 'HOST_WRITE_FAILED' },
+        body: {
+          code: 'HOST_WRITE_FAILED',
+          message: 'Could not write "img/new.md" (permission denied, EACCES); nothing was changed.',
+        },
       });
     }
   );

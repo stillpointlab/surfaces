@@ -404,9 +404,14 @@ describe('put', () => {
           { kind: 'move', from: 'b.md', path: 'moved/b.md' },
           { kind: 'write', path: 'locked/c.md', content: 'C' },
         ]);
-        expect(answer).toMatchObject({ ok: false, code: 'HOST_WRITE_FAILED' });
-        expect(answer.ok || answer.message).toContain('locked/c.md');
-        expect(answer.ok || answer.message).toContain('nothing was changed');
+        if (answer.ok) throw new Error('written');
+        expect(answer.code).toBe('HOST_WRITE_FAILED');
+        // The path named and why, in words: not the server's path, nor its temporary file.
+        expect(answer.message).toBe(
+          'Could not write "locked/c.md" (permission denied, EACCES); nothing was changed.'
+        );
+        expect(answer.message).not.toContain(folder.path);
+        expect(answer.message).not.toContain('surfaces-tmp');
       } finally {
         chmodSync(join(folder.path, 'locked'), 0o755);
       }
@@ -429,8 +434,13 @@ describe('put', () => {
         const answer = await port(folder.path).put([
           { kind: 'create', path: 'locked/n.png', bytes: new Blob([new Uint8Array([1, 2])]) },
         ]);
-        expect(answer).toMatchObject({ ok: false, code: 'HOST_WRITE_FAILED' });
-        expect(answer.ok || answer.message).toContain('locked/n.png');
+        if (answer.ok) throw new Error('written');
+        expect(answer.code).toBe('HOST_WRITE_FAILED');
+        expect(answer.message).toBe(
+          'Could not write "locked/n.png" (permission denied, EACCES); nothing was changed.'
+        );
+        expect(answer.message).not.toContain(folder.path);
+        expect(answer.message).not.toContain('surfaces-tmp');
       } finally {
         chmodSync(join(folder.path, 'locked'), 0o755);
       }

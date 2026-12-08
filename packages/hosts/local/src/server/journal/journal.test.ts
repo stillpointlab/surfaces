@@ -292,6 +292,105 @@ describe('the journal', () => {
     expect(port.files()).toEqual({ 'a.md': 'a' });
   });
 
+  const atBase = [
+    ['a write', [{ kind: 'write', path: 'a.md', content: 'A' }]],
+    ['a delete', [{ kind: 'delete', path: 'a.md' }]],
+    ['a move with content', [{ kind: 'move', from: 'a.md', path: 'b.md', content: 'B' }]],
+  ] as const;
+
+  it.each(atBase)(
+    'refuses %s whose base is not what it read as a conflict, and sends nothing',
+    async (_what, changes) => {
+      const memory = createMemoryPort({ 'a.md': 'seen' });
+      const seen = await version(memory, 'a.md');
+      await memory.put([{ kind: 'write', path: 'a.md', content: 'other' }]);
+      let puts = 0;
+      const port = {
+        ...memory,
+        put: (sent: Parameters<MemoryPort['put']>[0]) => {
+          puts += 1;
+          return memory.put(sent);
+        },
+      };
+      const journal = createJournal({ port });
+      const answer = await journal.port('Step').put(changes.map((c) => ({ ...c, base: seen })));
+      if (answer.ok) throw new Error('written');
+      expect(answer.code).toBe('HOST_FILE_CHANGED');
+      // The move's base is its source's: the path named is the one read.
+      expect(answer.message).toContain('"a.md"');
+      expect(puts).toBe(0);
+      expect(memory.files()).toEqual({ 'a.md': 'other' });
+      expect(journal.labels()).toEqual({ undo: null, redo: null });
+    }
+  );
+
+  it.each(atBase)(
+    'refuses %s whose file is put back at its base between the read and the write',
+    async (_what, changes) => {
+      // The writer saw "seen"; the journal reads "other", and then the file is
+      // at "seen" again. Sent at the writer's base, the port would take it, and
+      // the step's undo would put back "other", which the file was not before it.
+      const memory = createMemoryPort({ 'a.md': 'seen' });
+      const seen = await version(memory, 'a.md');
+      await memory.put([{ kind: 'write', path: 'a.md', content: 'other' }]);
+      let swapped = false;
+      const port = {
+        ...memory,
+        async get(path: string) {
+          const read = await memory.get(path);
+          if (!swapped) {
+            swapped = true;
+            await memory.put([{ kind: 'write', path: 'a.md', content: 'seen' }]);
+          }
+          return read;
+        },
+      };
+      const journal = createJournal({ port });
+      expect(
+        await journal.port('Step').put(changes.map((c) => ({ ...c, base: seen })))
+      ).toMatchObject({ ok: false, code: 'HOST_FILE_CHANGED' });
+      expect(memory.files()).toEqual({ 'a.md': 'seen' });
+      expect(journal.labels()).toEqual({ undo: null, redo: null });
+    }
+  );
+
+  it.each(atBase)(
+    'keeps %s whose base is what it read as a step, as before',
+    async (_what, changes) => {
+      const { port, journal } = setUp({ 'a.md': 'a' });
+      const base = await version(port, 'a.md');
+      expect((await journal.port('Step').put(changes.map((c) => ({ ...c, base })))).ok).toBe(true);
+      expect(journal.labels()).toEqual({ undo: 'Step', redo: null });
+      expect((await journal.undo()).ok).toBe(true);
+      expect(port.files()).toEqual({ 'a.md': 'a' });
+    }
+  );
+
+  it('sends a base of the bytes kind on a text as it is, for the port to check', async () => {
+    // The memory port's bytes version of a text: its UTF-8's size and digest.
+    const scratch = createMemoryPort({});
+    const made = await scratch.put([
+      { kind: 'create', path: 'a', bytes: new Blob([new TextEncoder().encode('a')]) },
+      { kind: 'create', path: 'b', bytes: new Blob([new TextEncoder().encode('b')]) },
+    ]);
+    if (!made.ok) throw new Error(made.message);
+    const { port, journal } = setUp({ 'a.md': 'a' });
+    expect(
+      await journal
+        .port('Stale')
+        .put([{ kind: 'write', path: 'a.md', content: 'A', base: made.versions.b }])
+    ).toMatchObject({ ok: false, code: 'HOST_FILE_CHANGED' });
+    expect(
+      (
+        await journal
+          .port('Step')
+          .put([{ kind: 'write', path: 'a.md', content: 'A', base: made.versions.a }])
+      ).ok
+    ).toBe(true);
+    expect((await journal.undo()).ok).toBe(true);
+    expect(port.files()).toEqual({ 'a.md': 'a' });
+  });
+
   it('runs one step at a time', async () => {
     const { port, journal } = setUp({ 'a.md': 'a' });
     const base = await version(port, 'a.md');

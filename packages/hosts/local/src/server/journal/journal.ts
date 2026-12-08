@@ -6,11 +6,17 @@
 // A writer asks `journal.port(label)` for a port whose `put` is one step. Before
 // that `put` the journal reads what the step's inverse needs: the old text of a
 // `write`, of a `delete` and of a `move` with content, and the index entries and
-// the permission bits of the paths it deletes. A change the writer gave no `base` is sent with the
-// version the journal read, so a file that changed between the read and the
-// write refuses the step rather than leaving a wrong inverse. The step keeps its
-// inverse, its forward changes, each touched path's version after it (from the
-// `put`'s answer) and its size. A new step empties the redo side.
+// the permission bits of the paths it deletes. The change is sent at the version
+// the journal read, so a file that changed between the read and the write
+// refuses the step rather than leaving a wrong inverse. A writer's own `base` of
+// the text kind (a SHA-256) must be that version (for a `move`, its source's),
+// or the step is refused as a conflict and nothing is written. One of the bytes
+// kind (a validator, which a writer may give for a file the port reads as text)
+// cannot be compared with a text read, and is sent as it is: the port checks it,
+// but a file put back at it between the read and the write is written over with
+// an inverse that was never the file, a race this one case leaves open. The
+// step keeps its inverse, its forward changes, each touched path's version after
+// it (from the `put`'s answer) and its size. A new step empties the redo side.
 //
 // The inverses: a `write` is a `write` of the old text; a `create` is a
 // `delete`; a `move` is a `move` back, with the old text when it carried new
@@ -591,7 +597,20 @@ export function createJournal(options: JournalOptions): Journal {
         // Missing, or not a usable path: the port refuses the call as it would anyway.
         return giveUp({ kind: 'port' });
       }
-      sent.push({ ...change, base: change.base ?? read.version } as JournalChange);
+      // A writer's base of the text kind must be what was read: sent at it, a
+      // file put back at that version after the read would be written over with
+      // an inverse that was never the file. A move's base is its source's, the
+      // path read. One of the bytes kind (a validator, which a writer may give
+      // for a file the port reads as text) cannot be compared with a text read,
+      // and is sent as it is: the port checks it, and the race stays open there.
+      const base = change.base;
+      if (base !== undefined && !isBytesVersion(base) && base !== read.version) {
+        return giveUp({ kind: 'refused', failure: changedSince(sourceOf(change)) });
+      }
+      sent.push({
+        ...change,
+        base: base !== undefined && isBytesVersion(base) ? base : read.version,
+      } as JournalChange);
       if (change.kind === 'write') {
         inverse.unshift({ kind: 'write', path: change.path, content: read.text });
       } else if (change.kind === 'delete') {
