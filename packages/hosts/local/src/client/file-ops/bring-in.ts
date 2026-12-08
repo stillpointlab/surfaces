@@ -148,13 +148,12 @@ function pathIn(folder: string, name: string): string {
 const TRIES = 20;
 
 /**
- * How long a file stopped by Cancel is looked for, in case the host had it
- * whole and goes on to put it in place: about a second for each 256 MiB sent,
- * the time a disk may take to sync it, and 10 seconds at most. A small file is
- * asked for once.
+ * How long a file stopped by Cancel is looked for, whatever its size. The host
+ * writes nothing for a request that ended before the file is put in place, so
+ * one is there only where Cancel came in the last moment, as it was put in
+ * place: asked at once, and again for about a second in all.
  */
-const LOOK_MS_PER_BYTE = 1000 / 256 / 1024 ** 2;
-const LOOK_MAX_MS = 10_000;
+export const STOPPED_LOOK_MS = 1000;
 const LOOK_EVERY_MS = 250;
 
 /** What one run did, for the notice after it. */
@@ -309,7 +308,7 @@ export function createBringIn(
 
   /** Whether a file stopped on its way is at `path` all the same, with `size` bytes. */
   async function landedAnyway(name: string, path: string, size: number): Promise<boolean> {
-    const until = Date.now() + Math.min(LOOK_MAX_MS, size * LOOK_MS_PER_BYTE);
+    const until = Date.now() + STOPPED_LOOK_MS;
     for (let looked = false; ; looked = true) {
       const there = await client.probe(path, { size: true });
       if (there.ok) return there.size === size;

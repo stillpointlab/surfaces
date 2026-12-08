@@ -6,7 +6,7 @@ import { startPage } from '../page';
 import { BINARY, fakeHost, fakeRegistry } from '../test-support';
 import { words } from '../words';
 
-import { broughtFrom, freeName, isGitName, nameProblem } from './bring-in';
+import { broughtFrom, freeName, isGitName, nameProblem, STOPPED_LOOK_MS } from './bring-in';
 
 import type { HostPage } from '../page';
 import type { FakeEditor, FakeHost } from '../test-support';
@@ -45,6 +45,12 @@ afterEach(() => {
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 20; i += 1) await new Promise((done) => setTimeout(done, 0));
+}
+
+/** Past the time the page looks for a file stopped by Cancel, which it does not find. */
+async function lookedFor(): Promise<void> {
+  await new Promise((done) => setTimeout(done, STOPPED_LOOK_MS + 100));
+  await settle();
 }
 
 const $ = <T extends Element = HTMLElement>(selector: string) =>
@@ -418,7 +424,7 @@ describe('the run', () => {
     // The running notice has Cancel in place of its close button.
     expect(document.querySelector('.page-notice-close')).toBeNull();
     cancelButton()!.click();
-    await settle();
+    await lookedFor();
     expect(sent()).toEqual(['docs/1.png', 'docs/2.png']);
     expect(host.disk.has('docs/1.png')).toBe(true);
     expect(host.disk.has('docs/2.png')).toBe(false);
@@ -464,7 +470,6 @@ describe('the run', () => {
     host.holdBytes = true;
     host.sentWhole = true;
     host.landLate = true;
-    // About two seconds to look, at a second for each 256 MiB.
     drop('', [png('big.png', 512 * 1024 ** 2)]);
     await settle();
     cancelButton()!.click();
@@ -477,6 +482,22 @@ describe('the run', () => {
     expect(notice()).toEqual({
       text: words.bringIn.stopped(1),
       lines: [words.bringIn.addedBeforeCancel('big.png', 'big.png')],
+      tone: 'info',
+    });
+  });
+
+  it('looks for a second at most, whatever the size, and then says nothing was kept', async () => {
+    await start();
+    host.holdBytes = true;
+    host.sentWhole = true;
+    host.landLate = true;
+    drop('', [png('huge.png', 2 * 1024 ** 3 - 1)]);
+    await settle();
+    cancelButton()!.click();
+    await lookedFor();
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(0),
+      lines: [words.bringIn.stoppedOnItsWay('huge.png')],
       tone: 'info',
     });
   });
@@ -517,7 +538,7 @@ describe('the run', () => {
     page.notify(null);
     expect(notice()).toEqual({ text: words.bringIn.adding('2.png', 0), lines: [], tone: 'info' });
     cancelButton()!.click();
-    await settle();
+    await lookedFor();
     expect(notice()).toEqual({
       text: words.bringIn.stopped(1),
       lines: [words.bringIn.stoppedOnItsWay('2.png')],
@@ -557,7 +578,7 @@ describe('the run', () => {
     await settle();
     cancelButton()!.focus();
     cancelButton()!.click();
-    await settle();
+    await lookedFor();
     expect(notice().text).toBe(words.bringIn.stopped(0));
     expect(host.disk.has('docs/1.png')).toBe(false);
     expect(focusedRow()).not.toBeNull();

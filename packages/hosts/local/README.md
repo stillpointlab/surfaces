@@ -181,10 +181,10 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   with the rest still sent:** a file over 2 GiB (the client refuses it with no request) and a
   full disk (`HOST_NO_SPACE`). While it runs the notice says which file is on its way and how
   many wait behind it, with **Cancel**, which stops that file (the host keeps nothing of it,
-  temporary file included) and sends none after it; what landed stays. A file the host already
-  had whole goes on into place, as a step: the page looks for it at its path (`probe`, asked
-  for its size), for about a second each 256 MiB and ten at most, and counts one of the size
-  sent as added before Cancel took effect. A drop, paste or pick made meanwhile waits its
+  temporary file included) and sends none after it; what landed stays. A file that Cancel
+  reached only as it was put in place is there, as a step: the page looks for it at its path
+  (`probe`, asked for its size) for about a second, and counts one of the size sent as added
+  before Cancel took effect. A drop, paste or pick made meanwhile waits its
   turn. After the last, the tree lists again: one file brought in opens, as New file's does
   (asking first when edits elsewhere would be lost; declined, its row has the focus), and
   several are shown, the first with the focus. The notice then says how many landed and are
