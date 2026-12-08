@@ -345,6 +345,21 @@ orchestrating agent.
   turn the sizes agree and the tag is set, which Firefox then does not read. A hand-made file;
   cameras write sorted directories. It is the kind the log closed for the first `APP1`.
 
+**Found by the fixes of the Highs,** by reading, by the sub-agent that built H3's
+([#254](https://github.com/stillpointlab/surfaces/pull/254)). None was run.
+
+- **L22. A file system that gives a file a new inode number on a rename would have every
+  save refused,** text among them, once #254 is in: the host knows its own file by device and
+  inode, and checks the target after the rename. Some FUSE mounts and SMB with `noserverino`
+  may be such. No such mount was tried.
+- **L23. The journal's restore of a file's bits after an undo sets them by name,** after an
+  `lstat`, in a window of microseconds. It is H3's pattern, with no upload to hold it open.
+- **L24. In a folder with a default ACL a new picture and a new note may get different
+  bits:** since #254 a new picture's come from the umask, where a new note's follow the ACL.
+- **L25. The old file kept aside during a write sits at a temporary name too.** A second
+  writer who swaps it before a failed write is taken back has their file put in place. No
+  bits change, and that writer could replace the file itself.
+
 ## Read and held
 
 - **Who may write:** a raw `PUT` without the secret, from another origin, with no origin,
