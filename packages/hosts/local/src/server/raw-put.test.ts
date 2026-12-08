@@ -89,13 +89,15 @@ const raw = (path: string) => `${origin}/api/raw/${path}`;
 function put(
   path: string,
   body: Blob | ReadableStream<Uint8Array> | null,
-  headers: Record<string, string>
+  headers: Record<string, string>,
+  signal?: AbortSignal
 ): Promise<Response> {
   return host.fetch(
     new Request(raw(path), {
       method: 'PUT',
       headers: { origin, ...headers },
       body,
+      ...(signal ? { signal } : {}),
       ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
     } as RequestInit)
   );
@@ -900,6 +902,97 @@ async function pageClient(): Promise<BytesClient> {
   };
   return loaded.createHttpClient();
 }
+
+describe('a request that ends once its body has arrived (review M3)', () => {
+  beforeEach(() => start());
+
+  const labels = async () =>
+    (await (await host.fetch(new Request(`${origin}/api/journal`))).json()) as {
+      undo: string | null;
+    };
+
+  it('a create held for the journal’s turn writes nothing, and keeps no step', async () => {
+    let release!: () => void;
+    const held = host.journal.exclusive(() => new Promise<void>((done) => (release = done)));
+    // The create has had its body whole and synced, and waits for the journal.
+    let waiting!: () => void;
+    const atJournal = new Promise<void>((done) => (waiting = done));
+    const journalPort = host.journal.port.bind(host.journal);
+    const spy = vi.spyOn(host.journal, 'port').mockImplementation((label, options) => {
+      const port = journalPort(label, options);
+      return {
+        ...port,
+        put: (changes) => {
+          waiting();
+          return port.put(changes);
+        },
+      };
+    });
+    const cancel = new AbortController();
+    const pending = put('img/new.png', new Blob([PNG]), { 'if-none-match': '*' }, cancel.signal);
+    await soon(atJournal);
+    cancel.abort();
+    release();
+    await held;
+    const response = await soon(pending);
+    spy.mockRestore();
+    expect(await answer(response)).toMatchObject({
+      status: 400,
+      body: { code: 'HOST_BAD_REQUEST' },
+    });
+    expect(everything()).toEqual(BEFORE);
+    expect(await labels()).toMatchObject({ undo: null });
+  });
+
+  it('a write held while its file is synced leaves the old file whole', async () => {
+    let release!: () => void;
+    const syncing = new Promise<void>((done) => (release = done));
+    let received!: () => void;
+    const whole = new Promise<void>((done) => (received = done));
+    const receive = host.port.receive.bind(host.port);
+    const spy = vi.spyOn(host.port, 'receive').mockImplementation(async (...args) => {
+      const got = await receive(...args);
+      received();
+      await syncing;
+      return got;
+    });
+    const cancel = new AbortController();
+    const pending = put(
+      'img/dot.png',
+      new Blob([PNG_2]),
+      { 'if-match': validator('img/dot.png') },
+      cancel.signal
+    );
+    await soon(whole);
+    cancel.abort();
+    release();
+    const response = await soon(pending);
+    spy.mockRestore();
+    expect(response.status).toBe(400);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('a request that has not ended is written as before', async () => {
+    const cancel = new AbortController();
+    const created = await put(
+      'img/new.png',
+      new Blob([PNG]),
+      { 'if-none-match': '*' },
+      cancel.signal
+    );
+    expect(created.status).toBe(200);
+    const written = await put(
+      'img/dot.png',
+      new Blob([PNG_2]),
+      { 'if-match': validator('img/dot.png') },
+      cancel.signal
+    );
+    expect(written.status).toBe(200);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG_2));
+    expect(await labels()).toMatchObject({ undo: 'Create new.png' });
+  });
+});
 
 describe('the journal', () => {
   const step = (path: string) =>

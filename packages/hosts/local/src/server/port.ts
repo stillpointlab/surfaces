@@ -156,6 +156,13 @@ export interface ReceiveOptions {
    * before it was whole (`BODY_IDLE_MS` when absent).
    */
   idleMs?: number;
+  /**
+   * The request the body is of. Once it has ended (the page's Cancel, a tab
+   * closed), the file received is not put in place: `put` checks it under its
+   * lock, as the last thing before the rename or the link, and refuses the
+   * change, writing nothing.
+   */
+  signal?: AbortSignal;
 }
 
 export interface NodePort extends StoragePort {
@@ -321,11 +328,17 @@ interface Made {
 }
 
 /** A file the port made, at its temporary name. */
-type Fresh = Made & { readonly file: string };
+type Fresh = Made & {
+  readonly file: string;
+  /** The request a received file is of: once it has ended, the file is not put in place. */
+  readonly signal?: AbortSignal;
+};
 
 // What `receive` made, and which file it is, so `put` takes no other file as
 // received bytes, nor another file put at its name.
 const issued = new WeakMap<object, Made>();
+// The request each received file is of, when `receive` was told.
+const requestOf = new WeakMap<object, AbortSignal>();
 
 const isReceived = (value: unknown): value is ReceivedBytes =>
   typeof value === 'object' && value !== null && issued.has(value);
@@ -1037,6 +1050,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       handle = null;
       const bytes: ReceivedBytes = { file, size };
       issued.set(bytes, { dev, ino });
+      if (options.signal) requestOf.set(bytes, options.signal);
       kept = true;
       return ok({ bytes });
     } catch (error) {
@@ -1158,7 +1172,11 @@ export function createNodePort(options: NodePortOptions): NodePort {
       if (!isReceived(bytes)) {
         throw new PortError('a Blob reached the write without being received');
       }
-      const fresh: Fresh = { file: bytes.file, ...(issued.get(bytes) as Made) };
+      const fresh: Fresh = {
+        file: bytes.file,
+        ...(issued.get(bytes) as Made),
+        signal: requestOf.get(bytes),
+      };
       const handle = await openMade(fresh);
       try {
         await handle.chmod(mode ?? newFileMode());
@@ -1166,6 +1184,25 @@ export function createNodePort(options: NodePortOptions): NodePort {
         await handle.close();
       }
       return fresh;
+    }
+
+    /**
+     * Throw, so the call is taken back whole, when the request a received file
+     * is of has ended: asked in the same turn of the event loop as the rename or
+     * the link that puts the file in place, so only a request that ends while
+     * that call runs (microseconds; a copy across disks, longer) is not caught.
+     */
+    function stillAsked(fresh: Fresh, path: string): void {
+      if (fresh.signal?.aborted) {
+        throw new WriteFailure(
+          path,
+          new PortError('the request ended'),
+          fail(
+            'HOST_BAD_REQUEST',
+            `The request for ${JSON.stringify(path)} ended before its file was put in place; nothing was written.`
+          )
+        );
+      }
     }
 
     /**
@@ -1200,6 +1237,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
      */
     async function placeMade(fresh: Fresh, to: string, path: string): Promise<Made> {
       if (!(await isMade(fresh.file, fresh))) throw replaced();
+      stillAsked(fresh, path);
       let placed: Made = fresh;
       await placeAt(fresh.file, to, path, async () => {
         placed = await copyMade(fresh, to);
@@ -1274,6 +1312,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
           const fresh = await freshFile(folder, basename(change.real), change.bytes, change.mode);
           try {
             if (!(await isMade(fresh.file, fresh))) throw replaced();
+            stillAsked(fresh, change.path);
             await rename(fresh.file, change.real);
           } catch (error) {
             await unlink(fresh.file).catch(() => undefined);

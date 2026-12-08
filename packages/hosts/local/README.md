@@ -342,7 +342,14 @@ the way, stops without ending the request) is refused as one that stopped before
 nothing and leaves no temporary file, and nor does a host stopped while a body arrives (by an
 interrupt, a termination or a hangup): the stop removes what it was receiving, and waits for a
 write under way. What a host stopped by force (`kill -9`, a crash) left is removed by the next
-host that lists the folder from the same machine and process namespace (below).
+host that lists the folder from the same machine and process namespace (below). A request that
+ends after its whole body has arrived (the page's Cancel while the file is synced to disk, a tab
+closed, a `curl` killed) writes nothing either, a create or a write, and keeps no step: the route
+asks once the file is synced, and the port asks under its lock in the same turn as the rename or
+link that puts the file in place. Only a request that ends while that one call runs
+(microseconds; a copy to another disk, longer) lands, which the page learns by asking after its
+Cancel. Node takes a client that half-closes its side after the body for one that has gone (it
+gets no answer), so such a client writes nothing too.
 A write (`If-Match`) is an editor's save and not a step of the journal. A create
 (`If-None-Match: *`) is one step, labelled as the explorer's creates ("Create dot.png"), and
 kept by link; one that cannot be kept (another disk, or over the journal's bound) is written all

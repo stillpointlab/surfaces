@@ -691,7 +691,9 @@ export function createHost(options: HostOptions): LocalHost {
    * refusal on the way (the size, the room, a folder the file system will not
    * write in, `HOST_WRITE_FAILED`) reads the rest away as well. A body that
    * sends nothing for `BODY_IDLE_MS` is refused as one that stopped before it
-   * was whole.
+   * was whole. A request that has ended once its body is whole (the page's
+   * Cancel) writes nothing: asked once the file is synced, and by the port
+   * under its lock (`ReceiveOptions.signal`).
    */
   async function rawPut(request: Request, url: URL): Promise<Response> {
     const declared = declaredLength(request);
@@ -768,6 +770,7 @@ export function createHost(options: HostOptions): LocalHost {
       limit: maxBytesBody,
       ...(declared === null ? {} : { length: declared }),
       ...(options.bodyIdleMs === undefined ? {} : { idleMs: options.bodyIdleMs }),
+      signal: request.signal,
     });
     if (!got.ok) {
       // Refused on the way (its size, the room, a folder that cannot be
@@ -780,6 +783,11 @@ export function createHost(options: HostOptions): LocalHost {
     // throws), nothing received is left behind: the port takes the file over,
     // or it is let go.
     try {
+      // A request that has ended (the page's Cancel once the body was whole, a
+      // tab closed) writes nothing: here, once the file is synced, and under
+      // the port's lock, as the last thing before it is put in place. Nobody
+      // reads the answer.
+      if (request.signal.aborted) return refusal(requestEnded(path));
       // Where `PUT /api/files` goes: the lock again, and the port, under its lock.
       const received = { ...change, bytes: got.bytes } as NodePortChange;
       const lockedNow = await apps.checkWrite([change]);
@@ -801,6 +809,13 @@ export function createHost(options: HostOptions): LocalHost {
     } finally {
       await port.discard(got.bytes);
     }
+  }
+
+  function requestEnded(path: string) {
+    return fail(
+      'HOST_BAD_REQUEST',
+      `The request for ${JSON.stringify(path)} ended before its file was put in place; nothing was written.`
+    );
   }
 
   function tooLarge(): Response {

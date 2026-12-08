@@ -26,7 +26,7 @@ import { createNodePort, cutName, isValidator, sweepKept, versionOf } from './po
 import { runTag } from './run';
 import { git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
 
-import type { NodePort } from './port';
+import type { NodePort, NodePortChange } from './port';
 import type { FolderNode } from '@stillpointlab/common-format/app';
 
 let folder: ReturnType<typeof tempFolder>;
@@ -584,6 +584,33 @@ describe('bytes', () => {
     });
     expect(everything(folder.path)).toEqual(['pictures', 'pictures/new', 'pictures/new/dot.png']);
   });
+
+  it.each(['create', 'write'] as const)(
+    'refuses a %s of bytes whose request has ended, under its lock, and writes nothing (review M3)',
+    async (kind) => {
+      writeFiles(folder.path, { 'dot.png': PNG });
+      const p = port(folder.path);
+      const cancel = new AbortController();
+      const path = kind === 'create' ? 'new.png' : 'dot.png';
+      const got = await p.receive(folder.path, path, body([PNG, PNG]), {
+        limit: 100,
+        signal: cancel.signal,
+      });
+      if (!got.ok) throw new Error(got.message);
+      cancel.abort();
+      const change: NodePortChange =
+        kind === 'create'
+          ? { kind, path, bytes: got.bytes }
+          : { kind, path, base: validator(join(folder.path, path)), bytes: got.bytes };
+      expect(await p.put([change])).toEqual({
+        ok: false,
+        code: 'HOST_BAD_REQUEST',
+        message: `The request for "${path}" ended before its file was put in place; nothing was written.`,
+      });
+      expect(everything(folder.path)).toEqual(['dot.png']);
+      expect(readFileSync(join(folder.path, 'dot.png'))).toEqual(Buffer.from(PNG));
+    }
+  );
 
   describe('a received file another program took the place of (review H3)', () => {
     let root: string;
