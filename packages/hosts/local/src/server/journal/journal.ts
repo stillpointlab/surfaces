@@ -684,7 +684,14 @@ export function createJournal(options: JournalOptions): Journal {
     const kept = planned as Extract<typeof planned, { kind: 'step' }>;
 
     const entries = await entriesFor(kept.sent);
-    const written = await port.put(kept.sent);
+    let written: Awaited<ReturnType<JournalStorage['put']>>;
+    try {
+      written = await port.put(kept.sent);
+    } catch (error) {
+      // A port that throws in place of answering wrote nothing the step keeps.
+      dropKept(kept.kept);
+      throw error;
+    }
     if (!written.ok) {
       dropKept(kept.kept);
       return written;

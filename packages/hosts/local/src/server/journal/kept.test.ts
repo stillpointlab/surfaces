@@ -386,6 +386,30 @@ describe('kept files are let go with their steps', () => {
     expect(live.size).toBe(0);
   });
 
+  it('by a port that throws in place of answering (review L7)', async () => {
+    const port = await withPicture({});
+    const { keep, live } = memoryKeep(port);
+    const put = port.put.bind(port);
+    const throwing = {
+      ...port,
+      list: () => port.list(),
+      get: (path: string) => port.get(path),
+      status: () => port.status(),
+      put: async (changes: Parameters<typeof put>[0]) => {
+        if (changes.some((change) => change.kind === 'delete')) throw new Error('the disk went');
+        return put(changes);
+      },
+    };
+    const journal = createJournal({ port: throwing, keep });
+    await expect(
+      journal
+        .port('Delete pic.png', { unkept: 'refuse' })
+        .put([{ kind: 'delete', path: 'pic.png' }])
+    ).rejects.toThrow('the disk went');
+    expect(live.size).toBe(0);
+    expect(journal.labels()).toEqual({ undo: null, redo: null });
+  });
+
   it('by the count of steps, and by clear', async () => {
     const port = await withPicture({ 'a.md': 'a' }, { 'one.png': PNG, 'two.png': PNG });
     const { keep, live } = memoryKeep(port);
