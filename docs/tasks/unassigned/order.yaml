@@ -30,6 +30,10 @@
 # ending and an MPEG-TS segment's.
 - docs/tasks/unassigned/seeds/a-format-told-by-a-files-bytes.md
 
+# From the stage 7 release review's L15 (Jamie, 2026-12-08): a file git ignores has no
+# row in the tree.
+- docs/tasks/unassigned/seeds/files-the-tree-hides-shown.md
+
 # From Jamie's stage 5 validation, published from Context Manager (2026-11-23).
 - docs/tasks/unassigned/seeds/a-format-step-for-published-pull-requests.md
 

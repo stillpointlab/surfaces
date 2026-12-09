@@ -193,8 +193,35 @@ The log is drained at each phase's close, and a phase carries on at most three e
   it is, and the race the fix closed for a text base stays open for this one. The page sends
   the text kind for such a file, so nothing in it reaches this.
   - Closed 2026-12-08 (Jamie: "close").
+  - Corrected 2026-12-08, by the [release review](../../tasks/stage7/phase5/reviews/stage-7-release-review.md)
+    (its L12): the last sentence above is wrong. For an SVG open in its Preview the explorer's
+    rename and delete send the validator, and the host reads an SVG as text. The race still
+    needs a file of the same size and time put back between the journal's read and the write.
 - 2026-12-08 (phase 4's fixes), older than it: where a write fails and the changes before it
   cannot be taken back, the temporary file of the change that failed stays on disk too. The
   message names the others and covers this one only by its closing line ("Other files kept on
   the way are beside them").
   - Closed 2026-12-08 (Jamie: "close").
+
+## Phase 5
+
+The [release review](../../tasks/stage7/phase5/reviews/stage-7-release-review.md)'s findings and
+their rulings are on its card, under "Decided". What follows is what the fixes left.
+
+- 2026-12-09 (the fix of the review's L26, [#264](https://github.com/stillpointlab/surfaces/pull/264)),
+  older than the stage: a picture in a markdown note (`![](…)`) is a bare `<img>` in the note's
+  preview, with no bound on its size. A note that names a picture of 400 megapixels would have
+  it decoded in full. By reading; not run.
+  - Closed 2026-12-09 (Jamie: "close").
+- 2026-12-09 (the same fix): the preview's check reads a file's first 64 KiB and shows the
+  picture where they do not give its size. A file that puts its size later (a JPEG with long
+  segments before its frame header, a GIF with long extensions before its first frame) is shown
+  as before the fix.
+  - Closed 2026-12-09 (Jamie: "close").
+- 2026-12-09 (the fix of L19, [#263](https://github.com/stillpointlab/surfaces/pull/263)): the
+  code editor still draws its drop caret while files are dragged over it, though nothing can be
+  dropped: CodeMirror draws it from an observer no handler stops.
+  - Closed 2026-12-09 (Jamie: "close").
+- 2026-12-09 (Context Manager's next pin): its `formatPreview.integration.test.ts` looks for the
+  image preview's `<img>` right after mount. Since #264 the `<img>` comes after the check, so
+  the test should wait for `whenReady()`.
