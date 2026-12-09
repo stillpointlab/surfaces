@@ -217,9 +217,11 @@ their rulings are on its card, under "Decided". What follows is what the fixes l
   picture where they do not give its size. A file that puts its size later (a JPEG with long
   segments before its frame header, a GIF with long extensions before its first frame) is shown
   as before the fix.
+  - Closed 2026-12-09 (Jamie: "close").
 - 2026-12-09 (the fix of L19, [#263](https://github.com/stillpointlab/surfaces/pull/263)): the
   code editor still draws its drop caret while files are dragged over it, though nothing can be
   dropped: CodeMirror draws it from an observer no handler stops.
+  - Closed 2026-12-09 (Jamie: "close").
 - 2026-12-09 (Context Manager's next pin): its `formatPreview.integration.test.ts` looks for the
   image preview's `<img>` right after mount. Since #264 the `<img>` comes after the check, so
   the test should wait for `whenReady()`.
