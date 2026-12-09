@@ -225,3 +225,19 @@ their rulings are on its card, under "Decided". What follows is what the fixes l
 - 2026-12-09 (Context Manager's next pin): its `formatPreview.integration.test.ts` looks for the
   image preview's `<img>` right after mount. Since #264 the `<img>` comes after the check, so
   the test should wait for `whenReady()`.
+- 2026-12-09 (the release walk), older than the stage: a save the file system refuses for want
+  of permission is answered with status 500, which the browser's console shows as an error. The
+  words on the page are right ("Could not write … (permission denied, EACCES); nothing was
+  changed.").
+- 2026-12-09 (the release walk; the fix of the review's M3): after a Cancel the page looks for
+  the file for a second, and each look that finds none shows in the browser's console as a 404,
+  five of them. Nothing is wrong, and nothing shows on the page.
+- 2026-12-09 (the release walk): in Firefox the page paused for up to 0.2 s while a JPEG of 24
+  megapixels was saved, against 0.05 s in Chromium.
+  - **Moved** to [the stage's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md),
+    whose step on the large photo now asks it of both browsers.
+- 2026-12-09 (CI), of the fix of the review's H3 ([#254](https://github.com/stillpointlab/surfaces/pull/254)):
+  the test "refuses a write when it is another file" failed twice in about twelve runs. The
+  host knows the file it received by its device and inode number, and closes it once the body is
+  in. On CI's ext4 a file made after that one is removed can be given its number, and the host
+  then takes another program's file for its own. A link put there is still refused.

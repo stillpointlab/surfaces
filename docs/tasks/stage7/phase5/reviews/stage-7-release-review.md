@@ -9,8 +9,8 @@ tags: [formats, local-host, host-contract, code]
 > The review the stage's close asks for, as stage 6's was
 > ([card](../../../stage6/phase6/reviews/stage-6-release-review.md)): a read of everything the
 > stage added, looking for what would block a release. By the claude agent that orchestrated the
-> stage. It changes no code. The walk of the built local host is its own card and is added here
-> when it has run.
+> stage. It changes no code. The walk of the built local host is its own card, and what it
+> found is [below](#the-walk).
 
 Scope: surfaces `main` at `a890f49` against the tag `stage6-complete`: 133 files, 15,228 lines
 added and 380 removed. Under `packages/` that is 12,878 lines: the local host 6,404 (its server
@@ -468,3 +468,48 @@ log entry corrected (L12), and 7 Lows were closed (L3, L9, L13, L21, L22, L24, L
 passed with 5,050 tests, the image package's browser run with 116, and a Cancel pressed after a
 file of 1.5 GB was wholly sent left no file and no step, in Chromium and Firefox (M3's two
 halves).
+
+## The walk
+
+By an Opus 5.5 sub-agent's Playwright drivers, on 2026-12-09, at `b7e093f`: `main` with every
+fix of this review in it, the last two ([#263](https://github.com/stillpointlab/surfaces/pull/263)
+and [#264](https://github.com/stillpointlab/surfaces/pull/264)) merged in by hand, and the same
+code as `main` once they had merged. It is the ticked copy in this phase's
+[tests](../tests/local-host-release-walk.test.md): the fifteen sections of the
+[release walk](../../../unassigned/tests/local-host-release-walk.test.md), which gained its
+sections 14 (files brought in) and 15 (the image editor) and a step for each fix here that a
+person can see, in Chromium 159, and sections 11 to 15 in Firefox 159 too. There was no walk
+before the fixes: each High and Medium was run before and after its fix, by the fixing agent and
+again by the orchestrating agent.
+
+- **Sections 1 to 12, 14 and 15:** every step driven passed, in both browsers where both ran.
+  Among them the fixes here: an edit undone while its save is on its way (H1), a WebP resized
+  past its encoder's limit refused in words (H2), a host stopped mid-upload leaving nothing
+  (M1), Reload not to be pressed while a save runs (M2), a Cancel pressed once a file of 1 GiB was
+  wholly sent leaving no file and no step (M3), a file of 600 MiB under a picture's ending
+  refused in 0.1 s (L20), a file dropped on a text editor changing nothing (L19), and a picture
+  of 400 megapixels refused by the preview with the browser's memory flat (L26).
+- **13.7, the fast drag on `text.pdf`:** did not pass by script, as at stage 6. A drag in three
+  moves loses the line's last letters and one in forty takes the whole line; a hand's passed in
+  Jamie's validation of stage 6.
+- **Not driven:** a second screen (13.4), VoiceOver (13.10), Safari, a browser's offer to save a
+  PDF's password, a sound heard, and how the image editor reads in light and dark (15.16), which
+  went to Jamie's validation. In Firefox a script's drop carries no folder and brings none of
+  the browser's own handling, and its paste carries no file: those halves are Chromium's alone,
+  and a real drag from the desktop is Jamie's validation.
+- **Section 0,** the CI run of every package's browser tests on `main`, is Jamie's to start, at
+  the stage's last commit.
+- **The validation card** was driven beside it: every step of its sections 2 and 3 that a script
+  can drive passed in both browsers, and section 1 in Chromium.
+- **The cards were corrected** where the walk showed their words off: the validation card's
+  `art` folder was empty, so the tree had no row for it; "Save a copy" on a GIF offers
+  `<name> copy.png` where a PNG of its name is there; a folder git ignores whole has no row to
+  drop on.
+- **Seen beside it,** in the [stage's log](../../../../devlogs/stage7/followups.md#phase-5): a
+  save refused for want of permission is answered with status 500, its words right; the page's
+  look for a file after a Cancel shows as 404s in the console; in Firefox the page paused for up
+  to 0.2 s while a picture of 24 megapixels was saved.
+- **A test of H3's fix fails now and then in CI** (twice in about twelve runs since #254
+  merged): on ext4 a file made after another is removed can be given its inode number, so the
+  host takes another program's file for the one it made. A link is still refused. Its fix is
+  its own pull request, and the log has it.

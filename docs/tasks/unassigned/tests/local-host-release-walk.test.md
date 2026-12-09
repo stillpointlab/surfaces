@@ -55,7 +55,9 @@ above for what each part once found.
       writes them into any JPEG); and a JPEG of 24 megapixels
       (`magick -size 6000x4000 plasma: big.jpg`). Outside the folder, to bring in: a picture, a
       text file, a folder, and a file of 1 GiB (`truncate -s 1G big.bin`).
-- [ ] Chromium, by hand or driven by Playwright. Driver scripts stay in scratch: the repository
+- [ ] Chromium, by hand or driven by Playwright. A script starts its browsers with no sound
+      (`--mute-audio`; in Firefox the preference `media.volume_scale` at `0.0`). Driver scripts
+      stay in scratch: the repository
       keeps no walk of the host (its browser tests are packages' unit tests, section 0). A
       script starts the command with `SURFACES_TOKEN` set to 32 random characters or more, and
       sends that as `Authorization: Bearer`, or sets it as the cookie `surfaces-<port>` in each
@@ -119,8 +121,8 @@ above for what each part once found.
       redone, undone → bytes, mode `755` and a clean `git status` come back.
 - [ ] A picture deleted from its row's menu, then Undo → it is back with the same bytes (its
       SHA-256) and mode; Redo deletes it again; after the undo `git status` is clean. While
-      the host runs, `~/.cache/surfaces` holds the kept file; once the host stops, nothing of
-      this run.
+      the host runs, its cache (`~/.cache/surfaces`, or `$XDG_CACHE_HOME/surfaces` where that
+      is set) holds the kept file; once the host stops, nothing of this run.
 - [ ] Ctrl+Z inside an editor → the editor's own undo, not the page's.
 
 ## 4. Inventory
@@ -269,8 +271,9 @@ above for what each part once found.
       holds 10,000 page boxes, labelled by the file's own count; those after the first few say "This
       page couldn't be drawn." as they come into view.
 - [ ] `packages/formats/pdf/dev/media/text.pdf`: a fast drag across its first line and on past
-      its end → "A text PDF, its fonts not embedded", its last letter too. (A script's coarse
-      drag selected "…embedde"; a hand's was not tried. Jamie's to try in his validation.)
+      its end → "A text PDF, its fonts not embedded", its last letter too. (A script's drag
+      in three moves loses the line's last letters, and one in forty moves takes the whole
+      line: this step is a hand's.)
 - [ ] A line of `text.pdf` dragged across → it shows selected, in a light blue over the page's
       white; copied and pasted into a text file → its words, nothing more. On the 200-page dense
       PDF, a drag from a page's last lines into the next page's first → pasted, both, in order. A
@@ -304,7 +307,7 @@ above for what each part once found.
 
 - [ ] A picture dropped on a folder's row → the row is marked while the file is over it; then
       "Adding …" and "Added 1 file."; the file is in that folder with the original's SHA-256,
-      and it opens. The page's Undo takes it away and Redo brings it back.
+      and it opens, in its Edit view. The page's Undo takes it away and Redo brings it back.
 - [ ] Three files picked from "Add files…" on a folder's menu, by the keyboard alone → each
       lands; three steps of undo, the newest first.
 - [ ] A file whose name is taken in that folder → added as `<name> 2.<ending>`, and the notice
@@ -329,8 +332,9 @@ above for what each part once found.
       its way, and nothing of it kept." with no file in the folder and no step to undo, or "…
       was added: it had all been sent before Cancel took effect." with the file there. Never
       the first words with the file there.
-- [ ] A file brought into a folder git ignores → "… was added. Git ignores it, so the tree
-      does not show it."; the file is on disk, and the page's Undo takes it away.
+- [ ] A file brought into a folder whose files git ignores (a `.gitignore` of `*` in it; a
+      folder git ignores whole has no row to drop on) → "… was added. Git ignores it, so the
+      tree does not show it."; the file is on disk, and the page's Undo takes it away.
 - [ ] The host stopped with Ctrl+C while a large file is on its way → no temporary file is
       left in the folder. Started again, a file brought in and the page's Undo work.
 
@@ -362,7 +366,8 @@ above for what each part once found.
       date and no position.
 - [ ] `quarters-at-6.jpg`, Turn right, Save → opened again, its four colours are where a
       quarter turn of what was shown puts them.
-- [ ] "Save a copy" on the GIF → the dialog offers `<name>.png`; a name with another ending is
+- [ ] "Save a copy" on a GIF with no PNG of its name beside it → the dialog offers
+      `<name>.png` (`<name> copy.png` where that name is taken); a name with another ending is
       refused in words; saved → a PNG beside it, which opens; the page's Undo takes it away.
       On a JPEG with unsaved edits → the copy holds the edits, and the JPEG on disk is as it
       was.

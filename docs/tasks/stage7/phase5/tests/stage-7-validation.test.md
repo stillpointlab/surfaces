@@ -15,16 +15,25 @@ tags: [local-host, formats]
 > [release walk](../../../unassigned/tests/local-host-release-walk.test.md), which holds the
 > ways each goes wrong and is driven by script. What a script could not do is here: a hand's
 > drag and drop, a desktop's own image viewer, and how a thing feels.
+>
+> The [walk](local-host-release-walk.test.md) drove this card too, on 2026-12-09, in Chromium and
+> Firefox. A script saw the steps of sections 2 and 3 pass in both but the three that are a
+> hand's: how the crop's drag feels, the desktop's viewer, and how the large save feels. Of
+> section 1 it saw the Chromium half, by the browser's own drag of a file from disk: a real
+> drag from the desktop, the Escape during one, and all of it in Firefox are a hand's.
 
 ## Setup (once)
 
 - [ ] In this repository, on `main`: `npm ci && npm run build`.
-- [ ] A scratch folder with a note, a folder, and a few of the image package's test pictures:
+- [ ] A scratch folder with a note, a code file, a folder, and a few of the image package's
+      test pictures:
 
   ```sh
   S=$PWD   # this repository
   mkdir -p ~/s7/art && cd ~/s7 && git init -q
   echo '# Stage 7' > readme.md
+  echo 'const stage = 7;' > app.js
+  echo 'A folder shows in the tree once it holds a file.' > art/about.txt
   cp $S/packages/formats/image/dev/media/{quarters.gif,moving.gif,square.svg} .
   git add -A && git commit -qm start
   ```
@@ -42,7 +51,7 @@ tags: [local-host, formats]
       drop it on the pane, not on the tree → the page stays as it was, the note still open; the
       browser does not leave the page to show the picture. In Chromium, and in Firefox. The
       scripts' browsers do not open a dropped file on any page, so no script could show this.
-- [ ] With `readme.md` in Edit, and then a code file in Edit: drop the picture on the text →
+- [ ] With `readme.md` in Edit, and then `app.js` in Edit: drop the picture on the text →
       nothing is typed in, nothing is added, and the page stays. In Firefox too: no script
       drives a real drag from the desktop there, so this is the one place it is shown.
 - [ ] **Carried (phase 3):** drag the picture over the `art` folder in the tree → the folder is
@@ -69,8 +78,10 @@ Bring the two photos in first: drop them on the tree.
       outside the browser → it shows turned, as the Preview does. The save set the file's
       orientation tag and encoded nothing, and no script here drives a desktop viewer.
 - [ ] **Carried (phase 4):** on the large photo (20 megapixels or more), in Edit: crop it, and
-      Save → the save feels prompt, about a second. The scripts measured 0.6 to 1.6 s for 24
-      megapixels in Chromium and could not say why it varied; this step is how it feels.
+      Save → the save feels prompt, about a second, and the page answers while it works. In
+      Chromium, and in Firefox. The walk's scripts measured 0.4 s in Chromium and 0.5 s in
+      Firefox for 24 megapixels, where the build's had measured 0.6 to 1.6 s, and in Firefox the
+      page paused for up to 0.2 s while it worked; this step is how it feels.
 - [ ] Turn a photo and do not save. Click another file in the tree → asked first. Stay, then
       turn it back the other way → nothing is unsaved, and leaving asks nothing.
 - [ ] Turn a photo and do not save. In a terminal, `touch` the file → "This file changed on
@@ -79,12 +90,15 @@ Bring the two photos in first: drop them on the tree.
       write a GIF. Turn it, then "Save a copy" → the dialog offers `quarters.png`; saved, it
       opens, turned. The page's Undo takes the copy away.
 - [ ] `moving.gif` in Edit → a line that says it moves and has 3 frames, and no tool.
+- [ ] With the system in its other theme, dark or light: the tools, the crop's shade and the
+      crop and resize panels read well. The walk kept screenshots of each and no script judges
+      a look.
 
 ## 3. A picture deleted, and an SVG's source
 
 - [ ] Delete a photo from its row's menu, then the page's Undo → it is back, and opens.
-- [ ] `square.svg` → its Preview is a red square. Edit → its source, as text. Change `red` to
-      `blue` and save → the Preview is blue.
+- [ ] `square.svg` → its Preview is a red rectangle. Edit → its source, as text. Change `red`
+      to `blue` and save → the Preview is blue.
 
 ---
 
