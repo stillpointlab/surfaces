@@ -30,12 +30,24 @@
 // port's own and not in `common`'s type. Either way `put` takes the file over:
 // it is renamed into place, or removed.
 //
+// A file the port makes to put in place (a received body, a text's temporary
+// file) sits in the served folder, where another program that can write there
+// may put a link or another file at its name. So it is readable by its owner
+// alone until it is in place, it is given its bits through a handle on the file
+// the port made and never by its name, and it is known by its device and inode:
+// a rename or a link puts in place whatever is at a name, so the name is checked
+// before and the target after, and a write that finds another file there is
+// taken back whole, `HOST_WRITE_FAILED`.
+//
 // The journal's folder (`keep`, with `keepIn`): a file kept for undo by a hard
-// link in a folder of this run's own (`journal-<pid>-<random>`, made `0700` with
-// the first), so keeping a picture or a film reads nothing. A `create` whose
+// link in a folder of this run's own (`journal-<tag>-<pid>-<random>`, made
+// `0700` with the first; the tag is the machine's and the process namespace's,
+// `run.ts`), so keeping a picture or a film reads nothing. A `create` whose
 // bytes are a kept file links it back. A link across file systems cannot be
-// made, and such a file is not kept. `closeKept` removes the folder at the
-// host's stop; `sweepKept` removes, at a start, the folders of runs that are over.
+// made, and such a file is not kept. A keep that finds the run's folder gone
+// (removed under the host) makes it again. `closeKept` removes the folder at
+// the host's stop; `sweepKept` removes, at a start, the folders of runs that
+// are over, and only those it can place.
 //
 // Its version is the raw route's validator (`validatorOf`), the file's size and
 // time from one `stat`, so a picture or a film is never hashed. A `base` of that
@@ -45,9 +57,8 @@
 // read as text, and the SHA-256 for one at or under it.
 
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, realpathSync, statSync } from 'node:fs';
+import { createReadStream, readFileSync, realpathSync, statSync } from 'node:fs';
 import {
-  chmod,
   constants,
   copyFile,
   link,
@@ -62,7 +73,6 @@ import {
   stat,
   statfs,
   unlink,
-  writeFile,
 } from 'node:fs/promises';
 import { basename, dirname, join, relative, sep } from 'node:path';
 
@@ -70,9 +80,18 @@ import { fail, ok } from '@stillpointlab/common-format/app';
 
 import { validatorOf } from './conditional';
 import { createGit } from './git/repository';
-import { MAX_TEXT_BYTES } from './limits';
+import { BODY_IDLE_MS, MAX_TEXT_BYTES } from './limits';
 import { gitPaths, toNodes, walkPaths } from './listing';
-import { intoGit, isInside, locate, outsideRoot, pathRefusal, whereOpened } from './paths';
+import {
+  intoGit,
+  isInside,
+  locate,
+  outsideRoot,
+  pathRefusal,
+  tempRunOf,
+  whereOpened,
+} from './paths';
+import { runIsOver, runName } from './run';
 import { decodeText } from './text';
 
 import type { HostGitAccess } from './git/repository';
@@ -132,6 +151,18 @@ export interface ReceiveOptions {
   limit: number;
   /** The length the request declared: a body that ends short of it is refused. */
   length?: number;
+  /**
+   * A body that sends nothing for this long is refused as one that stopped
+   * before it was whole (`BODY_IDLE_MS` when absent).
+   */
+  idleMs?: number;
+  /**
+   * The request the body is of. Once it has ended (the page's Cancel, a tab
+   * closed), the file received is not put in place: `put` checks it under its
+   * lock, as the last thing before the rename or the link, and refuses the
+   * change, writing nothing.
+   */
+  signal?: AbortSignal;
 }
 
 export interface NodePort extends StoragePort {
@@ -162,7 +193,8 @@ export interface NodePort extends StoragePort {
    * outside the write lock. `HOST_BODY_TOO_LARGE` past `limit`,
    * `HOST_NO_SPACE` when the disk fills, `HOST_WRITE_FAILED` when the file
    * system refuses the file (a folder that cannot be written),
-   * `HOST_BAD_REQUEST` when the body fails or ends short of `length`; a
+   * `HOST_BAD_REQUEST` when the body fails, ends short of `length`, or sends
+   * nothing for `idleMs` (and is then cancelled); a
    * refusal leaves no file. On a refusal for the size, the space or the file
    * system, the rest of the body is left unread, so the caller may read it
    * away.
@@ -173,7 +205,11 @@ export interface NodePort extends StoragePort {
     body: ReadableStream<Uint8Array>,
     options: ReceiveOptions
   ): Promise<Result<{ bytes: ReceivedBytes }>>;
-  /** Remove a received file that will not be put (a lock that came while it arrived). */
+  /**
+   * Remove a received file that `put` has not taken over (a lock that came
+   * while it arrived, a check that threw); one `put` was given is gone already,
+   * and this does nothing.
+   */
   discard(bytes: ReceivedBytes): Promise<void>;
   /** The folder's git: its state, changes, `HEAD` text and staging. */
   readonly git: HostGitAccess;
@@ -187,8 +223,9 @@ export interface NodePort extends StoragePort {
   /**
    * What the journal asks of a file beyond its text: its permission bits, or
    * that it is a symbolic link, read before a delete; and setting the bits
-   * again after an undo, under the write lock. A failure to set them is a
-   * warning.
+   * again after an undo, under the write lock, through a handle on the regular
+   * file at the name (never through a link put there since). A failure to set
+   * them is a warning.
    */
   readonly files: JournalFiles;
   /**
@@ -199,6 +236,13 @@ export interface NodePort extends StoragePort {
   readonly keep: JournalKeep | null;
   /** Empty and remove this run's folder of kept files: when the host stops. */
   closeKept(): Promise<void>;
+  /**
+   * The host stops: a write under way finishes (or is taken back), and none
+   * starts after; the files the port is receiving, or has received for a write
+   * not yet made, are removed; then `closeKept`. Once it has resolved, the port
+   * has left nothing of its own in the served folder.
+   */
+  close(): Promise<void>;
   /** How the port lists. The first call asks `git`; later calls answer the same. */
   start(): Promise<PortStart>;
   /**
@@ -274,11 +318,107 @@ async function atBase(path: string, base: string): Promise<boolean> {
     : (await versionOfFile(path)) === base;
 }
 
-// What `receive` made, so `put` takes no other file as received bytes.
-const issued = new WeakSet<object>();
+/**
+ * A file the port made itself, known by its device and inode from the open
+ * file: a link or another file put at its name since is not it.
+ */
+interface Made {
+  readonly dev: bigint;
+  readonly ino: bigint;
+}
+
+/** A file the port made, at its temporary name. */
+type Fresh = Made & {
+  readonly file: string;
+  /** The request a received file is of: once it has ended, the file is not put in place. */
+  readonly signal?: AbortSignal;
+};
+
+// What `receive` made, and which file it is, so `put` takes no other file as
+// received bytes, nor another file put at its name.
+const issued = new WeakMap<object, Made>();
+// The request each received file is of, when `receive` was told.
+const requestOf = new WeakMap<object, AbortSignal>();
 
 const isReceived = (value: unknown): value is ReceivedBytes =>
   typeof value === 'object' && value !== null && issued.has(value);
+
+/** Whether nothing is at `path` now, or at a folder on the way to it. */
+async function isGone(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return false;
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === 'ENOENT' || code === 'ENOTDIR') return true;
+    throw error;
+  }
+}
+
+/** Whether `path` is the file `made` itself: not a link, and not another file put at its name. */
+async function isMade(path: string, made: Made): Promise<boolean> {
+  try {
+    const info = await lstat(path, { bigint: true });
+    return info.isFile() && info.dev === made.dev && info.ino === made.ino;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+/** The answer for a file the port made that another program took the place of. */
+const replaced = (): PortError =>
+  new PortError('another program replaced the new file before it was put in place');
+
+/**
+ * The file the port made at `fresh.file`, open: never through a link, and
+ * never another file put at its name since (checked on the open file).
+ */
+async function openMade(fresh: Fresh): Promise<FileHandle> {
+  if (!(await isMade(fresh.file, fresh))) throw replaced();
+  let handle: FileHandle;
+  try {
+    // Not through a link, and not waiting on a pipe put there since the check.
+    handle = await open(
+      fresh.file,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+    );
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === 'ELOOP' || code === 'ENOENT') throw replaced();
+    throw error;
+  }
+  try {
+    const info = await handle.stat({ bigint: true });
+    if (info.dev !== fresh.dev || info.ino !== fresh.ino) throw replaced();
+    return handle;
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
+
+let umask: number | null = null;
+
+/**
+ * The permission bits a new file is given: `0666` less the process's umask,
+ * read once. Linux says the umask in `/proc/self/status`, which leaves it
+ * alone; elsewhere `process.umask()` reads it by setting it and setting it
+ * back, so a file made in between would be made with no umask, and it is read
+ * when the first port is made, before that port makes a file.
+ */
+function newFileMode(): number {
+  if (umask === null) {
+    try {
+      const said = /^Umask:\s*([0-7]+)$/m.exec(readFileSync('/proc/self/status', 'utf8'));
+      if (said) umask = parseInt(said[1], 8);
+    } catch {
+      // Not Linux: asked below.
+    }
+    umask ??= process.umask();
+  }
+  return 0o666 & ~umask;
+}
 
 // What `keep` made: a file in the journal's folder, linked back and never moved.
 const keptIssued = new WeakSet<object>();
@@ -286,16 +426,24 @@ const keptIssued = new WeakSet<object>();
 const isKept = (value: unknown): value is ReceivedBytes =>
   typeof value === 'object' && value !== null && keptIssued.has(value);
 
-/** A run's folder of kept files: `journal-<process id>-<random>`. */
-const RUN_FOLDER = /^journal-(\d+)-[0-9a-f]+$/;
+/**
+ * A run's folder of kept files: `journal-<tag>-<process id>-<random>`, the tag
+ * the machine and process namespace it ran in (`run.ts`). A folder of the
+ * shape before the tag, `journal-<process id>-<random>`, cannot be placed (its
+ * process id may be another namespace's), and is never swept: a person may
+ * remove one once no host of an older version runs.
+ */
+const RUN_FOLDER = /^journal-([0-9a-f]{8})-([1-9][0-9]*)-[0-9a-f]+$/;
 
 /** The errors that mean a hard link cannot be made here: another file system, or none at all. */
 const NO_LINK = new Set(['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EMLINK', 'ENOSYS']);
 
 /**
- * Remove the runs' folders in `parent` whose process is no longer running, and
- * no other: several hosts run at once, each with its own. A folder whose
- * process id another program now holds waits for a later start.
+ * Remove the runs' folders in `parent` that are over (`runIsOver`: of this
+ * machine and process namespace, and no longer running), and no other: several
+ * hosts run at once, each with its own, some perhaps in a container or on
+ * another machine that shares the folder. A folder whose process id another
+ * program now holds waits for a later start.
  */
 export async function sweepKept(parent: string): Promise<void> {
   let names: string[];
@@ -306,20 +454,8 @@ export async function sweepKept(parent: string): Promise<void> {
   }
   for (const name of names) {
     const match = RUN_FOLDER.exec(name);
-    if (!match) continue;
-    const pid = Number(match[1]);
-    if (pid === process.pid || running(pid)) continue;
+    if (!match || !runIsOver(match[1], Number(match[2]))) continue;
     await rm(join(parent, name), { recursive: true, force: true }).catch(() => undefined);
-  }
-}
-
-/** Whether a process is running: one that exists, whoever's it is. */
-function running(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return errorCode(error) === 'EPERM';
   }
 }
 
@@ -336,9 +472,52 @@ function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code;
 }
 
-function tempName(folder: string, name: string): string {
-  return join(folder, `.${name}.surfaces-tmp-${randomBytes(8).toString('hex')}`);
+/** The most bytes of UTF-8 a name may have: Linux's and a Mac's 255. */
+const NAME_MAX = 255;
+
+/** `name` cut to at most `room` bytes of UTF-8, never inside a character. */
+export function cutName(name: string, room: number): string {
+  if (Buffer.byteLength(name) <= room) return name;
+  let cut = '';
+  let bytes = 0;
+  for (const character of name) {
+    const size = Buffer.byteLength(character);
+    if (bytes + size > room) break;
+    cut += character;
+    bytes += size;
+  }
+  return cut;
 }
+
+/**
+ * A temporary name beside `name` in `folder`, ending in `ending`: the name cut
+ * so the whole is a name the disk allows, whatever the file's own name, and
+ * `TEMP_NAME` still finds it by its ending.
+ */
+function besideName(folder: string, name: string, ending: string): string {
+  return join(folder, `.${cutName(name, NAME_MAX - 1 - Buffer.byteLength(ending))}${ending}`);
+}
+
+/**
+ * The name of a file the port makes to put in place, beside `name` in
+ * `folder`: it carries this run (`TEMP_NAME`), so a later run can remove one a
+ * host stopped by force left.
+ */
+function freshName(folder: string, name: string): string {
+  return besideName(folder, name, `.surfaces-tmp-${runName()}-${randomBytes(4).toString('hex')}`);
+}
+
+/**
+ * The name a file is kept aside under during a write: never removed but by the
+ * write, since it may hold the file's earlier bytes.
+ */
+function asideName(folder: string, name: string): string {
+  return besideName(folder, name, `.surfaces-tmp-${randomBytes(8).toString('hex')}`);
+}
+
+/** A write asked of a host that is stopping. */
+const stoppingNow = (): Failure =>
+  fail('HOST_CLOSED', 'The host is stopping; nothing was written.');
 
 const notFound = (path: string): Failure =>
   fail('HOST_FILE_NOT_FOUND', `There is no file at ${JSON.stringify(path)}.`);
@@ -474,6 +653,8 @@ class WriteFailure extends Error {
 
 export function createNodePort(options: NodePortOptions): NodePort {
   const root = realpathSyncChecked(options.root);
+  // Before this port makes a file: see `newFileMode`.
+  newFileMode();
   const env = options.env;
   const warn = options.warn ?? ((message: string) => console.warn(`surfaces: ${message}`));
   const git = createGit({ root, env, warn, commitTimeoutMs: options.commitTimeoutMs });
@@ -510,14 +691,44 @@ export function createNodePort(options: NodePortOptions): NodePort {
 
   async function list(): Promise<FolderNode[]> {
     const { listing } = await start();
+    const temporary: string[] = [];
     const listed =
-      (listing === 'git' ? await gitPaths(root, env) : null) ?? (await walkPaths(root));
+      (listing === 'git' ? await gitPaths(root, env, temporary) : null) ??
+      (await walkPaths(root, temporary));
+    await sweepTemporary(temporary);
     return toNodes(listed);
   }
 
-  /** A path's location, or the refusal its text or its place earns. */
-  async function place(path: unknown): Promise<Failure | { path: string; at: Location }> {
-    const refused = pathRefusal(path);
+  /**
+   * Remove the temporary files the listing passed over that a run now over
+   * made (`runIsOver`: of this machine and process namespace, and not
+   * running): what a host stopped by force left while it received a body. A
+   * name that cannot be placed (another run's, a file kept aside, the shape
+   * before the run's part) is left. It rides on the listing, so it reads no
+   * folder the listing did not.
+   */
+  async function sweepTemporary(paths: readonly string[]): Promise<void> {
+    for (const path of paths) {
+      const run = tempRunOf(path);
+      if (run === null || !runIsOver(run.tag, run.pid)) continue;
+      try {
+        const placed = await place(path);
+        if (!('ok' in placed) && placed.at.kind === 'file') await unlink(placed.at.entry);
+      } catch {
+        // Gone already, or not this host's to remove: the listing stands.
+      }
+    }
+  }
+
+  /**
+   * A path's location, or the refusal its text or its place earns. `writing`
+   * for a path a write makes a file at (`pathRefusal`'s).
+   */
+  async function place(
+    path: unknown,
+    writing = false
+  ): Promise<Failure | { path: string; at: Location }> {
+    const refused = pathRefusal(path, writing);
     if (refused !== null) return refused;
     const at = await locate(root, path as string);
     if (at.kind === 'outside') {
@@ -613,7 +824,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
       const source = change.kind === 'move' ? await place(change.from) : null;
       if (source && 'ok' in source) return source;
       if (source && source.at.kind !== 'file') return notFound((change as { from: string }).from);
-      const placed = await place(change.path);
+      const placed = await place(change.path, change.kind !== 'delete');
       if ('ok' in placed) return placed;
       const { at } = placed;
       const bytes: Payload | null =
@@ -695,15 +906,25 @@ export function createNodePort(options: NodePortOptions): NodePort {
       const streamed = await streamBlobs(changes, received);
       if (!Array.isArray(streamed)) return streamed;
       return await exclusive(async () => {
-        const planned = await plan(streamed);
-        if (!Array.isArray(planned)) return planned;
-        const written = await write(planned);
-        // Inside the lock, so the next call's staging reads the index this one left.
-        if (written.ok) await stage(streamed as readonly PortChange[]);
-        return written;
+        if (stopping) return stoppingNow();
+        const task = (async () => {
+          const planned = await plan(streamed);
+          if (!Array.isArray(planned)) return planned;
+          const written = await write(planned);
+          // Inside the lock, so the next call's staging reads the index this one left.
+          if (written.ok) await stage(streamed as readonly PortChange[]);
+          return written;
+        })();
+        // A write under way: the stop waits for it.
+        writing.add(task);
+        try {
+          return await task;
+        } finally {
+          writing.delete(task);
+        }
       });
     } finally {
-      for (const bytes of received) await unlink(bytes.file).catch(() => undefined);
+      for (const bytes of received) await discard(bytes);
     }
   }
 
@@ -752,7 +973,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
   }
 
   async function receivingFolder(path: string): Promise<Failure | { folder: string }> {
-    const placed = await place(path);
+    const placed = await place(path, true);
     if ('ok' in placed) return placed;
     const { at } = placed;
     if (at.kind === 'file') return { folder: dirname(at.real) };
@@ -774,22 +995,35 @@ export function createNodePort(options: NodePortOptions): NodePort {
     body: ReadableStream<Uint8Array>,
     options: ReceiveOptions
   ): Promise<Result<{ bytes: ReceivedBytes }>> {
-    const file = tempName(folder, basename(path));
+    if (stopping) return stoppingNow();
+    const file = freshName(folder, basename(path));
+    // Known before it is made, so a stop meanwhile removes it.
+    receiving.add(file);
     let handle: FileHandle | null = null;
     const reader = body.getReader();
     let size = 0;
     let kept = false;
     try {
-      handle = await open(file, 'wx', 0o666);
+      // Readable by its owner alone while it arrives: it takes its bits when it
+      // is put in place, through a handle on this file (`freshFile`).
+      handle = await open(file, 'wx', 0o600);
+      if (stopping) return stoppingNow();
+      const { dev, ino } = await handle.stat({ bigint: true });
+      const stopped = (): Failure =>
+        fail(
+          'HOST_BAD_REQUEST',
+          `The body of ${JSON.stringify(path)} stopped before it was whole; nothing was written.`
+        );
       for (;;) {
-        let read: Awaited<ReturnType<typeof reader.read>>;
+        let read: Awaited<ReturnType<typeof reader.read>> | 'idle';
         try {
-          read = await reader.read();
+          read = await readWithin(reader, options.idleMs ?? BODY_IDLE_MS);
         } catch {
-          return fail(
-            'HOST_BAD_REQUEST',
-            `The body of ${JSON.stringify(path)} stopped before it was whole; nothing was written.`
-          );
+          return stopped();
+        }
+        if (read === 'idle') {
+          await reader.cancel().catch(() => undefined);
+          return stopped();
         }
         if (read.done) break;
         size += read.value.byteLength;
@@ -815,7 +1049,8 @@ export function createNodePort(options: NodePortOptions): NodePort {
       await handle.close();
       handle = null;
       const bytes: ReceivedBytes = { file, size };
-      issued.add(bytes);
+      issued.set(bytes, { dev, ino });
+      if (options.signal) requestOf.set(bytes, options.signal);
       kept = true;
       return ok({ bytes });
     } catch (error) {
@@ -830,8 +1065,22 @@ export function createNodePort(options: NodePortOptions): NodePort {
       // The rest of a body refused for its size, the room or the file system is left to the caller.
       reader.releaseLock();
       await handle?.close().catch(() => undefined);
-      if (!kept) await unlink(file).catch(() => undefined);
+      if (!kept) {
+        await unlink(file).catch(() => undefined);
+        receiving.delete(file);
+      }
     }
+  }
+
+  /**
+   * Let a received file go: it is removed, if it is still at its name, and
+   * is received bytes no more, so a second call does nothing.
+   */
+  async function discard(bytes: ReceivedBytes): Promise<void> {
+    if (!isReceived(bytes)) return;
+    issued.delete(bytes);
+    await unlink(bytes.file).catch(() => undefined);
+    receiving.delete(bytes.file);
   }
 
   function commit(request: HostCommitRequest): Promise<Result<HostCommit>> {
@@ -881,39 +1130,131 @@ export function createNodePort(options: NodePortOptions): NodePort {
       return validatorOfFile(at);
     };
 
-    /** Write bytes to a temporary file in `folder`. */
+    /**
+     * Write bytes to a temporary file in `folder`. Given `mode` (the replaced
+     * file's bits), it is readable by its owner alone until it is given them
+     * through the open file; without, it is made with a new file's bits.
+     */
     async function temp(
       folder: string,
       name: string,
       bytes: Buffer,
       mode?: number
-    ): Promise<string> {
-      const path = tempName(folder, name);
-      await writeFile(path, bytes, { flag: 'wx', mode: mode ?? 0o666, flush: true });
-      if (mode !== undefined) await chmod(path, mode);
-      return path;
+    ): Promise<Fresh> {
+      const file = freshName(folder, name);
+      const handle = await open(file, 'wx', mode === undefined ? 0o666 : 0o600);
+      try {
+        await handle.writeFile(bytes);
+        if (mode !== undefined) await handle.chmod(mode);
+        await handle.sync();
+        const { dev, ino } = await handle.stat({ bigint: true });
+        return { file, dev, ino };
+      } catch (error) {
+        await unlink(file).catch(() => undefined);
+        throw error;
+      } finally {
+        await handle.close();
+      }
     }
 
     /**
      * The file to put in place: a text's bytes written to a temporary file in
-     * `folder`, or the file received for it, given the replaced file's bits.
+     * `folder`, or the file received for it, given the replaced file's bits (a
+     * new file's for a create) through a handle on that file, never by its name.
      */
     async function freshFile(
       folder: string,
       name: string,
       bytes: Payload,
       mode?: number
-    ): Promise<string> {
+    ): Promise<Fresh> {
       if (Buffer.isBuffer(bytes)) return temp(folder, name, bytes, mode);
       if (!isReceived(bytes)) {
         throw new PortError('a Blob reached the write without being received');
       }
-      if (mode !== undefined) await chmod(bytes.file, mode);
-      return bytes.file;
+      const fresh: Fresh = {
+        file: bytes.file,
+        ...(issued.get(bytes) as Made),
+        signal: requestOf.get(bytes),
+      };
+      const handle = await openMade(fresh);
+      try {
+        await handle.chmod(mode ?? newFileMode());
+      } finally {
+        await handle.close();
+      }
+      return fresh;
     }
 
-    /** Give `from` the name `to` only if `to` is free; `from` is gone afterwards. */
-    async function placeAt(from: string, to: string, path: string): Promise<void> {
+    /**
+     * Throw, so the call is taken back whole, when the request a received file
+     * is of has ended: asked in the same turn of the event loop as the rename or
+     * the link that puts the file in place, so only a request that ends while
+     * that call runs (microseconds; a copy across disks, longer) is not caught.
+     */
+    function stillAsked(fresh: Fresh, path: string): void {
+      if (fresh.signal?.aborted) {
+        throw new WriteFailure(
+          path,
+          new PortError('the request ended'),
+          fail(
+            'HOST_BAD_REQUEST',
+            `The request for ${JSON.stringify(path)} ended before its file was put in place; nothing was written.`
+          )
+        );
+      }
+    }
+
+    /**
+     * A copy at `to` of the file the port made, read through a handle on it,
+     * with its bits: what `placeAt` makes across disks. Answers the copy.
+     */
+    async function copyMade(fresh: Fresh, to: string): Promise<Made> {
+      const source = await openMade(fresh);
+      try {
+        const copy = await open(to, 'wx', 0o600);
+        try {
+          await copy.writeFile(source.createReadStream({ autoClose: false }));
+          await copy.chmod(Number((await source.stat()).mode) & 0o7777);
+          await copy.sync();
+          const { dev, ino } = await copy.stat({ bigint: true });
+          return { dev, ino };
+        } catch (error) {
+          await unlink(to).catch(() => undefined);
+          throw error;
+        } finally {
+          await copy.close();
+        }
+      } finally {
+        await source.close();
+      }
+    }
+
+    /**
+     * Put the file the port made at `to` as `placeAt` does, if it is still that
+     * file. Answers the file now at `to`: itself, or its copy across disks.
+     * The caller checks `to` is that file once it has said how to take it back.
+     */
+    async function placeMade(fresh: Fresh, to: string, path: string): Promise<Made> {
+      if (!(await isMade(fresh.file, fresh))) throw replaced();
+      stillAsked(fresh, path);
+      let placed: Made = fresh;
+      await placeAt(fresh.file, to, path, async () => {
+        placed = await copyMade(fresh, to);
+      });
+      return placed;
+    }
+
+    /**
+     * Give `from` the name `to` only if `to` is free; `from` is gone afterwards.
+     * Across disks `copy` makes the copy.
+     */
+    async function placeAt(
+      from: string,
+      to: string,
+      path: string,
+      copy: () => Promise<unknown> = () => copyFile(from, to, constants.COPYFILE_EXCL)
+    ): Promise<void> {
       try {
         await link(from, to);
       } catch (error) {
@@ -934,7 +1275,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
           () => false
         );
         if (taken) throw new WriteFailure(path, error, exists(path));
-        if (c === 'EXDEV') await copyFile(from, to, constants.COPYFILE_EXCL);
+        if (c === 'EXDEV') await copy();
         else {
           await rename(from, to);
           return;
@@ -945,7 +1286,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
 
     /** Set `entry` aside under a temporary name, put back if the call fails. */
     async function keepAside(entry: string): Promise<void> {
-      const aside = tempName(dirname(entry), basename(entry));
+      const aside = asideName(dirname(entry), basename(entry));
       await rename(entry, aside);
       undo.push({
         run: () => rename(aside, entry),
@@ -961,7 +1302,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
         if (change.kind === 'write') {
           // The old bytes stay under a second name until the end.
           const folder = dirname(change.real);
-          const aside = tempName(folder, basename(change.real));
+          const aside = asideName(folder, basename(change.real));
           try {
             await link(change.real, aside);
           } catch {
@@ -970,15 +1311,20 @@ export function createNodePort(options: NodePortOptions): NodePort {
           kept.push(aside);
           const fresh = await freshFile(folder, basename(change.real), change.bytes, change.mode);
           try {
-            await rename(fresh, change.real);
+            if (!(await isMade(fresh.file, fresh))) throw replaced();
+            stillAsked(fresh, change.path);
+            await rename(fresh.file, change.real);
           } catch (error) {
-            await unlink(fresh).catch(() => undefined);
+            await unlink(fresh.file).catch(() => undefined);
             throw error;
           }
           undo.push({
             run: () => rename(aside, change.real),
             left: `${JSON.stringify(change.path)} holds what was written, and its earlier file is kept as ${JSON.stringify(shown(aside))}`,
           });
+          // A rename goes by name: what it put there must be the port's file,
+          // or the earlier file is put back.
+          if (!(await isMade(change.real, fresh))) throw replaced();
           versions[change.path] = await versionAt(change.bytes, change.real);
         } else if (change.kind === 'create') {
           const folder = await folderFor(change.base, change.rest);
@@ -994,16 +1340,19 @@ export function createNodePort(options: NodePortOptions): NodePort {
               }
               throw error;
             }
+            undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
           } else {
             const fresh = await freshFile(folder, basename(target), change.bytes);
+            let placed: Made;
             try {
-              await placeAt(fresh, target, change.path);
+              placed = await placeMade(fresh, target, change.path);
             } catch (error) {
-              await unlink(fresh).catch(() => undefined);
+              await unlink(fresh.file).catch(() => undefined);
               throw error;
             }
+            undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
+            if (!(await isMade(target, placed))) throw replaced();
           }
-          undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
           versions[change.path] = await versionAt(change.bytes, target);
         } else if (change.kind === 'move') {
           const folder = await folderFor(change.base, change.rest);
@@ -1020,13 +1369,15 @@ export function createNodePort(options: NodePortOptions): NodePort {
             if (version !== null) versions[change.path] = version;
           } else {
             const fresh = await temp(folder, basename(target), change.bytes, change.mode);
+            let placed: Made;
             try {
-              await placeAt(fresh, target, change.path);
+              placed = await placeMade(fresh, target, change.path);
             } catch (error) {
-              await unlink(fresh).catch(() => undefined);
+              await unlink(fresh.file).catch(() => undefined);
               throw error;
             }
             undo.push({ run: () => unlink(target), left: newFileLeft(change.path) });
+            if (!(await isMade(target, placed))) throw replaced();
             await keepAside(change.entry);
             versions[change.path] = versionOf(change.bytes);
           }
@@ -1111,10 +1462,23 @@ export function createNodePort(options: NodePortOptions): NodePort {
         try {
           const placed = await place(path);
           if ('ok' in placed || placed.at.kind !== 'file') return;
-          const { entry } = placed.at;
-          // Never through a link put there since: only the file the undo made.
-          if ((await lstat(entry)).isSymbolicLink()) return;
-          await chmod(entry, mode);
+          // Through a handle on the file at the name, never by the name: not
+          // through a link put there since, and on a regular file alone.
+          let handle: FileHandle;
+          try {
+            handle = await open(
+              placed.at.entry,
+              constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+            );
+          } catch (error) {
+            if (errorCode(error) === 'ELOOP' || errorCode(error) === 'ENOENT') return;
+            throw error;
+          }
+          try {
+            if ((await handle.stat()).isFile()) await handle.chmod(mode);
+          } finally {
+            await handle.close();
+          }
         } catch (error) {
           warn(
             `${JSON.stringify(path)} was put back, but its permissions could not be set: ${String(error)}`
@@ -1122,6 +1486,22 @@ export function createNodePort(options: NodePortOptions): NodePort {
         }
       }),
   };
+
+  // What `receive` is receiving, or has received and `put` or `discard` has not
+  // done with: removed at the stop.
+  const receiving = new Set<string>();
+  // The writes under way, which the stop waits for; none starts once it is `stopping`.
+  const writing = new Set<Promise<unknown>>();
+  let stopping = false;
+
+  async function close(): Promise<void> {
+    stopping = true;
+    // A write under way puts its files in place, or takes them back: its own.
+    await Promise.allSettled([...writing]);
+    for (const file of receiving) await unlink(file).catch(() => undefined);
+    receiving.clear();
+    await closeKept();
+  }
 
   // This run's folder of kept files, made with the first: `null` until then.
   let runFolder: Promise<string> | null = null;
@@ -1131,7 +1511,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
   function folderForKept(parent: string): Promise<string> {
     runFolder ??= (async () => {
       await mkdir(parent, { recursive: true, ...forOneself });
-      const made = join(parent, `journal-${process.pid}-${randomBytes(6).toString('hex')}`);
+      const made = join(parent, `journal-${runName()}-${randomBytes(6).toString('hex')}`);
       await mkdir(made, forOneself);
       return made;
     })();
@@ -1148,14 +1528,28 @@ export function createNodePort(options: NodePortOptions): NodePort {
       : {
           keep: (path) =>
             exclusive(async (): Promise<KeptFile | null> => {
+              // Its folder is removed at the stop: nothing is kept after.
+              if (stopping) return null;
               const placed = await place(path);
               if ('ok' in placed || placed.at.kind !== 'file') return null;
               // The name itself must be the file: a link is not kept as its target.
               if ((await lstat(placed.at.entry)).isSymbolicLink()) return null;
-              const folder = await folderForKept(keepIn);
-              const file = join(folder, `${randomBytes(8).toString('hex')}-${basename(path)}`);
+              const id = `${randomBytes(8).toString('hex')}-`;
+              const name = id + cutName(basename(path), NAME_MAX - id.length);
+              let file: string;
               try {
-                await link(placed.at.real, file);
+                let folder = await folderForKept(keepIn);
+                try {
+                  await link(placed.at.real, join(folder, name));
+                } catch (error) {
+                  // The run's folder removed under the host (a cache cleaner):
+                  // made again, once.
+                  if (errorCode(error) !== 'ENOENT' || !(await isGone(folder))) throw error;
+                  runFolder = null;
+                  folder = await folderForKept(keepIn);
+                  await link(placed.at.real, join(folder, name));
+                }
+                file = join(folder, name);
               } catch (error) {
                 if (NO_LINK.has(errorCode(error) ?? '')) return null;
                 throw error;
@@ -1166,6 +1560,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
               keptIssued.add(bytes);
               return { bytes, version: validatorOf(info), size: Number(info.size) };
             }),
+          has: async (kept) => !isKept(kept.bytes) || !(await isGone(kept.bytes.file)),
           drop: async (kept) => {
             if (isKept(kept.bytes)) await unlink(kept.bytes.file).catch(() => undefined);
           },
@@ -1185,6 +1580,7 @@ export function createNodePort(options: NodePortOptions): NodePort {
     files,
     keep,
     closeKept,
+    close,
     start,
     leadsTo,
     list,
@@ -1194,12 +1590,28 @@ export function createNodePort(options: NodePortOptions): NodePort {
     receivingFolder,
     freeSpace,
     receive,
-    discard: async (bytes) => {
-      if (isReceived(bytes)) await unlink(bytes.file).catch(() => undefined);
-    },
+    discard,
     status,
     commit,
   };
+}
+
+/** The next chunk `reader` reads, or `'idle'` when none comes within `ms`. */
+async function readWithin<T>(
+  reader: ReadableStreamDefaultReader<T>,
+  ms: number
+): Promise<Awaited<ReturnType<ReadableStreamDefaultReader<T>['read']>> | 'idle'> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      reader.read(),
+      new Promise<'idle'>((done) => {
+        timer = setTimeout(() => done('idle'), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** A bound in words: whole MiB or GiB, as the refusals say it. */

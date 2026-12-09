@@ -31,8 +31,7 @@ import { statSync, watch } from 'node:fs';
 import { join } from 'node:path';
 
 import { BURST_MAX_MS, BURST_MS } from './limits';
-import { TEMP_NAME } from './listing';
-import { isGitName } from './paths';
+import { isGitName, TEMP_NAME } from './paths';
 
 import type { FolderNode } from '@stillpointlab/common-format/app';
 import type { HostEvent } from '@stillpointlab/common-format/host';

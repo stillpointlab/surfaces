@@ -209,6 +209,36 @@ describe('writes', () => {
     expect(readFileSync(join(root, 'x/y/z.md'), 'utf8')).toBe('z');
   });
 
+  it('refuses to make a file with the host’s temporary name, as text or bytes (review L2)', async () => {
+    const temp = 'docs/.b.md.surfaces-tmp-0123456789abcdef';
+    for (const change of [
+      { kind: 'create', path: temp, content: 'x' },
+      { kind: 'create', path: temp, bytes: new Blob(['x']) },
+      { kind: 'move', from: 'a.md', path: temp },
+    ] as PortChange[]) {
+      expect(await p.put([change])).toMatchObject({
+        ok: false,
+        code: INVALID,
+        message: expect.stringContaining('the one the host gives a file while it writes it'),
+      });
+    }
+    expect(await p.receivingFolder(temp)).toMatchObject({ ok: false, code: INVALID });
+    expect(() => lstatSync(join(root, temp))).toThrow();
+    expect(readFileSync(join(root, 'a.md'), 'utf8')).toBe('a');
+  });
+
+  it('reads, lists and deletes a file left at a temporary name as before, and writes none over it', async () => {
+    const temp = 'docs/.b.md.surfaces-tmp-0123456789abcdef';
+    writeFiles(root, { [temp]: 'left' });
+    expect(await p.get(temp)).toMatchObject({ ok: true, text: 'left' });
+    expect((await p.list()).map((node) => node.path)).not.toContain(temp);
+    expect(await p.put([{ kind: 'write', path: temp, content: 'x' }])).toMatchObject({
+      code: INVALID,
+    });
+    expect((await p.put([{ kind: 'delete', path: temp }])).ok).toBe(true);
+    expect(() => lstatSync(join(root, temp))).toThrow();
+  });
+
   it('deletes a link that stays inside, not its target', async () => {
     expect((await p.put([{ kind: 'delete', path: 'in-file' }])).ok).toBe(true);
     expect(() => lstatSync(join(root, 'in-file'))).toThrow();

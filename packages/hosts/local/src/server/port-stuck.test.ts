@@ -5,7 +5,7 @@
 // names paths in the folder, and never the server's own.
 
 import { existsSync } from 'node:fs';
-import { rename, writeFile } from 'node:fs/promises';
+import { open, rename } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +15,7 @@ import { tempFolder, writeFiles } from './test-support';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
-  return { ...actual, rename: vi.fn(actual.rename), writeFile: vi.fn(actual.writeFile) };
+  return { ...actual, open: vi.fn(actual.open), rename: vi.fn(actual.rename) };
 });
 
 /** An error shaped as Node's, its message naming the absolute paths. */
@@ -32,12 +32,12 @@ beforeEach(async () => {
   folder = tempFolder();
   const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
   let failing = false;
-  vi.mocked(writeFile).mockImplementation(async (path, ...rest) => {
+  vi.mocked(open).mockImplementation(async (path, ...rest) => {
     if (String(path).includes(`${sep}locked${sep}`)) {
       failing = true;
       throw refused('open', String(path));
     }
-    return actual.writeFile(path, ...rest);
+    return actual.open(path, ...rest);
   });
   vi.mocked(rename).mockImplementation(async (from, to) => {
     if (failing && String(from).includes('.surfaces-tmp-')) {
@@ -47,7 +47,7 @@ beforeEach(async () => {
   });
 });
 afterEach(() => {
-  vi.mocked(writeFile).mockReset();
+  vi.mocked(open).mockReset();
   vi.mocked(rename).mockReset();
   folder.cleanup();
 });

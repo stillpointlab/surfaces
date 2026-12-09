@@ -265,6 +265,34 @@ describe('the journal', () => {
     expect(journal.labels()).toEqual({ undo: null, redo: null });
   });
 
+  it('a file the read finds gone: refused to the explorer with nothing written, sent on for an op (review L6)', async () => {
+    const { port, journal } = setUp({ 'a.md': 'a', 'b.md': 'b' });
+    expect(
+      (await journal.port('Write a.md').put([{ kind: 'write', path: 'a.md', content: 'A' }])).ok
+    ).toBe(true);
+    // A `git checkout` under way: the read finds b.md gone, and it is back by the write.
+    const get = port.get.bind(port);
+    port.get = async (path) =>
+      path === 'b.md'
+        ? { ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'There is no file at "b.md".' }
+        : get(path);
+    const asking = journal.port('Delete b.md', { unkept: 'refuse' });
+    expect(await asking.put([{ kind: 'delete', path: 'b.md' }])).toEqual({
+      ok: false,
+      code: 'HOST_FILE_NOT_FOUND',
+      message: 'There is no file at "b.md".',
+    });
+    expect(asking.unkept).toBeNull();
+    expect(port.files()).toEqual({ 'a.md': 'A', 'b.md': 'b' });
+    expect(journal.labels()).toEqual({ undo: 'Write a.md', redo: null });
+    // An op's port sends the call on as before: written with no step.
+    const writing = journal.port('Op');
+    expect((await writing.put([{ kind: 'delete', path: 'b.md' }])).ok).toBe(true);
+    expect(writing.unkept).toBe('not-text');
+    expect(port.files()).toEqual({ 'a.md': 'A' });
+    expect(journal.labels()).toEqual({ undo: null, redo: null });
+  });
+
   it('a file changed between the read and the write refuses the step', async () => {
     const port = createMemoryPort({ 'a.md': 'a' });
     // A port whose first read lets another writer in before the step's write.

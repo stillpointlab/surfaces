@@ -157,6 +157,11 @@ export interface HostOptions {
    */
   maxBytesBody?: number;
   /**
+   * How long a body of `PUT /api/raw/<path>` may send nothing before it is
+   * refused (`BODY_IDLE_MS` when absent), so a test meets it in milliseconds.
+   */
+  bodyIdleMs?: number;
+  /**
    * The bytes free on the file system that holds a folder (the port's
    * `freeSpace`, from `statfs`, when absent), so a test can play a full disk.
    */
@@ -675,15 +680,20 @@ export function createHost(options: HostOptions): LocalHost {
 
   /**
    * `PUT /api/raw/<path>`: a file's bytes, all or none. In order, before a byte
-   * of the body is read: which change the two headers name; the path's
-   * refusals; the bound and the room on the disk, from the declared length;
-   * the app's lock; and the file itself (there and at the named validator for
-   * a write, not there for a create). Each such refusal reads the rest of the
+   * of the body is read: the request checks every route has (in `fetch`);
+   * which change the two headers name; the path's refusals; the bound and the
+   * room on the disk, from the declared length; the app's lock; and the file
+   * itself (there and at the named validator for a write, not there for a
+   * create). Each such refusal, the request checks' too, reads the rest of the
    * body away (`drain`), so a browser still sending receives it. Then the body
    * is received beside the target, and the lock and the port check again: the
    * early checks are a courtesy, and the port's under its lock is the guard. A
    * refusal on the way (the size, the room, a folder the file system will not
-   * write in, `HOST_WRITE_FAILED`) reads the rest away as well.
+   * write in, `HOST_WRITE_FAILED`) reads the rest away as well. A body that
+   * sends nothing for `BODY_IDLE_MS` is refused as one that stopped before it
+   * was whole. A request that has ended once its body is whole (the page's
+   * Cancel) writes nothing: asked once the file is synced, and by the port
+   * under its lock (`ReceiveOptions.signal`).
    */
   async function rawPut(request: Request, url: URL): Promise<Response> {
     const declared = declaredLength(request);
@@ -759,6 +769,8 @@ export function createHost(options: HostOptions): LocalHost {
     const got = await port.receive(where.folder, path, body, {
       limit: maxBytesBody,
       ...(declared === null ? {} : { length: declared }),
+      ...(options.bodyIdleMs === undefined ? {} : { idleMs: options.bodyIdleMs }),
+      signal: request.signal,
     });
     if (!got.ok) {
       // Refused on the way (its size, the room, a folder that cannot be
@@ -767,29 +779,43 @@ export function createHost(options: HostOptions): LocalHost {
       return got.code === 'HOST_BODY_TOO_LARGE' ? tooLarge() : refusal(got);
     }
 
-    // Where `PUT /api/files` goes: the lock again, and the port, under its lock.
-    const received = { ...change, bytes: got.bytes } as NodePortChange;
-    const lockedNow = await apps.checkWrite([change]);
-    if (lockedNow) {
+    // Whatever happens to it from here (a refusal, a write, a check that
+    // throws), nothing received is left behind: the port takes the file over,
+    // or it is let go.
+    try {
+      // A request that has ended (the page's Cancel once the body was whole, a
+      // tab closed) writes nothing: here, once the file is synced, and under
+      // the port's lock, as the last thing before it is put in place. Nobody
+      // reads the answer.
+      if (request.signal.aborted) return refusal(requestEnded(path));
+      // Where `PUT /api/files` goes: the lock again, and the port, under its lock.
+      const received = { ...change, bytes: got.bytes } as NodePortChange;
+      const lockedNow = await apps.checkWrite([change]);
+      if (lockedNow) return refusal(lockedNow);
+      if (change.kind === 'write') {
+        // An editor's save: not a step.
+        const answer = await port.put([received]);
+        return answer.ok ? json(answer) : refusal(answer);
+      }
+      // A create is a step, labelled as the explorer's are. The body has arrived
+      // and cannot be asked for again, so one that cannot be kept is written
+      // with no step, and the answer says why.
+      const writes = journal.port(labelFor([{ kind: 'create', path, content: '' }]), {
+        unkept: 'write',
+      });
+      const answer = await writes.put([received]);
+      if (!answer.ok) return refusal(answer);
+      return json(writes.unkept === null ? answer : { ...answer, unkept: writes.unkept });
+    } finally {
       await port.discard(got.bytes);
-      return refusal(lockedNow);
     }
-    if (change.kind === 'write') {
-      // An editor's save: not a step.
-      const answer = await port.put([received]);
-      return answer.ok ? json(answer) : refusal(answer);
-    }
-    // A create is a step, labelled as the explorer's are. The body has arrived
-    // and cannot be asked for again, so one that cannot be kept is written
-    // with no step, and the answer says why.
-    const writes = journal.port(labelFor([{ kind: 'create', path, content: '' }]), {
-      unkept: 'write',
-    });
-    const answer = await writes.put([received]);
-    // Whatever the journal did with it, nothing received is left behind.
-    await port.discard(got.bytes);
-    if (!answer.ok) return refusal(answer);
-    return json(writes.unkept === null ? answer : { ...answer, unkept: writes.unkept });
+  }
+
+  function requestEnded(path: string) {
+    return fail(
+      'HOST_BAD_REQUEST',
+      `The request for ${JSON.stringify(path)} ended before its file was put in place; nothing was written.`
+    );
   }
 
   function tooLarge(): Response {
@@ -980,9 +1006,16 @@ export function createHost(options: HostOptions): LocalHost {
     } catch {
       return refuse('HOST_BAD_REQUEST', 'The request has no usable URL.', 400);
     }
-    // A refusal, or the exchange's redirect: either is the whole answer.
+    // A refusal, or the exchange's redirect: either is the whole answer. A file's
+    // bytes refused here (a page holding an old run's secret) are read away
+    // first, as the raw route's own refusals are, so the page gets the code.
     const checked = check(request);
-    if (checked) return checked;
+    if (checked) {
+      if (request.method === 'PUT' && url.pathname.startsWith(RAW_PREFIX)) {
+        drain(request.body, declaredLength(request) ?? maxBytesBody);
+      }
+      return checked;
+    }
     const route = routeFor(url.pathname);
     if (!route && options.page && !url.pathname.startsWith('/api/')) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -1009,9 +1042,10 @@ export function createHost(options: HostOptions): LocalHost {
   async function close(): Promise<void> {
     if (closed) return;
     closed = true;
-    // The journal's steps go with the run, and the files they kept with them.
+    // The journal's steps go with the run, and the files they kept with them;
+    // what the port was receiving goes too, once a write under way is done.
     journal.clear();
-    await port.closeKept();
+    await port.close();
     apps.close();
     clearInterval(keepAlive);
     watcher.close();

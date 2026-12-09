@@ -55,7 +55,11 @@
 // writes nothing; one made with `unkept: 'write'` writes it with no step and says
 // why in `unkept`. A write with no step empties the journal, since an older step
 // could no longer be undone in order (`write` is the same, for a write the
-// person agreed cannot be undone).
+// person agreed cannot be undone). A file the read finds gone or not usable is
+// the port's to refuse: one made with `unkept: 'write'` sends the call on, and
+// should the file be back by then (a `git checkout` under way) it is written
+// with no step; one made with `unkept: 'refuse'` answers the read's refusal
+// and writes nothing.
 //
 // Undo writes the newest step's inverse in one `put`, each change at the version
 // the step left (a `create` needs none: a path that exists refuses it), then
@@ -64,7 +68,11 @@
 // file moved on (`HOST_FILE_CHANGED`, `HOST_PATH_EXISTS`, `HOST_FILE_NOT_FOUND`)
 // is `HOST_UNDO_CONFLICT` with the file named; the step stays and nothing is
 // written. Redo is the same with the forward changes, at the versions the undo
-// left. Undo's and redo's writes go to the port itself and add no step.
+// left. Undo's and redo's writes go to the port itself and add no step. A step
+// whose undo or redo makes a file again from one the folder kept, and that file
+// is gone (removed under the host: a cache cleaner), is dropped, and answered
+// `HOST_UNDO_CONFLICT` saying so with nothing written: the steps before it stay
+// within reach.
 //
 // Every step, undo and redo runs one at a time, so a step's read and its write
 // are never split by another of the journal's own.
@@ -127,6 +135,11 @@ export interface JournalKeep {
    * links).
    */
   keep(path: string): Promise<KeptFile | null>;
+  /**
+   * Whether a kept file is still there: `false` once it has been removed under
+   * the journal (a cache cleaner), so the step that needs it cannot be taken.
+   */
+  has(kept: KeptFile): Promise<boolean>;
   /** Let a kept file go. */
   drop(kept: KeptFile): Promise<void>;
 }
@@ -522,7 +535,7 @@ export function createJournal(options: JournalOptions): Journal {
         keepAfter: string[];
       }
     | { kind: 'unkept'; reason: UnkeptReason; path?: string }
-    | { kind: 'port' }
+    | { kind: 'port'; failure: Failure }
     | { kind: 'refused'; failure: Failure }
   > {
     const sent: JournalChange[] = [];
@@ -595,7 +608,7 @@ export function createJournal(options: JournalOptions): Journal {
           continue;
         }
         // Missing, or not a usable path: the port refuses the call as it would anyway.
-        return giveUp({ kind: 'port' });
+        return giveUp({ kind: 'port', failure: read });
       }
       // A writer's base of the text kind must be what was read: sent at it, a
       // file put back at that version after the read would be written over with
@@ -644,6 +657,10 @@ export function createJournal(options: JournalOptions): Journal {
     const planned = await plan(changes);
     if (planned.kind === 'refused') return planned.failure;
     if (planned.kind === 'port') {
+      // A writer that asked to be asked is never written with no step: the
+      // read's refusal is the answer, what the port says of the file as it was
+      // read, and nothing is written.
+      if (mode === 'refuse') return planned.failure;
       const written = await port.put(changes);
       // Only a race lands here (the file came back between the read and the write).
       if (written.ok) {
@@ -684,7 +701,14 @@ export function createJournal(options: JournalOptions): Journal {
     const kept = planned as Extract<typeof planned, { kind: 'step' }>;
 
     const entries = await entriesFor(kept.sent);
-    const written = await port.put(kept.sent);
+    let written: Awaited<ReturnType<JournalStorage['put']>>;
+    try {
+      written = await port.put(kept.sent);
+    } catch (error) {
+      // A port that throws in place of answering wrote nothing the step keeps.
+      dropKept(kept.kept);
+      throw error;
+    }
     if (!written.ok) {
       dropKept(kept.kept);
       return written;
@@ -789,10 +813,43 @@ export function createJournal(options: JournalOptions): Journal {
     return conflict;
   }
 
+  /**
+   * Whether a file `changes` make again from what `step` kept is gone from the
+   * folder that kept it: `false` when the folder cannot say.
+   */
+  async function keptGone(step: JournalStep, changes: readonly JournalChange[]): Promise<boolean> {
+    if (!keep || !step.kept) return false;
+    for (const file of step.kept) {
+      if (!changes.some((change) => change.kind === 'create' && change.bytes === file.bytes)) {
+        continue;
+      }
+      try {
+        if (!(await keep.has(file))) return true;
+      } catch {
+        // The folder cannot say: the port's write will.
+      }
+    }
+    return false;
+  }
+
+  /** The refusal of a step dropped because a file it kept is gone. */
+  const droppedForGone = (label: string, what: 'undo' | 'redo'): UndoConflict =>
+    fail(
+      'HOST_UNDO_CONFLICT',
+      `${JSON.stringify(label)} cannot be ${what === 'undo' ? 'undone' : 'done again'}: the file kept for it is gone from the journal's folder, so the step was dropped. Nothing was written.`
+    );
+
   function undo(): Promise<Result<JournalMove>> {
     return exclusive(async () => {
       const last = done.at(-1);
       if (!last) return fail('HOST_NOTHING_TO_UNDO', 'There is nothing to undo.');
+      if (await keptGone(last, last.inverse)) {
+        // Dropped, so the steps before it can still be undone.
+        done.pop();
+        dropKept(last.kept);
+        changed();
+        return droppedForGone(last.label, 'undo');
+      }
       const taken = await take(last.label, last.inverse, last.after, 'undo');
       if (!taken.ok) return taken;
       done.pop();
@@ -815,6 +872,12 @@ export function createJournal(options: JournalOptions): Journal {
       const next = undone.at(-1);
       if (!next) return fail('HOST_NOTHING_TO_REDO', 'There is nothing to redo.');
       const { step: last, before, removed } = next;
+      if (await keptGone(last, last.forward)) {
+        undone.pop();
+        dropKept(last.kept);
+        changed();
+        return droppedForGone(last.label, 'redo');
+      }
       const taken = await take(last.label, last.forward, before, 'redo');
       if (!taken.ok) return taken;
       undone.pop();

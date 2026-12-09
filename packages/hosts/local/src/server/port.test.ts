@@ -2,26 +2,31 @@ import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
   utimesSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { validatorOf } from './conditional';
 import { MAX_TEXT_BYTES } from './limits';
-import { createNodePort, isValidator, sweepKept, versionOf } from './port';
+import { TEMP_NAME } from './paths';
+import { createNodePort, cutName, isValidator, sweepKept, versionOf } from './port';
+import { runTag } from './run';
 import { git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
 
-import type { NodePort } from './port';
+import type { NodePort, NodePortChange } from './port';
 import type { FolderNode } from '@stillpointlab/common-format/app';
 
 let folder: ReturnType<typeof tempFolder>;
@@ -561,9 +566,12 @@ describe('bytes', () => {
     );
     if (!got.ok) throw new Error(got.message);
     expect(got.bytes.size).toBe(PNG.length);
+    // Named for the run that receives it: a later run removes it if this one is killed.
     expect(everything(folder.path)).toEqual([
       'pictures',
-      expect.stringMatching(/^pictures\/\.dot\.png\.surfaces-tmp-/),
+      expect.stringMatching(
+        new RegExp(`^pictures/\\.dot\\.png\\.surfaces-tmp-${runTag()}-${process.pid}-[0-9a-f]{8}$`)
+      ),
     ]);
     // The listing passes over the file on its way.
     expect(paths(await p.list())).toEqual([]);
@@ -575,6 +583,107 @@ describe('bytes', () => {
       versions: { 'pictures/new/dot.png': validator(join(folder.path, 'pictures/new/dot.png')) },
     });
     expect(everything(folder.path)).toEqual(['pictures', 'pictures/new', 'pictures/new/dot.png']);
+  });
+
+  it.each(['create', 'write'] as const)(
+    'refuses a %s of bytes whose request has ended, under its lock, and writes nothing (review M3)',
+    async (kind) => {
+      writeFiles(folder.path, { 'dot.png': PNG });
+      const p = port(folder.path);
+      const cancel = new AbortController();
+      const path = kind === 'create' ? 'new.png' : 'dot.png';
+      const got = await p.receive(folder.path, path, body([PNG, PNG]), {
+        limit: 100,
+        signal: cancel.signal,
+      });
+      if (!got.ok) throw new Error(got.message);
+      cancel.abort();
+      const change: NodePortChange =
+        kind === 'create'
+          ? { kind, path, bytes: got.bytes }
+          : { kind, path, base: validator(join(folder.path, path)), bytes: got.bytes };
+      expect(await p.put([change])).toEqual({
+        ok: false,
+        code: 'HOST_BAD_REQUEST',
+        message: `The request for "${path}" ended before its file was put in place; nothing was written.`,
+      });
+      expect(everything(folder.path)).toEqual(['dot.png']);
+      expect(readFileSync(join(folder.path, 'dot.png'))).toEqual(Buffer.from(PNG));
+    }
+  );
+
+  describe('a received file another program took the place of (review H3)', () => {
+    let root: string;
+    let outside: string;
+    beforeEach(() => {
+      root = join(folder.path, 'served');
+      outside = join(folder.path, 'outside.txt');
+      writeFiles(folder.path, { 'served/bait.png': PNG, 'outside.txt': 'private' });
+      chmodSync(join(root, 'bait.png'), 0o640);
+      chmodSync(outside, 0o600);
+    });
+
+    /** Receive a body for `path`, then put `swap` at the received file's name. */
+    async function receivedThenSwapped(
+      p: NodePort,
+      path: string,
+      swap: (file: string) => void
+    ): Promise<{ file: string; size: number }> {
+      const got = await p.receive(root, path, body([PNG, PNG]), { limit: 100 });
+      if (!got.ok) throw new Error(got.message);
+      // Readable by its owner alone while it waits to be put in place.
+      expect(statSync(got.bytes.file).mode & 0o777).toBe(0o600);
+      swap(got.bytes.file);
+      return got.bytes;
+    }
+
+    const toLink = (file: string) => {
+      rmSync(file);
+      symlinkSync(outside, file);
+    };
+
+    /** Put another file, readable by its owner alone, at the received file's name. */
+    const toOther = (file: string) => {
+      rmSync(file);
+      writeFiles(root, { 'theirs.png': 'theirs' });
+      chmodSync(join(root, 'theirs.png'), 0o600);
+      // A second name, to read its bits once the port has removed the first.
+      linkSync(join(root, 'theirs.png'), join(folder.path, 'theirs-seen.png'));
+      renameSync(join(root, 'theirs.png'), file);
+    };
+
+    it.each<[string, (file: string) => void, string]>([
+      ['a symbolic link to a file outside the folder', toLink, 'outside.txt'],
+      ['another file', toOther, 'theirs-seen.png'],
+    ])(
+      'refuses a write when it is %s, changes no bits, and leaves the file whole',
+      async (_what, swap, theirs) => {
+        const p = port(root);
+        const bytes = await receivedThenSwapped(p, 'bait.png', swap);
+        const answer = await p.put([{ kind: 'write', path: 'bait.png', bytes: bytes as never }]);
+        expect(answer).toEqual({
+          ok: false,
+          code: 'HOST_WRITE_FAILED',
+          message:
+            'Could not write "bait.png" (another program replaced the new file before it was put in place); nothing was changed.',
+        });
+        expect(statSync(join(folder.path, theirs)).mode & 0o777).toBe(0o600);
+        expect(read(folder.path, 'outside.txt')).toBe('private');
+        expect(lstatSync(join(root, 'bait.png')).isFile()).toBe(true);
+        expect(statSync(join(root, 'bait.png')).mode & 0o777).toBe(0o640);
+        expect(readFileSync(join(root, 'bait.png'))).toEqual(Buffer.from(PNG));
+        expect(everything(root)).toEqual(['bait.png']);
+      }
+    );
+
+    it('refuses a create when it is a symbolic link, and makes nothing', async () => {
+      const p = port(root);
+      const bytes = await receivedThenSwapped(p, 'new/dot.png', toLink);
+      const answer = await p.put([{ kind: 'create', path: 'new/dot.png', bytes: bytes as never }]);
+      expect(answer).toMatchObject({ ok: false, code: 'HOST_WRITE_FAILED' });
+      expect(statSync(outside).mode & 0o777).toBe(0o600);
+      expect(everything(root)).toEqual(['bait.png']);
+    });
   });
 
   it('removes a received file when the call is refused', async () => {
@@ -647,6 +756,171 @@ describe('bytes', () => {
   });
 });
 
+describe('the stop, and what a run stopped by force left (review M1)', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+
+  /** A body that sends `first`, then nothing until it is ended. */
+  function heldBody(first: Uint8Array) {
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+        c.enqueue(first);
+      },
+    });
+    return { stream, end: () => controller.close() };
+  }
+
+  it('removes what it is receiving and what it received for no write yet, and writes nothing after', async () => {
+    writeFiles(folder.path, { 'a.md': 'a' });
+    const p = port(folder.path);
+    const done = await p.receive(folder.path, 'done.png', new Blob([PNG]).stream(), {
+      limit: 100,
+    });
+    if (!done.ok) throw new Error(done.message);
+    const held = heldBody(PNG);
+    const arriving = p.receive(folder.path, 'held.png', held.stream, { limit: 100 });
+    for (let i = 0; i < 100 && everything(folder.path).length < 3; i++) {
+      await new Promise((wait) => setTimeout(wait, 10));
+    }
+    expect(everything(folder.path)).toHaveLength(3);
+    await p.close();
+    expect(everything(folder.path)).toEqual(['a.md']);
+    held.end();
+    // What arrives after the stop is let go, and no write is made.
+    const late = await arriving;
+    if (late.ok) {
+      expect(await p.put([{ kind: 'create', path: 'held.png', bytes: late.bytes }])).toMatchObject({
+        code: 'HOST_CLOSED',
+      });
+    }
+    expect(await p.put([{ kind: 'create', path: 'done.png', bytes: done.bytes }])).toMatchObject({
+      ok: false,
+      code: 'HOST_CLOSED',
+    });
+    expect(await p.put([{ kind: 'write', path: 'a.md', content: 'A' }])).toMatchObject({
+      code: 'HOST_CLOSED',
+    });
+    expect(
+      await p.receive(folder.path, 'new.png', new Blob([PNG]).stream(), { limit: 100 })
+    ).toMatchObject({ ok: false, code: 'HOST_CLOSED' });
+    expect(everything(folder.path)).toEqual(['a.md']);
+    expect(read(folder.path, 'a.md')).toBe('a');
+  });
+
+  it('waits for a write under way to land', async () => {
+    writeFiles(folder.path, { 'a.md': 'a' });
+    const p = port(folder.path);
+    const writing = p.put([{ kind: 'write', path: 'a.md', content: 'A' }]);
+    await new Promise((wait) => setImmediate(wait));
+    await p.close();
+    expect(everything(folder.path)).toEqual(['a.md']);
+    expect(read(folder.path, 'a.md')).toBe('A');
+    expect((await writing).ok).toBe(true);
+  });
+
+  describe.each([
+    ['in a repository', true],
+    ['outside one', false],
+  ])('the listing %s', (_where, repository) => {
+    it('removes the files a run now over made to put in place, and leaves every other', async () => {
+      const gone = spawnSync(process.execPath, ['-e', '0']).pid!;
+      const here = runTag();
+      const elsewhere = here === '00000000' ? '11111111' : '00000000';
+      const files = {
+        'a.md': 'a',
+        // A run of this machine and namespace that is over: removed.
+        [`pics/.big.png.surfaces-tmp-${here}-${gone}-0a0b0c0d`]: 'part',
+        // A run still running here, this one, and one in another namespace: left.
+        [`.b.png.surfaces-tmp-${here}-${process.ppid}-0a0b0c0d`]: 'part',
+        [`.c.png.surfaces-tmp-${here}-${process.pid}-0a0b0c0d`]: 'part',
+        [`.d.png.surfaces-tmp-${elsewhere}-${gone}-0a0b0c0d`]: 'part',
+        // A file kept aside during a write, or of the shape before: left.
+        '.e.md.surfaces-tmp-0123456789abcdef': 'earlier bytes',
+      };
+      if (repository) makeRepository(folder.path, env, { 'a.md': 'a' });
+      writeFiles(folder.path, files);
+      const p = port(folder.path);
+      expect(paths(await p.list())).toEqual(['f a.md']);
+      expect(everything(folder.path)).toEqual(
+        [
+          '.b.png.surfaces-tmp-' + `${here}-${process.ppid}-0a0b0c0d`,
+          '.c.png.surfaces-tmp-' + `${here}-${process.pid}-0a0b0c0d`,
+          '.d.png.surfaces-tmp-' + `${elsewhere}-${gone}-0a0b0c0d`,
+          '.e.md.surfaces-tmp-0123456789abcdef',
+          'a.md',
+          'pics',
+        ].sort()
+      );
+    });
+  });
+});
+
+describe('a name as long as the disk allows (review L16)', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+  // 255 bytes each: the longest name the disk takes.
+  const ascii = `${'a'.repeat(251)}.png`;
+  const wide = '語'.repeat(85);
+
+  /** A temporary name is a name the disk takes, the rule finds it, and it is whole UTF-8. */
+  function fits(file: string): void {
+    const name = basename(file);
+    expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255);
+    expect(name).toMatch(TEMP_NAME);
+    expect(Buffer.from(name).toString('utf8')).toBe(name);
+    expect(name).not.toContain('\ufffd');
+  }
+
+  it.each([
+    ['ASCII', ascii],
+    ['three-byte characters', wide],
+  ])(
+    'of %s: a create and a write, of text and of bytes, land and leave nothing',
+    async (_what, name) => {
+      expect(Buffer.byteLength(name)).toBe(255);
+      const root = join(folder.path, 'served');
+      mkdirSync(root);
+      const p = port(root, { keepIn: join(folder.path, 'keep') });
+      expect((await p.put([{ kind: 'create', path: `t/${name}`, content: 'x' }])).ok).toBe(true);
+      expect((await p.put([{ kind: 'write', path: `t/${name}`, content: 'y' }])).ok).toBe(true);
+      expect(read(root, `t/${name}`)).toBe('y');
+      mkdirSync(join(root, 'b'));
+      const received = await p.receive(join(root, 'b'), `b/${name}`, new Blob([PNG]).stream(), {
+        limit: 100,
+      });
+      if (!received.ok) throw new Error(received.message);
+      fits(received.bytes.file);
+      expect((await p.put([{ kind: 'create', path: `b/${name}`, bytes: received.bytes }])).ok).toBe(
+        true
+      );
+      const validator = validatorOf(statSync(join(root, 'b', name), { bigint: true }));
+      const again = await p.put([
+        { kind: 'write', path: `b/${name}`, base: validator, bytes: new Blob([PNG, PNG]) },
+      ]);
+      expect(again.ok).toBe(true);
+      expect(statSync(join(root, 'b', name)).size).toBe(PNG.length * 2);
+      // Kept for undo by link, under a name the disk takes too.
+      const kept = await p.keep!.keep(`b/${name}`);
+      if (kept === null) throw new Error('not kept');
+      expect(
+        Buffer.byteLength(basename((kept.bytes as unknown as { file: string }).file))
+      ).toBeLessThanOrEqual(255);
+      await p.closeKept();
+      expect(everything(root)).toEqual(['b', `b/${name}`, 't', `t/${name}`]);
+    }
+  );
+
+  it('cuts a name by bytes, never inside a character', () => {
+    expect(cutName('abc', 10)).toBe('abc');
+    expect(cutName('abcdef', 4)).toBe('abcd');
+    // Three bytes each: 7 bytes of room take two.
+    expect(cutName('語語語', 7)).toBe('語語');
+    // A character outside the BMP is four bytes, two UTF-16 units: whole or not at all.
+    expect(cutName('a😀b', 4)).toBe('a');
+    expect(cutName('a😀b', 5)).toBe('a😀');
+  });
+});
+
 describe("the journal's folder", () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
   let parent: string;
@@ -665,7 +939,7 @@ describe("the journal's folder", () => {
     const kept = await p.keep!.keep('pic.png');
     if (kept === null) throw new Error('not kept');
     const [run] = runFolders();
-    expect(run).toMatch(new RegExp(`^journal-${process.pid}-[0-9a-f]+$`));
+    expect(run).toMatch(new RegExp(`^journal-${runTag()}-${process.pid}-[0-9a-f]+$`));
     expect(statSync(join(parent, run)).mode & 0o777).toBe(0o700);
     const file = statSync(join(root, 'pic.png'), { bigint: true });
     const copy = readdirSync(join(parent, run)).map((name) =>
@@ -733,20 +1007,48 @@ describe("the journal's folder", () => {
     expect(port(root).keep).toBeNull();
   });
 
-  it('at the start removes the folders whose process is gone, and no other', async () => {
+  it('at the start removes the folders of this machine and namespace whose process is gone, and no other', async () => {
     const gone = spawnSync(process.execPath, ['-e', '0']).pid!;
     const running = process.ppid;
-    mkdirSync(join(parent, `journal-${gone}-abc123`, ''), { recursive: true });
-    writeFiles(join(parent, `journal-${gone}-abc123`), { 'x-pic.png': PNG });
-    writeFiles(join(parent, `journal-${running}-def456`), { 'y-pic.png': PNG });
-    writeFiles(join(parent, `journal-${process.pid}-0a0b0c`), { 'z-pic.png': PNG });
+    const here = runTag();
+    // Another process namespace or machine: its process ids are not this one's.
+    const elsewhere = here === '00000000' ? '11111111' : '00000000';
+    mkdirSync(join(parent, `journal-${here}-${gone}-abc123`, ''), { recursive: true });
+    writeFiles(join(parent, `journal-${here}-${gone}-abc123`), { 'x-pic.png': PNG });
+    writeFiles(join(parent, `journal-${here}-${running}-def456`), { 'y-pic.png': PNG });
+    writeFiles(join(parent, `journal-${here}-${process.pid}-0a0b0c`), { 'z-pic.png': PNG });
+    writeFiles(join(parent, `journal-${elsewhere}-${gone}-0d0e0f`), { 'w-pic.png': PNG });
+    // A folder of the shape before the tag cannot be placed, and is left.
+    writeFiles(join(parent, `journal-${gone}-abc123`), { 'v-pic.png': PNG });
     writeFiles(parent, { 'not-a-run/file': 'kept' });
     await sweepKept(parent);
     expect(runFolders().sort()).toEqual(
-      [`journal-${process.pid}-0a0b0c`, `journal-${running}-def456`, 'not-a-run'].sort()
+      [
+        `journal-${here}-${process.pid}-0a0b0c`,
+        `journal-${here}-${running}-def456`,
+        `journal-${elsewhere}-${gone}-0d0e0f`,
+        `journal-${gone}-abc123`,
+        'not-a-run',
+      ].sort()
     );
     // No parent yet: nothing to do.
     await sweepKept(join(folder.path, 'none'));
+  });
+
+  it('makes the run’s folder again when it was removed under the host (review M5)', async () => {
+    const p = port(root, { keepIn: parent });
+    const first = (await p.keep!.keep('pic.png'))!;
+    expect(await p.keep!.has(first)).toBe(true);
+    rmSync(parent, { recursive: true, force: true });
+    expect(await p.keep!.has(first)).toBe(false);
+    const kept = await p.keep!.keep('pic.png');
+    if (kept === null) throw new Error('not kept');
+    expect(await p.keep!.has(kept)).toBe(true);
+    const [run] = runFolders();
+    expect(run).toMatch(new RegExp(`^journal-${runTag()}-${process.pid}-[0-9a-f]+$`));
+    expect(statSync(join(parent, run)).mode & 0o777).toBe(0o700);
+    await p.closeKept();
+    expect(runFolders()).toEqual([]);
   });
 
   it.runIf(otherDevice())('keeps nothing across file systems', async () => {

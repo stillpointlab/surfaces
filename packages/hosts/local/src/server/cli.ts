@@ -104,6 +104,33 @@ export interface Serving {
   close(): Promise<void>;
 }
 
+/**
+ * The signals that stop a running host: an interrupt (Ctrl+C), a termination,
+ * and a hangup (its terminal window closed, or its session dropped).
+ */
+export const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+/**
+ * Stop `serving` at the first of `STOP_SIGNALS`, then `exit(0)`: the stop
+ * removes the run's kept files and what it was receiving before the process
+ * ends. A second signal during the stop has its usual effect. Answers a
+ * function that stops listening (for a test).
+ */
+export function stopOnSignal(
+  serving: Pick<Serving, 'close'>,
+  exit: (code: number) => void
+): () => void {
+  const stop = (): void => {
+    off();
+    void serving.close().then(() => exit(0));
+  };
+  const off = (): void => {
+    for (const signal of STOP_SIGNALS) process.off(signal, stop);
+  };
+  for (const signal of STOP_SIGNALS) process.once(signal, stop);
+  return off;
+}
+
 /** Parse, check and start; a number is the exit code of a refusal. */
 export async function runCli(
   argv: readonly string[],

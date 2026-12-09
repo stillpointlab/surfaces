@@ -7,8 +7,10 @@
 
 import {
   chmodSync,
+  lstatSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -65,6 +67,8 @@ async function start(
     maxBytesBody?: number;
     freeSpace?: (folder: string) => Promise<number>;
     journalFolder?: string;
+    token?: string | null;
+    bodyIdleMs?: number;
   } = {}
 ): Promise<LocalHost> {
   host = createHost({
@@ -85,13 +89,15 @@ const raw = (path: string) => `${origin}/api/raw/${path}`;
 function put(
   path: string,
   body: Blob | ReadableStream<Uint8Array> | null,
-  headers: Record<string, string>
+  headers: Record<string, string>,
+  signal?: AbortSignal
 ): Promise<Response> {
   return host.fetch(
     new Request(raw(path), {
       method: 'PUT',
       headers: { origin, ...headers },
       body,
+      ...(signal ? { signal } : {}),
       ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
     } as RequestInit)
   );
@@ -229,6 +235,40 @@ describe('PUT /api/raw/<path>', () => {
     expect(readFileSync(join(root, 'img/dot.png'))).toHaveLength(0);
   });
 
+  it.each([0o640, 0o755])('a write keeps the replaced file’s bits, %o', async (mode) => {
+    chmodSync(join(root, 'img/dot.png'), mode);
+    const response = await put('img/dot.png', new Blob([PNG_2]), {
+      'if-match': validator('img/dot.png'),
+    });
+    expect(response.status).toBe(200);
+    expect(statSync(join(root, 'img/dot.png')).mode & 0o7777).toBe(mode);
+  });
+
+  it('a create has the bits a text’s create has', async () => {
+    const text = await host.fetch(
+      new Request(`${origin}/api/files`, {
+        method: 'PUT',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ changes: [{ kind: 'create', path: 'img/new.md', content: 'x' }] }),
+      })
+    );
+    expect(text.status).toBe(200);
+    expect((await put('img/new.png', new Blob([PNG]), { 'if-none-match': '*' })).status).toBe(200);
+    expect(statSync(join(root, 'img/new.png')).mode & 0o7777).toBe(
+      statSync(join(root, 'img/new.md')).mode & 0o7777
+    );
+  });
+
+  it('keeps the bytes readable by their owner alone while they arrive (review L1)', async () => {
+    const body = heldBody();
+    const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });
+    await receiving(join(root, 'img'));
+    const [name] = readdirSync(join(root, 'img')).filter((n) => n.includes('.surfaces-tmp-'));
+    expect(statSync(join(root, 'img', name)).mode & 0o7777).toBe(0o600);
+    body.send(PNG_2);
+    expect((await soon(pending)).status).toBe(200);
+  });
+
   it.each<[string, Record<string, string>]>([
     ['neither condition', {}],
     ['both conditions', { 'if-match': '"c-1"', 'if-none-match': '*' }],
@@ -298,6 +338,13 @@ describe('PUT /api/raw/<path>', () => {
       [
         "a path in git's folder",
         '.git/x.png',
+        () => ({ 'if-none-match': '*' }),
+        400,
+        'HOST_PATH_INVALID',
+      ],
+      [
+        'a create at the name of the host’s temporary files (review L2)',
+        'img/.new.png.surfaces-tmp-0123456789abcdef',
         () => ({ 'if-none-match': '*' }),
         400,
         'HOST_PATH_INVALID',
@@ -411,12 +458,119 @@ describe('PUT /api/raw/<path>', () => {
     expect(everything()).toEqual(BEFORE);
   });
 
+  it('removes what arrived when the journal throws after the body is received (review L4)', async () => {
+    const journalPort = host.journal.port.bind(host.journal);
+    const spy = vi.spyOn(host.journal, 'port').mockImplementation((label, options) => ({
+      ...journalPort(label, options),
+      put: async () => {
+        // The body is whole and in its temporary file by now.
+        expect(everything().some((name) => name.includes('.surfaces-tmp-'))).toBe(true);
+        throw new Error('the journal failed');
+      },
+    }));
+    const response = await put('img/new.png', new Blob([PNG]), { 'if-none-match': '*' });
+    spy.mockRestore();
+    expect(await answer(response)).toMatchObject({ status: 500, body: { code: 'HOST_ERROR' } });
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('refuses a body that has sent nothing for a time, and leaves nothing (review M8)', async () => {
+    await host.close();
+    await start({ bodyIdleMs: 100 });
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const stalled = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+        // The first bytes, then nothing: a file that shrank while it was sent.
+        c.enqueue(PNG);
+      },
+    });
+    const response = await soon(
+      put('img/dot.png', stalled, {
+        'if-match': validator('img/dot.png'),
+        'content-length': String(PNG.length * 4),
+      })
+    );
+    expect(await answer(response)).toEqual({
+      status: 400,
+      body: {
+        ok: false,
+        code: 'HOST_BAD_REQUEST',
+        message: 'The body of "img/dot.png" stopped before it was whole; nothing was written.',
+      },
+    });
+    expect(() => controller.enqueue(PNG)).toThrow();
+    expect(everything()).toEqual(BEFORE);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+  });
+
+  it('takes a body whose bytes come slower than the time, each within it', async () => {
+    await host.close();
+    await start({ bodyIdleMs: 100 });
+    let sent = 0;
+    const slow = new ReadableStream<Uint8Array>(
+      {
+        async pull(c) {
+          await new Promise((done) => setTimeout(done, 40));
+          c.enqueue(PNG);
+          if (++sent === 5) c.close();
+        },
+      },
+      { highWaterMark: 0 }
+    );
+    const response = await put('img/dot.png', slow, {
+      'if-match': validator('img/dot.png'),
+      'content-length': String(PNG.length * 5),
+    });
+    expect(response.status).toBe(200);
+    expect(statSync(join(root, 'img/dot.png')).size).toBe(PNG.length * 5);
+  });
+
+  it('a host stopped while a body arrives leaves nothing of it in the folder (review M1)', async () => {
+    const body = heldBody();
+    const pending = put('img/new.png', body.stream, { 'if-none-match': '*' });
+    await receiving(join(root, 'img'));
+    await host.close();
+    expect(everything()).toEqual(BEFORE);
+    body.send(PNG);
+    expect((await soon(pending)).ok).toBe(false);
+    expect(everything()).toEqual(BEFORE);
+  });
+
   it('leaves nothing when the body stops part-way', async () => {
     const body = heldBody();
     const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });
     await receiving(join(root, 'img'));
     body.fail();
     expect((await soon(pending)).status).toBe(400);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('refuses a write whose received file another program made a link out of the folder (review H3)', async () => {
+    const outside = join(folder.path, 'outside.txt');
+    writeFileSync(outside, 'private');
+    chmodSync(outside, 0o600);
+    chmodSync(join(root, 'img/dot.png'), 0o777);
+    const body = heldBody();
+    const pending = put('img/dot.png', body.stream, { 'if-match': validator('img/dot.png') });
+    await receiving(join(root, 'img'));
+    const [name] = readdirSync(join(root, 'img')).filter((n) => n.includes('.surfaces-tmp-'));
+    rmSync(join(root, 'img', name));
+    symlinkSync(outside, join(root, 'img', name));
+    body.send(PNG_2);
+    expect(await answer(await soon(pending))).toEqual({
+      status: 500,
+      body: {
+        ok: false,
+        code: 'HOST_WRITE_FAILED',
+        message:
+          'Could not write "img/dot.png" (another program replaced the new file before it was put in place); nothing was changed.',
+      },
+    });
+    expect(statSync(outside).mode & 0o7777).toBe(0o600);
+    expect(lstatSync(join(root, 'img/dot.png')).isFile()).toBe(true);
+    expect(statSync(join(root, 'img/dot.png')).mode & 0o7777).toBe(0o777);
     expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
     expect(everything()).toEqual(BEFORE);
   });
@@ -618,6 +772,26 @@ describe('the bounds', () => {
     expect(await answer(response)).toMatchObject({ status: 507, body: { code: 'HOST_NO_SPACE' } });
   });
 
+  it('reads the body away for a refusal of the request checks (review M7)', async () => {
+    await start({ token: 's'.repeat(32) });
+    const size = 64 * 1024;
+    const body = countedBody(size);
+    // A page holding an old run's secret: its save is refused before any route.
+    const response = await soon(
+      put('img/dot.png', body.stream, {
+        'if-match': validator('img/dot.png'),
+        'content-length': String(size),
+        authorization: `Bearer ${'o'.repeat(32)}`,
+      })
+    );
+    expect(await answer(response)).toMatchObject({
+      status: 403,
+      body: { code: 'HOST_TOKEN_REQUIRED' },
+    });
+    await until(() => body.sent() === size);
+    expect(everything()).toEqual(BEFORE);
+  });
+
   it('reads the body away after a failure no refusal names, too', async () => {
     await start({
       freeSpace: async () => {
@@ -728,6 +902,97 @@ async function pageClient(): Promise<BytesClient> {
   };
   return loaded.createHttpClient();
 }
+
+describe('a request that ends once its body has arrived (review M3)', () => {
+  beforeEach(() => start());
+
+  const labels = async () =>
+    (await (await host.fetch(new Request(`${origin}/api/journal`))).json()) as {
+      undo: string | null;
+    };
+
+  it('a create held for the journal’s turn writes nothing, and keeps no step', async () => {
+    let release!: () => void;
+    const held = host.journal.exclusive(() => new Promise<void>((done) => (release = done)));
+    // The create has had its body whole and synced, and waits for the journal.
+    let waiting!: () => void;
+    const atJournal = new Promise<void>((done) => (waiting = done));
+    const journalPort = host.journal.port.bind(host.journal);
+    const spy = vi.spyOn(host.journal, 'port').mockImplementation((label, options) => {
+      const port = journalPort(label, options);
+      return {
+        ...port,
+        put: (changes) => {
+          waiting();
+          return port.put(changes);
+        },
+      };
+    });
+    const cancel = new AbortController();
+    const pending = put('img/new.png', new Blob([PNG]), { 'if-none-match': '*' }, cancel.signal);
+    await soon(atJournal);
+    cancel.abort();
+    release();
+    await held;
+    const response = await soon(pending);
+    spy.mockRestore();
+    expect(await answer(response)).toMatchObject({
+      status: 400,
+      body: { code: 'HOST_BAD_REQUEST' },
+    });
+    expect(everything()).toEqual(BEFORE);
+    expect(await labels()).toMatchObject({ undo: null });
+  });
+
+  it('a write held while its file is synced leaves the old file whole', async () => {
+    let release!: () => void;
+    const syncing = new Promise<void>((done) => (release = done));
+    let received!: () => void;
+    const whole = new Promise<void>((done) => (received = done));
+    const receive = host.port.receive.bind(host.port);
+    const spy = vi.spyOn(host.port, 'receive').mockImplementation(async (...args) => {
+      const got = await receive(...args);
+      received();
+      await syncing;
+      return got;
+    });
+    const cancel = new AbortController();
+    const pending = put(
+      'img/dot.png',
+      new Blob([PNG_2]),
+      { 'if-match': validator('img/dot.png') },
+      cancel.signal
+    );
+    await soon(whole);
+    cancel.abort();
+    release();
+    const response = await soon(pending);
+    spy.mockRestore();
+    expect(response.status).toBe(400);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG));
+    expect(everything()).toEqual(BEFORE);
+  });
+
+  it('a request that has not ended is written as before', async () => {
+    const cancel = new AbortController();
+    const created = await put(
+      'img/new.png',
+      new Blob([PNG]),
+      { 'if-none-match': '*' },
+      cancel.signal
+    );
+    expect(created.status).toBe(200);
+    const written = await put(
+      'img/dot.png',
+      new Blob([PNG_2]),
+      { 'if-match': validator('img/dot.png') },
+      cancel.signal
+    );
+    expect(written.status).toBe(200);
+    expect(readFileSync(join(root, 'img/dot.png'))).toEqual(Buffer.from(PNG_2));
+    expect(await labels()).toMatchObject({ undo: 'Create new.png' });
+  });
+});
 
 describe('the journal', () => {
   const step = (path: string) =>

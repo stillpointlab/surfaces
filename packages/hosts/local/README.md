@@ -319,17 +319,37 @@ true, versions: { "<path>": "<validator>" } }`, the validator the route then sen
 Each of those reads the rest of the body away and drops it before the connection is used again:
 a browser still sending reports a failed request, not the answer, until its body has gone
 (Firefox does, and Chromium answers late), so the page's `fetch` gets the code. Then the body is
-streamed to a temporary file beside the target (the same `.<name>.surfaces-tmp-<hex>` a text
-write uses, passed over by the listing, the changes and the watcher), counted as it arrives,
-outside the write lock: a body with no declared length is refused as it passes 2 GiB, one that
-runs the disk out of room, `HOST_NO_SPACE`, and one for a folder the file system will not write
-in (no permission, a read-only disk), `HOST_WRITE_FAILED`, as a text's write there is. Each of
-these reads the rest of the body away too, as does a failure that answers 500 with no code of its
-own. Then it goes where `PUT /api/files` goes: the lock again, and the port, which checks the file
-again under its write lock and renames the received file into place (a write keeps the replaced
-file's permission bits). The file may have changed while the body arrived: the early checks are a
-courtesy, and the port's is the guard. A refusal, or a connection that closes before its declared
-length, writes nothing and leaves no temporary file.
+streamed to a temporary file beside the target (the same `.<name>.surfaces-tmp-<run>-<hex>` a
+text write uses, below, passed over by the listing, the changes and the watcher, and readable by
+its owner alone while it arrives), counted as it arrives, outside the write lock: a body with no declared
+length is refused as it passes 2 GiB, one that runs the disk out of room, `HOST_NO_SPACE`, and one
+for a folder the file system will not write in (no permission, a read-only disk),
+`HOST_WRITE_FAILED`, as a text's write there is. Each of these reads the rest of the body away
+too, as does a failure that answers 500 with no code of its own. Then it goes where
+`PUT /api/files` goes: the lock again, and the port, which checks the file again under its write
+lock and renames the received file into place (a write keeps the replaced file's permission bits,
+and a create has the bits a text's create has). The file may have changed while the body arrived:
+the early checks are a courtesy, and the port's is the guard. The port gives the received file its
+bits through a handle on the file it made, never by its name, and puts in place that file alone:
+another file or a link put at its name is refused, `HOST_WRITE_FAILED`, with the old file whole.
+It knows that file by its device and inode number, so on a file system that gives a file a new
+inode number when it is renamed every save would be refused with those words ("another program
+replaced the new file before it was put in place"). None such was tried; ordinary disks, NFS, SMB
+and sshfs keep the number.
+A body that sends nothing for 30 seconds (`BODY_IDLE_MS`: Firefox, sending a file that shrank on
+the way, stops without ending the request) is refused as one that stopped before it was whole,
+`HOST_BAD_REQUEST`. A refusal, or a connection that closes before its declared length, writes
+nothing and leaves no temporary file, and nor does a host stopped while a body arrives (by an
+interrupt, a termination or a hangup): the stop removes what it was receiving, and waits for a
+write under way. What a host stopped by force (`kill -9`, a crash) left is removed by the next
+host that lists the folder from the same machine and process namespace (below). A request that
+ends after its whole body has arrived (the page's Cancel while the file is synced to disk, a tab
+closed, a `curl` killed) writes nothing either, a create or a write, and keeps no step: the route
+asks once the file is synced, and the port asks under its lock in the same turn as the rename or
+link that puts the file in place. Only a request that ends while that one call runs
+(microseconds; a copy to another disk, longer) lands, which the page learns by asking after its
+Cancel. Node takes a client that half-closes its side after the body for one that has gone (it
+gets no answer), so such a client writes nothing too.
 A write (`If-Match`) is an editor's save and not a step of the journal. A create
 (`If-None-Match: *`) is one step, labelled as the explorer's creates ("Create dot.png"), and
 kept by link; one that cannot be kept (another disk, or over the journal's bound) is written all
@@ -420,8 +440,18 @@ shown again it opens one and says the same three words.
 
 - **All or nothing.** Every change is checked first (paths, `base`s, what exists); one refusal
   refuses the call and writes nothing. A path is named once per call.
-- **Writes** go through a temporary file (`.<name>.surfaces-tmp-<hex>`, passed over by the listing,
-  the changes and the marks `/api/status` answers, and the watcher) and a rename. A bytes change
+- **Writes** go through a temporary file (`.<name>.surfaces-tmp-<run>-<hex>`, passed over by the
+  listing, the changes and the marks `/api/status` answers, and the watcher) and a rename. `<run>`
+  is the tag of the machine and process namespace and the process id (`run.ts`, as the journal's
+  folder has): a listing removes such a file of a run that is over (of its own tag, its process
+  gone), as it passes over it, and leaves every other; so a file that git ignores, or past the
+  walk's bound, is not found. A file kept aside during a write (`.<name>.surfaces-tmp-<hex>`, the
+  shape of every temporary file before the run's part) may hold a file's earlier bytes, and is
+  never removed but by its write. In either, `<name>` is the file's name cut (by bytes, at a
+  character) so the whole is at most 255 bytes, so any name the disk takes can be written. A
+  create, a move or a write to a path whose name is of either form is refused,
+  `HOST_PATH_INVALID`, since the page would never show the file; one already there is read and
+  deleted as any other. A bytes change
   (`bytes: Blob`) is streamed to that file before the write lock is taken, once the call has been
   checked, so under the lock it is a check and a rename; the raw route hands the port a body it has
   already received there (`receive`). Its version is the file's validator, and a `base` of that form
@@ -465,6 +495,9 @@ memory port.
   `git update-index --index-info`. A file changed since (by anyone) refuses it with
   `HOST_UNDO_CONFLICT`, naming the file; the step stays and nothing is written. **Redo** is the
   same with the step's forward changes. Neither is refused by the lock, and neither adds a step.
+  An undo or a redo that needs a file the journal's folder kept, removed since (a cache cleaner),
+  drops its step and answers `HOST_UNDO_CONFLICT` saying so, with nothing written; the steps
+  before it can still be undone.
 - **A file that is not text is kept by link,** not read, so keeping one costs no time and no
   memory. A delete of a picture, or of any file the port cannot read as text (one over 2 MiB
   too): before the delete the journal's folder keeps the file as a hard link, and the delete is
@@ -482,10 +515,16 @@ memory port.
 - **The journal's folder** is the run's own, in the person's cache folder, outside the served
   one: `$XDG_CACHE_HOME/surfaces/` (or `~/.cache/surfaces/`) on Linux,
   `~/Library/Caches/surfaces/` on a Mac, `%LOCALAPPDATA%\surfaces\Cache\` on Windows (the
-  last two written for and not run). In it each run makes `journal-<pid>-<random>` (`0700`)
-  with the first file it keeps, and removes it when it stops; at its start a host removes the
-  folders whose process is no longer running, and no other, so several hosts can run at once. A
-  link is made only within one file system: a project under the home folder, not one on
+  last two written for and not run). In it each run makes `journal-<tag>-<pid>-<random>`
+  (`0700`) with the first file it keeps, and removes it when it stops (an interrupt, a
+  termination, or a hangup when its terminal closes). The tag is a hash of the machine (its name
+  and `/etc/machine-id`) and, on Linux, the process namespace, since a process id says whether a
+  run is over only where it was given: at its start a host removes the folders of its own tag
+  whose process is no longer running, and no other, so several hosts can run at once, in a
+  container or on another machine that shares the home folder too. A folder of the shape before
+  the tag (`journal-<pid>-<random>`) cannot be placed and is never removed; a person may remove
+  one once no host of an older version runs. A keep that finds the run's folder gone (a cache
+  cleaner emptied it) makes it again. A link is made only within one file system: a project under the home folder, not one on
   another disk (or, on btrfs, in another subvolume; on Windows, another drive or a FAT disk).
 - **What a kept file costs** is its disk, until its step is dropped or the host stops: deleting
   a film through the explorer does not free its space at once. A dropped step's files are
