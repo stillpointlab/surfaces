@@ -117,7 +117,16 @@ export interface PaneOptions {
 export interface PaneCopies {
   askPath(request: FieldRequest): Promise<boolean>;
   listing(): ListingIndex;
-  landed(path: string, unkept?: UnkeptReason): Promise<void>;
+  /** Whether Undo has a step, asked just before the copy is written. */
+  undoable(): boolean;
+  /** `unkept`: the host kept no step, and whether Undo had steps that went with it. */
+  landed(path: string, unkept?: CopyUnkept): Promise<void>;
+}
+
+/** Why a copy that landed cannot be undone, and whether it emptied Undo of older steps. */
+export interface CopyUnkept {
+  reason: UnkeptReason;
+  emptied: boolean;
 }
 
 type Banner = { kind: 'changed'; version: string | null } | { kind: 'deleted' };
@@ -141,6 +150,12 @@ interface Session {
    * file's is another, so a track that plays plays on.
    */
   validator?: string | null;
+  /**
+   * How many sources the pane has given the element (the first, and each
+   * Reload or change on disk since): a save of bytes lands for the source it
+   * read its bytes from alone.
+   */
+  sources?: number;
   /** In the Changes view, the text at `HEAD`. */
   base?: string;
   /** In the Changes view, what to say about whitespace the view does not mark. */
@@ -385,7 +400,8 @@ export class FilePane {
           };
     const saving = this.options.client.put([change]);
     this.saving = saving;
-    this.saveButton.disabled = true;
+    // Save, and the banner's Reload, are disabled while it runs.
+    this.renderChrome();
     let result: Awaited<typeof saving>;
     try {
       result = await saving;
@@ -440,6 +456,7 @@ export class FilePane {
     editor: BytesEditorElement,
     banner: Banner | null
   ): Promise<void> {
+    const source = s.sources;
     let saved: { bytes: Blob; edit: number };
     try {
       saved = await editor.getBytes('over');
@@ -481,6 +498,10 @@ export class FilePane {
     }
     const answer = await this.options.client.putBytes(s.path, saved.bytes, how);
     if (this.session !== s) return;
+    // The editor was given a new source while this save was on its way: what it
+    // holds now is not what was saved, so the save's version is not its file's.
+    // The change event for the save, heard once it lands, compares the two.
+    if (answer.ok && s.sources !== source) return;
     if (answer.ok) {
       s.validator = answer.version;
       s.banner = null;
@@ -539,7 +560,7 @@ export class FilePane {
     if (ending === null) return;
     const value = freeCopyName(copies.listing(), s.path, ending);
     const folder = value.lastIndexOf('/') + 1;
-    let made: { path: string; unkept?: UnkeptReason } | null = null;
+    let made: { path: string; unkept?: CopyUnkept } | null = null;
     const landed = await copies.askPath({
       title: words.bytes.copyTitle,
       confirm: words.bytes.copyConfirm,
@@ -565,7 +586,7 @@ export class FilePane {
         return null;
       },
     });
-    const copy = made as { path: string; unkept?: UnkeptReason } | null;
+    const copy = made as { path: string; unkept?: CopyUnkept } | null;
     if (!landed || copy === null) {
       if (this.session === s) this.copyButton.focus();
       return;
@@ -581,7 +602,7 @@ export class FilePane {
     s: Session,
     editor: BytesEditorElement,
     path: string
-  ): Promise<{ unkept?: UnkeptReason } | string> {
+  ): Promise<{ unkept?: CopyUnkept } | string> {
     let copy: { bytes: Blob };
     try {
       copy = await editor.getBytes('copy');
@@ -589,8 +610,14 @@ export class FilePane {
       return words.bytes.copyFailed(messageOf(error));
     }
     if (this.session !== s) return words.bytes.copyGone;
+    // Asked before the write: the journal's event may be read before its answer.
+    const undoable = this.options.copies?.undoable() ?? false;
     const answer = await this.options.client.putBytes(path, copy.bytes, { create: true });
-    if (answer.ok) return answer.unkept === undefined ? {} : { unkept: answer.unkept };
+    if (answer.ok) {
+      return answer.unkept === undefined
+        ? {}
+        : { unkept: { reason: answer.unkept, emptied: undoable } };
+    }
     if (answer.code === 'HOST_PATH_EXISTS') return words.fileOps.check.fileExists(path);
     return this.bytesRefusal(path, answer, words.bytes.copyFailed);
   }
@@ -693,8 +720,12 @@ export class FilePane {
       if (!s.dirty && !editsBytes(s))
         this.apply(s.format, s.element, to, s.view, s.text, s.validator);
       else s.format.applyPath?.(s.element, to);
-      // A note that moved reads its pictures' addresses from where it is now.
-      if (s.element.shadowRoot) resolveNoteImages(s.element.shadowRoot, to);
+      // A note that moved reads its pictures' addresses from where it is now: in
+      // its preview alone, the one whose pictures the pane points at the file
+      // (another element's own address is the file's already).
+      if (s.format.id === 'md' && s.view === 'preview' && s.element.shadowRoot) {
+        resolveNoteImages(s.element.shadowRoot, to);
+      }
     } else if (!s.dirty) {
       // Another format, or a message: open the file again where it is now.
       void this.open(to, s.view, { force: true });
@@ -894,6 +925,8 @@ export class FilePane {
     text: string | null,
     validator: string | null = null
   ): void {
+    const s = this.session;
+    if (s?.element === element) s.sources = (s.sources ?? 0) + 1;
     format.apply(
       element,
       needsIn(format, view) === 'url'
@@ -1095,12 +1128,15 @@ export class FilePane {
     else s.banner = { kind: 'changed', version: null };
   }
 
-  /** The banner's Reload: the file from disk, over the unsaved edits, once asked. */
+  /**
+   * The banner's Reload: the file from disk, over the unsaved edits, once asked.
+   * Not while a save is on its way, whose file would then not be the one shown.
+   */
   private async reload(): Promise<void> {
     const s = this.session;
-    if (!s?.element || !s.format || s.banner?.kind !== 'changed') return;
+    if (!s?.element || !s.format || s.banner?.kind !== 'changed' || this.saving) return;
     if (!(await this.options.confirm(words.reload))) return;
-    if (this.session !== s) return;
+    if (this.session !== s || this.saving) return;
     if (editsBytes(s)) return this.reloadBytes(s);
     const got = await this.options.client.get(s.path);
     if (this.session !== s) return;
@@ -1185,6 +1221,7 @@ export class FilePane {
     this.banner.hidden = banner === null;
     this.bannerText.textContent = banner ? words.banner[banner.kind] : '';
     this.reloadButton.hidden = banner?.kind !== 'changed';
+    this.reloadButton.disabled = this.saving !== null;
     this.error.hidden = !s?.saveError;
     this.error.textContent = s?.saveError ?? '';
     const holder = s && s.view === 'preview' ? this.lockedBy(s.path) : null;

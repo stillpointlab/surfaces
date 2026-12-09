@@ -30,11 +30,13 @@
 //   commit's words and the branch, read again each time it sets the input.
 // - the notice under the header is the page's one: the commit's message, an
 //   app's `notification` and the problems a lock reports all show there, a line
-//   and a short list, the newest in place of the last, until it is dismissed. It
-//   is a live region, so a screen reader says it. Once the client says the
-//   server was started again (`restarted`), the notice says so for good: no
-//   close button, and nothing replaces it, since nothing else here works until
-//   the person opens the new address. Undo, Redo and Commit are disabled then:
+//   and a short list, the newest in place of the last, until it is dismissed;
+//   while files brought in are on their way, the run's line and its Cancel stay,
+//   and another notice shows as lines under it (`showNotice`). It is a live
+//   region, so a screen reader says it. Once the client says the server was
+//   started again (`restarted`), the notice says so for good: no close button,
+//   and nothing replaces it, since nothing else here works until the person
+//   opens the new address. Undo, Redo and Commit are disabled then:
 //   the server would refuse them, and the notice would not say so. An error
 //   since (an app's op, refused) shows under its words.
 // - apps (`apps/`): the page reads the instances with the listing. A locked
@@ -255,6 +257,9 @@ export function startPage(options: PageOptions): HostPage {
   let restarted = false;
   /** The shown notice's own button (a run's Cancel), in place of its close button. */
   let noticeAction: (() => void) | null = null;
+  /** A run's line while it is on its way, and the notice from elsewhere shown under it. */
+  let ongoing: ActionNotice | null = null;
+  let aside: ActionNotice | null = null;
 
   const pane: FilePane = new FilePane(filePaneElement, {
     client,
@@ -277,8 +282,16 @@ export function startPage(options: PageOptions): HostPage {
     copies: {
       askPath: (request) => fileOps.dialog.askPath(request),
       listing: () => (listingIndex ??= indexListing(nodes, truncated)),
+      undoable: () => journal.undo !== null,
       landed: async (path, unkept) => {
-        if (unkept) showNotice({ text: words.bytes.copyCannotUndo, tone: 'warning' });
+        // A copy the host could not keep empties the journal, and with it the
+        // steps before it, where there were any.
+        if (unkept) {
+          showNotice({
+            text: unkept.emptied ? words.bytes.copyCannotUndoEmptied : words.bytes.copyCannotUndo,
+            tone: 'warning',
+          });
+        }
         await refresh();
         tree.reveal(path);
         // The original's edits are in the copy: no question on the way to it.
@@ -459,12 +472,22 @@ export function startPage(options: PageOptions): HostPage {
    * The page's one notice: a line and a short list, or nothing. Once the server
    * was started again its words stay, and an error since shows under them, the
    * newest in place of the last: an app's refused op says so nowhere else.
+   * While a run of files brought in is on its way (`fromRun`, its line
+   * `ongoing`), its line and its Cancel stay: a notice from elsewhere shows as
+   * lines under it until the run ends, and `null` takes it away.
    */
-  function showNotice(shown: ActionNotice | null): void {
+  function showNotice(asked: ActionNotice | null, fromRun = false): void {
     if (restarted) {
-      if (shown?.tone === 'error') renderRestarted(shown.text);
+      if (asked?.tone === 'error') renderRestarted(asked.text);
       return;
     }
+    if (fromRun) {
+      ongoing = asked?.ongoing ? asked : null;
+      if (ongoing === null) aside = null;
+    } else if (ongoing !== null) {
+      aside = asked;
+    }
+    const shown = ongoing === null ? asked : besideRun(ongoing, aside);
     noticeAction = shown?.action?.run ?? null;
     notice.dataset.tone = shown?.tone ?? 'info';
     render(
@@ -481,6 +504,16 @@ export function startPage(options: PageOptions): HostPage {
               : html`<button type="button" class="page-notice-close" aria-label="${words.commit.dismiss}" title="${words.commit.dismiss}">×</button>`
           }`
     );
+  }
+
+  /** A run's line with a notice from elsewhere under it, in that notice's tone where it warns. */
+  function besideRun(run: ActionNotice, other: ActionNotice | null): ActionNotice {
+    if (other === null) return run;
+    return {
+      ...run,
+      lines: [other.text, ...(other.lines ?? [])],
+      tone: other.tone === 'error' || other.tone === 'warning' ? other.tone : run.tone,
+    };
   }
 
   /**
@@ -923,8 +956,10 @@ export function startPage(options: PageOptions): HostPage {
       listing: () => (listingIndex ??= indexListing(nodes, truncated)),
       refresh,
       navigate: (address, how, focus) => navigate(address, how, focus),
-      notify: (shown) => showNotice(shown),
+      notify: (shown) => showNotice(shown, true),
       lockedBy: (path) => lockedBy(instances, path)?.label ?? null,
+      undoable: () => journal.undo !== null,
+      inRepository: () => git?.state === 'repository',
     },
     signal
   );

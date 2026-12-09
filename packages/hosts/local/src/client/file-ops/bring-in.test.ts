@@ -6,7 +6,7 @@ import { startPage } from '../page';
 import { BINARY, fakeHost, fakeRegistry } from '../test-support';
 import { words } from '../words';
 
-import { broughtFrom, freeName, isGitName, nameProblem } from './bring-in';
+import { broughtFrom, freeName, isGitName, nameProblem, STOPPED_LOOK_MS } from './bring-in';
 
 import type { HostPage } from '../page';
 import type { FakeEditor, FakeHost } from '../test-support';
@@ -22,7 +22,10 @@ import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 let host: FakeHost;
 let page: HostPage;
 
-async function start(files: Record<string, string | typeof BINARY> = {}): Promise<void> {
+async function start(
+  files: Record<string, string | typeof BINARY> = {},
+  setUp?: (host: FakeHost) => void
+): Promise<void> {
   history.replaceState(null, '', '/');
   host = fakeHost({
     'a.md': '# A\n',
@@ -31,6 +34,7 @@ async function start(files: Record<string, string | typeof BINARY> = {}): Promis
     'pic.png': BINARY,
     ...files,
   });
+  setUp?.(host);
   page = startPage({ client: host, registry: fakeRegistry(), root: document.body });
   await page.ready;
   await settle();
@@ -45,6 +49,12 @@ afterEach(() => {
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 20; i += 1) await new Promise((done) => setTimeout(done, 0));
+}
+
+/** Past the time the page looks for a file stopped by Cancel, which it does not find. */
+async function lookedFor(): Promise<void> {
+  await new Promise((done) => setTimeout(done, STOPPED_LOOK_MS + 100));
+  await settle();
 }
 
 const $ = <T extends Element = HTMLElement>(selector: string) =>
@@ -317,6 +327,20 @@ describe('the names that land', () => {
       tone: 'warning',
     });
   });
+
+  it('keeps each name apart from the words around it, so a right-to-left mark turns the name alone', async () => {
+    await start({ 'evil\u202egnp.png': BINARY });
+    host.holdBytes = true;
+    drop('', [png('evil\u202egnp.png'), folder('\u202esotohp')]);
+    await settle();
+    expect(notice().text).toBe('Adding \u2068evil\u202egnp.png\u2069…');
+    host.releaseBytes();
+    await settle();
+    expect(notice().lines).toEqual([
+      '\u2068evil\u202egnp.png\u2069 was added as \u2068evil\u202egnp 2.png\u2069: the name was taken.',
+      '\u2068\u202esotohp\u2069 is a folder. Only files can be added.',
+    ]);
+  });
 });
 
 describe('the run', () => {
@@ -404,7 +428,7 @@ describe('the run', () => {
     // The running notice has Cancel in place of its close button.
     expect(document.querySelector('.page-notice-close')).toBeNull();
     cancelButton()!.click();
-    await settle();
+    await lookedFor();
     expect(sent()).toEqual(['docs/1.png', 'docs/2.png']);
     expect(host.disk.has('docs/1.png')).toBe(true);
     expect(host.disk.has('docs/2.png')).toBe(false);
@@ -420,6 +444,194 @@ describe('the run', () => {
     expect(focusedRow()).toBe('docs/1.png');
   });
 
+  it('counts a file the host had whole when Cancel was pressed, which it added as a step', async () => {
+    await start();
+    host.holdBytes = true;
+    host.sentWhole = true;
+    drop('docs', [png('1.png'), png('2.png'), png('3.png')]);
+    await settle();
+    cancelButton()!.click();
+    await settle();
+    // The run still stops: nothing after it is sent.
+    expect(sent()).toEqual(['docs/1.png']);
+    expect(host.disk.has('docs/1.png')).toBe(true);
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(1),
+      lines: [words.bringIn.addedBeforeCancel('1.png', '1.png'), words.bringIn.notSent(2)],
+      tone: 'info',
+    });
+    expect(focusedRow()).toBe('docs/1.png');
+    // Its step is the page's to undo.
+    const undoButton = $<HTMLButtonElement>('.explorer-undo');
+    expect(undoButton.disabled).toBe(false);
+    expect(undoButton.title).toBe(`Undo: ${host.steps[0].label}`);
+    expect(await page.undo()).toBe(true);
+    expect(host.disk.has('docs/1.png')).toBe(false);
+  });
+
+  it('looks a while for a large file the host had whole, which lands after Cancel', async () => {
+    await start();
+    host.holdBytes = true;
+    host.sentWhole = true;
+    host.landLate = true;
+    drop('', [png('big.png', 512 * 1024 ** 2)]);
+    await settle();
+    cancelButton()!.click();
+    await settle();
+    expect(notice().text).toBe(words.bringIn.stopping('big.png'));
+    expect(cancelButton()).toBeNull();
+    host.releaseBytes();
+    await new Promise((done) => setTimeout(done, 400));
+    await settle();
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(1),
+      lines: [words.bringIn.addedBeforeCancel('big.png', 'big.png')],
+      tone: 'info',
+    });
+  });
+
+  it('looks for a second at most, whatever the size, and then says nothing was kept', async () => {
+    await start();
+    host.holdBytes = true;
+    host.sentWhole = true;
+    host.landLate = true;
+    drop('', [png('huge.png', 2 * 1024 ** 3 - 1)]);
+    await settle();
+    cancelButton()!.click();
+    await lookedFor();
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(0),
+      lines: [words.bringIn.stoppedOnItsWay('huge.png')],
+      tone: 'info',
+    });
+  });
+
+  it('says nothing was kept when the file at the path after Cancel is not of the size sent', async () => {
+    await start();
+    host.holdBytes = true;
+    drop('docs', [png('1.png')]);
+    await settle();
+    // Another program's file, there since the listing.
+    host.disk.set('docs/1.png', 'another program');
+    cancelButton()!.click();
+    await settle();
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(0),
+      lines: [words.bringIn.stoppedOnItsWay('1.png')],
+      tone: 'info',
+    });
+  });
+
+  it('keeps the run’s line and its Cancel when another notice comes, which shows under it', async () => {
+    await start();
+    host.holdBytes = true;
+    drop('docs', [png('1.png'), png('2.png')]);
+    await settle();
+    page.notify({ text: 'Could not move the card.', tone: 'error' });
+    expect(notice()).toEqual({
+      text: words.bringIn.adding('1.png', 1),
+      lines: ['Could not move the card.'],
+      tone: 'error',
+    });
+    expect(cancelButton()).not.toBeNull();
+    // The next file's line keeps it under; closing it (as nothing else can) shows the run's alone.
+    host.releaseBytes();
+    await settle();
+    expect(notice().text).toBe(words.bringIn.adding('2.png', 0));
+    expect(notice().lines).toEqual(['Could not move the card.']);
+    page.notify(null);
+    expect(notice()).toEqual({ text: words.bringIn.adding('2.png', 0), lines: [], tone: 'info' });
+    cancelButton()!.click();
+    await lookedFor();
+    expect(notice()).toEqual({
+      text: words.bringIn.stopped(1),
+      lines: [words.bringIn.stoppedOnItsWay('2.png')],
+      tone: 'info',
+    });
+    // The run is over: a notice now is the notice.
+    page.notify({ text: 'Moved.', tone: 'success' });
+    expect(notice()).toEqual({ text: 'Moved.', lines: [], tone: 'success' });
+  });
+
+  it('does not count a file an Undo took back during the run', async () => {
+    await start();
+    host.holdBytes = true;
+    drop('', [png('small.png'), png('big.png'), png('last.png')]);
+    await settle();
+    host.releaseBytes();
+    await settle();
+    expect(sent()).toEqual(['small.png', 'big.png']);
+    // Undo while the second is on its way: the first goes.
+    expect(await page.undo()).toBe(true);
+    await settle();
+    expect(host.disk.has('small.png')).toBe(false);
+    expect(notice().text).toBe(words.bringIn.adding('big.png', 1));
+    expect(notice().lines).toEqual([words.journal.done('undo', 'Step 1')]);
+    expect(cancelButton()).not.toBeNull();
+    host.holdBytes = false;
+    host.releaseBytes();
+    await settle();
+    expect(notice()).toEqual({ text: words.bringIn.added(2), lines: [], tone: 'success' });
+    expect(focusedRow()).toBe('big.png');
+  });
+
+  it('counts a file git ignores, which the tree does not show, and says so; it opens as any other', async () => {
+    await start({}, (fake) => {
+      fake.gitInfo = { state: 'repository', branch: 'main' };
+      fake.ignored = /\.log$/;
+    });
+    drop('', [png('debug.log')]);
+    await settle();
+    expect(host.disk.has('debug.log')).toBe(true);
+    expect(notice()).toEqual({
+      text: words.bringIn.added(1),
+      lines: [words.bringIn.notListed('debug.log', true)],
+      tone: 'warning',
+    });
+    expect(notice().lines[0]).toBe(
+      '\u2068debug.log\u2069 was added. Git ignores it, so the tree does not show it.'
+    );
+    // Opened, as one file brought in is.
+    expect($('.pane-path').textContent).toBe('debug.log');
+  });
+
+  it('tells a file git ignores from one an Undo took back during the run', async () => {
+    await start({}, (fake) => {
+      fake.gitInfo = { state: 'repository', branch: 'main' };
+      fake.ignored = /\.log$/;
+    });
+    host.holdBytes = true;
+    drop('', [png('small.png'), png('debug.log'), png('last.png')]);
+    await settle();
+    host.releaseBytes();
+    await settle();
+    expect(await page.undo()).toBe(true);
+    host.holdBytes = false;
+    host.releaseBytes();
+    await settle();
+    expect(host.disk.has('small.png')).toBe(false);
+    expect(notice()).toEqual({
+      text: words.bringIn.added(2),
+      lines: [words.bringIn.notListed('debug.log', true)],
+      tone: 'warning',
+    });
+  });
+
+  it('says nothing of what the tree shows where the listing is cut, or outside a repository', async () => {
+    await start({}, (fake) => {
+      fake.ignored = /\.log$/;
+      fake.truncated = true;
+    });
+    drop('', [png('a.log'), png('b.log')]);
+    await settle();
+    expect(notice()).toEqual({ text: words.bringIn.added(2), lines: [], tone: 'success' });
+    host.truncated = false;
+    drop('', [png('c.log')]);
+    await settle();
+    expect(notice().lines).toEqual([words.bringIn.notListed('c.log', false)]);
+    expect(notice().lines[0]).toBe('\u2068c.log\u2069 was added, but the tree does not show it.');
+  });
+
   it('gives the focus back to the tree when Cancel had it and nothing landed', async () => {
     await start();
     host.holdBytes = true;
@@ -427,7 +639,7 @@ describe('the run', () => {
     await settle();
     cancelButton()!.focus();
     cancelButton()!.click();
-    await settle();
+    await lookedFor();
     expect(notice().text).toBe(words.bringIn.stopped(0));
     expect(host.disk.has('docs/1.png')).toBe(false);
     expect(focusedRow()).not.toBeNull();
@@ -501,6 +713,31 @@ describe('after', () => {
       lines: [words.bringIn.cannotUndo('far.png', 'not-text')],
       tone: 'warning',
     });
+    expect(notice().lines[0]).not.toContain('before it');
+  });
+
+  it('says the earlier steps of Undo went too, where there were some', async () => {
+    await start();
+    // A step to undo, then a run whose first file is kept and whose next two are not.
+    drop('', [png('kept.png')]);
+    await settle();
+    expect(host.steps).toHaveLength(1);
+    host.holdBytes = true;
+    drop('', [png('one.png'), png('far.png'), png('farther.png')]);
+    await settle();
+    host.releaseBytes();
+    await settle();
+    host.unkeptBytes = 'not-text';
+    host.holdBytes = false;
+    host.releaseBytes();
+    await settle();
+    expect(host.steps).toHaveLength(0);
+    expect(notice().lines).toEqual([
+      words.bringIn.cannotUndo('far.png', 'not-text', true),
+      // The journal was empty by then: nothing more went.
+      words.bringIn.cannotUndo('farther.png', 'not-text'),
+    ]);
+    expect(notice().lines[0]).toContain('Nothing done before it can be undone now.');
   });
 });
 
@@ -547,6 +784,25 @@ describe('Add files…', () => {
     const [, add] = page.fileOps.entriesFor({ path: 'vendor', kind: 'folder' });
     expect(add.label).toBe('Add files…');
     expect(add.disabled).toBe(true);
+  });
+
+  it('refuses a drop or a paste into a separate repository, which the tree shows nothing under', async () => {
+    await start();
+    host.separate.add('vendor');
+    await page.refresh();
+    drop('vendor', [png('photo.png'), png('a.txt')]);
+    await settle();
+    expect(sent()).toEqual([]);
+    expect(notice()).toEqual({
+      text: words.bringIn.added(0),
+      lines: [
+        words.bringIn.badName('photo.png', words.menu.separate),
+        words.bringIn.badName('a.txt', words.menu.separate),
+      ],
+      tone: 'error',
+    });
+    await page.bringIn.add('vendor/deep', [{ kind: 'file', file: png('b.png') }]);
+    expect(sent()).toEqual([]);
   });
 });
 

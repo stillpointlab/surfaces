@@ -19,7 +19,7 @@
 import { carriesFiles } from '../tree/host-file-tree';
 import { words } from '../words';
 
-import { pathProblem, type ListingIndex } from './paths';
+import { isWithin, pathProblem, type ListingIndex } from './paths';
 
 import type { Address } from '../address';
 import type { Notice } from '../apps/app-pane';
@@ -29,13 +29,18 @@ import type { HostFileTree, TreeFilesDetail } from '../tree/host-file-tree';
 /** One thing a drop, a paste or a pick carries: a file, or a folder, which is not brought in. */
 export type Brought = { kind: 'file'; file: File } | { kind: 'folder'; name: string };
 
-/** A notice with a button of its own in place of the close button: a run's Cancel. */
+/**
+ * A notice with a button of its own in place of the close button: a run's
+ * Cancel. `ongoing` marks a run's line while it is on its way: a notice from
+ * elsewhere meanwhile shows under it, and the line and its button stay.
+ */
 export interface ActionNotice extends Notice {
   action?: { label: string; run(): void };
+  ongoing?: boolean;
 }
 
 export interface BringInContext {
-  client: Pick<HostClient, 'putBytes'>;
+  client: Pick<HostClient, 'putBytes' | 'probe'>;
   tree: HostFileTree;
   /** The listing the tree shows. */
   listing(): ListingIndex;
@@ -43,10 +48,14 @@ export interface BringInContext {
   refresh(): Promise<void>;
   /** Open what an address names, asking first when edits would be lost. */
   navigate(address: Address, how: 'push', focus: boolean): Promise<boolean>;
-  /** Show a line in the page's one notice. */
+  /** Show a line in the page's one notice: the run's line, or what it says at its end. */
   notify(notice: ActionNotice): void;
   /** The label of the app whose locked files hold `path`, or null. */
   lockedBy(path: string): string | null;
+  /** Whether Undo has a step, as the page last read the journal. */
+  undoable(): boolean;
+  /** Whether the folder is a git repository, whose listing leaves out what git ignores. */
+  inRepository(): boolean;
 }
 
 export interface BringIn {
@@ -140,6 +149,15 @@ function pathIn(folder: string, name: string): string {
 /** How many times a name is tried again when the host says a file is there now. */
 const TRIES = 20;
 
+/**
+ * How long a file stopped by Cancel is looked for, whatever its size. The host
+ * writes nothing for a request that ended before the file is put in place, so
+ * one is there only where Cancel came in the last moment, as it was put in
+ * place: asked at once, and again for about a second in all.
+ */
+export const STOPPED_LOOK_MS = 1000;
+const LOOK_EVERY_MS = 250;
+
 /** What one run did, for the notice after it. */
 interface Report {
   landed: string[];
@@ -147,6 +165,11 @@ interface Report {
   /** Lines about a problem (not a rename, a step that was not kept, or Cancel). */
   refused: number;
   stopped: boolean;
+  /**
+   * Whether Undo has a step, as this run's last landing left it (a file kept
+   * as a step, or one that emptied the journal), or null before one landed.
+   */
+  undoable: boolean | null;
 }
 
 interface Waiting {
@@ -184,7 +207,13 @@ export function createBringIn(
   /** Runs until nothing waits: a drop made while one ends starts the next run. */
   async function drain(): Promise<void> {
     while (queue.length > 0) {
-      const report: Report = { landed: [], lines: [], refused: 0, stopped: false };
+      const report: Report = {
+        landed: [],
+        lines: [],
+        refused: 0,
+        stopped: false,
+        undoable: null,
+      };
       controller = new AbortController();
       const stop = controller.signal;
       while (queue.length > 0 && !stop.aborted) {
@@ -213,6 +242,7 @@ export function createBringIn(
       text: said.adding(name, filesLeft()),
       tone: 'info',
       action: { label: said.cancel, run: cancel },
+      ongoing: true,
     });
   }
 
@@ -226,9 +256,14 @@ export function createBringIn(
     const { name } = file;
     const problem = nameProblem(folder, name);
     if (problem !== null) return refuse(problem);
+    // A separate repository is listed with nothing under it, so a file sent into
+    // it would land out of sight: refused as "Add files…" is there.
+    const index = context.listing();
+    if ([...index.separate].some((repository) => isWithin(folder, repository))) {
+      return refuse(said.badName(name, words.menu.separate));
+    }
     // Taken: listed, landed in this run, or answered as there since.
     const taken = new Set(report.landed);
-    const index = context.listing();
     const isTaken = (path: string) =>
       taken.has(path) || index.files.has(path) || index.folders.has(path);
     let n = 1;
@@ -241,23 +276,48 @@ export function createBringIn(
       if (app !== null) return refuse(said.locked(name, app));
       onItsWay = name;
       showProgress(name);
+      // Asked before the write: the journal's event may be read before its answer.
+      const undoable = report.undoable ?? context.undoable();
       const answer = await client
         .putBytes(path, file, { create: true }, { signal: stop })
         .finally(() => (onItsWay = null));
       if (answer.ok) {
         report.landed.push(path);
         if (as !== name) report.lines.push(said.renamed(name, as));
-        if (answer.unkept) report.lines.push(said.cannotUndo(as, answer.unkept));
+        // A create the host could not keep empties the journal, and with it the
+        // steps before it, where there were any.
+        if (answer.unkept) report.lines.push(said.cannotUndo(as, answer.unkept, undoable));
+        report.undoable = answer.unkept === undefined;
         return;
       }
       if (stop.aborted) {
-        report.lines.push(said.stoppedOnItsWay(name));
+        // Cancel ends the request; a host that had the whole body goes on and
+        // puts the file in place, as a step. A file of the size sent, at a path
+        // the listing showed free, is this one.
+        if (await landedAnyway(name, path, file.size)) {
+          report.landed.push(path);
+          report.lines.push(said.addedBeforeCancel(name, as));
+        } else {
+          report.lines.push(said.stoppedOnItsWay(name));
+        }
         return;
       }
       if (answer.code !== 'HOST_PATH_EXISTS') return refuse(refusal(name, path, answer));
       taken.add(path);
     }
     refuse(said.noFreeName(name));
+  }
+
+  /** Whether a file stopped on its way is at `path` all the same, with `size` bytes. */
+  async function landedAnyway(name: string, path: string, size: number): Promise<boolean> {
+    const until = Date.now() + STOPPED_LOOK_MS;
+    for (let looked = false; ; looked = true) {
+      const there = await client.probe(path, { size: true });
+      if (there.ok) return there.size === size;
+      if (there.code !== 'HOST_FILE_NOT_FOUND' || Date.now() >= until) return false;
+      if (!looked) context.notify({ text: said.stopping(name), tone: 'info', ongoing: true });
+      await new Promise((go) => setTimeout(go, LOOK_EVERY_MS));
+    }
   }
 
   function refusal(name: string, path: string, answer: { code: string; message: string }): string {
@@ -275,10 +335,29 @@ export function createBringIn(
     }
   }
 
-  /** List again, say what happened, then show what landed: one opens, several are shown. */
+  /**
+   * List again, say what happened, then show what landed: one opens, several
+   * are shown. What landed is what is still there. A file the listing does not
+   * show was taken back by an Undo during the run, and is not counted, or is
+   * there and left out of the listing (git ignores it), and is counted, with a
+   * line that says so: the host is asked which. A cut listing says neither.
+   */
   async function finish(report: Report): Promise<void> {
     await context.refresh();
-    const count = report.landed.length;
+    const index = context.listing();
+    const listed = (path: string) => index.truncated || index.files.has(path);
+    const unlisted = new Set<string>();
+    for (const path of report.landed) {
+      if (listed(path)) continue;
+      const there = await client.probe(path);
+      if (!there.ok) continue;
+      unlisted.add(path);
+      report.lines.push(
+        said.notListed(path.slice(path.lastIndexOf('/') + 1), context.inRepository())
+      );
+    }
+    const landed = report.landed.filter((path) => listed(path) || unlisted.has(path));
+    const count = landed.length;
     context.notify({
       text: report.stopped ? said.stopped(count) : said.added(count),
       ...(report.lines.length > 0 ? { lines: report.lines } : {}),
@@ -299,8 +378,8 @@ export function createBringIn(
       return;
     }
     // The last first, so the first ends selected.
-    for (const path of [...report.landed].reverse()) tree.reveal(path);
-    const [first] = report.landed;
+    for (const path of [...landed].reverse()) tree.reveal(path);
+    const [first] = landed;
     if (count === 1 && !report.stopped) {
       // As New file opens what it made; declined (unsaved edits elsewhere), its row has focus.
       if (!(await context.navigate({ path: first, view: 'edit' }, 'push', true))) {

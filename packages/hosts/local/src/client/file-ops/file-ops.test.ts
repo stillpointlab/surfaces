@@ -1,18 +1,20 @@
 // @vitest-environment jsdom
+import { createFormatRegistry } from '@stillpointlab/common-format/format';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { startPage } from '../page';
-import { BINARY, fakeHost, fakeRegistry } from '../test-support';
+import { BINARY, fakeHost, fakeRegistry, picFormat, textFormat } from '../test-support';
 import { words } from '../words';
 
 import type { HostPage } from '../page';
 import type { FakeEditor, FakeHost } from '../test-support';
+import type { FormatDescriptor } from '@stillpointlab/common-format/format';
 import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 
 let host: FakeHost;
 let page: HostPage;
 
-async function start(hash = ''): Promise<void> {
+async function start(hash = '', registry = fakeRegistry()): Promise<void> {
   history.replaceState(null, '', `/${hash}`);
   host = fakeHost({
     'a.md': '# A\n',
@@ -20,7 +22,7 @@ async function start(hash = ''): Promise<void> {
     'docs/c.txt': 'c',
     'pic.png': BINARY,
   });
-  page = startPage({ client: host, registry: fakeRegistry(), root: document.body });
+  page = startPage({ client: host, registry, root: document.body });
   await page.ready;
   await settle();
 }
@@ -207,7 +209,7 @@ describe('New file', () => {
     ['docs/', 'Enter a name after the last slash.'],
     ['a.md', 'There is already a file at a.md.'],
     ['docs', 'There is already a folder at docs.'],
-    ['a.md/x.md', 'a.md is a file, so it cannot hold another.'],
+    ['a.md/x.md', '\u2068a.md\u2069 is a file, so it cannot hold another.'],
   ])('checks %j before sending anything', async (path, message) => {
     await start();
     await choose('', 'folder', 'New file…');
@@ -226,12 +228,12 @@ describe('New file', () => {
   it('shows the server’s refusal under the field, and keeps the dialog and what was typed', async () => {
     await start();
     await choose('docs', 'folder', 'New file…');
-    host.refuseNextPut = { code: 'HOST_BAD_REQUEST', message: 'The path has a "." segment.' };
-    type('docs/./x.md');
+    host.refuseNextPut = { code: 'HOST_PATH_INVALID', message: 'The path has a backslash.' };
+    type('docs/x\\y.md');
     await enter();
-    expect(error()).toBe('The path has a "." segment.');
+    expect(error()).toBe('The path has a backslash.');
     expect(dialog().isOpen).toBe(true);
-    expect(field().value).toBe('docs/./x.md');
+    expect(field().value).toBe('docs/x\\y.md');
     expect(document.activeElement).toBe(field());
     type('docs/x.md');
     await enter();
@@ -346,6 +348,29 @@ describe('Rename', () => {
     await enter();
     expect(host.puts).toEqual([[{ kind: 'move', from: 'pic.png', path: 'img/pic.png' }]]);
     expect(host.disk.get('img/pic.png')).toBe(BINARY);
+  });
+
+  it('a picture renamed in its preview keeps its own address: only a note’s pictures are pointed again', async () => {
+    await start('#/file/pic.png');
+    // A preview that shows the file at its own address, in a shadow root.
+    shown().attachShadow({ mode: 'open' }).innerHTML = '<img src="/api/raw/pic.png">';
+    await choose('pic.png', 'file', 'Rename…');
+    type('pic2.png');
+    await enter();
+    expect($('.pane-path').textContent).toBe('pic2.png');
+    expect(shown().shadowRoot!.querySelector('img')!.getAttribute('src')).toBe('/api/raw/pic.png');
+  });
+
+  it('a note moved in its preview reads its pictures’ addresses from where it is now', async () => {
+    const md: FormatDescriptor = { ...textFormat, id: 'md', opens: ['.md'] };
+    await start('#/file/docs/b.md', createFormatRegistry([md, textFormat, picFormat]));
+    shown().attachShadow({ mode: 'open' }).innerHTML = '<img src="pic.png">';
+    await choose('docs/b.md', 'file', 'Rename…');
+    type('notes/b.md');
+    await enter();
+    expect(shown().shadowRoot!.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/raw/notes/pic.png'
+    );
   });
 
   it('the open file follows, keeping its element and its unsaved edits; Save writes the new path', async () => {
@@ -512,7 +537,7 @@ describe('Delete', () => {
   it('a folder: “Delete <name> and the <n> files in it?”, one delete per file in one put', async () => {
     await start();
     await choose('docs', 'folder', 'Delete…');
-    expect(dialog().title).toBe('Delete docs and the 2 files in it?');
+    expect(dialog().title).toBe('Delete \u2068docs\u2069 and the 2 files in it?');
     await press('confirm');
     expect(host.puts).toEqual([
       [
@@ -528,7 +553,7 @@ describe('Delete', () => {
     await openInEditor('a.md');
     editor().type('mine');
     await choose('a.md', 'file', 'Delete…');
-    expect(dialog().title).toBe('a.md has unsaved edits. Delete it anyway?');
+    expect(dialog().title).toBe('\u2068a.md\u2069 has unsaved edits. Delete it anyway?');
     await press('cancel');
     expect(host.puts).toEqual([]);
     expect(editor().getContent()).toBe('# A\nmine');
@@ -558,9 +583,9 @@ describe('Delete', () => {
     await openInEditor('docs/b.md');
     editor().type('mine');
     await choose('docs', 'folder', 'Delete…');
-    expect(dialog().title).toBe('Delete docs and the 2 files in it?');
+    expect(dialog().title).toBe('Delete \u2068docs\u2069 and the 2 files in it?');
     expect(dialog().querySelector('.confirm-detail')!.textContent).toBe(
-      'b.md has unsaved edits, which will be lost.'
+      '\u2068b.md\u2069 has unsaved edits, which will be lost.'
     );
     expect(dialog().querySelector<HTMLElement>('.file-op-body')!.hidden).toBe(false);
     await press('confirm');

@@ -96,8 +96,10 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 - **Saving** (Save, Ctrl+S, Cmd+S) sends one `write` whose `base` is the version the file was
   opened or last saved at. A change on disk to the open file is read again and compared by
   version: with no unsaved edits it shows in place; with edits a banner offers Reload, and Save
-  asks before it writes over the newer file. Leaving unsaved edits asks first. While one of the
-  page's dialogs is open, Ctrl+S and Cmd+S save nothing.
+  asks before it writes over the newer file. Reload is disabled while a save is on its way, and a
+  save of bytes that lands after the editor was given another source takes nothing of it as
+  saved. Leaving unsaved edits asks first. While one of the page's dialogs is open, Ctrl+S and
+  Cmd+S save nothing.
 - **What a view is given** is its element's own: an editor entry's `needs` where it has one, the
   descriptor's otherwise (`needsOf` in `common`). An element given text is opened from
   `GET /api/file`; one given a URL as a preview is (below).
@@ -119,7 +121,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   with a free name beside the file (`photo copy.jpg`, `photo copy 2.jpg`; `photo.png` first for
   a copy of another ending), refuses what New file refuses and a path of another ending, and
   writes the editor's `getBytes('copy')` there as a new file. The copy is a step Undo takes
-  back (the notice says so where the host could not keep it); the tree shows it and the pane
+  back (the notice says so where the host could not keep it, and that the steps before it went
+  too where Undo had some, since such a write empties the journal); the tree shows it and the pane
   opens it in its editor, with the edits in it and the file it came from as it is on disk.
   Nothing is asked on the way, and the file it came from shows its edits unsaved until the copy
   is open. A change on disk under unsaved edits raises the banner and leaves the editor alone;
@@ -178,13 +181,18 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   with the rest still sent:** a file over 2 GiB (the client refuses it with no request) and a
   full disk (`HOST_NO_SPACE`). While it runs the notice says which file is on its way and how
   many wait behind it, with **Cancel**, which stops that file (the host keeps nothing of it,
-  temporary file included) and sends none after it; what landed stays. A drop, paste or pick
-  made meanwhile waits its turn. After the last, the tree lists again: one file brought in
-  opens, as New file's does (asking first when edits elsewhere would be lost; declined, its
-  row has the focus), and several are shown, the first with the focus. The notice then says
-  how many landed, with a line for each file that did not and why, each name that was
-  changed, and each file whose step the host could not keep ("cannot be undone"). **Each file
-  is one step** of Undo and redo ("Create image.png"): five files dropped are five steps.
+  temporary file included) and sends none after it; what landed stays. A file that Cancel
+  reached only as it was put in place is there, as a step: the page looks for it at its path
+  (`probe`, asked for its size) for about a second, and counts one of the size sent as added
+  before Cancel took effect. A drop, paste or pick made meanwhile waits its
+  turn. After the last, the tree lists again: one file brought in opens, as New file's does
+  (asking first when edits elsewhere would be lost; declined, its row has the focus), and
+  several are shown, the first with the focus. The notice then says how many landed and are
+  still there (an Undo during the run may have taken one back), with a line for each file that
+  did not and why, each file that is there and the tree does not show (git ignores it: the
+  host is asked whether a file the listing left out is there), each name that was changed, and each file whose step the host could not keep
+  ("cannot be undone", and that nothing done before it can be undone now where Undo had steps,
+  which it emptied). **Each file is one step** of Undo and redo ("Create image.png"): five files dropped are five steps.
   A drag of files that misses the tree is cancelled, so the browser does not leave the page to
   show the file; a drag of text is left alone.
 - **The menu** (`page.menu`) is the host's only one: `menu.open({ x, y, entries, label? })`
@@ -217,9 +225,10 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   app's root consent where it asks one, and the app's own form.
 - **The notice** under the explorer's header is the page's one: a commit, an app's
   notification, what a lock reports, or files being brought in (with Cancel in place of its
-  close button while they are on their way). A page left open while its server started again says
-  "This page’s server was started again. Open the address its terminal printed." there, with no
-  close button, and nothing replaces it.
+  close button while they are on their way). While a run is on its way its line and Cancel stay:
+  another notice shows as lines under it until the run ends, the newest in place of the last. A
+  page left open while its server started again says "This page’s server was started again.
+  Open the address its terminal printed." there, with no close button, and nothing replaces it.
 - **Markdown is untrusted:** the page installs a renderer that sanitizes with DOMPurify before any
   md element mounts.
 - **The content security policy** (`PAGE_POLICY` in `src/server/page.ts`, and the same `<meta>` in

@@ -145,9 +145,13 @@ modal-dialog:not(:defined) {
   overflow-wrap: anywhere;
 }
 
+// A run's many lines scroll inside the notice, so its button stays on screen
+// and the tree keeps its height.
 .page-notice-lines {
+  max-height: 12rem;
   margin: $spacing-xs 0 0;
   padding-left: 1.25em;
+  overflow-y: auto;
 }
 
 // A running notice's own button (a run's Cancel), in place of the close button.

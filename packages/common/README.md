@@ -45,11 +45,16 @@ What every surface shares. No elements of its own.
     before the next, and a count it let go changes nothing and leaves it unsaved. A save takes
     time, and comparing two pictures is a read of both, so the count stands where the text pane
     compares strings.
+  - **One read for each source.** The editor reads its address once for each source it is given,
+    and `getBytes` answers from what it read: it never asks for that address again while it holds
+    the source. A host may leave it on an address whose file has since been renamed, changed or
+    saved over, which may then answer another file, or none; only a new source is a new read.
   - A new source drops the edits and the editor's own history and is never an edit; the empty one
     lets the file go. A saved file is not a step to undo: the editor keeps its own history across
     saves while the file is open. `readonly="true"` disables editing; `getBytes` still answers.
   - **What a host does, in order:** listen for `dirty-change` and `saves-change`, then set the
-    source; on Save, `getBytes('over')`, write the bytes over the file at the version it read, and
+    source; on Save, `getBytes('over')`, write the bytes over the file at the version the host
+    holds for it (the one it learned just before it gave the source, or its last save's), and
     when the write lands `markSaved(edit)` with the count that call answered; on "Save a copy",
     `getBytes('copy')` and write a new file with that ending, with no `markSaved`.
 - **Ready gate.** `createReadyGate(host)` implements that for an element: `begin()` returns a cycle
@@ -201,11 +206,14 @@ reusable })` whether they fit among a host's paths.
     `setSource`; `getSaves()` before the load and `saves-change` after it; one `dirty-change` for
     an edit; an undo back to what was given or saved; `getBytes`'s count; `markSaved` with the
     count, after an edit made since, after an undo made since, and with a count never answered;
-    the refusals; a new source after an edit; `readonly="true"`; and `focus()`. Its own options:
-    `edit(el)`, one edit a person would make; `undo(el)`, optional, the editor's own undo (without
-    it the undo cases are skipped, and their names say so); `saves`, what `getSaves()` answers once
-    `src` has loaded (the `markSaved` cases need `over`); `readBytes(blob)`, optional, asserting on
-    each `Blob` the suite reads; and `readonly`, default true.
+    the refusals; a new source after an edit; one read of each source, a second refused, with an
+    edit, `getBytes` and `markSaved` still working; `readonly="true"`; and `focus()`. Its own
+    options: `edit(el)`, one edit a person would make; `undo(el)`, optional, the editor's own undo
+    (without it the undo cases are skipped, and their names say so); `saves`, what `getSaves()`
+    answers once `src` has loaded (the `markSaved` cases need `over`); `readBytes(blob)`,
+    optional, asserting on each `Blob` the suite reads; `reads()`, optional, how many times the
+    element has asked for a source so far (without it the case of one read is skipped, and its
+    name says so); and `readonly`, default true.
   - **The sample bytes editor.** `defineSampleBytesEditor(tag, { fetch?, saves? })` defines the
     least element that keeps that contract, for tests (`common` runs the suite over it; a host's
     tests of its Save mount it): it fetches its source, shows the file's size, and has

@@ -65,9 +65,13 @@ export interface HostClient {
    * reads text, and refuses an image. A refusal is the server's, as `get`'s is.
    * A success carries the file's `validator` (the raw route's `ETag`, its size
    * and time), which changes when the file does; `null` from a host that sends
-   * none.
+   * none. Asked for its `size`, it answers that too, in bytes, where the host
+   * says it (the raw route's `Content-Range`).
    */
-  probe(path: string): Promise<Result<{ validator: string | null }>>;
+  probe(
+    path: string,
+    options?: { size?: boolean }
+  ): Promise<Result<{ validator: string | null; size?: number }>>;
   /**
    * A URL an element can load the file from, in ranges; an address relative to
    * it resolves to the file's neighbour. Given the `validator` `probe` answered,
@@ -90,7 +94,8 @@ export interface HostClient {
    * reader holds (`{ base }`, what `probe` answered), or as a new file where
    * none is (`{ create: true }`). Answers the file's new validator. A `Blob`
    * over the host's bound is refused here, `HOST_BODY_TOO_LARGE`, with no
-   * request. A write is not a step undo takes back; a create is, and one the
+   * request, and so is a path with an empty, `.` or `..` segment,
+   * `HOST_PATH_INVALID`: its address would name another file. A write is not a step undo takes back; a create is, and one the
    * host could not keep (another disk, too large) is written all the same and
    * answers why in `unkept`. An aborted `signal` stops the bytes on their way:
    * the connection closes, the host writes nothing, and the answer is a
@@ -159,6 +164,11 @@ export interface HostClient {
  */
 export function rawAddress(path: string): string {
   return `/api/raw/${path.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** A path an address keeps as written: no leading slash, and no empty, `.` or `..` segment. */
+function isNormalPath(path: string): boolean {
+  return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 }
 
 /** The code a client answers with when the server could not be reached or answered nonsense. */
@@ -285,18 +295,19 @@ export function createHttpClient(base = ''): HostClient {
     // on the 416 (none from a host that sends none there). Asked past the
     // browser's cache, which it neither reads (the answer is about the disk now)
     // nor fills.
-    probe: (path) =>
-      result(
+    probe: (path, options) =>
+      result<{ validator: string | null; size?: number }>(
         rawAddress(path),
         { cache: 'no-store', headers: { range: 'bytes=0-0' } },
         (response) => {
-          if (response.status === 416) {
-            void response.body?.cancel().catch(() => undefined);
-            return { ok: true, validator: response.headers.get('etag') };
-          }
-          if (!response.ok) return null;
+          if (response.status !== 416 && !response.ok) return null;
           void response.body?.cancel().catch(() => undefined);
-          return { ok: true, validator: response.headers.get('etag') };
+          const validator = response.headers.get('etag');
+          // `bytes 0-0/<size>`, or `bytes */<size>` on the 416 of an empty file.
+          const size = /\/(\d+)$/.exec(response.headers.get('content-range') ?? '')?.[1];
+          return size === undefined || !options?.size
+            ? { ok: true as const, validator }
+            : { ok: true as const, validator, size: Number(size) };
         }
       ),
     // The server reads the address's path alone, and no query: `rev` is for the
@@ -327,8 +338,17 @@ export function createHttpClient(base = ''): HostClient {
         body: JSON.stringify(options?.unjournaled ? { changes, unjournaled: true } : { changes }),
       }),
     // One file's bytes as the body, to the address it is read from. The bound is
-    // the server's own constant: past it no request is made.
+    // the server's own constant: past it no request is made. Nor for a path the
+    // address would not keep as written (the browser drops a `.` segment and
+    // takes a `..` one), whose version the answer would name otherwise.
     putBytes: async (path, bytes, how, options) => {
+      if (!isNormalPath(path)) {
+        return {
+          ok: false,
+          code: 'HOST_PATH_INVALID',
+          message: `${JSON.stringify(path)} is not a usable path: it has an empty, "." or ".." segment.`,
+        };
+      }
       if (bytes.size > MAX_BYTES_BODY) {
         return {
           ok: false,
