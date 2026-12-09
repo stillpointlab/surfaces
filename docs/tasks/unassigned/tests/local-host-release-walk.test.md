@@ -320,8 +320,19 @@ above for what each part once found.
 - [ ] A file dropped on the pane, on the header and on an open dialog → nothing is added and
       the page is as it was. (That the browser does not leave the page for the file is a
       hand's to show: Jamie's validation.)
+- [ ] A file dropped on the text of an open code file, of an SVG's source and of a markdown
+      file → the text is as it was, and nothing is added. A selection of text dragged within
+      each still moves.
 - [ ] A file dropped on a row of a locked app's files → not added, and the notice names the
       app.
+- [ ] Cancel pressed on a large file once all of it has been sent → either "… was stopped on
+      its way, and nothing of it kept." with no file in the folder and no step to undo, or "…
+      was added: it had all been sent before Cancel took effect." with the file there. Never
+      the first words with the file there.
+- [ ] A file brought into a folder git ignores → "… was added. Git ignores it, so the tree
+      does not show it."; the file is on disk, and the page's Undo takes it away.
+- [ ] The host stopped with Ctrl+C while a large file is on its way → no temporary file is
+      left in the folder. Started again, a file brought in and the page's Undo work.
 
 ## 15. The image editor
 
@@ -337,7 +348,8 @@ above for what each part once found.
 - [ ] Resize with proportions kept, to half and to twice → the size beside the tools, and on
       disk after Save. A size over 100 megapixels → "The largest picture here is 100
       megapixels, …"; an empty field → "Width and height are whole numbers of pixels, 1 or
-      more."; neither applies.
+      more."; neither applies. A WebP given a side over 16,383 pixels → refused in words
+      that name the WebP's longest side, and nothing is written.
 - [ ] Undo and Redo by their buttons, and Ctrl+Z and Ctrl+Shift+Z with the focus in the editor
       → the editor's own steps, and the page's Undo button and the journal are untouched. An
       edit and its undo → nothing unsaved, and leaving asks nothing. Four turns right → nothing
@@ -357,6 +369,15 @@ above for what each part once found.
 - [ ] A picture changed on disk under unsaved edits → the "changed on disk" banner, and the
       edits are kept; Save asks first; Reload asks, then shows the file as it is on disk.
       Changed on disk with no edit → the editor shows the new picture.
+- [ ] An edit undone while its save is on its way (the save held by a slowed request) → once
+      the save lands, the file holds the edit and the page says there are unsaved edits; a
+      second Save writes the file as it was. Reload cannot be pressed while a save runs.
+- [ ] A file of over 512 MiB with a picture's ending → refused at once, in words that give its
+      size and the 512 MiB the editor opens; the page's memory does not climb.
+- [ ] A picture of over 100 megapixels in its Preview (a GIF of 20,000 pixels a side is a
+      small file) → a line that gives its size and the largest the preview shows, no picture,
+      and the browser's memory does not climb. In its Edit view → refused in the editor's own
+      words.
 - [ ] Another file opened, the tab closed, and Preview chosen, each with unsaved edits → asked
       first, or held. Ctrl+S with the "Save a copy" dialog open → nothing is written over the
       original.

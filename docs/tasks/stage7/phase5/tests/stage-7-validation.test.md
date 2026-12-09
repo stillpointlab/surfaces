@@ -42,6 +42,9 @@ tags: [local-host, formats]
       drop it on the pane, not on the tree → the page stays as it was, the note still open; the
       browser does not leave the page to show the picture. In Chromium, and in Firefox. The
       scripts' browsers do not open a dropped file on any page, so no script could show this.
+- [ ] With `readme.md` in Edit, and then a code file in Edit: drop the picture on the text →
+      nothing is typed in, nothing is added, and the page stays. In Firefox too: no script
+      drives a real drag from the desktop there, so this is the one place it is shown.
 - [ ] **Carried (phase 3):** drag the picture over the `art` folder in the tree → the folder is
       marked. Press Escape while still dragging → the mark clears, and nothing is added.
 - [ ] Drop the picture on `art` → it lands there, the tree shows it, and it opens. Undo takes
