@@ -48,7 +48,16 @@ above for what each part once found.
       and `count.pdf`, which says it has four thousand million pages and holds one), a 200-page
       one, a 200-page one of dense text and a fax scan (the PDF package's README has the three
       lines), and one of 3,000 pages (`node dev/make-pdfs.ts --pages 3000 <folder>`).
-- [ ] Chromium, by hand or driven by Playwright. Driver scripts stay in scratch: the repository
+- [ ] The folder also holds pictures: those in `packages/formats/image/dev/media/` (the
+      four-quarter picture as a JPEG, a PNG, a 16-bit PNG, a WebP, a GIF, an AVIF and a BMP;
+      `quarters-at-6.jpg`, which its orientation tag turns; `moving.gif`; `square.svg`); a photo
+      with what a camera writes in it (a date, a position and a thumbnail: Pillow or `exiv2`
+      writes them into any JPEG); and a JPEG of 24 megapixels
+      (`magick -size 6000x4000 plasma: big.jpg`). Outside the folder, to bring in: a picture, a
+      text file, a folder, and a file of 1 GiB (`truncate -s 1G big.bin`).
+- [ ] Chromium, by hand or driven by Playwright. A script starts its browsers with no sound
+      (`--mute-audio`; in Firefox the preference `media.volume_scale` at `0.0`). Driver scripts
+      stay in scratch: the repository
       keeps no walk of the host (its browser tests are packages' unit tests, section 0). A
       script starts the command with `SURFACES_TOKEN` set to 32 random characters or more, and
       sends that as `Authorization: Bearer`, or sets it as the cookie `surfaces-<port>` in each
@@ -79,6 +88,9 @@ above for what each part once found.
       three show in the preview, each asked for at `/api/raw/…`; the last shows as a broken
       image and nothing outside the folder is asked for. Move the note to another folder → its
       pictures are asked for from there.
+- [ ] A file whose name is markup (`<img src=x onerror=alert(1)>.png`) dropped on a folder in
+      the tree → it is added under that name; the notice, its row, the row's menu, the rename
+      and delete dialogs and the image editor show the name as text, and no script runs.
 - [ ] A repository's `.js` asked for through `/api/raw` by a `<script>` added from the console →
       refused (403), and nothing runs.
 
@@ -93,6 +105,10 @@ above for what each part once found.
       and the open file follows a rename with its edits.
 - [ ] "Delete…" chosen with Enter held down, on a text file and on an image → nothing is
       deleted; the question is open with the focus on Cancel.
+- [ ] A note saved into a folder made read-only (`chmod a-w`) → the save is refused in words
+      that name the note and say why ("permission denied"), with no path of the server's and
+      no temporary file's name; the note on disk is as it was, and the edits are still in the
+      editor.
 - [ ] A link in the folder to `.git/config`, opened → refused, with no editor; the page's own
       write sent to that path from the console → refused, and git's config is as it was.
 
@@ -103,6 +119,10 @@ above for what each part once found.
       with nothing written.
 - [ ] Two folders deleted (the CRLF file, the one with no final newline, the script), undone,
       redone, undone → bytes, mode `755` and a clean `git status` come back.
+- [ ] A picture deleted from its row's menu, then Undo → it is back with the same bytes (its
+      SHA-256) and mode; Redo deletes it again; after the undo `git status` is clean. While
+      the host runs, its cache (`~/.cache/surfaces`, or `$XDG_CACHE_HOME/surfaces` where that
+      is set) holds the kept file; once the host stops, nothing of this run.
 - [ ] Ctrl+Z inside an editor → the editor's own undo, not the page's.
 
 ## 4. Inventory
@@ -251,8 +271,9 @@ above for what each part once found.
       holds 10,000 page boxes, labelled by the file's own count; those after the first few say "This
       page couldn't be drawn." as they come into view.
 - [ ] `packages/formats/pdf/dev/media/text.pdf`: a fast drag across its first line and on past
-      its end → "A text PDF, its fonts not embedded", its last letter too. (A script's coarse
-      drag selected "…embedde"; a hand's was not tried. Jamie's to try in his validation.)
+      its end → "A text PDF, its fonts not embedded", its last letter too. (A script's drag
+      in three moves loses the line's last letters, and one in forty moves takes the whole
+      line: this step is a hand's.)
 - [ ] A line of `text.pdf` dragged across → it shows selected, in a light blue over the page's
       white; copied and pasted into a text file → its words, nothing more. On the 200-page dense
       PDF, a drag from a page's last lines into the next page's first → pasted, both, in order. A
@@ -281,6 +302,95 @@ above for what each part once found.
 - [ ] The same files in the harness (`npm run dev`, format pdf) in Firefox, and on a Mac in
       Safari, where it is decided whether pdf.js's `legacy/` build ships (the PDF spec's
       "Known and left").
+
+## 14. Files brought in
+
+- [ ] A picture dropped on a folder's row → the row is marked while the file is over it; then
+      "Adding …" and "Added 1 file."; the file is in that folder with the original's SHA-256,
+      and it opens, in its Edit view. The page's Undo takes it away and Redo brings it back.
+- [ ] Three files picked from "Add files…" on a folder's menu, by the keyboard alone → each
+      lands; three steps of undo, the newest first.
+- [ ] A file whose name is taken in that folder → added as `<name> 2.<ending>`, and the notice
+      says the name was taken. The file that was there is as it was.
+- [ ] A folder, and a file named `.git`, dropped with a good file → each is said and passed
+      over, and the good file is added.
+- [ ] A screenshot pasted while the tree has the focus, twice → `image.png` and `image 2.png`
+      in the folder of the row in focus. Pasted while an editor has the focus → the editor's
+      own paste, and nothing is added.
+- [ ] The file of 1 GiB dropped, then Cancel part-way → "… was stopped on its way, and nothing
+      of it kept."; the folder, the tree, the Commit count and `git status` show nothing of
+      it, and no temporary file is left beside it.
+- [ ] A file dropped on the pane, on the header and on an open dialog → nothing is added and
+      the page is as it was. (That the browser does not leave the page for the file is a
+      hand's to show: Jamie's validation.)
+- [ ] A file dropped on the text of an open code file, of an SVG's source and of a markdown
+      file → the text is as it was, and nothing is added. A selection of text dragged within
+      each still moves.
+- [ ] A file dropped on a row of a locked app's files → not added, and the notice names the
+      app.
+- [ ] Cancel pressed on a large file once all of it has been sent → either "… was stopped on
+      its way, and nothing of it kept." with no file in the folder and no step to undo, or "…
+      was added: it had all been sent before Cancel took effect." with the file there. Never
+      the first words with the file there.
+- [ ] A file brought into a folder whose files git ignores (a `.gitignore` of `*` in it; a
+      folder git ignores whole has no row to drop on) → "… was added. Git ignores it, so the
+      tree does not show it."; the file is on disk, and the page's Undo takes it away.
+- [ ] The host stopped with Ctrl+C while a large file is on its way → no temporary file is
+      left in the folder. Started again, a file brought in and the page's Undo work.
+
+## 15. The image editor
+
+- [ ] Each picture opened in its Edit view: the JPEG, the PNG and the WebP → the tools and
+      Save; the GIF, the AVIF and the BMP → the tools, no Save, "Save a copy", and a line that
+      says the browsers cannot write that kind; the 16-bit PNG → its own line, and a copy
+      alone; `moving.gif` → a line that counts its frames, and no tool. `square.svg` → its Edit
+      view is its source, in the code editor.
+- [ ] A crop by a drag of a handle and by its four fields → what will be cut away is shaded
+      while the box is open; Cancel leaves the picture as it was; Apply, then Turn right, then
+      Save → the file on disk has the cropped and turned size, the tree marks it changed, the
+      commit review lists it, and the Preview shows it.
+- [ ] Resize with proportions kept, to half and to twice → the size beside the tools, and on
+      disk after Save. A size over 100 megapixels → "The largest picture here is 100
+      megapixels, …"; an empty field → "Width and height are whole numbers of pixels, 1 or
+      more."; neither applies. A WebP given a side over 16,383 pixels → refused in words
+      that name the WebP's longest side, and nothing is written.
+- [ ] Undo and Redo by their buttons, and Ctrl+Z and Ctrl+Shift+Z with the focus in the editor
+      → the editor's own steps, and the page's Undo button and the journal are untouched. An
+      edit and its undo → nothing unsaved, and leaving asks nothing. Four turns right → nothing
+      unsaved.
+- [ ] A JPEG edited, saved, edited again and saved, in one sitting → the second file is, byte
+      for byte, what one save of both edits gives in a new sitting from the first file.
+- [ ] The camera's photo, Turn right alone, Save → the file is the same length to the byte;
+      `exiv2` still lists its date and position, and its orientation is the turned one; the
+      Preview shows it turned. The same photo turned and cropped, saved → `exiv2` lists no
+      date and no position.
+- [ ] `quarters-at-6.jpg`, Turn right, Save → opened again, its four colours are where a
+      quarter turn of what was shown puts them.
+- [ ] "Save a copy" on a GIF with no PNG of its name beside it → the dialog offers
+      `<name>.png` (`<name> copy.png` where that name is taken); a name with another ending is
+      refused in words; saved → a PNG beside it, which opens; the page's Undo takes it away.
+      On a JPEG with unsaved edits → the copy holds the edits, and the JPEG on disk is as it
+      was.
+- [ ] A picture changed on disk under unsaved edits → the "changed on disk" banner, and the
+      edits are kept; Save asks first; Reload asks, then shows the file as it is on disk.
+      Changed on disk with no edit → the editor shows the new picture.
+- [ ] An edit undone while its save is on its way (the save held by a slowed request) → once
+      the save lands, the file holds the edit and the page says there are unsaved edits; a
+      second Save writes the file as it was. Reload cannot be pressed while a save runs.
+- [ ] A file of over 512 MiB with a picture's ending → refused at once, in words that give its
+      size and the 512 MiB the editor opens; the page's memory does not climb.
+- [ ] A picture of over 100 megapixels in its Preview (a GIF of 20,000 pixels a side is a
+      small file) → a line that gives its size and the largest the preview shows, no picture,
+      and the browser's memory does not climb. In its Edit view → refused in the editor's own
+      words.
+- [ ] Another file opened, the tab closed, and Preview chosen, each with unsaved edits → asked
+      first, or held. Ctrl+S with the "Save a copy" dialog open → nothing is written over the
+      original.
+- [ ] The keyboard alone: a crop by its fields, a turn, Ctrl+S → saved.
+- [ ] The JPEG of 24 megapixels, cropped and saved → saved, in about a second; the page
+      answers while it works, and its memory comes back down after.
+- [ ] In light and in dark, and in Firefox: the tools, the crop's shade and the panels read
+      well, and a save writes the same kinds.
 
 ---
 
