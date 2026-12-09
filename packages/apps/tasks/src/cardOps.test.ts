@@ -28,7 +28,7 @@ columns:
     label: Done
 kinds:
   - id: brief
-    template: docs/tasks/templates/brief.md
+    template: templates/brief.md
   - id: spec
     creatable: false
   - id: spike
@@ -39,6 +39,7 @@ const PHASE = 'docs/tasks/stage1/phase1';
 const IDEA = `${PHASE}/briefs/idea.md`;
 const SPEC = `${PHASE}/specs/spec.md`;
 const POOLED = 'docs/tasks/unassigned/briefs/pooled.md';
+const POOLED_REL = 'unassigned/briefs/pooled.md';
 const ORDER = 'docs/tasks/unassigned/order.yaml';
 
 const card = (column: string | null, body = '# Body\n'): string =>
@@ -54,7 +55,7 @@ function snapshot(
     [IDEA]: card('briefed'),
     [SPEC]: card('done'),
     [POOLED]: card(null),
-    [ORDER]: `- ${POOLED}\n`,
+    [ORDER]: `- ${POOLED_REL}\n`,
     ...files,
   };
   return { manifestPath: MANIFEST, paths: Object.keys(all), files: all, ...more };

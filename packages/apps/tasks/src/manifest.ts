@@ -2,6 +2,7 @@ import { manifestFailure } from '@stillpointlab/common-format/app';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 
+import { resolveTasksPath, tasksRelativePathProblem } from './paths.js';
 import { BUILTIN_TASK_KINDS, UNASSIGNED_COLUMN_ID, UNASSIGNED_DIR } from './types.js';
 
 import type { SharedTaskKindDescriptor, SharedTasksManifest } from './types.js';
@@ -14,6 +15,16 @@ export const TASKS_MANIFEST_FILENAME = 'tasks.yaml';
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
 
 const slugSchema = z.string().regex(SLUG_PATTERN, 'must be a lowercase slug (a-z, 0-9, -, _)');
+
+const manifestRelativePathSchema = z
+  .string()
+  .min(1)
+  .superRefine((value, ctx) => {
+    const problem = tasksRelativePathProblem(value);
+    if (problem !== null) {
+      ctx.addIssue({ code: 'custom', message: problem });
+    }
+  });
 
 const columnSchema = z.object({
   id: slugSchema,
@@ -37,7 +48,9 @@ const REQUIRED_TEMPLATE_KIND_IDS = new Set(['brief', 'spec']);
 const templatesShape = Object.fromEntries(
   BUILTIN_TASK_KINDS.map((kind) => [
     kind.id,
-    REQUIRED_TEMPLATE_KIND_IDS.has(kind.id) ? z.string().min(1) : z.string().min(1).optional(),
+    REQUIRED_TEMPLATE_KIND_IDS.has(kind.id)
+      ? manifestRelativePathSchema
+      : manifestRelativePathSchema.optional(),
   ])
 );
 
@@ -52,7 +65,7 @@ const kindSchema = z.object({
   badge: z.string().min(1).optional(),
   dir: slugSchema.optional(),
   creatable: z.boolean().default(true),
-  template: z.string().min(1).optional(),
+  template: manifestRelativePathSchema.optional(),
 });
 
 /** A kind entry's folder name once defaults apply. */
@@ -318,17 +331,19 @@ export function parseTasksManifest(content: string): ManifestParseResult {
  * Level-3 validation: every path the manifest declares must exist as a blob in
  * the connection's synced tree. Returns human-readable errors (empty = valid).
  *
- * Template paths are resolved relative to the repo root, matching how they are
- * written in `tasks.yaml`.
+ * Template paths are relative to the manifest's folder (`manifestPath`).
  */
 export function validateManifestAgainstTree(
   manifest: SharedTasksManifest,
-  nodes: TreeNode[]
+  nodes: TreeNode[],
+  manifestPath = ''
 ): string[] {
   const blobPaths = new Set(nodes.filter((node) => node.type === 'blob').map((node) => node.path));
   const errors: string[] = [];
   for (const kind of manifest.kinds) {
-    if (kind.template !== undefined && !blobPaths.has(kind.template)) {
+    if (kind.template === undefined) continue;
+    const resolved = resolveTasksPath(manifestPath, kind.template);
+    if (resolved === null || !blobPaths.has(resolved)) {
       errors.push(
         `template for kind '${kind.id}': '${kind.template}' does not exist in the repo tree`
       );

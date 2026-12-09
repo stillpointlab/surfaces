@@ -3,146 +3,146 @@
 
 # The other candidate for stage 7 (Jamie, 2026-11-25). Stage 7 opened on very basic
 # media editors, 2026-12-03; the media manager would sit on them.
-- docs/tasks/unassigned/seeds/media-manager.md
+- unassigned/seeds/media-manager.md
 
 # From the media editors brief's fourth answer (Jamie, 2026-12-03): one JPEG profile
 # for now, and a spike later on export controls.
-- docs/tasks/unassigned/seeds/export-as-with-its-settings.md
+- unassigned/seeds/export-as-with-its-settings.md
 
 # From the image spike's third answer (Jamie, 2026-12-03): a worker, deferred.
-- docs/tasks/unassigned/seeds/the-image-editor-works-off-the-main-thread.md
+- unassigned/seeds/the-image-editor-works-off-the-main-thread.md
 
 # From the spike on signing a PDF (Jamie's rulings, 2026-11-27): the build, which
 # Jamie placed in a PDF editor, after the image editor and sound and film (2026-12-03).
-- docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md
+- unassigned/seeds/a-drawn-signature-on-a-pdf.md
 
 # From stage 6's streaming spike (Jamie's rulings, 2026-11-25): what the video
 # and audio previews leave for later.
-- docs/tasks/unassigned/seeds/players-of-our-own.md
-- docs/tasks/unassigned/seeds/streams-from-beyond-the-folder.md
-- docs/tasks/unassigned/seeds/mpeg-dash-streams.md
+- unassigned/seeds/players-of-our-own.md
+- unassigned/seeds/streams-from-beyond-the-folder.md
+- unassigned/seeds/mpeg-dash-streams.md
 
 # From the PDF text layer's one question (Jamie, 2026-11-27): the browser's find
 # reaches only the pages near view.
-- docs/tasks/unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md
+- unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md
 
 # From the drain of stage 6's phase 3 (Jamie, 2026-11-26): `.ts` is TypeScript's
 # ending and an MPEG-TS segment's.
-- docs/tasks/unassigned/seeds/a-format-told-by-a-files-bytes.md
+- unassigned/seeds/a-format-told-by-a-files-bytes.md
 
 # From the stage 7 release review's L15 (Jamie, 2026-12-08): a file git ignores has no
 # row in the tree.
-- docs/tasks/unassigned/seeds/files-the-tree-hides-shown.md
+- unassigned/seeds/files-the-tree-hides-shown.md
 
 # From Jamie's stage 5 validation, published from Context Manager (2026-11-23).
-- docs/tasks/unassigned/seeds/a-format-step-for-published-pull-requests.md
+- unassigned/seeds/a-format-step-for-published-pull-requests.md
 
 # Stage 3's next step after its check-in endpoint (the generic app host brief).
-- docs/tasks/unassigned/seeds/checkin-shared-core.md
+- unassigned/seeds/checkin-shared-core.md
 
 # From Jamie's first pass over the local host (2026-11-14).
-- docs/tasks/unassigned/seeds/revert-a-changed-file.md
+- unassigned/seeds/revert-a-changed-file.md
 
 # From Jamie's pass over stage 5 in the local host (2026-11-18). The first was
 # "inventory's zones/ folder", carried from stage 2's follow-ups, and now has the URL.
-- docs/tasks/unassigned/seeds/inventory-says-zone-in-urls-and-folders.md
-- docs/tasks/unassigned/seeds/app-errors-in-the-explorer.md
-- docs/tasks/unassigned/seeds/errors-at-line-and-column.md
+- unassigned/seeds/inventory-says-zone-in-urls-and-folders.md
+- unassigned/seeds/app-errors-in-the-explorer.md
+- unassigned/seeds/errors-at-line-and-column.md
 
 # From the stage 5 code review (2026-11-18).
-- docs/tasks/unassigned/seeds/a-tasks-page-whose-phase-is-gone.md
+- unassigned/seeds/a-tasks-page-whose-phase-is-gone.md
 
 # From stage 5's follow-ups (2026-11-20).
-- docs/tasks/unassigned/seeds/the-hosts-words-in-an-app.md
+- unassigned/seeds/the-hosts-words-in-an-app.md
 
 # From Context Manager's stage 7 (2026-11-20, Jamie): defects in elements that
 # live here, found in that repository. The dialog's Tab trap was the second, and
 # is fixed.
-- docs/tasks/unassigned/seeds/brackets-escaped-in-a-changed-block.md
-- docs/tasks/unassigned/seeds/checkin-review-length-limits.md
+- unassigned/seeds/brackets-escaped-in-a-changed-block.md
+- unassigned/seeds/checkin-review-length-limits.md
 
 # From the drain's sixth batch (2026-11-21, Jamie): the local host's whitespace
 # handling for the Changes view, shared so Context Manager can move to it.
-- docs/tasks/unassigned/seeds/diff-whitespace-in-one-place.md
+- unassigned/seeds/diff-whitespace-in-one-place.md
 
 # From stage 5's follow-ups, the drain's eighth batch (2026-11-21): speed, for
 # a large folder. Nothing is wrong today.
-- docs/tasks/unassigned/seeds/the-local-host-keeps-its-listing.md
+- unassigned/seeds/the-local-host-keeps-its-listing.md
 
 # From the drain's tenth batch (2026-11-21, Jamie): review the method before
 # the icons grow further.
-- docs/tasks/unassigned/seeds/how-the-icons-are-made.md
+- unassigned/seeds/how-the-icons-are-made.md
 
 # Jamie, 2026-11-21: a seed first, to think about its second-order effects.
-- docs/tasks/unassigned/seeds/delete-an-app.md
+- unassigned/seeds/delete-an-app.md
 
 # From Context Manager's stage 8 (2026-11-22, Jamie): an instance's own title,
 # after its file page named a locked file's app only by kind.
-- docs/tasks/unassigned/seeds/a-title-for-a-tasks-app.md
+- unassigned/seeds/a-title-for-a-tasks-app.md
 
 # From stage 5's follow-ups, the drain's thirteenth batch (2026-11-22): how
 # much of a host's look the apps own.
-- docs/tasks/unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md
+- unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md
 
 # From stage 5's follow-ups, the drain's last batch (2026-11-22, Jamie: "I
 # suspect I'll want CM to adopt the runner but need more info"). A spike's
 # worth of questions.
-- docs/tasks/unassigned/seeds/context-manager-on-the-runner.md
+- unassigned/seeds/context-manager-on-the-runner.md
 
 # From stage 4's follow-ups (2026-11-14).
-- docs/tasks/unassigned/seeds/a-save-keeps-the-file.md
-- docs/tasks/unassigned/seeds/markdown-relative-links.md
-- docs/tasks/unassigned/seeds/dark-scheme-pass.md
+- unassigned/seeds/a-save-keeps-the-file.md
+- unassigned/seeds/markdown-relative-links.md
+- unassigned/seeds/dark-scheme-pass.md
 
 # Carried from stage 2's follow-ups.
-- docs/tasks/unassigned/seeds/results-everywhere.md
-- docs/tasks/unassigned/seeds/inventory-element-op-types.md
-- docs/tasks/unassigned/seeds/icons-that-are-not-buttons.md
-- docs/tasks/unassigned/seeds/task-board-on-html.md
-- docs/tasks/unassigned/seeds/formats-under-the-markup-rule.md
-- docs/tasks/unassigned/seeds/raw-view-toolbar.md
+- unassigned/seeds/results-everywhere.md
+- unassigned/seeds/inventory-element-op-types.md
+- unassigned/seeds/icons-that-are-not-buttons.md
+- unassigned/seeds/task-board-on-html.md
+- unassigned/seeds/formats-under-the-markup-rule.md
+- unassigned/seeds/raw-view-toolbar.md
 
 # Moved from Context Manager's pool (2026-11-10), in its ranking. The apps:
-- docs/tasks/unassigned/seeds/board-theme-pass.md
-- docs/tasks/unassigned/seeds/card-context-menu.md
-- docs/tasks/unassigned/seeds/move-undo-reference-strand.md
-- docs/tasks/unassigned/seeds/task-view-tests.md
-- docs/tasks/unassigned/seeds/related-tasks.md
-- docs/tasks/unassigned/seeds/stage-backlog-bin.md
-- docs/tasks/unassigned/seeds/backlog-view.md
-- docs/tasks/unassigned/seeds/followups-view.md
-- docs/tasks/unassigned/seeds/changelog-view.md
-- docs/tasks/unassigned/seeds/feature-board.md
-- docs/tasks/unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md
-- docs/tasks/unassigned/seeds/roadmap-view.md
-- docs/tasks/unassigned/seeds/inventory-view.md
+- unassigned/seeds/board-theme-pass.md
+- unassigned/seeds/card-context-menu.md
+- unassigned/seeds/move-undo-reference-strand.md
+- unassigned/seeds/task-view-tests.md
+- unassigned/seeds/related-tasks.md
+- unassigned/seeds/stage-backlog-bin.md
+- unassigned/seeds/backlog-view.md
+- unassigned/seeds/followups-view.md
+- unassigned/seeds/changelog-view.md
+- unassigned/seeds/feature-board.md
+- unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md
+- unassigned/seeds/roadmap-view.md
+- unassigned/seeds/inventory-view.md
 
 # The formats:
-- docs/tasks/unassigned/seeds/copy-code-button.md
-- docs/tasks/unassigned/seeds/good-editor-expansion.md
-- docs/tasks/unassigned/seeds/editor-line-numbers.md
-- docs/tasks/unassigned/seeds/tab-space-option.md
-- docs/tasks/unassigned/seeds/good-editor-ctrl-click.md
-- docs/tasks/unassigned/seeds/yaml-view.md
-- docs/tasks/unassigned/seeds/dictation-editor.md
-- docs/tasks/unassigned/seeds/webcam-editor.md
-- docs/tasks/unassigned/seeds/video-editor.md
-- docs/tasks/unassigned/seeds/captions-editor.md
-- docs/tasks/unassigned/seeds/image-editor-intermediate.md
-- docs/tasks/unassigned/seeds/mermaid-editor.md
-- docs/tasks/unassigned/seeds/slide-editor.md
-- docs/tasks/unassigned/seeds/spritesheet-editor.md
-- docs/tasks/unassigned/seeds/a-test-a-host-runs-against-its-own-url.md
-- docs/tasks/unassigned/seeds/a-swapped-link-where-there-is-no-proc.md
-- docs/tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md
-- docs/tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md
+- unassigned/seeds/copy-code-button.md
+- unassigned/seeds/good-editor-expansion.md
+- unassigned/seeds/editor-line-numbers.md
+- unassigned/seeds/tab-space-option.md
+- unassigned/seeds/good-editor-ctrl-click.md
+- unassigned/seeds/yaml-view.md
+- unassigned/seeds/dictation-editor.md
+- unassigned/seeds/webcam-editor.md
+- unassigned/seeds/video-editor.md
+- unassigned/seeds/captions-editor.md
+- unassigned/seeds/image-editor-intermediate.md
+- unassigned/seeds/mermaid-editor.md
+- unassigned/seeds/slide-editor.md
+- unassigned/seeds/spritesheet-editor.md
+- unassigned/seeds/a-test-a-host-runs-against-its-own-url.md
+- unassigned/seeds/a-swapped-link-where-there-is-no-proc.md
+- unassigned/seeds/how-much-of-a-pdf-has-arrived.md
+- unassigned/seeds/a-picture-beside-a-note-in-the-editor.md
 
 # Test plans moved from Context Manager (2026-11-14). Each is rewritten for the
 # local host or the harness before it is walked.
-- docs/tasks/unassigned/tests/sheet-editor.test.md
-- docs/tasks/unassigned/tests/config-driven-inventory-fields.test.md
-- docs/tasks/unassigned/tests/task-board-refresh.test.md
+- unassigned/tests/sheet-editor.test.md
+- unassigned/tests/config-driven-inventory-fields.test.md
+- unassigned/tests/task-board-refresh.test.md
 
 # The walk of the built local host, run at each stage's close: copied into the
 # closing phase's tests/ folder and ticked there.
-- docs/tasks/unassigned/tests/local-host-release-walk.test.md
+- unassigned/tests/local-host-release-walk.test.md

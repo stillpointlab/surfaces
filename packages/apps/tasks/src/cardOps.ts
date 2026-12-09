@@ -10,6 +10,7 @@ import { fail, ok } from '@stillpointlab/common-format/app';
 import { kindEntriesOf, synthesizeBoardForPath } from './boardDetection.js';
 import { readColumn, rewriteFrontmatter } from './frontmatter.js';
 import { referencesPath, rewriteRelativeLinks } from './linkRewrite.js';
+import { resolveTasksPath, toTasksRelativePath } from './paths.js';
 import { parseOrderFileDetailed, rewriteOrderFile } from './pool.js';
 import { resolveTasks } from './projection.js';
 import { taskKindById } from './types.js';
@@ -232,13 +233,14 @@ export function moveTaskCardFile(
     const orderContent = snapshot.files[tasks.pool.orderPath];
     if (orderContent !== undefined && orderContent !== null) {
       const order = parseOrderFileDetailed(orderContent).paths;
-      if (order.includes(op.path)) {
+      const relativePath = toTasksRelativePath(snapshot.manifestPath, op.path);
+      if (relativePath !== null && order.includes(relativePath)) {
         changes.push({
           kind: 'write',
           path: tasks.pool.orderPath,
           content: rewriteOrderFile(
             orderContent,
-            order.filter((path) => path !== op.path)
+            order.filter((path) => path !== relativePath)
           ),
         });
       }
@@ -271,7 +273,10 @@ export function reorderTaskPool(
     seen.add(path);
   }
   const { orderPath } = tasks.pool;
-  const content = rewriteOrderFile(snapshot.files[orderPath], op.paths);
+  const relativePaths = op.paths.map(
+    (path) => toTasksRelativePath(snapshot.manifestPath, path) ?? path
+  );
+  const content = rewriteOrderFile(snapshot.files[orderPath], relativePaths);
   const exists = snapshot.paths.includes(orderPath);
   return ok({ changes: [{ kind: exists ? 'write' : 'create', path: orderPath, content }] });
 }
@@ -363,7 +368,8 @@ export function createTaskCard(
 
   let template = '';
   if (descriptor.template !== undefined) {
-    const content = snapshot.files[descriptor.template];
+    const resolvedPath = resolveTasksPath(snapshot.manifestPath, descriptor.template);
+    const content = resolvedPath === null ? undefined : snapshot.files[resolvedPath];
     if (content === undefined || content === null) {
       return fail(
         'TASKS_TEMPLATE_UNAVAILABLE',

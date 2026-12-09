@@ -160,4 +160,107 @@ describe('tasks on the runner', () => {
     expect(again.ok).toBe(false);
     expect(again.ok || tasksModule.refusalClass(again.code, 'create')).toBe('conflict');
   });
+
+  it('writes manifest-relative entries when reordering a template-less nested board with no order.yaml', async () => {
+    const nestedManifest = 'repo/docs/tasks/tasks.yaml';
+    const seedA = 'repo/docs/tasks/unassigned/seeds/a.md';
+    const seedB = 'repo/docs/tasks/unassigned/seeds/b.md';
+    const host = hostOver({
+      [nestedManifest]: [
+        'version: 1',
+        'columns:',
+        '  - id: todo',
+        '    label: Todo',
+        '  - id: done',
+        '    label: Done',
+        'kinds:',
+        '  - id: seed',
+        'current:',
+        '  stage: 1',
+        '  phase: 1',
+        '',
+      ].join('\n'),
+      [seedA]: '---\ntitle: A\n---\n\n# A\n',
+      [seedB]: '---\ntitle: B\n---\n\n# B\n',
+    });
+
+    const reordered = await runOp(host, module, nestedManifest, {
+      op: { type: 'reorder-pool', paths: [seedB, seedA] },
+    });
+    if (!reordered.ok) throw new Error(reordered.message);
+    expect(host.port.files()['repo/docs/tasks/unassigned/order.yaml']).toContain(
+      '- unassigned/seeds/b.md\n- unassigned/seeds/a.md\n'
+    );
+    expect(host.port.files()['repo/docs/tasks/unassigned/order.yaml']).not.toContain('repo/');
+  });
+
+  it('opens and keeps pool order unchanged when the tasks folder is moved to another path', async () => {
+    const folderFiles: Record<string, string> = {
+      'tasks.yaml': [
+        'version: 1',
+        'columns:',
+        '  - id: todo',
+        '    label: Todo',
+        '  - id: done',
+        '    label: Done',
+        'kinds:',
+        '  - id: seed',
+        '  - id: brief',
+        '    template: brief.template.md',
+        'current:',
+        '  stage: 1',
+        '  phase: 1',
+        '',
+      ].join('\n'),
+      'brief.template.md': '---\ncolumn: todo\n---\n\n# Portable Brief\n',
+      'unassigned/seeds/a.md': '---\ntitle: A\n---\n\n# A\n',
+      'unassigned/seeds/b.md': '---\ntitle: B\n---\n\n# B\n',
+      'unassigned/order.yaml': '- unassigned/seeds/b.md\n- unassigned/seeds/a.md\n',
+    };
+
+    for (const rootPrefix of ['docs/tasks', 'planning/moved/tasks', 'tasks', '']) {
+      const mount = (rel: string) => (rootPrefix === '' ? rel : `${rootPrefix}/${rel}`);
+      const mountedFiles = Object.fromEntries(
+        Object.entries(folderFiles).map(([rel, content]) => [mount(rel), content])
+      );
+      const host = hostOver(mountedFiles);
+      const manifestPath = mount('tasks.yaml');
+      const phasePath = mount('stage1/phase1');
+
+      const board = await projectView(host, module, manifestPath, {
+        type: 'board',
+        path: phasePath,
+      });
+      if (!board.ok) throw new Error(board.message);
+      expect((board.state as SharedTaskBoardState).pool.cards.map((c) => c.path)).toEqual([
+        mount('unassigned/seeds/b.md'),
+        mount('unassigned/seeds/a.md'),
+      ]);
+
+      const created = await runOp(host, module, manifestPath, {
+        op: { type: 'create-card', boardPath: phasePath, title: 'Moved Card', kind: 'brief' },
+      });
+      if (!created.ok) throw new Error(created.message);
+      expect(host.port.files()[cardOf(created.reply).path]).toContain('# Portable Brief');
+    }
+  });
+
+  it('ignores old-form repo-root entries in order.yaml instead of resolving them', async () => {
+    const seedA = 'docs/tasks/unassigned/seeds/a.md';
+    const seedB = 'docs/tasks/unassigned/seeds/b.md';
+    const host = hostOver({
+      ...FILES,
+      [seedA]: '---\ntitle: A\n---\n\n# A\n',
+      [seedB]: '---\ntitle: B\n---\n\n# B\n',
+      'docs/tasks/unassigned/order.yaml': `- ${seedB}\n- ${seedA}\n`,
+    });
+
+    const board = await projectView(host, module, MANIFEST, { type: 'board', path: PHASE1 });
+    if (!board.ok) throw new Error(board.message);
+    // Unmatched old-form entries do not match, so cards fall back to alphabetical path order.
+    expect((board.state as SharedTaskBoardState).pool.cards.map((c) => c.path)).toEqual([
+      seedA,
+      seedB,
+    ]);
+  });
 });
