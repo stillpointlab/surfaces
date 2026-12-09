@@ -30,6 +30,22 @@ preview.setSource('/image.png', 'Screenshot');
   two are read from the root tag in the file's text. The file is not parsed as a document for it:
   Chromium compiles a root's `onload` at such a parse, and a page's content security policy
   reports that, though nothing runs.
+- **A picture past the bound is not shown.** Before it makes an image for a source, the preview
+  reads the file's first bytes for its size with the editor's header reader: up to 64 KiB, in one
+  request it ends once they give the size. A header that gives a size past the editor's bound (100
+  megapixels, or a side over 65,535 pixels; for a GIF, the larger of its screen and how far its
+  first frame reaches) is refused in words, in place of the picture, and nothing is decoded. The
+  element is pending while the check runs, and settled once the picture has loaded or failed or
+  been refused; a refusal is not reported as an error.
+- **The check is skipped where the first bytes cannot be read or do not say,** and the picture is
+  shown as it was before there was a check: a request that throws (one to another origin without
+  CORS), an answer that is not OK or has no body, bytes that name no kind known here, a kind whose
+  size comes past the first 64 KiB (a JPEG's frame header after a large EXIF block, a GIF's first
+  frame after long extensions), and an SVG. An SVG named by its URL (an ending of `.svg`, or a
+  `data:image/svg+xml` URL) is not read for it at all. A `data:` or `blob:` URL is read as any
+  other, and where a page's policy forbids the request, the check is skipped. So each picture costs
+  one more small request. A header that says less than a browser decodes is shown: the editor's
+  check of the decoded picture needs a decode the preview does not make.
 
 ## The editor
 
@@ -204,7 +220,8 @@ and shared code goes to `dist/chunks/`, which `sideEffects` lists. `src/entries.
 the orientation tag's values and its bytes in a JPEG) and the elements in jsdom.
 `npm run test:browser` runs what needs a canvas, in headless Chromium: the bytes editor contract
 over a PNG and a GIF, the editor's crop, turns, flips, resize and writes on the four-quarter
-picture, and a JPEG turned by its tag. CI runs the browser tests on a pull request that changes this
+picture, a JPEG turned by its tag, and the preview's size check with the browser's own fetch and
+decoders. CI runs the browser tests on a pull request that changes this
 package.
 
 The test pictures are in `dev/media/`, each under 2 kB. Made with ImageMagick 7 and ffmpeg

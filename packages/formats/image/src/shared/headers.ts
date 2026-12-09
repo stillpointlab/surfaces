@@ -2,7 +2,8 @@
 // the kind by its signature, and its size by its header. The editor reads these
 // before it decodes anything, so a picture over the bound is refused before it
 // can take the memory a decode would. It checks the decoded picture's size
-// after, for a header that says less than a browser decodes.
+// after, for a header that says less than a browser decodes. The preview reads
+// them from a file's first bytes before it shows the picture.
 //
 // Each reader takes the file's bytes and answers what it found, or `null` for a
 // size the header does not give (a file cut short, a field out of place).

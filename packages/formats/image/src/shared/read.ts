@@ -1,10 +1,26 @@
 // How much of its source the editor reads: the bytes as they arrive, in the one
 // request it made, never past a byte limit, and no further than the first bytes
 // where those already say the file will be refused. The rest is not asked for.
+// The preview reads its first bytes alone by the same reader (see
+// `image-preview.ts`), so it lives where both entries reach it.
 
-import type { SourceAnswer } from './source';
+/**
+ * What a read answers: a `Response`, or anything with its `ok`, `status` and
+ * `arrayBuffer()`. Its headers (for `Content-Length`) and its body as a stream
+ * are used where it has them; an answer with no body is read whole.
+ */
+export interface SourceAnswer {
+  ok: boolean;
+  status: number;
+  headers?: { get(name: string): string | null };
+  body?: ReadableStream<Uint8Array> | null;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
 
-/** What a file's first bytes say: refuse it by them, read on to the end, or wait for more. */
+/**
+ * What a file's first bytes say: refuse it by them (read no further, and answer
+ * them), read on to the end, or wait for more.
+ */
 export type Verdict = 'refuse' | 'read' | 'more';
 
 export interface ReadBounds {

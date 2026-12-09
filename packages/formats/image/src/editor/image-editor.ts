@@ -18,9 +18,11 @@ import {
 } from '@stillpointlab/common-format';
 import { html, render } from '@stillpointlab/common-format/html';
 
+import { type Header, readHeader, type Signature } from '../shared/headers';
+import { readSource, type SourceRead } from '../shared/read';
+
 import { editorStyles } from './editor.styles';
 import { Edits } from './edits';
-import { type Header, readHeader, type Signature } from './headers';
 import { turnedByTag } from './jpeg-tag';
 import {
   FIRST_BYTES,
@@ -37,7 +39,6 @@ import {
 } from './kinds';
 import { isOrientationAlone } from './orientation-tag';
 import { decode, drawShown, encode, frameCount, render as renderFull, shownCopy } from './picture';
-import { readSource, type SourceRead } from './read';
 import { fetchSource } from './source';
 import {
   crop,

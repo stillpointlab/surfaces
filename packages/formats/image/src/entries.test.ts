@@ -21,7 +21,6 @@ vi.mock('./editor/index', track('editor/index'));
 vi.mock('./editor/image-editor', track('editor/image-editor'));
 vi.mock('./editor/picture', track('editor/picture'));
 vi.mock('./editor/kinds', track('editor/kinds'));
-vi.mock('./editor/headers', track('editor/headers'));
 vi.mock('./editor/transform', track('editor/transform'));
 vi.mock('./editor/edits', track('editor/edits'));
 vi.mock('./editor/source', track('editor/source'));

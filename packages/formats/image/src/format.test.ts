@@ -4,6 +4,7 @@ import { describeFormatDescriptor } from '@stillpointlab/common-format/testing';
 import { describe, expect, it } from 'vitest';
 
 import { imageFormat } from './format';
+import { whenImage } from './testing/preview';
 
 const svg =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Crect width='2' height='2'/%3E%3C/svg%3E";
@@ -20,8 +21,10 @@ describeFormatDescriptor(
     { path: 'old.bmp', url: '/files/old.bmp' },
     { path: 'icons/square.svg', url: svg },
   ],
-  // jsdom fetches no image: finish the load the element waits for.
-  { load: (element) => element.shadowRoot?.querySelector('img')?.dispatchEvent(new Event('load')) }
+  // jsdom fetches no image: finish the load the element waits for, once its
+  // check of the size has drawn the image (it fails open here, as jsdom's fetch
+  // of a path throws).
+  { load: (element) => whenImage(element, (img) => img.dispatchEvent(new Event('load'))) }
 );
 
 describe('imageFormat.apply', () => {
