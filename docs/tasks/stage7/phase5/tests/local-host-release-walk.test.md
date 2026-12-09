@@ -82,13 +82,16 @@ tags: [local-host, apps]
 
 ## 0. Every package's browser tests
 
-- [ ] CI run by hand on `main` at the stage's last commit (`gh workflow run CI --ref main`, or
+- [x] CI run by hand on `main` at the stage's last commit (`gh workflow run CI --ref main`, or
       Actions → CI → Run workflow; it starts a run on GitHub, so Jamie starts it or says to) →
       the `browser` job ran every package's browser tests and passed. A pull request runs only
       those of the packages it changes; this is where a change to `common` or the tooling meets
       them all. Run: `<link>`; `browser` job: `<time>`.
-      _Not yet run at this writing: it is run on `main` at the stage's last commit, on Jamie's word,
-      and the stage's changelog has it._
+      _Run: [48404946592](https://github.com/stillpointlab/surfaces/actions/runs/48404946592) on
+      `main` at `488cbb4`, the merge of the last fix
+      ([#269](https://github.com/stillpointlab/surfaces/pull/269)), started on Jamie's word on
+      2026-12-09; `browser` job: 8 files, 161 tests passed and 6 skipped, 51 s. The `check` job
+      passed too._
 
 ---
 

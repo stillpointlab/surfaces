@@ -499,8 +499,9 @@ again by the orchestrating agent.
   went to Jamie's validation. In Firefox a script's drop carries no folder and brings none of
   the browser's own handling, and its paste carries no file: those halves are Chromium's alone,
   and a real drag from the desktop is Jamie's validation.
-- **Section 0,** the CI run of every package's browser tests on `main`, is Jamie's to start, at
-  the stage's last commit.
+- **Section 0:** [CI run 48404946592](https://github.com/stillpointlab/surfaces/actions/runs/48404946592)
+  on `main` at `488cbb4`, the merge of the last fix, started on Jamie's word: every package's
+  browser tests, 161 passed and 6 skipped, in 51 s.
 - **The validation card** was driven beside it: every step of its sections 2 and 3 that a script
   can drive passed in both browsers, and section 1 in Chromium.
 - **The cards were corrected** where the walk showed their words off: the validation card's
@@ -513,5 +514,6 @@ again by the orchestrating agent.
   to 0.2 s while a picture of 24 megapixels was saved.
 - **A test of H3's fix fails now and then in CI** (twice in about twelve runs since #254
   merged): on ext4 a file made after another is removed can be given its inode number, so the
-  host takes another program's file for the one it made. A link is still refused. Its fix is
-  its own pull request, and the log has it.
+  host takes another program's file for the one it made. A link is still refused. It is fixed
+  in [#269](https://github.com/stillpointlab/surfaces/pull/269), which holds each file the host
+  makes open until it is in place; the log has what it allowed and how the fix was shown.
