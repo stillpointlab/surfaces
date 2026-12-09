@@ -51,6 +51,12 @@ The element matches `<md-editor>` so it drops into the same host machinery
   `json`); unknown/absent values render as plain text (line numbers only).
 - `keymap-mode` attribute — keyboard mode selector. `normal` and `vim` are supported.
 
+A file dropped on the editor does nothing: its text is not read in, and the browser does not open
+the file. While files are dragged over it, the drag is told no drop can be made there (`dropEffect`
+is `none`), though CodeMirror still draws its drop caret. The drag's events still bubble to the
+host, cancelled. A drag of text, from inside the editor or from elsewhere, still moves or puts in
+its text.
+
 Importing an entry (`.`, `./editor`, `./preview` or `./diff`) defines its element and
 loads no CodeMirror: the engine loads when an element first connects, and a language's
 grammar when it is first used. A host can therefore define `<code-editor>` on any page
