@@ -243,3 +243,22 @@ their rulings are on its card, under "Decided". What follows is what the fixes l
   host knows the file it received by its device and inode number, and closes it once the body is
   in. On CI's ext4 a file made after that one is removed can be given its number, and the host
   then takes another program's file for its own. A link put there is still refused.
+  - **Fixed** in [#269](https://github.com/stillpointlab/surfaces/pull/269): the host holds
+    each file it makes open until it is in place, and a file that is open keeps its number. On
+    an ext4 image mounted in user space H3's tests passed 0 runs of 220 without the fix and 220
+    of 220 with it; on CI, four runs of four. What the flaw allowed is in that pull request:
+    not H3's attack, but with two saves at once a second account in the folder could have one
+    upload land at the other's path.
+- 2026-12-09 (the fix above), older than it: an undo of a delete sets the file's bits by name
+  once it is back. Between the two, another account that can write the folder could put a file
+  of the person's at that name, and it would be given those bits. It is what the review's L23
+  left: the journal does not know which file the host made, and closing it changes the contract
+  between them. By reading.
+  - Closed 2026-12-09 (Jamie: "close").
+- 2026-12-09 (the same fix): a network disk was not tried. There another machine's removal
+  frees a file's number even while the host holds it open. The README says so.
+  - Closed 2026-12-09 (Jamie: "close").
+- 2026-12-09 (the same fix): a test of the raw route or the journal leaves a file open past its
+  end, most likely an answer's body never read. On a disk mounted in user space that held up the
+  removal of the test's folder; on an ordinary disk nothing shows.
+  - Closed 2026-12-09 (Jamie: "close").
