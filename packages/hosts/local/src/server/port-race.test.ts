@@ -14,13 +14,13 @@ import {
   statSync,
   symlinkSync,
 } from 'node:fs';
-import { link, lstat, open, rename } from 'node:fs/promises';
+import { link, lstat, open, rename, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createNodePort } from './port';
-import { tempFolder, writeFiles } from './test-support';
+import { openUnder, tempFolder, writeFiles } from './test-support';
 
 import type { NodePortChange, ReceivedBytes } from './port';
 
@@ -32,6 +32,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     lstat: vi.fn(actual.lstat),
     open: vi.fn(actual.open),
     rename: vi.fn(actual.rename),
+    rmdir: vi.fn(actual.rmdir),
   };
 });
 
@@ -57,6 +58,7 @@ afterEach(() => {
   vi.mocked(lstat).mockReset();
   vi.mocked(open).mockReset();
   vi.mocked(rename).mockReset();
+  vi.mocked(rmdir).mockReset();
   folder.cleanup();
 });
 
@@ -137,6 +139,26 @@ describe('a write whose new file is taken the place of', () => {
     untouched();
   });
 
+  it.runIf(process.platform === 'linux')(
+    'a text’s temporary file is held open until it is in place, so no other file has its number',
+    async () => {
+      const p = createNodePort({ root, warn: () => undefined });
+      let heldAtRename: string[] = [];
+      let temporary = '';
+      atRename(join(root, 'bait.png'), {
+        before: (from) => {
+          temporary = from;
+          heldAtRename = openUnder(root);
+        },
+      });
+      expect((await p.put([{ kind: 'write', path: 'bait.png', content: 'new text' }])).ok).toBe(
+        true
+      );
+      expect(heldAtRename).toEqual([temporary]);
+      expect(openUnder(root)).toEqual([]);
+    }
+  );
+
   it('a swap in a call of several changes takes back the ones before it', async () => {
     writeFiles(root, { 'a.md': 'a' });
     const p = createNodePort({ root, warn: () => undefined });
@@ -174,6 +196,28 @@ describe('a create whose new file is taken the place of', () => {
     });
     untouched();
   });
+
+  it.runIf(process.platform === 'linux')(
+    'lets its own files go before the undo removes the folder it made',
+    async () => {
+      // A disk that keeps a removed file still open under a name of its own
+      // (NFS, FUSE) would leave it in the folder, and the folder there.
+      const p = createNodePort({ root, warn: () => undefined });
+      vi.mocked(link).mockImplementation(async (from, to) => {
+        if (isTemp(from) && String(to).endsWith('dot.png')) linkOut(String(from));
+        return actual.link(from, to);
+      });
+      let heldAtUndo: string[] | null = null;
+      vi.mocked(rmdir).mockImplementation(async (path, options) => {
+        if (String(path) === join(root, 'new')) heldAtUndo = openUnder(root);
+        return actual.rmdir(path, options);
+      });
+      const answer = await p.put([{ kind: 'create', path: 'new/dot.png', content: 'new text' }]);
+      expect(answer).toMatchObject({ ok: false, code: 'HOST_WRITE_FAILED' });
+      expect(heldAtUndo).toEqual([]);
+      untouched();
+    }
+  );
 });
 
 describe('a create across disks', () => {
@@ -202,6 +246,27 @@ describe('a create across disks', () => {
     );
     expect(readdirSync(root).sort()).toEqual(['bait.png', 'dot.png', 'new.md']);
   });
+
+  it.runIf(process.platform === 'linux')(
+    'holds the copy open until it has checked the copy is in place',
+    async () => {
+      const p = createNodePort({ root, warn: () => undefined });
+      const bytes = await received(p, 'dot.png');
+      acrossDisks();
+      const target = join(root, 'dot.png');
+      // The port's look at the target once the copy is there: what it holds open then.
+      let heldAtCheck: string[] = [];
+      vi.mocked(lstat).mockImplementation((async (path: string, options?: object) => {
+        const info = await actual.lstat(path, options);
+        if (String(path) === target) heldAtCheck = openUnder(root);
+        return info;
+      }) as typeof lstat);
+      expect((await p.put([{ kind: 'create', path: 'dot.png', bytes }])).ok).toBe(true);
+      // The copy, and the received file it was read from, removed but still open.
+      expect(heldAtCheck).toEqual([`${bytes.file} (deleted)`, target]);
+      expect(openUnder(root)).toEqual([]);
+    }
+  );
 
   it('copies nothing from a link put in place of the received file', async () => {
     const p = createNodePort({ root, warn: () => undefined });

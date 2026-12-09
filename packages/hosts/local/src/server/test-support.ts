@@ -3,7 +3,15 @@
 // stream with a timeout instead of a sleep.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -21,6 +29,24 @@ export function writeFiles(root: string, files: Record<string, string | Uint8Arr
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);
   }
+}
+
+/**
+ * The files under `folder` this process holds open, as Linux names them in
+ * `/proc/self/fd` (one removed while open ends in ` (deleted)`): one entry
+ * per handle. Linux alone; elsewhere a test that asks is not run.
+ */
+export function openUnder(folder: string): string[] {
+  const held: string[] = [];
+  for (const fd of readdirSync('/proc/self/fd')) {
+    try {
+      const file = readlinkSync(join('/proc/self/fd', fd));
+      if (file.startsWith(`${folder}/`)) held.push(file);
+    } catch {
+      // Closed while it was listed (the listing's own handle among them).
+    }
+  }
+  return held.sort();
 }
 
 /**
