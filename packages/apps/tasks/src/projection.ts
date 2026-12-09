@@ -22,6 +22,7 @@ import {
 } from './cardProjection.js';
 import { parseTasksManifest } from './manifest.js';
 import { buildTasksNav, resolveCurrentPointerPath } from './nav.js';
+import { resolveTasksPath } from './paths.js';
 import { orderPoolCards, parseOrderFileDetailed } from './pool.js';
 
 import type { TaskPoolDescriptor } from './boardDetection.js';
@@ -282,10 +283,13 @@ export function projectTasksPool(
   const { pool } = tasks;
   const cards = projectCards(snapshot, tasks, pool, 'pool', facts);
   const order = parseOrderFileDetailed(snapshot.files[pool.orderPath] ?? '');
+  const resolvedOrder = order.paths
+    .map((entry) => resolveTasksPath(tasks.manifestPath, entry))
+    .filter((path): path is string => path !== null);
   return {
     path: pool.path,
     orderPath: pool.orderPath,
-    cards: orderPoolCards(cards, order.paths),
+    cards: orderPoolCards(cards, resolvedOrder),
     ...(facts.order !== undefined ? { order: { changed: facts.order.changed } } : {}),
     ...(order.invalid
       ? { orderWarning: 'order.yaml could not be parsed — cards are shown in path order' }

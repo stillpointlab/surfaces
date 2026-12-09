@@ -11,6 +11,7 @@ import {
   parseTasksManifest,
   validateManifestAgainstTree,
 } from './manifest.js';
+import { resolveTasksPath } from './paths.js';
 import { BUILTIN_TASK_KINDS } from './types.js';
 
 import type { SharedTaskBoardDescriptor } from './types.js';
@@ -27,13 +28,17 @@ export const tasksLifecycle: AppLifecycle<TasksInstanceDetail> = {
   validateAndScope: (content, nodes, manifestPath) => {
     const parsed = parseTasksManifest(content);
     if (!parsed.ok) return parsed;
-    const treeErrors = validateManifestAgainstTree(parsed.manifest, nodes);
+    const treeErrors = validateManifestAgainstTree(parsed.manifest, nodes, manifestPath);
     if (treeErrors.length > 0) return invalidTasksManifest(treeErrors);
 
     const kinds = parsed.manifest.kinds;
     const scope = new Set<string>([
       manifestPath,
-      ...kinds.map((kind) => kind.template).filter((path): path is string => path !== undefined),
+      ...kinds
+        .map((kind) =>
+          kind.template === undefined ? null : resolveTasksPath(manifestPath, kind.template)
+        )
+        .filter((path): path is string => path !== null),
     ]);
     for (const board of detectBoards(nodes, manifestPath, kinds)) {
       for (const path of kindPathsOf(board, kinds)) {

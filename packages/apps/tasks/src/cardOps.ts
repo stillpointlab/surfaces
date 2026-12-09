@@ -10,6 +10,7 @@ import { fail, ok } from '@stillpointlab/common-format/app';
 import { kindEntriesOf, synthesizeBoardForPath } from './boardDetection.js';
 import { readColumn, rewriteFrontmatter } from './frontmatter.js';
 import { referencesPath, rewriteRelativeLinks } from './linkRewrite.js';
+import { resolveTasksPath, toTasksRelativePath } from './paths.js';
 import { parseOrderFileDetailed, rewriteOrderFile } from './pool.js';
 import { resolveTasks } from './projection.js';
 import { taskKindById } from './types.js';
@@ -232,13 +233,14 @@ export function moveTaskCardFile(
     const orderContent = snapshot.files[tasks.pool.orderPath];
     if (orderContent !== undefined && orderContent !== null) {
       const order = parseOrderFileDetailed(orderContent).paths;
-      if (order.includes(op.path)) {
+      const relativePath = toTasksRelativePath(snapshot.manifestPath, op.path);
+      if (relativePath !== null && order.includes(relativePath)) {
         changes.push({
           kind: 'write',
           path: tasks.pool.orderPath,
           content: rewriteOrderFile(
             orderContent,
-            order.filter((path) => path !== op.path)
+            order.filter((path) => path !== relativePath)
           ),
         });
       }
@@ -261,6 +263,7 @@ export function reorderTaskPool(
       .filter((path) => !tasks.movedAway.has(path))
   );
   const seen = new Set<string>();
+  const relativePaths: string[] = [];
   for (const path of op.paths) {
     if (!valid.has(path)) {
       return fail('TASKS_POOL_UNKNOWN_PATH', `'${path}' is not a card in the backlog pool`);
@@ -268,10 +271,15 @@ export function reorderTaskPool(
     if (seen.has(path)) {
       return fail('TASKS_POOL_DUPLICATE_PATH', `'${path}' appears more than once in the order`);
     }
+    const relative = toTasksRelativePath(snapshot.manifestPath, path);
+    if (relative === null) {
+      return fail('TASKS_POOL_UNKNOWN_PATH', `'${path}' is not a card in the backlog pool`);
+    }
     seen.add(path);
+    relativePaths.push(relative);
   }
   const { orderPath } = tasks.pool;
-  const content = rewriteOrderFile(snapshot.files[orderPath], op.paths);
+  const content = rewriteOrderFile(snapshot.files[orderPath], relativePaths);
   const exists = snapshot.paths.includes(orderPath);
   return ok({ changes: [{ kind: exists ? 'write' : 'create', path: orderPath, content }] });
 }
@@ -363,7 +371,8 @@ export function createTaskCard(
 
   let template = '';
   if (descriptor.template !== undefined) {
-    const content = snapshot.files[descriptor.template];
+    const resolvedPath = resolveTasksPath(snapshot.manifestPath, descriptor.template);
+    const content = resolvedPath === null ? undefined : snapshot.files[resolvedPath];
     if (content === undefined || content === null) {
       return fail(
         'TASKS_TEMPLATE_UNAVAILABLE',

@@ -26,8 +26,9 @@ manifest's zod schemas at module scope, which a bundler cannot drop):
 
 - `./types`: the shared types and their constants (`BUILTIN_TASK_KINDS`, `taskKindById`,
   `UNASSIGNED_DIR`, `UNASSIGNED_COLUMN_ID`, `POOL_ORDER_FILE`);
-- `./paths`: the naming rules (`slugifyTaskId`, `TASKS_SLUG_PATTERN`, `TASKS_ID_MAX_LENGTH`,
-  `TASKS_DEFAULT_FOLDER`).
+- `./paths`: the naming and path rules (`slugifyTaskId`, `TASKS_SLUG_PATTERN`,
+  `TASKS_ID_MAX_LENGTH`, `TASKS_DEFAULT_FOLDER`, `resolveTasksPath`, `toTasksRelativePath`,
+  `tasksRelativePathProblem`).
 
 A third, `./create`, is the create form's checks (`checkTasksCreate`, with the limits and default
 columns and kinds the form shows). It imports only `./paths` and `./types`, and `planTasksCreate`
@@ -392,7 +393,8 @@ docs/tasks/
 - **The pool.** `unassigned/` beside the manifest holds work not yet assigned to a phase, in the
   same kind folders. It shows as a shared first column on every board. Being in the pool is a
   location, not a column: assigning a card moves the file.
-- **Pool order.** `unassigned/order.yaml` is a YAML list of repository paths, highest priority
+- **Pool order.** `unassigned/order.yaml` is a YAML list of paths relative to the manifest's
+  folder (e.g. `unassigned/seeds/result-types.md`), highest priority
   first. Paths it does not list sort last, by path. A reorder refills the file's item lines in
   the new order, each path keeping its trailing comment, and leaves comment and blank lines where
   they are, so a group heading heads whatever ranks below it. A path that leaves the pool loses its
@@ -423,7 +425,7 @@ kinds:
   - id: spec
     badge: sp
     creatable: false
-    template: docs/tasks/spec.template.md
+    template: spec.template.md
 
 current:
   stage: 2
@@ -455,13 +457,13 @@ hand.
 
 Each `kinds:` entry needs only an `id`:
 
-| Key         | Default               | Meaning                                                              |
-| ----------- | --------------------- | -------------------------------------------------------------------- |
-| `label`     | the id, capitalised   | Display name.                                                        |
-| `badge`     | the id's first letter | The collapsed pool card's badge. Two kinds sharing one is a warning. |
-| `dir`       | the id plus `s`       | The kind's folder inside a board and the pool.                       |
-| `creatable` | `true`                | Whether boards offer "+ New <kind>".                                 |
-| `template`  | none                  | Repository path of the new-card template; it must exist.             |
+| Key         | Default               | Meaning                                                                                                |
+| ----------- | --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `label`     | the id, capitalised   | Display name.                                                                                          |
+| `badge`     | the id's first letter | The collapsed pool card's badge. Two kinds sharing one is a warning.                                   |
+| `dir`       | the id plus `s`       | The kind's folder inside a board and the pool.                                                         |
+| `creatable` | `true`                | Whether boards offer "+ New <kind>".                                                                   |
+| `template`  | none                  | Path of the new-card template, relative to the manifest's folder (no leading `/` or `..`); must exist. |
 
 A creatable kind without a template creates cards from a frontmatter stub (title and default
 column). Without a `kinds:` block, the built-in kinds are spike, brief, spec (not creatable), review

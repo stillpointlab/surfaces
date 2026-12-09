@@ -114,7 +114,7 @@ const STATE: SharedTaskBoardState = {
   doneColumn: 'done',
   defaultColumn: 'briefed',
   kinds: BUILTIN_TASK_KINDS.map((kind) =>
-    kind.id === 'brief' ? { ...kind, template: 'docs/tasks/brief.template.md' } : { ...kind }
+    kind.id === 'brief' ? { ...kind, template: 'brief.template.md' } : { ...kind }
   ),
   housekeeping: [],
 };
