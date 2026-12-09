@@ -438,8 +438,8 @@ export function createBringIn(
   );
 
   // A drag of files anywhere but the tree: the browser would leave the page to
-  // show the file. The tree, and an editor that takes the drop itself, cancel it
-  // first; a drag of text is left alone.
+  // show the file. The tree, and the text editors, which refuse a drag of files,
+  // cancel it first; a drag of text is left alone.
   const guard = (event: Event) => {
     const data = (event as DragEvent).dataTransfer;
     if (event.defaultPrevented || !carriesFiles(data)) return;

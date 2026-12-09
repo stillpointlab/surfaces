@@ -50,6 +50,20 @@ const parseKeymapMode = (value: string | null): EditorKeymapMode | null => {
   return KEYMAP_MODES.includes(value as EditorKeymapMode) ? (value as EditorKeymapMode) : null;
 };
 
+/**
+ * A drag that carries files is refused: CodeMirror would read a dropped file whole
+ * and type its text in. Returning true makes CodeMirror skip its own handling and
+ * cancel the event, so the browser does not open the file either, and `none` says
+ * no drop can be made here; the event still bubbles to the host. A drag of text
+ * carries no files and is left to CodeMirror.
+ */
+const refuseFiles = (event: DragEvent): boolean => {
+  const data = event.dataTransfer;
+  if (!data || !Array.from(data.types ?? []).includes('Files')) return false;
+  data.dropEffect = 'none';
+  return true;
+};
+
 // The heavy CodeMirror modules are dynamically imported on connect (see loadEngine),
 // so this bag holds the constructors/values once they're available.
 interface EditorModules {
@@ -209,6 +223,11 @@ export class CodeEditor extends HTMLElement implements EditorElement {
         ),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) this.handleContentChange();
+        }),
+        EditorView.domEventHandlers({
+          dragenter: refuseFiles,
+          dragover: refuseFiles,
+          drop: refuseFiles,
         }),
       ],
     });
