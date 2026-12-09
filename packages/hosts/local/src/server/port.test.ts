@@ -24,7 +24,7 @@ import { MAX_TEXT_BYTES } from './limits';
 import { TEMP_NAME } from './paths';
 import { createNodePort, cutName, isValidator, sweepKept, versionOf } from './port';
 import { runTag } from './run';
-import { git, gitEnv, makeRepository, tempFolder, writeFiles } from './test-support';
+import { git, gitEnv, makeRepository, openUnder, tempFolder, writeFiles } from './test-support';
 
 import type { NodePort, NodePortChange } from './port';
 import type { FolderNode } from '@stillpointlab/common-format/app';
@@ -683,6 +683,98 @@ describe('bytes', () => {
       expect(answer).toMatchObject({ ok: false, code: 'HOST_WRITE_FAILED' });
       expect(statSync(outside).mode & 0o777).toBe(0o600);
       expect(everything(root)).toEqual(['bait.png']);
+    });
+
+    // A disk gives a removed file's inode number to the next file made (ext4
+    // at once, as CI's does), but not while the removed one is open: so the
+    // port holds what it received open, and the other file cannot carry its
+    // number. Linux says what a process holds open.
+    it.runIf(process.platform === 'linux')(
+      'holds the received file open until it is done with, so another file at its name has another number',
+      async () => {
+        const p = port(root);
+        const got = await p.receive(root, 'bait.png', body([PNG, PNG]), { limit: 100 });
+        if (!got.ok) throw new Error(got.message);
+        const { ino } = lstatSync(got.bytes.file);
+        expect(openUnder(root)).toEqual([got.bytes.file]);
+        toOther(got.bytes.file);
+        expect(lstatSync(got.bytes.file).ino).not.toBe(ino);
+        expect(openUnder(root)).toHaveLength(1);
+        expect(await p.put([{ kind: 'write', path: 'bait.png', bytes: got.bytes }])).toMatchObject({
+          ok: false,
+          code: 'HOST_WRITE_FAILED',
+        });
+        expect(openUnder(root)).toEqual([]);
+      }
+    );
+  });
+
+  describe.runIf(process.platform === 'linux')('a received file’s handle', () => {
+    /** Receive two pictures' worth for `path`. */
+    async function receiveFor(p: NodePort, path: string, signal?: AbortSignal) {
+      const got = await p.receive(folder.path, path, body([PNG, PNG]), { limit: 100, signal });
+      if (!got.ok) throw new Error(got.message);
+      return got.bytes;
+    }
+
+    it.each<[string, (p: NodePort) => Promise<unknown>]>([
+      [
+        'put in place by a write',
+        async (p) =>
+          p.put([{ kind: 'write', path: 'dot.png', bytes: await receiveFor(p, 'dot.png') }]),
+      ],
+      [
+        'put in place by a create',
+        async (p) =>
+          p.put([{ kind: 'create', path: 'new.png', bytes: await receiveFor(p, 'new.png') }]),
+      ],
+      [
+        'refused before anything is written',
+        async (p) =>
+          p.put([
+            {
+              kind: 'write',
+              path: 'dot.png',
+              base: '"0-0"',
+              bytes: await receiveFor(p, 'dot.png'),
+            },
+          ]),
+      ],
+      [
+        'refused for a request that has ended',
+        async (p) => {
+          const cancel = new AbortController();
+          const bytes = await receiveFor(p, 'new.png', cancel.signal);
+          cancel.abort();
+          return p.put([{ kind: 'create', path: 'new.png', bytes }]);
+        },
+      ],
+      [
+        'taken back when a later change of the call fails',
+        async (p) => {
+          const first = await receiveFor(p, 'dot.png');
+          const second = await receiveFor(p, 'new.png');
+          rmSync(second.file);
+          symlinkSync(join(folder.path, 'dot.png'), second.file);
+          return p.put([
+            { kind: 'write', path: 'dot.png', bytes: first },
+            { kind: 'create', path: 'new.png', bytes: second },
+          ]);
+        },
+      ],
+      ['let go without a put', async (p) => p.discard(await receiveFor(p, 'new.png'))],
+      [
+        'removed at the stop, never put',
+        async (p) => {
+          await receiveFor(p, 'new.png');
+          await p.close();
+        },
+      ],
+    ])('is closed once it is %s, and the file is gone', async (_what, run) => {
+      writeFiles(folder.path, { 'dot.png': PNG });
+      await run(port(folder.path));
+      expect(openUnder(folder.path)).toEqual([]);
+      expect(everything(folder.path).filter((name) => TEMP_NAME.test(name))).toEqual([]);
     });
   });
 

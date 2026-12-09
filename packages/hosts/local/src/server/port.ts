@@ -37,7 +37,11 @@
 // the port made and never by its name, and it is known by its device and inode:
 // a rename or a link puts in place whatever is at a name, so the name is checked
 // before and the target after, and a write that finds another file there is
-// taken back whole, `HOST_WRITE_FAILED`.
+// taken back whole, `HOST_WRITE_FAILED`. The port holds each such file open
+// from when it makes it until its change is done (put in place, refused, or
+// taken back) or it is let go: a disk gives a removed file's inode number to
+// the next file made (ext4 at once), but never while the removed one is open,
+// so no other file can carry that number meanwhile.
 //
 // The journal's folder (`keep`, with `keepIn`): a file kept for undo by a hard
 // link in a folder of this run's own (`journal-<tag>-<pid>-<random>`, made
@@ -320,11 +324,17 @@ async function atBase(path: string, base: string): Promise<boolean> {
 
 /**
  * A file the port made itself, known by its device and inode from the open
- * file: a link or another file put at its name since is not it.
+ * file: a link or another file put at its name since is not it. It is held
+ * open (`handle`) for as long as it is known so: a file removed while it is
+ * open keeps its inode, so its number is given to no other file meanwhile. A
+ * file closed and removed may have its number given to the next file made, and
+ * a number alone would then take that file for it.
  */
 interface Made {
   readonly dev: bigint;
   readonly ino: bigint;
+  /** The file, open: its bits are set through it, and it is read through it. */
+  readonly handle: FileHandle;
 }
 
 /** A file the port made, at its temporary name. */
@@ -335,7 +345,8 @@ type Fresh = Made & {
 };
 
 // What `receive` made, and which file it is, so `put` takes no other file as
-// received bytes, nor another file put at its name.
+// received bytes, nor another file put at its name. Held open until `discard`
+// (which `put` calls for each received file it was given, once it is done).
 const issued = new WeakMap<object, Made>();
 // The request each received file is of, when `receive` was told.
 const requestOf = new WeakMap<object, AbortSignal>();
@@ -355,7 +366,10 @@ async function isGone(path: string): Promise<boolean> {
   }
 }
 
-/** Whether `path` is the file `made` itself: not a link, and not another file put at its name. */
+/**
+ * Whether `path` is the file `made` itself: not a link, and not another file
+ * put at its name. Sound while `made` is held open, as it is.
+ */
 async function isMade(path: string, made: Made): Promise<boolean> {
   try {
     const info = await lstat(path, { bigint: true });
@@ -369,34 +383,6 @@ async function isMade(path: string, made: Made): Promise<boolean> {
 /** The answer for a file the port made that another program took the place of. */
 const replaced = (): PortError =>
   new PortError('another program replaced the new file before it was put in place');
-
-/**
- * The file the port made at `fresh.file`, open: never through a link, and
- * never another file put at its name since (checked on the open file).
- */
-async function openMade(fresh: Fresh): Promise<FileHandle> {
-  if (!(await isMade(fresh.file, fresh))) throw replaced();
-  let handle: FileHandle;
-  try {
-    // Not through a link, and not waiting on a pipe put there since the check.
-    handle = await open(
-      fresh.file,
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-    );
-  } catch (error) {
-    const code = errorCode(error);
-    if (code === 'ELOOP' || code === 'ENOENT') throw replaced();
-    throw error;
-  }
-  try {
-    const info = await handle.stat({ bigint: true });
-    if (info.dev !== fresh.dev || info.ino !== fresh.ino) throw replaced();
-    return handle;
-  } catch (error) {
-    await handle.close();
-    throw error;
-  }
-}
 
 let umask: number | null = null;
 
@@ -998,15 +984,16 @@ export function createNodePort(options: NodePortOptions): NodePort {
     if (stopping) return stoppingNow();
     const file = freshName(folder, basename(path));
     // Known before it is made, so a stop meanwhile removes it.
-    receiving.add(file);
+    receiving.set(file, null);
     let handle: FileHandle | null = null;
     const reader = body.getReader();
     let size = 0;
     let kept = false;
     try {
       // Readable by its owner alone while it arrives: it takes its bits when it
-      // is put in place, through a handle on this file (`freshFile`).
-      handle = await open(file, 'wx', 0o600);
+      // is put in place, through this handle (`freshFile`), which is held open
+      // until `discard` (`Made`). Read as well, for a copy across disks.
+      handle = await open(file, 'wx+', 0o600);
       if (stopping) return stoppingNow();
       const { dev, ino } = await handle.stat({ bigint: true });
       const stopped = (): Failure =>
@@ -1046,10 +1033,11 @@ export function createNodePort(options: NodePortOptions): NodePort {
         );
       }
       await handle.sync();
-      await handle.close();
-      handle = null;
       const bytes: ReceivedBytes = { file, size };
-      issued.set(bytes, { dev, ino });
+      // Open until `discard`: its number is then this file's alone.
+      issued.set(bytes, { dev, ino, handle });
+      receiving.set(file, handle);
+      handle = null;
       if (options.signal) requestOf.set(bytes, options.signal);
       kept = true;
       return ok({ bytes });
@@ -1073,13 +1061,16 @@ export function createNodePort(options: NodePortOptions): NodePort {
   }
 
   /**
-   * Let a received file go: it is removed, if it is still at its name, and
-   * is received bytes no more, so a second call does nothing.
+   * Let a received file go: it is removed, if it is still at its name, its
+   * handle is closed, and it is received bytes no more, so a second call does
+   * nothing.
    */
   async function discard(bytes: ReceivedBytes): Promise<void> {
-    if (!isReceived(bytes)) return;
+    const made = issued.get(bytes);
+    if (made === undefined) return;
     issued.delete(bytes);
     await unlink(bytes.file).catch(() => undefined);
+    await made.handle.close().catch(() => undefined);
     receiving.delete(bytes.file);
   }
 
@@ -1087,8 +1078,25 @@ export function createNodePort(options: NodePortOptions): NodePort {
     return exclusive(() => git.commit(request));
   }
 
-  /** Steps 2 and 3. */
+  /**
+   * Steps 2 and 3, holding open each file it makes to put in place until the
+   * call is done, written or taken back (`Made`); a received file is held
+   * until `put` lets it go.
+   */
   async function write(planned: Planned[]): Promise<Result<{ versions: Record<string, string> }>> {
+    const opened: FileHandle[] = [];
+    try {
+      return await writeHolding(planned, opened);
+    } finally {
+      for (const handle of opened) await handle.close().catch(() => undefined);
+    }
+  }
+
+  /** `write`, with each file it makes held open in `opened`, for `write` to close. */
+  async function writeHolding(
+    planned: Planned[],
+    opened: FileHandle[]
+  ): Promise<Result<{ versions: Record<string, string> }>> {
     // Each change written, newest last: how to take it back, and what stays when that fails.
     const undo: Array<{ run: () => Promise<unknown>; left: string }> = [];
     const kept: string[] = [];
@@ -1133,7 +1141,8 @@ export function createNodePort(options: NodePortOptions): NodePort {
     /**
      * Write bytes to a temporary file in `folder`. Given `mode` (the replaced
      * file's bits), it is readable by its owner alone until it is given them
-     * through the open file; without, it is made with a new file's bits.
+     * through the open file; without, it is made with a new file's bits. It is
+     * left open, in `opened`.
      */
     async function temp(
       folder: string,
@@ -1142,18 +1151,17 @@ export function createNodePort(options: NodePortOptions): NodePort {
       mode?: number
     ): Promise<Fresh> {
       const file = freshName(folder, name);
-      const handle = await open(file, 'wx', mode === undefined ? 0o666 : 0o600);
+      const handle = await open(file, 'wx+', mode === undefined ? 0o666 : 0o600);
+      opened.push(handle);
       try {
         await handle.writeFile(bytes);
         if (mode !== undefined) await handle.chmod(mode);
         await handle.sync();
         const { dev, ino } = await handle.stat({ bigint: true });
-        return { file, dev, ino };
+        return { file, dev, ino, handle };
       } catch (error) {
         await unlink(file).catch(() => undefined);
         throw error;
-      } finally {
-        await handle.close();
       }
     }
 
@@ -1177,12 +1185,9 @@ export function createNodePort(options: NodePortOptions): NodePort {
         ...(issued.get(bytes) as Made),
         signal: requestOf.get(bytes),
       };
-      const handle = await openMade(fresh);
-      try {
-        await handle.chmod(mode ?? newFileMode());
-      } finally {
-        await handle.close();
-      }
+      // Not a file moved away from its name, and another put there since.
+      if (!(await isMade(fresh.file, fresh))) throw replaced();
+      await fresh.handle.chmod(mode ?? newFileMode());
       return fresh;
     }
 
@@ -1206,27 +1211,23 @@ export function createNodePort(options: NodePortOptions): NodePort {
     }
 
     /**
-     * A copy at `to` of the file the port made, read through a handle on it,
-     * with its bits: what `placeAt` makes across disks. Answers the copy.
+     * A copy at `to` of the file the port made, read through its handle, with
+     * its bits: what `placeAt` makes across disks. Answers the copy, left
+     * open in `opened`.
      */
     async function copyMade(fresh: Fresh, to: string): Promise<Made> {
-      const source = await openMade(fresh);
+      if (!(await isMade(fresh.file, fresh))) throw replaced();
+      const copy = await open(to, 'wx', 0o600);
+      opened.push(copy);
       try {
-        const copy = await open(to, 'wx', 0o600);
-        try {
-          await copy.writeFile(source.createReadStream({ autoClose: false }));
-          await copy.chmod(Number((await source.stat()).mode) & 0o7777);
-          await copy.sync();
-          const { dev, ino } = await copy.stat({ bigint: true });
-          return { dev, ino };
-        } catch (error) {
-          await unlink(to).catch(() => undefined);
-          throw error;
-        } finally {
-          await copy.close();
-        }
-      } finally {
-        await source.close();
+        await copy.writeFile(fresh.handle.createReadStream({ start: 0, autoClose: false }));
+        await copy.chmod(Number((await fresh.handle.stat()).mode) & 0o7777);
+        await copy.sync();
+        const { dev, ino } = await copy.stat({ bigint: true });
+        return { dev, ino, handle: copy };
+      } catch (error) {
+        await unlink(to).catch(() => undefined);
+        throw error;
       }
     }
 
@@ -1389,6 +1390,10 @@ export function createNodePort(options: NodePortOptions): NodePort {
       }
     } catch (error) {
       const failure = error instanceof WriteFailure ? error : new WriteFailure(current, error);
+      // The undo goes by name: the files the call made are let go first, so a
+      // disk that keeps a removed file still open under a name of its own (NFS,
+      // FUSE) leaves none in a folder the undo removes.
+      for (const handle of opened.splice(0)) await handle.close().catch(() => undefined);
       const stuck: string[] = [];
       for (const step of undo.reverse()) {
         await step
@@ -1488,8 +1493,8 @@ export function createNodePort(options: NodePortOptions): NodePort {
   };
 
   // What `receive` is receiving, or has received and `put` or `discard` has not
-  // done with: removed at the stop.
-  const receiving = new Set<string>();
+  // done with, with its handle once it is whole: removed at the stop, and closed.
+  const receiving = new Map<string, FileHandle | null>();
   // The writes under way, which the stop waits for; none starts once it is `stopping`.
   const writing = new Set<Promise<unknown>>();
   let stopping = false;
@@ -1498,7 +1503,10 @@ export function createNodePort(options: NodePortOptions): NodePort {
     stopping = true;
     // A write under way puts its files in place, or takes them back: its own.
     await Promise.allSettled([...writing]);
-    for (const file of receiving) await unlink(file).catch(() => undefined);
+    for (const [file, handle] of receiving) {
+      await unlink(file).catch(() => undefined);
+      await handle?.close().catch(() => undefined);
+    }
     receiving.clear();
     await closeKept();
   }
