@@ -229,9 +229,11 @@ their rulings are on its card, under "Decided". What follows is what the fixes l
   of permission is answered with status 500, which the browser's console shows as an error. The
   words on the page are right ("Could not write … (permission denied, EACCES); nothing was
   changed.").
+  - Closed 2026-12-09 (Jamie: "close").
 - 2026-12-09 (the release walk; the fix of the review's M3): after a Cancel the page looks for
   the file for a second, and each look that finds none shows in the browser's console as a 404,
   five of them. Nothing is wrong, and nothing shows on the page.
+  - Closed 2026-12-09 (Jamie: "close").
 - 2026-12-09 (the release walk): in Firefox the page paused for up to 0.2 s while a JPEG of 24
   megapixels was saved, against 0.05 s in Chromium.
   - **Moved** to [the stage's validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md),
