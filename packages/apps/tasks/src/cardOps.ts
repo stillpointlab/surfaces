@@ -263,6 +263,7 @@ export function reorderTaskPool(
       .filter((path) => !tasks.movedAway.has(path))
   );
   const seen = new Set<string>();
+  const relativePaths: string[] = [];
   for (const path of op.paths) {
     if (!valid.has(path)) {
       return fail('TASKS_POOL_UNKNOWN_PATH', `'${path}' is not a card in the backlog pool`);
@@ -270,12 +271,14 @@ export function reorderTaskPool(
     if (seen.has(path)) {
       return fail('TASKS_POOL_DUPLICATE_PATH', `'${path}' appears more than once in the order`);
     }
+    const relative = toTasksRelativePath(snapshot.manifestPath, path);
+    if (relative === null) {
+      return fail('TASKS_POOL_UNKNOWN_PATH', `'${path}' is not a card in the backlog pool`);
+    }
     seen.add(path);
+    relativePaths.push(relative);
   }
   const { orderPath } = tasks.pool;
-  const relativePaths = op.paths.map(
-    (path) => toTasksRelativePath(snapshot.manifestPath, path) ?? path
-  );
   const content = rewriteOrderFile(snapshot.files[orderPath], relativePaths);
   const exists = snapshot.paths.includes(orderPath);
   return ok({ changes: [{ kind: exists ? 'write' : 'create', path: orderPath, content }] });

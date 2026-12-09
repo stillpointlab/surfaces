@@ -329,24 +329,26 @@ export function parseTasksManifest(content: string): ManifestParseResult {
 
 /**
  * Level-3 validation: every path the manifest declares must exist as a blob in
- * the connection's synced tree. Returns human-readable errors (empty = valid).
+ * the tree. Returns human-readable errors (empty = valid).
  *
  * Template paths are relative to the manifest's folder (`manifestPath`).
  */
 export function validateManifestAgainstTree(
   manifest: SharedTasksManifest,
   nodes: TreeNode[],
-  manifestPath = ''
+  manifestPath: string
 ): string[] {
   const blobPaths = new Set(nodes.filter((node) => node.type === 'blob').map((node) => node.path));
   const errors: string[] = [];
   for (const kind of manifest.kinds) {
     if (kind.template === undefined) continue;
     const resolved = resolveTasksPath(manifestPath, kind.template);
-    if (resolved === null || !blobPaths.has(resolved)) {
+    if (resolved === null) {
       errors.push(
-        `template for kind '${kind.id}': '${kind.template}' does not exist in the repo tree`
+        `template for kind '${kind.id}': '${kind.template}' is not a valid path inside the manifest folder`
       );
+    } else if (!blobPaths.has(resolved)) {
+      errors.push(`template for kind '${kind.id}': '${resolved}' does not exist`);
     }
   }
   return errors;

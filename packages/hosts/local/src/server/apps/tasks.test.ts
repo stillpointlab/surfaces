@@ -539,7 +539,7 @@ describe('manifest-relative template and pool order paths across served layouts'
         manifestPath: 'docs/tasks/tasks.yaml',
         valid: false,
         errors: [
-          "template for kind 'brief': 'docs/tasks/brief.template.md' does not exist in the repo tree",
+          "template for kind 'brief': 'docs/tasks/docs/tasks/brief.template.md' does not exist",
         ],
       },
     ]);

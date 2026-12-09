@@ -344,7 +344,9 @@ describe('validateManifestAgainstTree', () => {
     const manifest = manifestOf(VALID_MANIFEST.replace('brief.template.md', 'missing/brief.md'));
     const errors = validateManifestAgainstTree(manifest, nodes, manifestPath);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("template for kind 'brief': 'missing/brief.md'");
+    expect(errors[0]).toBe(
+      "template for kind 'brief': 'docs/tasks/missing/brief.md' does not exist"
+    );
   });
 
   it('a tree entry does not satisfy a template path (must be a blob)', () => {
@@ -365,14 +367,16 @@ describe('validateManifestAgainstTree', () => {
     );
     const errors = validateManifestAgainstTree(manifest, nodes, manifestPath);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("template for kind 'spike': 'spike.template.md'");
+    expect(errors[0]).toBe(
+      "template for kind 'spike': 'docs/tasks/spike.template.md' does not exist"
+    );
   });
 
   it('validates kind-entry template paths the same way', () => {
     const manifest = manifestOf(`${KINDS_MANIFEST}    template: missing/epic.md\n`);
     const errors = validateManifestAgainstTree(manifest, nodes, manifestPath);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("template for kind 'epic': 'missing/epic.md'");
+    expect(errors[0]).toBe("template for kind 'epic': 'docs/tasks/missing/epic.md' does not exist");
   });
 
   it('resolves manifest-relative templates at nested, subfolder, and root manifest paths', () => {
@@ -415,6 +419,8 @@ describe('validateManifestAgainstTree', () => {
     );
     const errors = validateManifestAgainstTree(oldManifest, nodes, manifestPath);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("template for kind 'brief': 'docs/tasks/brief.template.md'");
+    expect(errors[0]).toBe(
+      "template for kind 'brief': 'docs/tasks/docs/tasks/brief.template.md' does not exist"
+    );
   });
 });
