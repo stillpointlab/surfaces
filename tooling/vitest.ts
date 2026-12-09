@@ -55,9 +55,9 @@ export async function requireChromium(): Promise<void> {
  * `vitest.browser.config.ts` collects those, and `npm run test:browser` runs them.
  * `npm test` never does.
  *
- * Media plays without a gesture, since a test cannot click first. Without
- * Playwright's Chromium on the machine the run stops at once and names the
- * command that installs it (`requireChromium`).
+ * Media plays without a gesture, since a test cannot click first, and with no
+ * sound from the machine. Without Playwright's Chromium on the machine the run
+ * stops at once and names the command that installs it (`requireChromium`).
  */
 export function browserTest(options: FormatTestOptions = {}) {
   return defineConfig(async () => {
@@ -71,7 +71,11 @@ export function browserTest(options: FormatTestOptions = {}) {
           enabled: true,
           headless: true,
           provider: playwright({
-            launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
+            // Muted at the browser, so a run plays nothing through the machine's
+            // speakers: a clip still plays, and a test still reads its own volume.
+            launchOptions: {
+              args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'],
+            },
           }),
           instances: [{ browser: 'chromium' as const }],
           // A failure is read in its words; screenshots are not kept.
