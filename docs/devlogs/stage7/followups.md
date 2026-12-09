@@ -193,6 +193,10 @@ The log is drained at each phase's close, and a phase carries on at most three e
   it is, and the race the fix closed for a text base stays open for this one. The page sends
   the text kind for such a file, so nothing in it reaches this.
   - Closed 2026-12-08 (Jamie: "close").
+  - Corrected 2026-12-08, by the [release review](../../tasks/stage7/phase5/reviews/stage-7-release-review.md)
+    (its L12): the last sentence above is wrong. For an SVG open in its Preview the explorer's
+    rename and delete send the validator, and the host reads an SVG as text. The race still
+    needs a file of the same size and time put back between the journal's read and the write.
 - 2026-12-08 (phase 4's fixes), older than it: where a write fails and the changes before it
   cannot be taken back, the temporary file of the change that failed stays on disk too. The
   message names the others and covers this one only by its closing line ("Other files kept on

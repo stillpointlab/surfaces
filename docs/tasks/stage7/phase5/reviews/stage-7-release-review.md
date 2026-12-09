@@ -360,6 +360,14 @@ orchestrating agent.
   writer who swaps it before a failed write is taken back has their file put in place. No
   bits change, and that writer could replace the file itself.
 
+**Found by the fixes of the Mediums,** by the sub-agent that built M6's and L20's
+([#257](https://github.com/stillpointlab/surfaces/pull/257)), which ran it.
+
+- **L26. The image preview has no bound on a picture's size,** older than the stage: it hands
+  the file's address to an `<img>` and checks nothing. The GIF of 400 megapixels that the
+  editor now refuses, opened in its Preview, took Chromium from 463 MB to 4,033 MB at its peak
+  and Firefox from 821 MB to 2,342 MB. Preview is the view a click on a file opens.
+
 ## Read and held
 
 - **Who may write:** a raw `PUT` without the secret, from another origin, with no origin,
@@ -420,4 +428,43 @@ orchestrating agent.
 
 ## Decided
 
-For Jamie's rulings.
+Jamie, 2026-12-08 and 2026-12-09, on the Highs and the Mediums, then on the Lows one at a time.
+
+**The Highs and the Mediums:** "I agree we should fix all nine Mediums, for lows fix the cheap
+ones and bring the rest one at a time". The Highs' fixes were built before he ruled, since each
+needed fixing whatever was ruled. H1 changes the bytes editor contract he ruled on in phase 3:
+"H1 chagnes sound fine".
+
+**The cheap Lows,** chosen by the orchestrating agent and told to him: L1, L2, L4, L5, L6, L7,
+L8, L10, L11, L12, L14, L17, L18 and L23.
+
+| Finding                     | Ruling                                                                                                                                                                                                                                        | Where                                                                                                                           |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| H1, H2                      | Fix.                                                                                                                                                                                                                                          | [#255](https://github.com/stillpointlab/surfaces/pull/255)                                                                      |
+| H3, L1                      | Fix.                                                                                                                                                                                                                                          | [#254](https://github.com/stillpointlab/surfaces/pull/254)                                                                      |
+| M1, M5, M7, M8              | Fix.                                                                                                                                                                                                                                          | [#258](https://github.com/stillpointlab/surfaces/pull/258)                                                                      |
+| M2, M4, M9                  | Fix.                                                                                                                                                                                                                                          | [#259](https://github.com/stillpointlab/surfaces/pull/259)                                                                      |
+| M3                          | Fix. The page asks the host after a Cancel, and the host writes nothing for a request that has ended.                                                                                                                                         | [#259](https://github.com/stillpointlab/surfaces/pull/259), [#258](https://github.com/stillpointlab/surfaces/pull/258)          |
+| M6                          | Fix.                                                                                                                                                                                                                                          | [#257](https://github.com/stillpointlab/surfaces/pull/257)                                                                      |
+| L2, L4, L5, L6, L7, L23     | Cheap: fixed. L4's second case, a folder moved by another program during an upload, is left.                                                                                                                                                  | [#258](https://github.com/stillpointlab/surfaces/pull/258)                                                                      |
+| L8, L10, L11, L14, L17, L18 | Cheap: fixed.                                                                                                                                                                                                                                 | [#259](https://github.com/stillpointlab/surfaces/pull/259)                                                                      |
+| L12                         | Cheap: the log's entry is corrected. Told of it, 2026-12-09, he let the entry's ruling stand: "keep close".                                                                                                                                   | the [log](../../../../devlogs/stage7/followups.md#phase-4)                                                                      |
+| L3                          | "close".                                                                                                                                                                                                                                      |                                                                                                                                 |
+| L9                          | "close".                                                                                                                                                                                                                                      |                                                                                                                                 |
+| L13                         | "close". The kind a save writes comes from the file's bytes and never its ending, so only the editor's label and the ending a copy is offered go stale.                                                                                       |                                                                                                                                 |
+| L15                         | "let's build, but also have a seed for "show hidden files" feature so we can see things normally hidden".                                                                                                                                     | [#259](https://github.com/stillpointlab/surfaces/pull/259); the [seed](../../../unassigned/seeds/files-the-tree-hides-shown.md) |
+| L16                         | "build".                                                                                                                                                                                                                                      | [#258](https://github.com/stillpointlab/surfaces/pull/258)                                                                      |
+| L19                         | "let's drop it", and then "yes, drop meant to ignore the file": a file dropped on a text editor does nothing.                                                                                                                                 | [#263](https://github.com/stillpointlab/surfaces/pull/263)                                                                      |
+| L20                         | "build, we should acoid downloading the full content of files larger than we support". A file over 512 MiB is not read, and one its first bytes refuse is not read past them. On the limit, 2026-12-09: "lets keep 512 and see if we hit it". | [#257](https://github.com/stillpointlab/surfaces/pull/257)                                                                      |
+| L21                         | "close".                                                                                                                                                                                                                                      |                                                                                                                                 |
+| L22                         | "close", with a line in the README on what the refusal means on such a file system.                                                                                                                                                           | [#258](https://github.com/stillpointlab/surfaces/pull/258)                                                                      |
+| L24                         | "close".                                                                                                                                                                                                                                      |                                                                                                                                 |
+| L25                         | "close".                                                                                                                                                                                                                                      |                                                                                                                                 |
+| L26                         | "build".                                                                                                                                                                                                                                      | [#264](https://github.com/stillpointlab/surfaces/pull/264)                                                                      |
+
+**In all,** of the 38 findings: the 3 Highs, the 9 Mediums and 18 Lows were fixed, one Low was a
+log entry corrected (L12), and 7 Lows were closed (L3, L9, L13, L21, L22, L24, L25). The fixes of
+#254, #255, #257, #258 and #259 were run together before they merged, on 2026-12-09: the check
+passed with 5,050 tests, the image package's browser run with 116, and a Cancel pressed after a
+file of 1.5 GB was wholly sent left no file and no step, in Chromium and Firefox (M3's two
+halves).
