@@ -270,10 +270,12 @@ above for what each part once found.
       first 10,000 are shown.", within a second, and the page still answers at once. The column
       holds 10,000 page boxes, labelled by the file's own count; those after the first few say "This
       page couldn't be drawn." as they come into view.
-- [ ] `packages/formats/pdf/dev/media/text.pdf`: a fast drag across its first line and on past
-      its end → "A text PDF, its fonts not embedded", its last letter too. (A script's drag
-      in three moves loses the line's last letters, and one in forty moves takes the whole
-      line: this step is a hand's.)
+- [ ] `packages/formats/pdf/dev/media/text.pdf`: a drag across its first line and on past its
+      end, the pointer passing over every letter (a script's in forty moves or more) → "A text
+      PDF, its fonts not embedded", its last letter too. A selection takes the letters the
+      pointer crosses, as pdf.js's own viewer does: a script's drag in three moves jumps from
+      the middle of the line to the space past its end and loses the letters between, which is
+      as designed (the stage 6 log, 2026-12-04) and not this step.
 - [ ] A line of `text.pdf` dragged across → it shows selected, in a light blue over the page's
       white; copied and pasted into a text file → its words, nothing more. On the 200-page dense
       PDF, a drag from a page's last lines into the next page's first → pasted, both, in order. A

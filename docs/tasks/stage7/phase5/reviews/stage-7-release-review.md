@@ -491,7 +491,9 @@ again by the orchestrating agent.
   of 400 megapixels refused by the preview with the browser's memory flat (L26).
 - **13.7, the fast drag on `text.pdf`:** did not pass by script, as at stage 6. A drag in three
   moves loses the line's last letters and one in forty takes the whole line; a hand's passed in
-  Jamie's validation of stage 6.
+  Jamie's validation of stage 6. It is the behaviour that validation found and closed "as
+  designed": a selection in pdf.js takes the letters the pointer crosses, and three moves jump
+  past the line's end. The pool's card now asks for a drag that passes over every letter.
 - **Not driven:** a second screen (13.4), VoiceOver (13.10), Safari, a browser's offer to save a
   PDF's password, a sound heard, and how the image editor reads in light and dark (15.16), which
   went to Jamie's validation. In Firefox a script's drop carries no folder and brings none of

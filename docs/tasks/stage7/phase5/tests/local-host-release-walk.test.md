@@ -22,10 +22,10 @@ tags: [local-host, apps]
 > browser's own drag of a file from disk, through its dev-tools protocol; in Firefox it is an
 > event the script makes, which carries files and brings none of the browser's own handling.
 >
-> **One step did not pass** (13.7, a script's coarse drag, as at stage 6) and **three were not
-> driven** (13.4, 13.10 and 15.16: a second screen, VoiceOver, and how the editor reads in
-> light and dark). Sections 14 and 15 were run a second time by the orchestrating agent, with
-> the same verdicts.
+> **One step did not pass** (13.7, a script's coarse drag, as at stage 6: it is how pdf.js
+> selects) and **three were not driven** (13.4, 13.10 and 15.16: a second screen, VoiceOver,
+> and how the editor reads in light and dark). Sections 14 and 15 were run a second time by the
+> orchestrating agent, with the same verdicts.
 
 ## Setup (once)
 
@@ -295,9 +295,12 @@ tags: [local-host, apps]
       its end → "A text PDF, its fonts not embedded", its last letter too. (A script's drag
       in three moves loses the line's last letters, and one in forty moves takes the whole
       line: this step is a hand's.)
-      _Did not pass by script, as at stage 6: a drag in three moves selected "A text PDF, its fonts
-      not emb", and one in forty moves the whole line, in both browsers. A hand's drag passed in
-      Jamie's validation of stage 6._
+      _Did not pass by script, as at stage 6: a drag in three moves selected "A text PDF, its
+      fonts not emb", and one in forty moves the whole line, in both browsers. A hand's drag
+      passed in Jamie's validation of stage 6. Jamie, 2026-12-09, asked whether it is the
+      pdf.js behaviour his validation found then, and it is: a selection takes the letters the
+      pointer crosses, and three moves jump from "emb" to the space past the line's end. The
+      pool's card now words the step so._
 - [x] A line of `text.pdf` dragged across → it shows selected, in a light blue over the page's
       white; copied and pasted into a text file → its words, nothing more. On the 200-page dense
       PDF, a drag from a page's last lines into the next page's first → pasted, both, in order. A
