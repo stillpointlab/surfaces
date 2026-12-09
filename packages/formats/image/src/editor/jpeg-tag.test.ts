@@ -11,8 +11,9 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import { readJpeg } from './headers';
 import { leastBlock, readOrientation, scanStart, turnedByTag, withOrientation } from './jpeg-tag';
-import { TAG_VALUES, type TagValue } from './orientation-tag';
+import { orientationOf, TAG_VALUES, type TagValue } from './orientation-tag';
 import { crop, flip, identity, resize, type Transform, turn } from './transform';
 
 const media = (name: string) =>
@@ -254,6 +255,38 @@ describe('a transform saved by the tag', () => {
     expect(written).not.toBeNull();
     expect(readOrientation(written)).toBe(value);
     expectSameScan(source, written);
+  });
+
+  it('answers a file shown at the transform’s size, from every value and for every turn and flip', () => {
+    const edits: ((t: Transform) => Transform)[] = [
+      (t) => turn(t, 'right'),
+      (t) => turn(turn(t, 'right'), 'right'),
+      (t) => turn(t, 'left'),
+      (t) => flip(t, 'across'),
+      (t) => flip(t, 'down'),
+      (t) => flip(turn(t, 'right'), 'across'),
+      (t) => flip(turn(t, 'left'), 'across'),
+    ];
+    const files = [
+      'quarters.jpg',
+      'quarters-bare.jpg',
+      'quarters-at-1-ii.jpg',
+      'quarters-at-1-mm.jpg',
+      'quarters-at-3.jpg',
+      'quarters-at-5.jpg',
+      'quarters-at-6.jpg',
+    ];
+    for (const file of files) {
+      for (const edit of edits) {
+        const t = edit(shown(file));
+        const written = turnedByTag(media(file), t);
+        expect(written, file).not.toBeNull();
+        // Its stored size, laid by the tag it is written with, as a browser shows it.
+        const { width, height } = readJpeg(written!);
+        const laid = orientationOf(readOrientation(written!)).turns % 2 === 0;
+        expect(laid ? [width, height] : [height, width], file).toEqual([t.width, t.height]);
+      }
+    }
   });
 
   it('nothing for no edit, a crop, or a resize', () => {

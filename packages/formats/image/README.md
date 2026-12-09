@@ -37,9 +37,16 @@ preview.setSource('/image.png', 'Screenshot');
 `common` (`setSource(url, name)`, `getSaves()`, `getBytes('over' | 'copy')`, `markSaved(edit)`,
 `dirty-change` and `saves-change`), so a host saves it as it saves any editor of bytes.
 
-- **It reads the whole file** by the URL it is given, says what the file is from its first bytes
-  (see "What can be saved"), and only then decodes it. The decoded picture is the picture as the
-  browser shows it: a JPEG's orientation tag is applied.
+- **It reads the file** by the URL it is given, in one request, says what the file is from its
+  first bytes (see "What can be saved"), and only then decodes it. The decoded picture is the
+  picture as the browser shows it: a JPEG's orientation tag is applied.
+- **A file past the bound is not read whole.** Beside its 100 megapixels, the bound has a length:
+  512 MiB. A file whose `Content-Length` is past it is not read at all, and one with no length is
+  ended once it passes it, each refused in words that give the file's size and the limit. A file whose first bytes (up to 64 KiB) name no kind known here, or give a size past
+  the pixel bound, is not read past them, and is refused as the whole file would be. Where the
+  first bytes name a kind but its size comes later (a JPEG's frame header past a large EXIF
+  block or colour profile, a GIF's first frame past long extensions), the file is read to its end
+  and judged then.
 - **It shows the picture fitted to its space,** never larger than the picture itself, on a canvas
   no larger than the screen needs, drawn from a copy no longer than 4,096 pixels a side (or the
   screen's own size, where that is less). The full-size picture is worked only by `getBytes`, so
@@ -53,15 +60,23 @@ preview.setSource('/image.png', 'Screenshot');
     **Flip down** (top to bottom).
   - **Resize** shows the width and height in pixels, with the proportions kept unless **Keep
     proportions** is unchecked, and **Apply** and **Cancel**. It may make a picture larger as well
-    as smaller, up to the bound: 100 megapixels, and no side over 65,535 pixels. A size past it is
-    refused in the fields' own line, and so is a field that holds no whole number of 1 or more,
-    each in its own words.
+    as smaller, up to the bound: 100 megapixels, and no side longer than the type it is written as
+    allows, 16,383 pixels for a WebP, 65,500 for a JPEG and 65,535 for a PNG (the table below).
+    Chromium's encoders cut a WebP or a JPEG past that with no error. A size past it is refused in
+    the fields' own line, in words that name the type and its side, and so is a field that holds
+    no whole number of 1 or more, each in its own words. A JPEG may open with a side of up to
+    65,535: turned or flipped alone it keeps its own bytes, and any other save of it past 65,500
+    is refused by the check below.
   - **Undo** and **Redo**, and the keys Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac; Ctrl+Y too where
     Ctrl is the key) while the focus is in the editor. A number field keeps the keys for its own
     text. While Crop or Resize is open, the other tools wait for its Apply or Cancel.
   - The picture's size now, beside them.
 - **The history** lasts while the source is held, across saves: a save is not a step. Each crop
   or resize applied, each turn and each flip is one step.
+- **A save is of the transform `getBytes('over')` read.** The editor keeps it by the count it
+  answered (the latest few, until a new source), and `markSaved` with that count makes it the
+  saved one, whatever has been done since: an undo made while the save was on its way is unsaved,
+  since the file holds the edit. A copy keeps nothing: it is another file.
 - **The edits are one net transform:** a crop box in the source's pixels, the quarter turns and
   flips, and the size. Each edit folds into it whatever the order it was made in. So a save works
   the picture from the decoded source once: one crop, at most one resample (the browsers'
@@ -72,9 +87,10 @@ preview.setSource('/image.png', 'Screenshot');
 - **`getBytes`** answers the file's own bytes, with no loss, where nothing is done to a file whose
   kind is kept, and a JPEG's own bytes with its orientation tag set where it is only turned or
   flipped (see "What a save does to a picture"). Otherwise it checks that the browser can make a
-  canvas of the result's size before drawing on it, and checks what the encoder answers: nothing,
-  no bytes, or a type other than the one asked for (a browser that cannot write a type answers PNG,
-  silently) each reject with words a host may show, and change nothing.
+  canvas of the result's size before drawing on it, and checks what the encoder answers. Nothing,
+  no bytes, a type other than the one asked for (a browser that cannot write a type answers PNG,
+  silently), and a file whose first bytes give another size than the one asked for (an encoder
+  may cut a picture and say nothing) each reject with words a host may show, and change nothing.
 - **`readonly="true"`** disables every tool. A file that cannot be read or decoded, and one that
   offers nothing, say why in place of the picture, with no tool.
 - **There is no worker yet,** so a save of a large picture holds the page while it is worked.
@@ -91,25 +107,28 @@ const { bytes, edit } = await editor.getBytes('over');
 ## What can be saved
 
 The kind is read from the file's bytes, not its ending: the signature, then the size from the
-header (a PNG's first chunk, a JPEG's frame header, a GIF's and a BMP's header, a WebP's first
-chunk, an AVIF's `ispe` box), a PNG's bit depth and a WebP's `VP8L` chunk. The size is checked
-against the bound before the picture is decoded. Whether a GIF, a PNG or a WebP moves is asked of
-the browser's `ImageDecoder` after that; where a browser has none, such a file is taken as still.
-The table is `src/editor/kinds.ts`, which the editor reads; `src/readme.test.ts` holds this one to
-it.
+header (a PNG's first chunk, a JPEG's frame header, a BMP's header, a WebP's first chunk, an
+AVIF's `ispe` box, and for a GIF the larger of its screen and how far its first frame reaches,
+since the browsers decode a frame larger than the screen at more than the screen), a PNG's bit
+depth and a WebP's `VP8L` chunk. The size is checked against the bound before the picture is
+decoded, and the decoded picture's size after, so a header that says less than a browser decodes
+is refused all the same, the decoded picture let go at once. Whether a GIF, a PNG or a WebP moves
+is asked of the browser's `ImageDecoder` after the first check; where a browser has none, such a
+file is taken as still. The table is `src/editor/kinds.ts`, which the editor reads;
+`src/readme.test.ts` holds this one to it.
 
-| The file is                                | `getSaves()`                         | Written as                                                                        |
-| ------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------- |
-| a JPEG                                     | over, and a copy with its own ending | JPEG at 0.92; turned or flipped alone, its own bytes with the orientation tag set |
-| a PNG of 8 bits a channel, or fewer        | over, and a copy with its own ending | PNG                                                                               |
-| a WebP, lossless (a `VP8L` chunk)          | over, and a copy with its own ending | WebP at 1, which is lossless                                                      |
-| a WebP, lossy                              | over, and a copy with its own ending | WebP at 0.92                                                                      |
-| a PNG of 16 bits a channel                 | a copy alone, `.png`                 | PNG of 8 bits                                                                     |
-| a GIF, an AVIF, a BMP                      | a copy alone, `.png`                 | PNG                                                                               |
-| moving (more than one frame), any kind     | nothing                              | not edited: the editor says why                                                   |
-| over 100 megapixels, or a side over 65,535 | nothing                              | not opened: the editor says why                                                   |
-| an SVG                                     | nothing                              | not edited here: see below                                                        |
-| not a kind named here, or cut short        | nothing                              | not opened: the editor says why                                                   |
+| The file is                                                 | `getSaves()`                         | Written as                                                                                             |
+| ----------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| a JPEG                                                      | over, and a copy with its own ending | JPEG at 0.92, no side over 65,500; turned or flipped alone, its own bytes with the orientation tag set |
+| a PNG of 8 bits a channel, or fewer                         | over, and a copy with its own ending | PNG, no side over 65,535                                                                               |
+| a WebP, lossless (a `VP8L` chunk)                           | over, and a copy with its own ending | WebP at 1, which is lossless; no side over 16,383                                                      |
+| a WebP, lossy                                               | over, and a copy with its own ending | WebP at 0.92, no side over 16,383                                                                      |
+| a PNG of 16 bits a channel                                  | a copy alone, `.png`                 | PNG of 8 bits, no side over 65,535                                                                     |
+| a GIF, an AVIF, a BMP                                       | a copy alone, `.png`                 | PNG, no side over 65,535                                                                               |
+| moving (more than one frame), any kind                      | nothing                              | not edited: the editor says why                                                                        |
+| over 512 MiB, or over 100 megapixels, or a side over 65,535 | nothing                              | not opened: the editor says why                                                                        |
+| an SVG                                                      | nothing                              | not edited here: see below                                                                             |
+| not a kind named here, or cut short                         | nothing                              | not opened: the editor says why                                                                        |
 
 - **A copy's ending** is the file's own as written (`.JPG`, `.jpeg`) where the kind is kept. A
   file whose ending is not its kind (a `.jpg` that is a PNG) is written as what it is, and its copy
@@ -130,8 +149,9 @@ it.
 
 - **moving (more than one frame), any kind**: a canvas holds its first frame alone, so a save would
   write that frame as a still.
-- **over 100 megapixels, or a side over 65,535**: it is past the bound, checked from its header
-  before it is decoded.
+- **over 512 MiB, or over 100 megapixels, or a side over 65,535**: it is past the bound: its
+  length is counted as it is read, and its size checked from its header before it is decoded and
+  from the decoded picture after.
 - **an SVG**: an SVG is shapes and text, and is edited as its source.
 - **not a kind named here, or cut short**: its header gives no kind known here, or no size.
 

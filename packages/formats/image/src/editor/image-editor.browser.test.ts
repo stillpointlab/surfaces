@@ -2,18 +2,21 @@
 // 120 × 80): a crop, each flip and each turn give the expected corners with no
 // blended pixel; a resize gives the size asked; each kept kind is written as
 // itself; a lossless WebP comes back bit for bit; a 16-bit PNG and a GIF offer a
-// copy alone and write a PNG; a moving picture offers nothing; an encoder's wrong
-// answer rejects. Each test waits for the element's ready signal, never a time.
-import { afterEach, describe, expect, it } from 'vitest';
+// copy alone and write a PNG; a moving picture offers nothing; a picture over the
+// bound, by its header or as decoded, is refused; an encoder's wrong answer
+// rejects. Each test waits for the element's ready signal, never a time.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { readHeader } from './headers';
+import { FIRST_BYTES, JPEG, MAX_BYTES, WEBP_LOSSY, type Writing } from './kinds';
 import { canvasWorks, encode } from './picture';
+import { resize } from './transform';
 import { words } from './words';
 
 import './index';
 
+import type { Edits } from './edits';
 import type { ImageEditor } from './image-editor';
-import type { Writing } from './kinds';
 
 const media = (name: string) => new URL(`../../dev/media/${name}`, import.meta.url).href;
 
@@ -76,6 +79,64 @@ async function corners(blob: Blob) {
     size: [width, height],
     corners: [at(0, 0), at(width - 1, 0), at(0, height - 1), at(width - 1, height - 1)],
   };
+}
+
+/**
+ * A GIF89a of red alone, its screen `screen` and its one frame `frame`, at 0, 0.
+ * Its picture has a clear code before every two pixels, so each code is 3 bits
+ * and no table is built. The first `pixels` are coded, all of them by default;
+ * fewer leave the rest of the frame out, as a file cut short does.
+ */
+function redGif(screen: [number, number], frame: [number, number], pixels = frame[0] * frame[1]) {
+  const u16 = (n: number) => [n & 0xff, n >> 8];
+  const CLEAR = 4;
+  const END = 5;
+  const codes: number[] = [];
+  for (let left = pixels; left > 0; left -= 2) codes.push(CLEAR, ...(left > 1 ? [0, 0] : [0]));
+  codes.push(END);
+  // The codes, 3 bits each, the first in the lowest bits of the first byte.
+  const data = new Uint8Array(Math.ceil((codes.length * 3) / 8));
+  codes.forEach((code, index) => {
+    for (let bit = 0; bit < 3; bit += 1) {
+      if (code & (1 << bit)) data[(index * 3 + bit) >> 3] |= 1 << ((index * 3 + bit) & 7);
+    }
+  });
+  const blocks: number[] = [];
+  for (let at = 0; at < data.length; at += 255) {
+    const block = data.subarray(at, at + 255);
+    blocks.push(block.length, ...block);
+  }
+  return new Blob(
+    [
+      new Uint8Array([
+        ...[...'GIF89a'].map((c) => c.charCodeAt(0)),
+        ...u16(screen[0]),
+        ...u16(screen[1]),
+        // A global colour table of two colours: red, and black.
+        0x80,
+        0,
+        0,
+        255,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0x2c,
+        ...u16(0),
+        ...u16(0),
+        ...u16(frame[0]),
+        ...u16(frame[1]),
+        0,
+        // The codes' smallest size: 2 bits, so a code is 3.
+        2,
+        ...blocks,
+        0,
+        0x3b,
+      ]),
+    ],
+    { type: 'image/gif' }
+  );
 }
 
 describe('crop, flip and turn are exact moves of pixels', () => {
@@ -187,9 +248,33 @@ describe('resize', () => {
   it('refuses a size past the bound, in words, and changes nothing', async () => {
     const el = await opened(media('quarters.png'));
     await resizeTo(el, 20_000, 20_000);
-    expect($(el, '.image-editor__problem').textContent).toBe(words.overBound);
+    expect($(el, '.image-editor__problem').textContent).toBe(words.overBound('PNG', 65_535));
     expect($(el, 'form[name="resize"]').hidden).toBe(false);
     expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
+  });
+
+  it.each([
+    ['quarters.webp', 'WebP', 16_383, [16_384, 2]],
+    ['quarters-lossless.webp', 'WebP', 16_383, [2, 16_384]],
+    ['quarters.jpg', 'JPEG', 65_500, [65_501, 2]],
+  ])(
+    '%s: refuses a side past the longest its type is written with, in words',
+    async (file, name, longest, [width, height]) => {
+      const el = await opened(media(file));
+      await resizeTo(el, width, height);
+      expect($(el, '.image-editor__problem').textContent).toBe(words.overBound(name, longest));
+      expect($(el, 'form[name="resize"]').hidden).toBe(false);
+      expect($(el, '.image-editor__size').textContent).toBe('120 × 80');
+    }
+  );
+
+  it('a WebP at its longest side is written at the size asked', async () => {
+    const el = await opened(media('quarters.webp'));
+    await resizeTo(el, 16_383, 2);
+    expect($(el, '.image-editor__size').textContent).toBe('16,383 × 2');
+    const { bytes } = await el.getBytes('over');
+    const header = readHeader(new Uint8Array(await bytes.slice(0, 64).arrayBuffer()));
+    expect(header).toMatchObject({ kind: 'webp', width: 16_383, height: 2 });
   });
 
   it.each([
@@ -297,6 +382,92 @@ describe('nothing to save', () => {
     URL.revokeObjectURL(url);
   });
 
+  it('a GIF whose frame is larger than its screen opens at the frame’s size', async () => {
+    const url = URL.createObjectURL(redGif([40, 30], [120, 80]));
+    const el = await opened(url, 'frame.gif');
+    expect($(el, '.image-editor__size').textContent).toBe(words.size(120, 80));
+    expect(el.getSaves()).toEqual({ over: false, copy: '.png' });
+    const copy = await pixelsOf((await el.getBytes('copy')).bytes);
+    expect([copy.width, copy.height]).toEqual([120, 80]);
+    expect([copy.at(0, 0), copy.at(119, 79)]).toEqual([RED, RED]);
+    URL.revokeObjectURL(url);
+  });
+
+  it('a GIF over the bound by its frame, not its screen, is refused with the frame’s size', async () => {
+    const url = URL.createObjectURL(redGif([100, 100], [12_000, 12_000], 2));
+    const el = await opened(url, 'bomb.gif');
+    expect(statusOf(el)).toBe(words.tooLarge(12_000, 12_000));
+    expect(el.getSaves()).toEqual({ over: false, copy: null });
+    expect($(el, '.image-editor__toolbar').hidden).toBe(true);
+    URL.revokeObjectURL(url);
+  });
+
+  it('a picture that decodes over the bound is refused, whatever its header said, and let go', async () => {
+    // The browser's answer for a header that says less than it decodes, of a kind nobody has found.
+    const close = vi.fn();
+    const decoded = { width: 20_000, height: 10_000, close } as unknown as ImageBitmap;
+    const decode = vi.spyOn(globalThis, 'createImageBitmap').mockResolvedValueOnce(decoded);
+    try {
+      const el = await opened(media('quarters.png'));
+      expect(decode).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(statusOf(el)).toBe(words.tooLarge(20_000, 10_000));
+      expect(el.getSaves()).toEqual({ over: false, copy: null });
+      expect($(el, '.image-editor__toolbar').hidden).toBe(true);
+    } finally {
+      decode.mockRestore();
+    }
+  });
+
+  describe('a file past the byte limit, or refused by its first bytes, is not read whole', () => {
+    /** A body that gives `chunk` each time it is asked, with no end, and counts what it gave. */
+    function endless(chunk: Uint8Array) {
+      const seen = { pulled: 0, cancelled: false };
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            seen.pulled += 1;
+            controller.enqueue(chunk);
+          },
+          cancel() {
+            seen.cancelled = true;
+          },
+        },
+        { highWaterMark: 0 }
+      );
+      return { body, seen };
+    }
+
+    it('a length past 512 MiB: refused in words with its size, and nothing read', async () => {
+      const { body, seen } = endless(new Uint8Array(64 * 1024));
+      const length = 600 * 1024 * 1024;
+      const answer = new Response(body, { headers: { 'content-length': String(length) } });
+      const read = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(answer);
+      try {
+        const el = await opened('/big.png', 'big.png');
+        expect(statusOf(el)).toBe(words.tooLong(length, MAX_BYTES));
+        expect(statusOf(el)).toContain('600 MiB');
+        expect(seen).toEqual({ pulled: 0, cancelled: true });
+        expect(el.getSaves()).toEqual({ over: false, copy: null });
+      } finally {
+        read.mockRestore();
+      }
+    });
+
+    it('first bytes of no kind, with no length and no end: refused after them', async () => {
+      const { body, seen } = endless(new Uint8Array(16 * 1024).fill(0x41));
+      const read = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(body));
+      try {
+        const el = await opened('/noise.png', 'noise.png');
+        expect(statusOf(el)).toBe(words.unreadable);
+        expect(seen.cancelled).toBe(true);
+        expect(seen.pulled * 16 * 1024).toBeLessThanOrEqual(FIRST_BYTES + 32 * 1024);
+      } finally {
+        read.mockRestore();
+      }
+    });
+  });
+
   it('a file that is not a picture, and one that is missing, each say so', async () => {
     const url = URL.createObjectURL(new Blob(['not a picture']));
     expect(statusOf(await opened(url, 'notes.png'))).toBe(words.unreadable);
@@ -311,6 +482,7 @@ describe('writing', () => {
     type: type as Writing['type'],
     quality: 0.92,
     ending: `.${type.slice(6)}`,
+    longest: 65_535,
   });
 
   it('rejects an answer of another type than asked: a browser writes PNG for a type it cannot', async () => {
@@ -331,9 +503,117 @@ describe('writing', () => {
     );
   });
 
+  // Chromium's encoders, which the browser run uses, cut these with no error.
+  it.each<[string, number, number, number, Writing]>([
+    ['WebP', 16_384, 2, 16_383, WEBP_LOSSY],
+    ['JPEG', 65_501, 2, 65_500, JPEG],
+  ])(
+    'rejects a picture the encoder cut: a %s of %i × %i written %i wide',
+    async (_, width, height, cut, writing) => {
+      const canvas = new OffscreenCanvas(width, height);
+      canvas.getContext('2d')!.fillRect(0, 0, width, height);
+      await expect(encode(canvas, writing)).rejects.toThrow(
+        words.wroteSize(writing.name, width, height, cut, height)
+      );
+    }
+  );
+
+  it('a save the encoder cut rejects, over and as a copy, and nothing is answered', async () => {
+    const el = await opened(media('quarters.webp'));
+    const dirty: boolean[] = [];
+    el.addEventListener('dirty-change', (event) =>
+      dirty.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
+    );
+    // Past the resize's own check, as a transform given to the element's history.
+    const edits = (el as unknown as { edits: Edits }).edits;
+    edits.push(resize(edits.current, 16_384, 2));
+    const cut = words.wroteSize('WebP', 16_384, 2, 16_383, 2);
+    await expect(el.getBytes('over')).rejects.toThrow(cut);
+    await expect(el.getBytes('copy')).rejects.toThrow(cut);
+    expect(dirty).toEqual([]);
+    expect(el.getSaves()).toEqual({ over: true, copy: '.webp' });
+  });
+
   it('knows a canvas over the browser’s limit before drawing on it', () => {
     expect(canvasWorks(100, 100)).toBe(true);
     expect(canvasWorks(70_000, 2)).toBe(false);
+  });
+});
+
+describe('a save that lands after an edit or an undo', () => {
+  const dirtyChanges = (el: ImageEditor) => {
+    const values: boolean[] = [];
+    el.addEventListener('dirty-change', (event) =>
+      values.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
+    );
+    return values;
+  };
+
+  it('an undo back to the picture as given, while the save is on its way: unsaved once it lands', async () => {
+    const el = await opened(media('quarters.png'));
+    const dirty = dirtyChanges(el);
+    tool(el, 'flip-across').click();
+    const sent = await el.getBytes('over');
+    expect((await corners(sent.bytes)).corners).toEqual([GREEN, RED, WHITE, BLUE]);
+    tool(el, 'undo').click();
+    expect(dirty).toEqual([true, false]);
+
+    el.markSaved(sent.edit);
+    expect(dirty, 'the file holds the flip').toEqual([true, false, true]);
+
+    // Saved again: the picture as given, and clean.
+    const again = await el.getBytes('over');
+    expect((await corners(again.bytes)).corners).toEqual([RED, GREEN, BLUE, WHITE]);
+    el.markSaved(again.edit);
+    expect(dirty).toEqual([true, false, true, false]);
+  });
+
+  it('an edit made while the save is on its way stays unsaved, and its undo is clean', async () => {
+    const el = await opened(media('quarters.png'));
+    const dirty = dirtyChanges(el);
+    tool(el, 'flip-across').click();
+    const sent = await el.getBytes('over');
+    tool(el, 'turn-right').click();
+    el.markSaved(sent.edit);
+    expect(dirty).toEqual([true]);
+    tool(el, 'undo').click();
+    expect(dirty).toEqual([true, false]);
+    // And an undo past the save is unsaved again.
+    tool(el, 'undo').click();
+    expect(dirty).toEqual([true, false, true]);
+  });
+
+  it('a count it never answered for a save over changes nothing', async () => {
+    const el = await opened(media('quarters.png'));
+    const dirty = dirtyChanges(el);
+    tool(el, 'flip-across').click();
+    const copy = await el.getBytes('copy');
+    el.markSaved(copy.edit);
+    el.markSaved(copy.edit + 1);
+    el.markSaved(-1);
+    expect(dirty, 'a copy is another file').toEqual([true]);
+
+    const before = await el.getBytes('over');
+    el.setSource(media('quarters.png'), 'quarters.png');
+    await el.whenReady();
+    tool(el, 'flip-across').click();
+    el.markSaved(before.edit);
+    expect(dirty, 'a count of the source before').toEqual([true, false, true]);
+  });
+
+  it('keeps the latest answers alone', async () => {
+    const el = await opened(media('quarters.png'));
+    // Flipped and flipped back, ten times: each even count answered the flip.
+    const counts: number[] = [];
+    for (let i = 0; i < 10; i += 1) {
+      tool(el, 'flip-across').click();
+      counts.push((await el.getBytes('over')).edit);
+    }
+    const dirty = dirtyChanges(el);
+    el.markSaved(counts[0]);
+    expect(dirty, 'the first is let go').toEqual([]);
+    el.markSaved(counts[8]);
+    expect(dirty, 'a late one is kept: the file holds the flip').toEqual([true]);
   });
 });
 

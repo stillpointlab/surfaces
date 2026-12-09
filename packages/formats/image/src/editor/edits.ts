@@ -58,8 +58,12 @@ export class Edits {
     return true;
   }
 
-  /** The transform now was saved over the file. */
-  markSaved(): void {
-    this.clean = this.current;
+  /**
+   * The file now holds `saved`: the transform a save read, which may not be the
+   * one now (an edit or an undo made while it was on its way). It is the clean
+   * one from here, and `dirty` says whether the transform now differs from it.
+   */
+  markSaved(saved: Transform): void {
+    this.clean = saved;
   }
 }

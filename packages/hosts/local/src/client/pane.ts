@@ -414,8 +414,9 @@ export class FilePane {
    * Save for an editor of bytes: what it would save over the file, written at
    * the validator the session holds, or the one the banner learned, or as a
    * new file under the "deleted" banner. The element keeps its source, and so
-   * its own history; it is told which edit was saved, and an edit made since
-   * stays unsaved.
+   * its own history; it is told which edit was saved, and says by its
+   * `dirty-change` whether what it holds now differs: an edit made since, or an
+   * undo back to the file as opened, stays unsaved.
    */
   private async saveBytes(s: Session, editor: BytesEditorElement): Promise<void> {
     if (!editor.getSaves().over) return;

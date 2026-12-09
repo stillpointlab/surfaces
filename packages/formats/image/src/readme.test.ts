@@ -58,4 +58,13 @@ describe('the README', () => {
       KINDS.filter((row) => row.saves === saves).map((row) => `- **${row.file}**: ${row.why}.`)
     );
   });
+
+  it('says under Resize the longest side of each type a save writes, as the table has it', () => {
+    const editor = section('## The editor').join(' ').replace(/\s+/g, ' ');
+    for (const { writes } of KINDS) {
+      if (!writes) continue;
+      const side = writes.longest.toLocaleString('en-US');
+      expect(editor, writes.name).toMatch(new RegExp(`${side} (pixels )?for a ${writes.name}`));
+    }
+  });
 });

@@ -108,7 +108,9 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   Save is offered while its `getSaves().over` is true, and enabled when there are edits or a
   banner: it asks the editor for its bytes (`getBytes('over')`) and writes them with
   `HostClient.putBytes` at the validator the file was opened or last saved at, then tells the
-  editor which edit was saved (`markSaved`), so an edit made meanwhile stays unsaved. The
+  editor which edit was saved (`markSaved`). The editor takes what it answered as what the file
+  holds, so an edit made meanwhile stays unsaved, and so does an undo made meanwhile back to the
+  file as it was opened: the file holds the edit, and the next Save writes what is shown. The
   element keeps its source, and with it its own undo: a saved file of bytes is not a step Undo
   takes back. Under the banner Save asks first, and writes at the validator the banner learned,
   or creates the file a delete took. A stale write raises the banner; a body over 2 GiB, a full

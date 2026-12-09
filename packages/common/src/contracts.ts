@@ -105,17 +105,22 @@ export interface DirtyChangeDetail {
  * - A new source drops the edits and the editor's own history, and is never an
  *   edit. The empty source lets the file go, as for a preview.
  * - `dirty-change`, a non-bubbling `CustomEvent<DirtyChangeDetail>`, is sent when
- *   what the editor holds stops or starts being what it was last given or last
- *   told was saved: on an edit, on its own undo back to that state, on
- *   `markSaved`, and on a new source after edits. Never twice running with the
- *   same value. The host cannot compare two pictures cheaply, so the element says.
+ *   what the editor holds stops or starts being its clean state: what it was
+ *   last given, or what `markSaved` last said the file holds. On an edit, on its
+ *   own undo back to that state, on `markSaved`, and on a new source after edits.
+ *   Never twice running with the same value. The host cannot compare two
+ *   pictures cheaply, so the element says.
  * - `saves-change`, a non-bubbling `CustomEvent<BytesSaves>`, is sent when
  *   `getSaves()` would answer otherwise than it last did: once the source has
  *   loaded and the editor knows what the file is, and on an edit that changes it.
  * - `edit` counts every change to what the editor holds, its own undo among
- *   them, and only grows while one source is held. A save takes time and an edit
- *   may land while it does, so `markSaved(edit)` makes the editor clean only if
- *   no edit has been made since the `getBytes` that answered that count.
+ *   them, and only grows while one source is held, so a count names one state of
+ *   what it holds. A save takes time, and an edit or an undo may land while it
+ *   does: `markSaved(edit)` says the file now holds the state `getBytes('over')`
+ *   answered with that count, whatever has been done since. So the editor keeps
+ *   the state it answered for each count `getBytes('over')` gave, until a new
+ *   source. It may keep the latest few alone, since a host waits for one save
+ *   before the next; a count it let go changes nothing, and leaves it unsaved.
  * - `readonly="true"` disables editing, as for text; `getBytes` still answers.
  *
  * A saved file is not a step to undo: the editor keeps its own history while the
@@ -133,8 +138,15 @@ export interface BytesEditorElement extends UrlPreviewElement {
    */
   getBytes(as: 'over' | 'copy'): Promise<{ bytes: Blob; edit: number }>;
   /**
-   * The host saved over the file what `getBytes` answered with `edit`. A count
-   * older than the latest edit is ignored. Not for a copy: a copy is another file.
+   * The host saved over the file what `getBytes('over')` answered with `edit`, so
+   * the file now holds that state. The editor makes it its clean state, whatever
+   * has been edited or undone since, and says by `dirty-change` whether what it
+   * holds now differs from it: an edit made while the save was on its way stays
+   * unsaved, and so does an undo back to what it was given (the file holds the
+   * edit); an undo back to the saved state later is clean. A count it never
+   * answered from `getBytes('over')` for the source it holds now (one from before
+   * a new source, one answered for a copy alone, a number it never gave) changes
+   * nothing. Not for a copy: a copy is another file.
    */
   markSaved(edit: number): void;
   focus(): void;

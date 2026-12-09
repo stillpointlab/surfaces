@@ -6,6 +6,12 @@ import type { Signature } from './headers';
 
 const grouped = (value: number) => value.toLocaleString('en-US');
 
+/** A count of bytes as a person reads it: in GiB from 1 GiB, in MiB below, to a tenth. */
+const inBytes = (value: number) => {
+  const [unit, size] = value >= 2 ** 30 ? ['GiB', 2 ** 30] : ['MiB', 2 ** 20];
+  return `${(value / size).toLocaleString('en-US', { maximumFractionDigits: 1 })} ${unit}`;
+};
+
 /** A kind's name with its article: "a GIF", "an AVIF". */
 const KIND_NAMES: Record<Signature, string> = {
   jpeg: 'a JPEG',
@@ -48,6 +54,10 @@ export const words = {
     `This picture is ${grouped(width)} × ${grouped(height)} pixels, ` +
     `${grouped(Math.round((width * height) / 100_000) / 10)} megapixels. The editor opens pictures ` +
     'of up to 100 megapixels, with no side over 65,535 pixels.',
+  /** A file longer than the editor reads: its length where the answer said it, or `null`. */
+  tooLong: (length: number | null, limit: number) =>
+    `This file is ${length === null ? `over ${inBytes(limit)}` : inBytes(length)}. The editor ` +
+    `opens files of up to ${inBytes(limit)}, and reads no more of one that is longer.`,
   moving: (kind: Signature, frames: number) =>
     `This is ${KIND_NAMES[kind]} that moves: it has ${grouped(frames)} frames. The editor edits ` +
     'a still picture, and a save would keep the first frame alone, so it offers no tool.',
@@ -60,7 +70,10 @@ export const words = {
     `The browsers cannot write ${KIND_NAMES[kind]}, so this picture is saved as a copy, a PNG.`,
   /** A resize field that holds no whole number of 1 or more: empty, 0, or a fraction. */
   notWhole: 'Width and height are whole numbers of pixels, 1 or more.',
-  overBound: 'The largest picture here is 100 megapixels, with no side over 65,535 pixels.',
+  /** A resize past the bound, or past the longest side the picture's type is written with. */
+  overBound: (name: string, longest: number) =>
+    `The largest picture here is 100 megapixels, and a ${name} is written with no side over ` +
+    `${grouped(longest)} pixels.`,
   noSaveOver: 'This picture cannot be saved over.',
   noCopy: 'No copy of this picture can be made.',
   tooLargeToWork: (width: number, height: number) =>
@@ -71,4 +84,16 @@ export const words = {
     `The browser wrote no ${name} for this picture, so nothing was saved.`,
   wroteOther: (name: string, type: string) =>
     `The browser wrote ${type || 'a file of no type'} where ${name} was asked for, so nothing was saved.`,
+  /** The encoder answered a picture of another size than asked: Chromium cuts a large WebP or JPEG. */
+  wroteSize: (
+    name: string,
+    width: number,
+    height: number,
+    wroteWidth: number,
+    wroteHeight: number
+  ) =>
+    `The browser wrote a ${name} of ${grouped(wroteWidth)} × ${grouped(wroteHeight)} pixels where ` +
+    `${grouped(width)} × ${grouped(height)} was asked for, so nothing was saved.`,
+  wroteUnread: (name: string) =>
+    `The browser wrote a file that does not read as a ${name}, so nothing was saved.`,
 } as const;
