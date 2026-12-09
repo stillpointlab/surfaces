@@ -11,7 +11,8 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { readJpeg } from './headers';
+import { readJpeg } from '../shared/headers';
+
 import { leastBlock, readOrientation, scanStart, turnedByTag, withOrientation } from './jpeg-tag';
 import { orientationOf, TAG_VALUES, type TagValue } from './orientation-tag';
 import { crop, flip, identity, resize, type Transform, turn } from './transform';

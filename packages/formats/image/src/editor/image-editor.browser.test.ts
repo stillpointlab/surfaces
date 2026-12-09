@@ -7,7 +7,8 @@
 // rejects. Each test waits for the element's ready signal, never a time.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { readHeader } from './headers';
+import { readHeader } from '../shared/headers';
+
 import { FIRST_BYTES, JPEG, MAX_BYTES, WEBP_LOSSY, type Writing } from './kinds';
 import { canvasWorks, encode } from './picture';
 import { resize } from './transform';

@@ -6,11 +6,10 @@
 // (`firstBytesVerdict`) judges the first bytes; the limit is a small one here.
 import { describe, expect, it } from 'vitest';
 
-import { readHeader } from './headers';
-import { FIRST_BYTES, firstBytesVerdict } from './kinds';
-import { type ReadBounds, readSource } from './read';
+import { FIRST_BYTES, firstBytesVerdict } from '../editor/kinds';
 
-import type { SourceAnswer } from './source';
+import { readHeader } from './headers';
+import { type ReadBounds, readSource, type SourceAnswer } from './read';
 
 const bounds = (limit: number): ReadBounds => ({
   limit,

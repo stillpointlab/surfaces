@@ -2,23 +2,19 @@
 // editor reads, and the README's table is tested against. Adding a kind the
 // browsers learn to write is a row here and a test, not a branch in the editor.
 
-import { type Header, readHeader, type Signature } from './headers';
+import { MAX_SIDE, overBound } from '../shared/bound';
+import { type Header, readHeader, type Signature } from '../shared/headers';
+
 import { words } from './words';
 
-import type { Verdict } from './read';
+import type { Verdict } from '../shared/read';
 import type { BytesSaves } from '@stillpointlab/common-format';
 
-/** The most pixels a picture the editor opens may have, and the longest side. */
-export const MAX_PIXELS = 100_000_000;
-export const MAX_SIDE = 65_535;
+// The bound, shared with the preview.
+export { FIRST_BYTES, MAX_PIXELS, MAX_SIDE, overBound } from '../shared/bound';
+
 /** The most bytes of a file the editor reads: a longer file is refused, and not read whole. */
 export const MAX_BYTES = 512 * 1024 * 1024;
-/**
- * How many first bytes are enough to say a file names no kind known here: every
- * signature is in its first 12 bytes (an AVIF's brands in its `ftyp` box, of a
- * few dozen), and an SVG's first tag in its first 4,096.
- */
-export const FIRST_BYTES = 64 * 1024;
 
 /** How a picture is written: the type asked of the browser, and the quality passed with it. */
 export interface Writing {
@@ -187,11 +183,6 @@ export const KINDS: readonly KindRow[] = [
 /** The table's row by its id. */
 export function rowById(id: RowId): KindRow {
   return KINDS.find((row) => row.id === id)!;
-}
-
-/** Whether a picture of this size is past the editor's bound. */
-export function overBound(width: number, height: number): boolean {
-  return width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS;
 }
 
 /**

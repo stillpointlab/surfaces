@@ -5,7 +5,8 @@
 // Where it cannot be sure what a browser will read, it answers `null`, and the
 // save encodes as any other edit does.
 
-import { readJpeg } from './headers';
+import { readJpeg } from '../shared/headers';
+
 import {
   isOrientationAlone,
   isTagValue,

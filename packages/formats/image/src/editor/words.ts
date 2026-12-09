@@ -2,7 +2,7 @@
 
 import { STATUS_MESSAGES } from '@stillpointlab/common-format';
 
-import type { Signature } from './headers';
+import type { Signature } from '../shared/headers';
 
 const grouped = (value: number) => value.toLocaleString('en-US');
 
