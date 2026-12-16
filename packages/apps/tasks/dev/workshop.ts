@@ -25,7 +25,7 @@ const manifest = (pointer: boolean): string =>
     'doneColumn: done',
     'kinds:',
     '  - id: brief',
-    '    template: docs/tasks/brief.template.md',
+    '    template: brief.template.md',
     '  - id: spec',
     '    badge: sp',
     '    creatable: false',
@@ -80,7 +80,7 @@ const files = (pointer: boolean): Record<string, string> => ({
   [`${POOL}/seeds/idea.md`]: card(['title: A loose idea'], '# Idea'),
   [`${POOL}/specs/next_up.md`]: card(['tags: [code]'], '# Next up'),
   [`${POOL}/briefs/later.md`]: card([], '# Later'),
-  [`${POOL}/order.yaml`]: `- ${POOL}/specs/next_up.md\n- ${POOL}/seeds/idea.md\n`,
+  [`${POOL}/order.yaml`]: '- unassigned/specs/next_up.md\n- unassigned/seeds/idea.md\n',
 });
 
 /** The workshop: every card state on stage 1 phase 1, the pointer on it. */
@@ -98,7 +98,7 @@ export function workshop(options: { pointer?: boolean } = {}): Workspace {
         '# Sync drift\n\nEdited locally, while the repository moved on.'
       ),
       [`${POOL}/specs/next_up.md`]: card(['tags: [code]'], '# Next up\n\nSketched.'),
-      [`${POOL}/order.yaml`]: `- ${POOL}/seeds/idea.md\n- ${POOL}/specs/next_up.md\n`,
+      [`${POOL}/order.yaml`]: '- unassigned/seeds/idea.md\n- unassigned/specs/next_up.md\n',
     },
     fixed: {
       [`${WORKSHOP_BOARD}/specs/sync_drift.md`]: { diverged: 'metadata' },

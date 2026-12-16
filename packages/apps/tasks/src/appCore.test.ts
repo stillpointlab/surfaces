@@ -175,7 +175,7 @@ function mount(files: AppFixture, manifestPath: string): AppMountResult {
   const parsed = parseTasksManifest(files[manifestPath] ?? '');
   if (!parsed.ok) return { ok: false, errors: parsed.details };
   const nodes: TreeNode[] = Object.keys(files).map((path) => ({ path, type: 'blob' }));
-  const treeErrors = validateManifestAgainstTree(parsed.manifest, nodes);
+  const treeErrors = validateManifestAgainstTree(parsed.manifest, nodes, manifestPath);
   if (treeErrors.length > 0) return { ok: false, errors: treeErrors };
 
   const kinds = parsed.manifest.kinds;

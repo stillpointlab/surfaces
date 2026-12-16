@@ -32,8 +32,8 @@ current:
   phase: 1
 tags: [infra, ui]
 templates:
-  brief: docs/tasks/templates/brief.md
-  spec: docs/tasks/templates/spec.md
+  brief: templates/brief.md
+  spec: templates/spec.md
 `;
 
 const PHASE = 'docs/tasks/stage1/phase1';
@@ -288,7 +288,7 @@ describe('the pool', () => {
     const s = snapshot({
       [POOL_A]: card(null),
       [POOL_B]: card('briefed'),
-      [ORDER]: `- ${POOL_B}\n- ${POOL_A}\n`,
+      [ORDER]: '- unassigned/briefs/b.md\n- unassigned/briefs/a.md\n',
     });
     const pool = projectTasksPool(s, resolved(s));
     expect(pool).toMatchObject({ path: 'docs/tasks/unassigned', orderPath: ORDER });
@@ -304,7 +304,7 @@ describe('the pool', () => {
     const listed = snapshot({
       [POOL_B]: card(null),
       [POOL_A]: card(null),
-      [ORDER]: `- ${POOL_B}\n`,
+      [ORDER]: '- unassigned/briefs/b.md\n',
     });
     expect(projectTasksPool(listed, resolved(listed)).cards.map((c) => c.path)).toEqual([
       POOL_B,

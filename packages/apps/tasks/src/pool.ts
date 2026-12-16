@@ -1,12 +1,13 @@
 import { parse as parseYaml } from 'yaml';
 
 /**
- * Backlog-pool order file (ADR-0020): a YAML list of repo paths in priority
- * order, living inside the pool folder. Reading is tolerant — the file is in
- * the repo and may be hand-edited or missing. Writing keeps what a person
- * added (ADR-0028 decision 1): `rewriteOrderFile` refills the file's item
- * lines in the new order and leaves its comments and blank lines where they
- * are, regenerating only a file it cannot read line by line.
+ * Backlog-pool order file (ADR-0020): a YAML list of paths relative to the
+ * manifest's folder, in priority order, living inside the pool folder. Reading
+ * is tolerant — the file is in the repo and may be hand-edited or missing.
+ * Writing keeps what a person added (ADR-0028 decision 1): `rewriteOrderFile`
+ * refills the file's item lines in the new order and leaves its comments and
+ * blank lines where they are, regenerating only a file it cannot read line by
+ * line.
  */
 
 /**

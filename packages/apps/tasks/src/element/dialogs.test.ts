@@ -47,7 +47,7 @@ const STATE: SharedTaskBoardState = {
   kinds: [
     { id: 'spike', label: 'Spike', badge: 's', dir: 'spikes', creatable: true },
     ...BUILTIN_TASK_KINDS.filter((kind) => kind.id !== 'spike').map((kind) =>
-      kind.id === 'brief' ? { ...kind, template: 'docs/tasks/brief.template.md' } : { ...kind }
+      kind.id === 'brief' ? { ...kind, template: 'brief.template.md' } : { ...kind }
     ),
   ],
 };

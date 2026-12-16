@@ -43,8 +43,9 @@ export interface SharedTaskKindDescriptor {
   /** Whether boards offer a "+ New <kind>" creation flow. */
   creatable: boolean;
   /**
-   * Repo-relative template path; must exist in the synced tree when declared.
-   * A creatable kind without one creates cards from a frontmatter stub.
+   * Template path relative to the manifest's folder (no leading `/` or `..`);
+   * must exist in the tree when declared. A creatable kind without one creates
+   * cards from a frontmatter stub.
    */
   template?: string;
 }
