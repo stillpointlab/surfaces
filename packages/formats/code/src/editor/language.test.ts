@@ -26,3 +26,35 @@ describe('findLanguage', () => {
     expect(await findLanguage(undefined)).toBeNull();
   });
 });
+
+describe('Luau', () => {
+  it('highlights typed syntax, operators and long comments without changing Lua', async () => {
+    const mode = await findLanguage('LuAu');
+    expect(mode?.name).toBe('Luau');
+    expect((await findLanguage('Lua'))?.name).toBe('Lua');
+    const support = await mode!.load();
+    const source = [
+      'export type Count = number',
+      '--[=[ continue',
+      ']=] local n: Count = 0b10_11',
+      'n += 1',
+      'if n > 0 then continue end',
+      'print(`value: {n}`)',
+    ].join('\n');
+    const tokens = new Map<string, string>();
+    support.language.parser.parse(source).iterate({
+      enter(node) {
+        tokens.set(source.slice(node.from, node.to), node.name);
+      },
+    });
+    expect(tokens.get('export')).toBe('keyword');
+    expect(tokens.get('type')).toBe('keyword');
+    expect(tokens.get('number')).toBe('typeName');
+    expect(tokens.get('--[=[ continue')).toBe('comment');
+    expect(tokens.get(']=]')).toBe('comment');
+    expect(tokens.get('0b10_11')).toBe('number');
+    expect(tokens.get('+=')).toBe('operator');
+    expect(tokens.get('continue')).toBe('keyword');
+    expect(tokens.get('`value: {n}`')).toBe('string');
+  });
+});

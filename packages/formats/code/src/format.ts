@@ -21,6 +21,7 @@ const LANGUAGES: ReadonlyMap<string, string> = new Map([
   ['.mts', 'TypeScript'],
   ['.cts', 'TypeScript'],
   ['.py', 'Python'],
+  ['.luau', 'Luau'],
   ['.json', 'JSON'],
   ['.html', 'HTML'],
   ['.htm', 'HTML'],

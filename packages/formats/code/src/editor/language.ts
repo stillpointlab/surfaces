@@ -21,6 +21,10 @@ export async function findLanguage(
   name: string | null | undefined
 ): Promise<LanguageDescription | null> {
   if (!name) return null;
+  if (name.toLowerCase() === 'luau') {
+    const { luau } = await import('./luau');
+    return luau;
+  }
   const [{ LanguageDescription }, { languages }] = await Promise.all([
     import('@codemirror/language'),
     import('@codemirror/language-data'),
