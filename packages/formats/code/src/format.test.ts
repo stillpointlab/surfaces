@@ -9,6 +9,7 @@ describeFormatDescriptor(codeFormat, [
   { path: 'src/app.js', text: 'export const one = 1;\n' },
   { path: 'src/types.d.ts', text: 'export type One = 1;\n' },
   { path: 'tools/run.py', text: 'print("hello")\n' },
+  { path: 'slides/demo.luau', text: 'local n: number = 3\n' },
   { path: 'package.json', text: '{ "name": "x" }\n' },
   { path: 'index.html', text: '<p>hello</p>\n' },
   { path: 'site.css', text: 'p { color: red; }\n' },
@@ -35,6 +36,7 @@ describeFormatDescriptor(codeFormat, [
 describe('languageFromPath', () => {
   it.each([
     ['app.py', 'Python'],
+    ['demo.LUAU', 'Luau'],
     ['src/App.TSX', 'TypeScript'],
     ['src/types.d.ts', 'TypeScript'],
     ['scripts/build.MJS', 'JavaScript'],
@@ -56,7 +58,7 @@ describe('languageFromPath', () => {
     for (const extension of codeFormat.opens) {
       expect(languageFromPath(`file${extension}`), extension).not.toBeNull();
     }
-    expect(codeFormat.opens).toHaveLength(40);
+    expect(codeFormat.opens).toHaveLength(41);
   });
 
   it('answers names the elements resolve to a CodeMirror language', async () => {

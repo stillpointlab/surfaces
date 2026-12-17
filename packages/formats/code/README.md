@@ -49,6 +49,10 @@ The element matches `<md-editor>` so it drops into the same host machinery
 - `readonly` attribute — `"true"` makes the view non-editable.
 - `language` attribute — a CodeMirror language name (e.g. `python`, `javascript`,
   `json`); unknown/absent values render as plain text (line numbers only).
+- `.luau` files and `language="Luau"` use a lazy stream highlighter shared with the preview
+  and diff. It recognizes type declarations, Luau literals and operators, comments and backtick
+  strings. Interpolated strings get one style throughout. Type checking and execution belong
+  to the host.
 - `keymap-mode` attribute — keyboard mode selector. `normal` and `vim` are supported.
 
 A file dropped on the editor does nothing: its text is not read in, and the browser does not open
