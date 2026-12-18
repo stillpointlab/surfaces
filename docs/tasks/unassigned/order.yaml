@@ -98,7 +98,6 @@
 - unassigned/seeds/results-everywhere.md
 - unassigned/seeds/inventory-element-op-types.md
 - unassigned/seeds/icons-that-are-not-buttons.md
-- unassigned/seeds/task-board-on-html.md
 - unassigned/seeds/formats-under-the-markup-rule.md
 - unassigned/seeds/raw-view-toolbar.md
 
@@ -116,6 +115,12 @@
 - unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md
 - unassigned/seeds/roadmap-view.md
 - unassigned/seeds/inventory-view.md
+
+# Moved from Context Manager's pool (2026-12-18): missed tasks-app seeds from
+# the 2026-11-10 transfer.
+- unassigned/seeds/task-title-polish.md
+- unassigned/seeds/check-in-diff.md
+- unassigned/seeds/phase-close-ritual.md
 
 # The formats:
 - unassigned/seeds/copy-code-button.md

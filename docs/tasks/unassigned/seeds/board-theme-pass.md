@@ -11,3 +11,6 @@ created: 2026-08-14T22:45:57-07:00
   than re-burying it
 - from stage 3 WAL (2026-08-10)
 - Moved from Context Manager's backlog pool, 2026-11-10.
+- **2026-12-18 note:** Defer until after Stage 8's Tasks UI redesign
+  ([redesign mockup spike](../../stage8/phase1/spikes/tasks-app-redesign-mockup.md)) lands so we
+  audit the final chrome in light and dark themes.

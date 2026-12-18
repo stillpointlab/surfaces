@@ -16,3 +16,7 @@ created: 2026-08-11T22:06:12-07:00
       headers for other stages/phases
   - only one editor open at a time. If user selects another the old one closes and the new one opens
 - Moved from Context Manager's backlog pool, 2026-11-10.
+- **2026-12-18 note:** Stage 8's
+  [separate Backlog page](../../stage8/phase1/seeds/separate-backlog-page.md) introduces a simple
+  `/backlog` v1 first; this seed tracks the later grooming-view evolution (cross-stage collapsible
+  list + inline expandable editor).
