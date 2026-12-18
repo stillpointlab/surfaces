@@ -6,3 +6,5 @@ package-lock.json
 # copied from pdfjs-dist by tooling/gen-pdfjs.ts
 **/src/preview/pdfjs/
 **/src/worker/pdfjs/
+# intentional invalid-YAML fixture for the inventory error state
+packages/apps/inventory/dev/examples/house/rooms/cellar.yaml
