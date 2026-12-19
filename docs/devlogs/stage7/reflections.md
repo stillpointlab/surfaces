@@ -10,13 +10,40 @@
 
 ## Challenges
 
-- _Jamie's._
+- Keeping all agents moving forward is a challenge
+  - I have to drop into a new project and remember where we are at, what is at stake and then make a
+    decision
+- Multiple agents in the same project is difficult to keep stage/phase in sync
+  - Often one agent is free to start new work on surfaces but I haven't fully closed the previous
+    stage
+  - Often the next stage starts before the previous one is completely closed
+  - I'm not sure having multiple agents work in the same project in the same stage/phase makes sense
+    - Perhaps I need some organization other than serial stages?
+- Moving dev to Mac as my daily driver and using Linux just as an agent host led to a few new issues
+  - Safari vs. Firefox for certain features showed some gaps
+  - The agents running on Linux and exposing things through tailscale to the Mac mostly works with a
+    few hiccups
 
 ---
 
 ## Learnings & reflections
 
-- _Jamie's._
+- Followups have felt much more manageable
+- Adding receipts to CM generally works well, but I still have to do a lot of bookeeping here
+  - I have been doing a receipt per phase as a test, next stage I might just do a single receipt for
+    the stage and then compare
+- Not related to this project exactly, but I tend to uncover a lot when I run through a basic
+  example.
+- For the next stage, I had an agent do HTML mockups before we even got to the spec stage, basically
+  a visual spike, and this was very valuable
+- I'm trying a new procedure for surfaces dev where each phase completes and then I get the agent to
+  do a handoff message that I paste into a new conversation
+  - All of the agents recommended this vs. doing a compaction and continuing in the same
+    conversation
+  - One agent suggested this was a good way to test the quality of our documentation and the specs
+    and overall plan
+  - It feels a bit unnatural and adds bookeeping since things like phase close and receipts that
+    happen at the seams require special attention from me to make sure they aren't dropped.
 
 ---
 
@@ -51,8 +78,8 @@ may strike any of them._
   disk. It knew a file by its inode number after closing it. The btrfs and tmpfs here never
   gave that number to another file, so every run passed; CI's ext4 did, about one run in six.
   Neither the review nor my own run of the fix found it. A test that failed now and then in CI
-  did, once on a pull request that changed only docs. An ext4 image mounted in user space, with no root, then showed
-  it every time: 0 of 220 runs without the second fix, 220 of 220 with it.
+  did, once on a pull request that changed only docs. An ext4 image mounted in user space, with
+  no root, then showed it every time: 0 of 220 runs without the second fix, 220 of 220 with it.
 - (claude) The review found more than stage 6's: three High and nine Medium in 12,878 lines,
   where stage 6's found one High and four Medium. Most of the twelve are about two things
   happening at once: an undo during a save, Reload during a save, Cancel after the last byte, a
@@ -66,9 +93,9 @@ may strike any of them._
   wrote fourteen.
 - (claude) Stage 6's reflections proposed asking for a hand's checks at the phase that raises
   them. I did not do it. Four entries went to the validation card between 2026-12-07 and
-  2026-12-09, and the card was run on 2026-12-19. Jamie had said holding them to the close was fine, and it
-  was his to say. Its cost is that the three faults were found eleven days after the image
-  editor merged, with the stage's review and walk already done around them.
+  2026-12-09, and the card was run on 2026-12-19. Jamie had said holding them to the close was
+  fine, and it was his to say. Its cost is that the three faults were found eleven days after
+  the image editor merged, with the stage's review and walk already done around them.
 - (claude) The stage was built in five days, 2026-12-03 to 2026-12-08, and reviewed, fixed and
   walked by 2026-12-09. It then stood for ten days short of its validation while two changes to
   packages merged and stage 8 closed three phases, with the board's pointer still here. Stage 7
@@ -85,4 +112,5 @@ may strike any of them._
 
 ## Looking ahead
 
-- _Jamie's._
+- Introducing Gemini Neon for some tasks app updates. I'll probably also have Claude do some backlog
+  diving and clean up any small items and one-offs
