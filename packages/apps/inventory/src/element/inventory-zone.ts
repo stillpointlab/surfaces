@@ -313,7 +313,7 @@ export class InventoryZone extends InventoryElement<ZoneState> implements AppEle
       return html`
         ${notices}
         ${warningsHtml(state.warnings)}
-        <div class="inventory-notice inventory-notice--error" role="alert"><span class="inventory-notice-heading">${zone.path} could not be parsed</span><ul><li>${zone.parseError}</li></ul></div>`;
+        <div class="inventory-notice inventory-notice--error" role="alert"><span class="inventory-notice-heading">${zone.path} could not be parsed</span><ul><li>${zone.parseError}</li></ul><p>${editorRecoveryHtml(this.links, { path: zone.path, label: 'Open in editor', kind: 'zone' })}</p></div>`;
     }
     const table =
       zone.items.length === 0

@@ -310,6 +310,43 @@ describe('<spl-inventory-zone> opening a file in the editor', () => {
     );
   });
 
+  it('links a zone that could not be parsed to its editor, under the parser’s words', async () => {
+    const broken: SharedInventoryZoneState = {
+      ...LEGACY_ZONE,
+      zone: { ...LEGACY_ZONE.zone, parseError: 'YAML parse error at line 3, column 1' },
+    };
+    const mounted = mountZone(broken, () => ok({ href: '/project/p/digital-goods/dg_broken' }));
+    const notice = mounted.el.querySelector('.inventory-notice--error')!;
+    expect(notice.querySelector('li')!.textContent).toBe('YAML parse error at line 3, column 1');
+    const action = notice.querySelector<HTMLButtonElement>(
+      'button[data-action="open-inventory-editor"]'
+    )!;
+    expect(action.textContent).toBe('Open in editor');
+
+    action.click();
+
+    await vi.waitFor(() => expect(anchorClick).toHaveBeenCalledOnce());
+    expect(mounted.ops).toEqual([
+      { type: 'link-editor', path: LEGACY_ZONE.zone.path, kind: 'zone' },
+    ]);
+    expect(notice.querySelector<HTMLAnchorElement>('a.inventory-editor-link')!.pathname).toBe(
+      '/project/p/digital-goods/dg_broken'
+    );
+  });
+
+  it('gives that zone a plain link when the page already knows the editor', () => {
+    linkedEditors.set(LEGACY_ZONE.zone.path, '/project/p/digital-goods/dg_known');
+    const { el } = mountZone({
+      ...LEGACY_ZONE,
+      zone: { ...LEGACY_ZONE.zone, parseError: 'Bad YAML' },
+    });
+    const notice = el.querySelector('.inventory-notice--error')!;
+    expect(notice.querySelector('button')).toBeNull();
+    expect(notice.querySelector('a.inventory-editor-link')?.getAttribute('href')).toBe(
+      '/project/p/digital-goods/dg_known'
+    );
+  });
+
   it('offers the same recovery inside a read-only item dialog', async () => {
     const mounted = mountZone(LEGACY_ZONE, () => ok({ href: '/project/p/digital-goods/dg_item' }));
     rowsOf(mounted.el)
