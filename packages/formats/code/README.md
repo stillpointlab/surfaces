@@ -123,6 +123,14 @@ or an ancestor to customize the primary text-selection background. The active-li
 `--spl-code-active-line-bg`; keep its value translucent so the selection layer remains visible
 through it.
 
+The code's own colours are CodeMirror's default highlight style, each colour under a property a
+host may set: `--spl-code-keyword`, `--spl-code-string`, `--spl-code-comment`, `--spl-code-literal`
+(a number), `--spl-code-atom`, `--spl-code-regexp`, `--spl-code-definition`, `--spl-code-local`,
+`--spl-code-property`, `--spl-code-type`, `--spl-code-class`, `--spl-code-macro`, `--spl-code-meta`
+and `--spl-code-invalid` (`src/editor/highlight.ts`). The fallbacks are the default's colours, which
+are drawn for a light ground, so a host with a dark scheme sets all fourteen there: the local host
+and the harness do. The editor, the preview and both sides of the diff share them.
+
 ## Scripts
 
 Use Node.js 24.15+ on the 24.x line for development. Node.js 22.22.2+ on the

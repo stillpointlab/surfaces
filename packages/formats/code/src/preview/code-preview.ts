@@ -10,13 +10,13 @@ import {
   STATUS_MESSAGES,
 } from '@stillpointlab/common-format';
 
+import { codeHighlighting } from '../editor/highlight';
 import { loadLanguage } from '../editor/language';
 import { codeEditorTheme } from '../editor/theme';
 
 import { previewStyles } from './preview.styles';
 
-import type { syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
-import type { Compartment, EditorState } from '@codemirror/state';
+import type { Compartment, EditorState, Extension } from '@codemirror/state';
 import type { EditorView, lineNumbers } from '@codemirror/view';
 import type { PreviewElement } from '@stillpointlab/common-format';
 
@@ -27,8 +27,8 @@ interface PreviewModules {
   EditorState: typeof EditorState;
   Compartment: typeof Compartment;
   lineNumbers: typeof lineNumbers;
-  syntaxHighlighting: typeof syntaxHighlighting;
-  defaultHighlightStyle: typeof defaultHighlightStyle;
+  /** The code's colours, under the `--spl-code-*` properties (`highlight.ts`). */
+  highlighting: Extension;
 }
 
 // The engine's modules: imported on first connect and shared by every instance.
@@ -43,8 +43,7 @@ const loadEngine = createLazyLoader(async (): Promise<PreviewModules> => {
     lineNumbers: viewModule.lineNumbers,
     EditorState: stateModule.EditorState,
     Compartment: stateModule.Compartment,
-    syntaxHighlighting: languageModule.syntaxHighlighting,
-    defaultHighlightStyle: languageModule.defaultHighlightStyle,
+    highlighting: codeHighlighting(languageModule),
   };
 });
 
@@ -128,14 +127,7 @@ export class CodePreview extends HTMLElement implements PreviewElement {
       throw new Error('Code preview mount element not found');
     }
 
-    const {
-      EditorView,
-      EditorState,
-      Compartment,
-      lineNumbers,
-      syntaxHighlighting,
-      defaultHighlightStyle,
-    } = this.modules;
+    const { EditorView, EditorState, Compartment, lineNumbers, highlighting } = this.modules;
 
     this.languageCompartment = new Compartment();
 
@@ -144,7 +136,7 @@ export class CodePreview extends HTMLElement implements PreviewElement {
       extensions: [
         lineNumbers(),
         codeEditorTheme(EditorView),
-        syntaxHighlighting(defaultHighlightStyle),
+        highlighting,
         this.languageCompartment.of([]),
         // Permanently read-only — there is no editing surface to reconfigure.
         EditorState.readOnly.of(true),
