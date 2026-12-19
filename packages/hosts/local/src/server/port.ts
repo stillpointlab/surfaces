@@ -70,12 +70,14 @@ import {
   mkdir,
   open,
   readdir,
+  readlink,
   realpath,
   rename,
   rm,
   rmdir,
   stat,
   statfs,
+  symlink,
   unlink,
 } from 'node:fs/promises';
 import { basename, dirname, join, relative, sep } from 'node:path';
@@ -1247,6 +1249,29 @@ export function createNodePort(options: NodePortOptions): NodePort {
     }
 
     /**
+     * Move a symbolic link at `from` to `to` only if `to` is free; `from` is
+     * gone afterwards. `link(2)` follows symlinks on macOS/BSD (turning a moved
+     * link into a hard link to its target), whereas `symlink(2)` fails
+     * atomically with `EEXIST` when `to` is taken and preserves the link target
+     * on every platform (and across disks).
+     */
+    async function moveSymlink(from: string, to: string, path: string): Promise<void> {
+      const linkTarget = await readlink(from);
+      try {
+        await symlink(linkTarget, to);
+      } catch (error) {
+        if (errorCode(error) === 'EEXIST') throw new WriteFailure(path, error, exists(path));
+        throw error;
+      }
+      try {
+        await unlink(from);
+      } catch (error) {
+        await unlink(to).catch(() => undefined);
+        throw error;
+      }
+    }
+
+    /**
      * Give `from` the name `to` only if `to` is free; `from` is gone afterwards.
      * Across disks `copy` makes the copy.
      */
@@ -1360,7 +1385,11 @@ export function createNodePort(options: NodePortOptions): NodePort {
           const target = join(folder, change.rest[change.rest.length - 1]);
           if (change.bytes === null) {
             // The same bytes under a new name: the entry itself moves (a link stays a link).
-            await placeAt(change.entry, target, change.path);
+            if ((await lstat(change.entry)).isSymbolicLink()) {
+              await moveSymlink(change.entry, target, change.path);
+            } else {
+              await placeAt(change.entry, target, change.path);
+            }
             undo.push({
               run: () => rename(target, change.entry),
               left: `${JSON.stringify(shown(change.entry))} is still at ${JSON.stringify(change.path)}`,
