@@ -39,7 +39,7 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 | `host-client.ts` | `HostClient` and `createHttpClient`: the only module that calls `fetch` or `EventSource` |
 | `page.ts`        | `startPage`: the layout, the tree's events, the address, the host's events, undo, redo   |
 | `pane.ts`        | `FilePane`: what is open, opening, saving, a change on disk, and the Changes view        |
-| `registry.ts`    | md, xmdl, sheet, image, audio, video, pdf and code, in that order, code the fallback     |
+| `registry.ts`    | md, xmdl, sheet, the SVG, image, audio, video, pdf and code; code the fallback           |
 | `markdown.ts`    | The renderer `<md-preview>` is given: markdown-it, then DOMPurify                        |
 | `note-images.ts` | A picture beside a note: its address read against the note's folder, at the raw route    |
 | `confirm.ts`     | One confirmation helper over `<modal-dialog>`                                            |
@@ -48,7 +48,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 | `words.ts`       | Everything the page says                                                                 |
 | `tree/`          | `<host-file-tree>`                                                                       |
 | `menu/`          | `HostMenu`: the page's one options menu, entries opened at a point                       |
-| `file-ops/`      | Create, rename and delete: a row's menu entries, the dialogs, the checks and the writes  |
+| `file-ops/`      | Create, rename and delete: a row's menu entries, the dialogs, the checks and the writes; |
+|                  | files brought into the folder (`bring-in.ts`)                                            |
 | `commit/`        | The commit over `<checkin-review>` (`review.ts`) and its pure parts (`rows.ts`)          |
 | `apps/`          | The apps' registration, the app pane, the tree's view of the apps, the page's host ops   |
 
@@ -95,7 +96,43 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 - **Saving** (Save, Ctrl+S, Cmd+S) sends one `write` whose `base` is the version the file was
   opened or last saved at. A change on disk to the open file is read again and compared by
   version: with no unsaved edits it shows in place; with edits a banner offers Reload, and Save
-  asks before it writes over the newer file. Leaving unsaved edits asks first.
+  asks before it writes over the newer file. Reload is disabled while a save is on its way, and a
+  save of bytes that lands after the editor was given another source takes nothing of it as
+  saved. Leaving unsaved edits asks first. While one of the page's dialogs is open, Ctrl+S and
+  Cmd+S save nothing.
+- **What a view is given** is its element's own: an editor entry's `needs` where it has one, the
+  descriptor's otherwise (`needsOf` in `common`). An element given text is opened from
+  `GET /api/file`; one given a URL as a preview is (below).
+- **An editor of a file's bytes** (an editor given a URL: `BytesEditorElement` in `common`; the
+  image format's `<image-editor>` is one) is opened as a preview is, and no text is read. Its own
+  `dirty-change` says whether it holds
+  unsaved edits, which mark the file, the page's title and the questions as a text editor's do.
+  Save is offered while its `getSaves().over` is true, and enabled when there are edits or a
+  banner: it asks the editor for its bytes (`getBytes('over')`) and writes them with
+  `HostClient.putBytes` at the validator the file was opened or last saved at, then tells the
+  editor which edit was saved (`markSaved`). The editor takes what it answered as what the file
+  holds, so an edit made meanwhile stays unsaved, and so does an undo made meanwhile back to the
+  file as it was opened: the file holds the edit, and the next Save writes what is shown. The
+  element keeps its source, and with it its own undo: a saved file of bytes is not a step Undo
+  takes back. Under the banner Save asks first, and writes at the validator the banner learned,
+  or creates the file a delete took. A stale write raises the banner; a body over 2 GiB, a full
+  disk and a locked app's file are said in the pane's error line. **Save a copy**, beside Save
+  while `getSaves().copy` names an ending, asks for a path in the explorer's dialog, filled in
+  with a free name beside the file (`photo copy.jpg`, `photo copy 2.jpg`; `photo.png` first for
+  a copy of another ending), refuses what New file refuses and a path of another ending, and
+  writes the editor's `getBytes('copy')` there as a new file. The copy is a step Undo takes
+  back (the notice says so where the host could not keep it, and that the steps before it went
+  too where Undo had some, since such a write empties the journal); the tree shows it and the pane
+  opens it in its editor, with the edits in it and the file it came from as it is on disk.
+  Nothing is asked on the way, and the file it came from shows its edits unsaved until the copy
+  is open. A change on disk under unsaved edits raises the banner and leaves the editor alone;
+  with none, the editor is given the file again at its new address; the page's own save raises
+  nothing.
+- **An SVG** is edited as its source: the host composes its descriptor (`svgFormat` in
+  `registry.ts`, ahead of the image format, which opens `.svg` too) from the image format's
+  preview, given a URL, and the code format's editor, given the text, with XML's highlighting.
+  Its Preview is the picture, its Edit view the text, and Save a text save. It offers no Changes
+  view.
 - **A file in a format that takes a URL** (an image, a video: any whose descriptor `needs: 'url'`)
   is not read by the page: its element loads it from the raw route. As it opens, the pane asks for
   the file's validator
@@ -114,7 +151,9 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   above it, a folder not moved into itself) and the server's refusal shows in the same place.
   The open file follows a rename with its unsaved edits, taking what its new path implies (a
   code file's language) through the format's `applyPath`, and closes on a delete, which warns
-  first when it has edits; a `move` or `delete` of the open file carries its version as `base`.
+  first when it has edits; a `move` or `delete` of the open file carries its version as `base`:
+  its text's version, or the validator of a file given by its URL (a picture, in its preview or
+  its editor of bytes).
   The delete question, and the second one for a delete the host cannot undo, open with the focus
   on Cancel, and a repeating Enter answers nothing in the dialog: the Enter that chose the menu's
   entry is still down when it opens.
@@ -122,6 +161,41 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   one, and every folder while the list is cut (`truncated`) cannot be renamed or deleted here.
   Such a folder's row has no chevron, since it would open to nothing, and its name ends in a
   slash.
+- **A file is brought into the folder** (`file-ops/bring-in.ts`, from
+  [a file brought into the folder](../../../docs/tasks/stage7/phase3/specs/a-file-brought-into-the-folder.md))
+  three ways. **Dropped on the tree:** on a folder's row it goes into that folder, on a file's
+  row into that file's folder, and on the space beside the rows into the served folder; while
+  files are dragged over the tree, the folder they would land in is marked. **Pasted** with
+  the focus in the tree (a screenshot, a picture copied in another program): into the selected
+  row's folder, or the served folder when nothing is selected. A paste anywhere else is what
+  has the focus: an editor's or an app's own. **Picked** with **Add files…** on a folder's menu
+  and the space under the rows: the browser's own file dialog, several files allowed, and the
+  way in for a keyboard. Any file comes in; the page does not read what it is. Each file is
+  one `putBytes` create (`PUT /api/raw/<path>` with `If-None-Match: *`), one after another in
+  the order the browser gave them, so several are not all or none. **A name that is taken**
+  gets a free one beside it, `image.png` then `image 2.png`, chosen from the listing, and the
+  next again when the host answers `HOST_PATH_EXISTS` for a file made since: nothing is ever
+  replaced by bringing a file in. **Not sent, and said:** a folder among what was dropped (the
+  files beside it are sent), a name the host would refuse (a backslash, `.` or `..`, git's
+  folder), and a file into an app's locked folder, with the app's name. **Refused, and said,
+  with the rest still sent:** a file over 2 GiB (the client refuses it with no request) and a
+  full disk (`HOST_NO_SPACE`). While it runs the notice says which file is on its way and how
+  many wait behind it, with **Cancel**, which stops that file (the host keeps nothing of it,
+  temporary file included) and sends none after it; what landed stays. A file that Cancel
+  reached only as it was put in place is there, as a step: the page looks for it at its path
+  (`probe`, asked for its size) for about a second, and counts one of the size sent as added
+  before Cancel took effect. A drop, paste or pick made meanwhile waits its
+  turn. After the last, the tree lists again: one file brought in opens in its Preview, the
+  focus on its row, so Ctrl+Z (Cmd+Z on a Mac) there is the page's and takes it back (the page
+  asks first when edits elsewhere would be lost; declined, its row has the focus all the same),
+  and several are shown, the first with the focus. The notice then says how many landed and are
+  still there (an Undo during the run may have taken one back), with a line for each file that
+  did not and why, each file that is there and the tree does not show (git ignores it: the
+  host is asked whether a file the listing left out is there), each name that was changed, and each file whose step the host could not keep
+  ("cannot be undone", and that nothing done before it can be undone now where Undo had steps,
+  which it emptied). **Each file is one step** of Undo and redo ("Create image.png"): five files dropped are five steps.
+  A drag of files that misses the tree is cancelled, so the browser does not leave the page to
+  show the file; a drag of text is left alone.
 - **The menu** (`page.menu`) is the host's only one: `menu.open({ x, y, entries, label? })`
   shows `{ label, action, danger?, disabled?, title? }` entries at a point in the viewport,
   kept inside it, and replaces anything open. An entry's `title` (why it is disabled) is a line
@@ -151,9 +225,11 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   offer "Create <noun> here…" for each app with a create form: a dialog with the folder, the
   app's root consent where it asks one, and the app's own form.
 - **The notice** under the explorer's header is the page's one: a commit, an app's
-  notification, or what a lock reports. A page left open while its server started again says
-  "This page’s server was started again. Open the address its terminal printed." there, with no
-  close button, and nothing replaces it.
+  notification, what a lock reports, or files being brought in (with Cancel in place of its
+  close button while they are on their way). While a run is on its way its line and Cancel stay:
+  another notice shows as lines under it until the run ends, the newest in place of the last. A
+  page left open while its server started again says "This page’s server was started again.
+  Open the address its terminal printed." there, with no close button, and nothing replaces it.
 - **Markdown is untrusted:** the page installs a renderer that sanitizes with DOMPurify before any
   md element mounts.
 - **The content security policy** (`PAGE_POLICY` in `src/server/page.ts`, and the same `<meta>` in
@@ -181,7 +257,11 @@ shell can serve the same handler under its own scheme. `createNodePort({ root })
 `StoragePort` (from `@stillpointlab/common-format/host`) over the folder, with `commit(request)`
 beside it: `HostCommitRequest` in, `HostCommit` out, under the port's write lock. The port runs
 `common`'s storage port suite over a repository in a temporary folder
-(`src/server/port-suite.test.ts`), the same suite the memory port runs.
+(`src/server/port-suite.test.ts`), the same suite the memory port runs, its bytes cases read
+from the disk. `createHost` also takes `maxBytesBody` (the bound on a raw `PUT`, so a test meets
+it with a few bytes), `freeSpace(folder)` (so a test can play a full disk) and `journalFolder`,
+the folder that holds the journal's folders (Undo and redo, below): the command gives the
+person's cache folder, a test a temporary one, and without it nothing is kept by link.
 
 ## Routes
 
@@ -190,6 +270,7 @@ beside it: `HostCommitRequest` in, `HostCommit` out, under the port's write lock
 | `GET /api/list`         | `{ nodes, truncated }`: every file and folder; past 20,000 nodes cut, and saying so                  |
 | `GET /api/file?path=`   | `{ ok: true, text, version }`, or a refusal                                                          |
 | `GET /api/raw/<path>`   | the bytes, typed by extension, with `nosniff` and `Content-Security-Policy: sandbox`; in ranges      |
+| `PUT /api/raw/<path>`   | body the file's bytes, `If-Match` or `If-None-Match: *`; `{ ok: true, versions }` (below)            |
 | `PUT /api/files`        | body `{ changes: PortChange[], unjournaled?: true }`; `{ ok: true, versions }`, or a refusal         |
 | `GET /api/journal`      | `{ ok: true, undo, redo }`: the label of the step each would take next, or `null`                    |
 | `POST /api/undo`        | `{ ok: true, label, moved: [{ from, path }], deleted }`: what undoing the newest step did            |
@@ -210,7 +291,12 @@ beside it: `HostCommitRequest` in, `HostCommit` out, under the port's write lock
 | `GET /`, `GET /<file>`  | the page: `dist/client`, or Vite in development mode (any path outside `/api/`)                      |
 
 A path is relative to the root with `/` separators, in the `path` query (percent-encoded as any
-query value). A version is a SHA-256 of the file's bytes, as hex; only equality matters.
+query value). A text's version (`GET /api/file`, `PUT /api/files` of `content`) is a SHA-256 of
+the file's bytes, as hex; a bytes version (`PUT /api/raw`) is the raw route's validator, below.
+A `move` without content answers the validator for a file over 2 MiB, which is never read as
+text, from one `stat` and with nothing hashed (a rename keeps the time, so it is the validator
+the file had), and the SHA-256 for a smaller one. Only equality matters, and a `base` of either
+kind is taken on any change.
 
 **The raw route** takes the path in the address's own path, each segment percent-encoded
 (`/api/raw/docs/a%20b.png`), so an address relative to a file resolves to its neighbour: a
@@ -224,6 +310,70 @@ its `Content-Range`, and only that part of the file is read; one with no byte of
 `416` with `Content-Range: bytes */<size>`. Several ranges, or a header that does not parse, are
 answered with the whole file. `HEAD` is not answered.
 
+**A file's bytes are written** by `PUT /api/raw/<path>`, one file per request, the body its
+bytes; any `Content-Type` is taken and none is read. `If-Match: <validator>` writes over the file
+at that validator (the `ETag` the route sends, or `probe` answers); `If-None-Match: *` creates it,
+with the folders it needs. A request with both, with neither, with `If-Match: *` or with any other
+`If-None-Match` is `HOST_BAD_REQUEST`: no write without a condition. The answer is `put`'s, `{ ok:
+true, versions: { "<path>": "<validator>" } }`, the validator the route then sends as the file's
+`ETag`. In order, before a byte of the body is read:
+
+1. the request checks every route has (the token, `Host`, `Origin`, `Sec-Fetch-Site`);
+2. the two headers' shape;
+3. the path's refusals (outside the root, git's folder, a link that leads out);
+4. a declared `Content-Length` over 2 GiB (`MAX_BYTES_BODY`), `HOST_BODY_TOO_LARGE` (413), or
+   over the free space of the target folder's file system, `HOST_NO_SPACE` (507: the disk is full,
+   not a quota; the local host's own code, not in `common`'s);
+5. an app's lock (`HOST_SCOPE_LOCKED`);
+6. the file itself: for a write, that it is there (`HOST_FILE_NOT_FOUND`) at the validator named
+   (`HOST_FILE_CHANGED`); for a create, that nothing is (`HOST_PATH_EXISTS`).
+
+Each of those reads the rest of the body away and drops it before the connection is used again:
+a browser still sending reports a failed request, not the answer, until its body has gone
+(Firefox does, and Chromium answers late), so the page's `fetch` gets the code. Then the body is
+streamed to a temporary file beside the target (the same `.<name>.surfaces-tmp-<run>-<hex>` a
+text write uses, below, passed over by the listing, the changes and the watcher, and readable by
+its owner alone while it arrives), counted as it arrives, outside the write lock: a body with no declared
+length is refused as it passes 2 GiB, one that runs the disk out of room, `HOST_NO_SPACE`, and one
+for a folder the file system will not write in (no permission, a read-only disk),
+`HOST_WRITE_FAILED`, as a text's write there is. Each of these reads the rest of the body away
+too, as does a failure that answers 500 with no code of its own. Then it goes where
+`PUT /api/files` goes: the lock again, and the port, which checks the file again under its write
+lock and renames the received file into place (a write keeps the replaced file's permission bits,
+and a create has the bits a text's create has). The file may have changed while the body arrived:
+the early checks are a courtesy, and the port's is the guard. The port gives the received file its
+bits through a handle on the file it made, never by its name, and puts in place that file alone:
+another file or a link put at its name is refused, `HOST_WRITE_FAILED`, with the old file whole.
+It knows that file by its device and inode number, and holds it open from when it is made until it
+is put in place or let go (a text's temporary file the same): a disk gives a removed file's number
+to the next file made (ext4 at once), but not while the removed file is open, so no other file can
+carry the number meanwhile. That is a local disk's rule; on a network disk, a file removed from
+another machine was not tried. On a file system that gives a file a new inode number when it is
+renamed, every save would be refused with those words ("another program replaced the new file
+before it was put in place"). None such was tried; ordinary disks, NFS, SMB and sshfs keep the
+number.
+A body that sends nothing for 30 seconds (`BODY_IDLE_MS`: Firefox, sending a file that shrank on
+the way, stops without ending the request) is refused as one that stopped before it was whole,
+`HOST_BAD_REQUEST`. A refusal, or a connection that closes before its declared length, writes
+nothing and leaves no temporary file, and nor does a host stopped while a body arrives (by an
+interrupt, a termination or a hangup): the stop removes what it was receiving, and waits for a
+write under way. What a host stopped by force (`kill -9`, a crash) left is removed by the next
+host that lists the folder from the same machine and process namespace (below). A request that
+ends after its whole body has arrived (the page's Cancel while the file is synced to disk, a tab
+closed, a `curl` killed) writes nothing either, a create or a write, and keeps no step: the route
+asks once the file is synced, and the port asks under its lock in the same turn as the rename or
+link that puts the file in place. Only a request that ends while that one call runs
+(microseconds; a copy to another disk, longer) lands, which the page learns by asking after its
+Cancel. Node takes a client that half-closes its side after the body for one that has gone (it
+gets no answer), so such a client writes nothing too.
+A write (`If-Match`) is an editor's save and not a step of the journal. A create
+(`If-None-Match: *`) is one step, labelled as the explorer's creates ("Create dot.png"), and
+kept by link; one that cannot be kept (another disk, or over the journal's bound) is written all
+the same, since the body cannot be asked for again, and the answer says why beside `versions`:
+`unkept: "not-text"` or `"too-large"`; as any write with no step, it empties the journal. The
+page's client sends it with `putBytes(path, blob, { base } | { create: true })`, which refuses a
+`Blob` over 2 GiB itself, with no request, and answers `{ version, unkept? }`.
+
 **The browser may keep a raw file.** Each answer of the file, whole or in a range, carries its
 validator, `ETag` (its size and the time it was last written, from the `stat` that reads its
 size), and `Cache-Control: no-cache`: the browser keeps what it was sent and asks the route
@@ -233,32 +383,46 @@ file changed on disk has another tag, and is sent again. A range under an `If-Ra
 the file's tag (another file's, a weak tag, a date) is answered with the whole file, so no part
 of one file is laid beside parts of another. A refusal, a `416` included, stays `no-store`, as
 every other route's answer does: nothing but a file's bytes is kept, and each use of them is
-still asked of the route, its checks and the token.
+still asked of the route, its checks and the token. The `416` carries the file's `ETag` all the
+same: an empty file has no first byte for `probe` to ask for, and is written against by it.
+
+**The bounds** (`limits.ts`):
+
+| Bound                                   | Size           | Past it                                                 |
+| --------------------------------------- | -------------- | ------------------------------------------------------- |
+| A text `GET /api/file` opens            | 2 MiB          | `HOST_FILE_TOO_LARGE`                                   |
+| The JSON body of `PUT /api/files`       | 64 MiB         | `HOST_BODY_TOO_LARGE`, read whole into memory up to it  |
+| The bytes body of `PUT /api/raw/<path>` | 2 GiB          | `HOST_BODY_TOO_LARGE`, from its length or as it arrives |
+| The room on the disk for a bytes body   | free space     | `HOST_NO_SPACE`, from its length or when the disk fills |
+| The nodes `GET /api/list` answers       | 20,000         | cut, `truncated: true`                                  |
+| The journal's steps and their text      | 1,000; 256 MiB | the oldest dropped (Undo and redo, below)               |
+| The files the journal keeps by link     | 2 GiB          | the oldest dropped; one step over it not kept           |
 
 **Refusals** are `{ ok: false, code, message }`:
 
-| Status | Codes                                                                                                                        |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| 404    | `HOST_FILE_NOT_FOUND`, and `HOST_NO_ROUTE` for a route that does not exist                                                   |
-| 404    | `HOST_APP_NOT_FOUND` (no instance at the manifest path), `HOST_APP_PAGE_NOT_FOUND` (the app has no page there)               |
-| 409    | `HOST_SCOPE_LOCKED`: a `PUT /api/files` change's path, or a move's `from`, is in a locked app's files                        |
-| 409    | `HOST_APP_INVALID`: an app route for an instance discovery marks invalid (its manifest, or an overlap)                       |
-| 409    | `HOST_APP_OVERLAP`: a create whose region would share a path with a found instance's                                         |
-| 409    | `HOST_NOTHING_TO_RESOLVE`: tasks' `resolve`, since a folder has no upstream to differ from                                   |
-| 409    | `HOST_NOTHING_TO_UNDO`, `HOST_NOTHING_TO_REDO`; `HOST_UNDO_CONFLICT` with the `path` that changed since the step             |
-| 409    | `HOST_CANNOT_UNDO` with its `reason` (`too-large`, `not-text`, `link`): send the same changes again with `unjournaled: true` |
-| 409    | `HOST_PATH_EXISTS`, `HOST_FILE_CHANGED`; `HOST_NOT_A_REPOSITORY`, `HOST_GIT_NOT_FOUND` (a git route outside `repository`)    |
-| 409    | A commit: `HOST_NOT_CHANGED`, `HOST_PATH_CONFLICTED`, `HOST_GIT_IN_PROGRESS`, `HOST_DETACHED_HEAD`, `HOST_BRANCH_EXISTS`     |
-| 400    | `HOST_PATH_OUTSIDE_ROOT`, `HOST_PATH_INVALID`, `HOST_NOT_TEXT`, `HOST_FILE_TOO_LARGE`, `HOST_BAD_REQUEST`                    |
-| 400    | A commit: `HOST_COMMIT_NO_PATHS`, `HOST_COMMIT_NO_MESSAGE`, `HOST_BRANCH_INVALID`                                            |
-| 403    | `HOST_FORBIDDEN`: the `Host`, `Origin` or `Sec-Fetch-Site` checks, and a raw file asked for to run (below)                   |
-| 416    | `HOST_RANGE_NOT_SATISFIABLE`: a raw file's range with no byte of the file in it, with `Content-Range: bytes */<size>`        |
-| 403    | `HOST_TOKEN_REQUIRED`: no run's token (below); outside `/api/` a plain page with the same words                              |
-| 403    | No code: a printed address used already, or not this run's (below). Only ever outside `/api/`, so a plain page and no JSON   |
-| 405    | `HOST_METHOD_NOT_ALLOWED`, with an `Allow` header                                                                            |
-| 413    | `HOST_BODY_TOO_LARGE`: a `PUT` body over 64 MiB                                                                              |
-| 422    | `HOST_GIT_FAILED`: git ran and failed (its message says why). The repository is the person's to put right, so not a 500      |
-| 500    | `HOST_WRITE_FAILED`: a write failed part way (a full disk); what it wrote was taken back                                     |
+| Status | Codes                                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| 404    | `HOST_FILE_NOT_FOUND`, and `HOST_NO_ROUTE` for a route that does not exist                                                      |
+| 404    | `HOST_APP_NOT_FOUND` (no instance at the manifest path), `HOST_APP_PAGE_NOT_FOUND` (the app has no page there)                  |
+| 409    | `HOST_SCOPE_LOCKED`: a `PUT /api/files` change's path, or a move's `from`, or a `PUT /api/raw` path, is in a locked app's files |
+| 409    | `HOST_APP_INVALID`: an app route for an instance discovery marks invalid (its manifest, or an overlap)                          |
+| 409    | `HOST_APP_OVERLAP`: a create whose region would share a path with a found instance's                                            |
+| 409    | `HOST_NOTHING_TO_RESOLVE`: tasks' `resolve`, since a folder has no upstream to differ from                                      |
+| 409    | `HOST_NOTHING_TO_UNDO`, `HOST_NOTHING_TO_REDO`; `HOST_UNDO_CONFLICT` with the `path` that changed since the step                |
+| 409    | `HOST_CANNOT_UNDO` with its `reason` (`too-large`, `not-text`, `link`): send the same changes again with `unjournaled: true`    |
+| 409    | `HOST_PATH_EXISTS`, `HOST_FILE_CHANGED`; `HOST_NOT_A_REPOSITORY`, `HOST_GIT_NOT_FOUND` (a git route outside `repository`)       |
+| 409    | A commit: `HOST_NOT_CHANGED`, `HOST_PATH_CONFLICTED`, `HOST_GIT_IN_PROGRESS`, `HOST_DETACHED_HEAD`, `HOST_BRANCH_EXISTS`        |
+| 400    | `HOST_PATH_OUTSIDE_ROOT`, `HOST_PATH_INVALID`, `HOST_NOT_TEXT`, `HOST_FILE_TOO_LARGE`, `HOST_BAD_REQUEST`                       |
+| 400    | A commit: `HOST_COMMIT_NO_PATHS`, `HOST_COMMIT_NO_MESSAGE`, `HOST_BRANCH_INVALID`                                               |
+| 403    | `HOST_FORBIDDEN`: the `Host`, `Origin` or `Sec-Fetch-Site` checks, and a raw file asked for to run (below)                      |
+| 416    | `HOST_RANGE_NOT_SATISFIABLE`: a raw file's range with no byte of the file in it, with `Content-Range: bytes */<size>`           |
+| 403    | `HOST_TOKEN_REQUIRED`: no run's token (below); outside `/api/` a plain page with the same words                                 |
+| 403    | No code: a printed address used already, or not this run's (below). Only ever outside `/api/`, so a plain page and no JSON      |
+| 405    | `HOST_METHOD_NOT_ALLOWED`, with an `Allow` header                                                                               |
+| 413    | `HOST_BODY_TOO_LARGE`: a `PUT /api/files` body over 64 MiB, a `PUT /api/raw` body over 2 GiB                                    |
+| 507    | `HOST_NO_SPACE`: a `PUT /api/raw` body with no room on the disk, from its declared length or as it arrives                      |
+| 422    | `HOST_GIT_FAILED`: git ran and failed (its message says why). The repository is the person's to put right, so not a 500         |
+| 500    | `HOST_WRITE_FAILED`: a write failed (a full disk, a folder it cannot write in); what it wrote was taken back                    |
 
 **Events** are unnamed server-sent events, one JSON object per `data:` line:
 `{"type":"changed","paths":[...]}` (these files' contents changed, appeared or went),
@@ -292,14 +456,29 @@ shown again it opens one and says the same three words.
 
 - **All or nothing.** Every change is checked first (paths, `base`s, what exists); one refusal
   refuses the call and writes nothing. A path is named once per call.
-- **Writes** go through a temporary file (`.<name>.surfaces-tmp-<hex>`, passed over by the
-  listing and the watcher) and a rename. A file a write replaces, or a move or delete removes, is
-  kept aside until the call ends, so a failure part way puts everything back. Folders a move or
-  delete leaves empty are removed; a create makes the folders it needs.
+- **Writes** go through a temporary file (`.<name>.surfaces-tmp-<run>-<hex>`, passed over by the
+  listing, the changes and the marks `/api/status` answers, and the watcher) and a rename. `<run>`
+  is the tag of the machine and process namespace and the process id (`run.ts`, as the journal's
+  folder has): a listing removes such a file of a run that is over (of its own tag, its process
+  gone), as it passes over it, and leaves every other; so a file that git ignores, or past the
+  walk's bound, is not found. A file kept aside during a write (`.<name>.surfaces-tmp-<hex>`, the
+  shape of every temporary file before the run's part) may hold a file's earlier bytes, and is
+  never removed but by its write. In either, `<name>` is the file's name cut (by bytes, at a
+  character) so the whole is at most 255 bytes, so any name the disk takes can be written. A
+  create, a move or a write to a path whose name is of either form is refused,
+  `HOST_PATH_INVALID`, since the page would never show the file; one already there is read and
+  deleted as any other. A bytes change
+  (`bytes: Blob`) is streamed to that file before the write lock is taken, once the call has been
+  checked, so under the lock it is a check and a rename; the raw route hands the port a body it has
+  already received there (`receive`). Its version is the file's validator, and a `base` of that form
+  is checked by one `stat`, never by hashing the file. A file a write replaces, or a move or delete
+  removes, is kept aside until the call ends, so a failure part way puts everything back. Folders a
+  move or delete leaves empty are removed; a create makes the folders it needs.
 - **One at a time.** Two calls at once run in turn, so the second's bases are checked against
   what the first wrote.
 - A `write` through a symbolic link writes the link's target and keeps the link; a `move` or a
-  `delete` acts on the link itself. A `move` without `content` keeps the file's bytes.
+  `delete` acts on the link itself. A `move` without `content` keeps the file's bytes, and
+  answers the validator for a file over 2 MiB, a SHA-256 for a smaller one (above).
 - **In a repository, a `move` or `delete` of a tracked file is staged** once it is written, as
   `git mv` and `git rm` would have: the old path's index entry goes to the new path, or is
   removed (`git update-index --index-info`, one call for the whole `put`). So git reports a
@@ -318,8 +497,10 @@ memory port.
 - **What is a step:** the explorer's create, rename and delete (a `PUT /api/files` whose
   changes are all `create`, `move` or `delete`, labelled from them: "Delete notes.md",
   "Rename docs to notes", "Delete 3 files in drafts"), an app's op ("Inventory: add-item") and
-  a create ("Tasks: create"). A `PUT /api/files` with a `write` is an editor's save and is not
-  one. A commit, a lock and an unlock are not either, and a commit does not clear the journal.
+  a create ("Tasks: create"), and a `PUT /api/raw` create of a file's bytes ("Create
+  dot.png"), one for each file brought into the folder. A `PUT /api/files` with a `write` is an editor's save and is not one, and nor is a
+  `PUT /api/raw` write of a file's bytes. A commit, a lock and an unlock are not either, and a
+  commit does not clear the journal.
 - **Before a step** the journal reads the old text of each `write`, `delete` and `move` with
   content, and the index entries and permission bits of the files it deletes, and sends each change at the version
   it read (a writer's own `base` is kept): a file changed between the read and the write
@@ -330,13 +511,51 @@ memory port.
   `git update-index --index-info`. A file changed since (by anyone) refuses it with
   `HOST_UNDO_CONFLICT`, naming the file; the step stays and nothing is written. **Redo** is the
   same with the step's forward changes. Neither is refused by the lock, and neither adds a step.
-- **A step that cannot be kept:** a delete of a file the port cannot read as text (an image,
-  one over 2 MiB, or one the server has no permission to read), a delete of a symbolic link
-  (nothing the port writes makes a link again), or a step whose text is over 256 MiB. From the explorer it is refused with
+  An undo or a redo that needs a file the journal's folder kept, removed since (a cache cleaner),
+  drops its step and answers `HOST_UNDO_CONFLICT` saying so, with nothing written; the steps
+  before it can still be undone.
+- **A file that is not text is kept by link,** not read, so keeping one costs no time and no
+  memory. A delete of a picture, or of any file the port cannot read as text (one over 2 MiB
+  too): before the delete the journal's folder keeps the file as a hard link, and the delete is
+  sent at the kept file's version, so a file replaced between the two refuses the step (a
+  writer's own `base` of the bytes kind must be the kept file's version, or the step is refused
+  as a conflict and nothing is kept; a SHA-256 cannot be compared with a file never read, and is
+  sent as it is); undo makes the file again with the same bytes, permission bits and place in
+  git's index (a link back, nothing read), and redo deletes it again. A bytes create
+  (`PUT /api/raw`): after the write the folder keeps the new file (one replaced between the two
+  is let go, and the create stands with no step, as one that cannot be kept does); undo deletes
+  it at the version the step left, and redo makes it again from what was kept. A kept file is the
+  same file as the one in the folder: a program that changes a created file in place changes
+  what was kept, and the undo is then refused as a conflict, so kept bytes are only ever used
+  when they are the step's.
+- **The journal's folder** is the run's own, in the person's cache folder, outside the served
+  one: `$XDG_CACHE_HOME/surfaces/` (or `~/.cache/surfaces/`) on Linux,
+  `~/Library/Caches/surfaces/` on a Mac, `%LOCALAPPDATA%\surfaces\Cache\` on Windows (the
+  last two written for and not run). In it each run makes `journal-<tag>-<pid>-<random>`
+  (`0700`) with the first file it keeps, and removes it when it stops (an interrupt, a
+  termination, or a hangup when its terminal closes). The tag is a hash of the machine (its name
+  and `/etc/machine-id`) and, on Linux, the process namespace, since a process id says whether a
+  run is over only where it was given: at its start a host removes the folders of its own tag
+  whose process is no longer running, and no other, so several hosts can run at once, in a
+  container or on another machine that shares the home folder too. A folder of the shape before
+  the tag (`journal-<pid>-<random>`) cannot be placed and is never removed; a person may remove
+  one once no host of an older version runs. A keep that finds the run's folder gone (a cache
+  cleaner emptied it) makes it again. A link is made only within one file system: a project under the home folder, not one on
+  another disk (or, on btrfs, in another subvolume; on Windows, another drive or a FAT disk).
+- **What a kept file costs** is its disk, until its step is dropped or the host stops: deleting
+  a film through the explorer does not free its space at once. A dropped step's files are
+  unlinked when it is dropped (by the bounds, the count of steps, a new step emptying the redo
+  side, or a write with no step emptying the journal).
+- **A step that cannot be kept:** a delete of a file the port cannot read as text and the folder
+  cannot keep (on another file system than the cache folder, or one the server has no
+  permission to read), a delete of a symbolic link (nothing the port writes makes a link
+  again), or a step whose text is over 256 MiB or whose kept files are over 2 GiB. From the
+  explorer it is refused with
   `HOST_CANNOT_UNDO`; the page asks, and sends it again with `unjournaled: true`. From an app it
   is written, and the answer carries `notice: { kind: 'cannot-undo', reason }`. Either way the
   journal empties. A rename of an image carries no text, and is kept, as a rename of a link is.
-- **Limits:** 1,000 steps and 256 MiB of kept text (`limits.ts`); past either, the oldest go.
+- **Limits:** 1,000 steps, 256 MiB of kept text and 2 GiB of files kept by link (`limits.ts`);
+  past any, the oldest go. A file kept by link counts nothing against the text.
 - **A commit runs between steps** (`journal.exclusive`): an undo writes its files and then puts
   git's index back, and a commit asked meanwhile waits for both.
 - **The page:** Undo and Redo in the explorer's header (`<spl-icon>`'s `undo` and `redo`), with

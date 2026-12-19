@@ -6,9 +6,10 @@
 
 import { createFormatRegistry, extensionOf } from '@stillpointlab/common-format/format';
 
+import { MAX_BYTES_BODY } from '../server/limits';
 import { inRegion } from '../shared/apps';
 
-import { rawAddress } from './host-client';
+import { rawAddress, UNREACHABLE } from './host-client';
 
 import type {
   AppLockAnswer,
@@ -19,6 +20,7 @@ import type {
   HostClient,
   JournalMove,
   PutOptions,
+  UnkeptReason,
   WatchedEvent,
 } from './host-client';
 import type { FolderNode, Result } from '@stillpointlab/common-format/app';
@@ -63,8 +65,35 @@ export interface FakeHost extends HostClient {
   /** Hold every `put` until `releasePut()`. */
   holdPut: boolean;
   releasePut(): void;
+  /**
+   * Each `putBytes` asked, in order, whether or not it was sent on: its path,
+   * how, and the file's name and size. A `create` is a step, as the server makes
+   * one; with `unkeptBytes` set it is written with no step and answers that
+   * reason, as the server does where it cannot keep the file.
+   */
+  readonly bytesPuts: { path: string; how: 'create' | 'write'; name: string; size: number }[];
+  unkeptBytes?: UnkeptReason;
+  /**
+   * Hold every `putBytes` until `releaseBytes()`, as bytes on their way are. One
+   * whose signal is aborted meanwhile writes nothing and answers a failure, as
+   * over HTTP.
+   */
+  holdBytes: boolean;
+  releaseBytes(): void;
+  /**
+   * The body of each `putBytes` has all arrived when an abort comes: it answers
+   * a failure all the same, and the file is still written, as the server goes
+   * on once it has the whole body. With `landLate` the write waits for the next
+   * `releaseBytes()`, as one that syncs a large file to disk does.
+   */
+  sentWhole: boolean;
+  landLate: boolean;
+  /** The size `probe` answers for a file written by `putBytes`: its bytes' size. */
+  readonly sizes: Map<string, number>;
   /** Folders listed with nothing under them, as a submodule is. */
   readonly separate: Set<string>;
+  /** Files on disk the listing leaves out, as git's does for the files it ignores. */
+  ignored: RegExp | null;
   /** Answer the listing as cut. */
   truncated: boolean;
   /** Hold every `get` until `release()`. */
@@ -133,6 +162,7 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
   const listeners = new Set<(event: WatchedEvent) => void>();
   let held: (() => void)[] = [];
   let heldPuts: (() => void)[] = [];
+  let heldBytes: (() => void)[] = [];
   let heldCommits: (() => void)[] = [];
   let heldChanges: (() => void)[] = [];
   let heldOps: (() => void)[] = [];
@@ -147,6 +177,16 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
     probes: [],
     puts: [],
     putOptions: [],
+    bytesPuts: [],
+    holdBytes: false,
+    sentWhole: false,
+    landLate: false,
+    sizes: new Map(),
+    releaseBytes() {
+      const waiting = heldBytes;
+      heldBytes = [];
+      for (const go of waiting) go();
+    },
     steps: [],
     undone: [],
     holdStep: false,
@@ -157,6 +197,7 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
     },
     hold: false,
     holdPut: false,
+    ignored: null,
     separate: new Set(),
     truncated: false,
     gitInfo: { state: 'no-repository', branch: null },
@@ -228,6 +269,7 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
       const nodes: FolderNode[] = [];
       const folders = new Set<string>();
       for (const path of disk.keys()) {
+        if (host.ignored?.test(path)) continue;
         nodes.push({ path, type: 'blob' });
         for (let cut = path.indexOf('/'); cut > 0; cut = path.indexOf('/', cut + 1)) {
           folders.add(path.slice(0, cut));
@@ -249,13 +291,60 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
       return { ok: true, text, version: versions.get(path)! };
     },
     // The validator is the file's version: both change when it is written.
-    async probe(path): Promise<Result<{ validator: string | null }>> {
+    async probe(path, options): Promise<Result<{ validator: string | null; size?: number }>> {
       host.probes.push(path);
-      return disk.has(path)
-        ? { ok: true, validator: versions.get(path) ?? null }
-        : { ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'none' };
+      if (!disk.has(path)) return { ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'none' };
+      const content = disk.get(path)!;
+      const size =
+        host.sizes.get(path) ?? (content === BINARY ? 3 : new TextEncoder().encode(content).length);
+      const validator = versions.get(path) ?? null;
+      return options?.size ? { ok: true, validator, size } : { ok: true, validator };
     },
     urlFor: (path, validator) => `${rawAddress(path)}${validator ? `?rev=${validator}` : ''}`,
+    async putBytes(path, bytes, how, options) {
+      const create = 'create' in how;
+      host.bytesPuts.push({
+        path,
+        how: create ? 'create' : 'write',
+        name: bytes instanceof File ? bytes.name : '',
+        size: bytes.size,
+      });
+      // As the client does: past the bound, no request.
+      if (bytes.size > MAX_BYTES_BODY) {
+        return { ok: false, code: 'HOST_BODY_TOO_LARGE', message: 'too large' };
+      }
+      const { signal } = options ?? {};
+      const stopped = { ok: false as const, code: UNREACHABLE, message: 'aborted' };
+      if (host.holdBytes) {
+        await new Promise<void>((go) => {
+          heldBytes.push(go);
+          signal?.addEventListener('abort', () => go(), { once: true });
+        });
+      }
+      const change = create
+        ? { kind: 'create' as const, path, bytes }
+        : { kind: 'write' as const, path, bytes, base: how.base };
+      // A bytes `write` is no step; a `create` is, unless it cannot be kept.
+      const unkept = create ? host.unkeptBytes : undefined;
+      const write = async () => {
+        const written = await host.put(
+          [change],
+          create && !unkept ? undefined : { unjournaled: true }
+        );
+        if (written.ok) host.sizes.set(path, bytes.size);
+        return written;
+      };
+      if (signal?.aborted) {
+        if (!host.sentWhole) return stopped;
+        if (!host.landLate) await write();
+        else void new Promise<void>((go) => heldBytes.push(go)).then(write);
+        return stopped;
+      }
+      const written = await write();
+      if (!written.ok) return written;
+      const version = written.versions[path];
+      return unkept ? { ok: true, version, unkept } : { ok: true, version };
+    },
     async put(changes, options) {
       host.puts.push([...changes]);
       host.putOptions.push(options);
@@ -458,7 +547,7 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
         versions.delete(change.from);
         answer[change.path] = versions.get(change.path)!;
       } else {
-        disk.set(change.path, change.content);
+        disk.set(change.path, change.bytes === undefined ? change.content : BINARY);
         stamp(change.path);
         answer[change.path] = versions.get(change.path)!;
       }

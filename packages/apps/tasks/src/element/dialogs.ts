@@ -18,6 +18,7 @@ import type {
   SharedTaskKindDescriptor,
   SharedTaskManifestEditOp,
   SharedTasksManifestColumn,
+  SharedTasksNavStage,
 } from '../types.js';
 import type { TaskBoardOps } from './task-board.js';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
@@ -38,6 +39,34 @@ export interface NewCardRequest {
   kindDir: string;
   /** Whether the kind creates from a template; template-less kinds start from a stub. */
   templated: boolean;
+}
+
+/** Destination options for the compact "Move to stage…" dialog. */
+export interface MoveToStageRequest {
+  path: string;
+  cardTitle: string;
+  stages: readonly SharedTasksNavStage[];
+  columns: readonly SharedTasksManifestColumn[];
+  currentPointer: { stage: number; phase: number } | null;
+  defaultColumn: string;
+  /** Current column id of the card when on a board; falls back to `defaultColumn`. */
+  currentColumn?: string | null;
+  /** Called with the chosen destination when the user confirms the move. */
+  onConfirm: (target: { boardPath: string; column: string }) => void;
+}
+
+/** Options for the board's reusable `<modal-dialog>` confirmation prompt. */
+export interface ConfirmDialogRequest {
+  title: string;
+  message: string;
+  /** Optional list of repo paths (e.g. files linking to a moved card). */
+  paths?: readonly string[];
+  /** Optional secondary help copy beneath the message or path list. */
+  help?: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  /** Which button receives initial focus (defaults to `'cancel'` for safety). */
+  defaultFocus?: 'confirm' | 'cancel';
 }
 
 type Notify = (message: string, type: 'info' | 'success' | 'warning' | 'error') => void;
@@ -134,6 +163,27 @@ const tagsHtml = (): SafeHtml => html`
     <button class="button button-primary" id="confirm-set-tags">Save</button>
   </div>`;
 
+const moveToStageHtml = (): SafeHtml => html`
+  <div slot="body">
+    <p class="form-help" id="move-stage-summary"></p>
+    <div class="form-field">
+      <label class="form-label" for="move-stage-select">Stage</label>
+      <select class="form-input" id="move-stage-select" data-autofocus></select>
+    </div>
+    <div class="form-field">
+      <label class="form-label" for="move-phase-select">Phase</label>
+      <select class="form-input" id="move-phase-select"></select>
+    </div>
+    <div class="form-field">
+      <label class="form-label" for="move-column-select">Column</label>
+      <select class="form-input" id="move-column-select"></select>
+    </div>
+  </div>
+  <div slot="footer">
+    <button class="button button-secondary" id="cancel-move-stage">Cancel</button>
+    <button class="button button-primary" id="confirm-move-stage">Move</button>
+  </div>`;
+
 const columnRowHtml = (column: SharedTasksManifestColumn): SafeHtml => html`
   <div class="board-settings-row" data-id="${column.id}">
     <div class="board-settings-row-line">
@@ -196,14 +246,18 @@ export class BoardDialogs {
   private readonly newCard: ModalDialog;
   private readonly title: ModalDialog;
   private readonly tags: ModalDialog;
+  private readonly moveStage: ModalDialog;
+  private readonly confirmDialog: ModalDialog;
 
   /** The settings dialog's manifest slice: from the board on open, then from each reply. */
   private current: BoardSettingsSnapshot | null = null;
   private busy = false;
+  private confirming = false;
 
   private pendingCard: NewCardRequest | null = null;
   private pendingTitlePath: string | null = null;
   private pendingTagsPath: string | null = null;
+  private pendingMove: MoveToStageRequest | null = null;
 
   constructor(
     private readonly board: HTMLElement,
@@ -215,11 +269,22 @@ export class BoardDialogs {
     this.newCard = makeDialog('new-brief-dialog', 'New brief', newCardHtml());
     this.title = makeDialog('set-title-dialog', 'Set card title', titleHtml());
     this.tags = makeDialog('set-tags-dialog', 'Card tags', tagsHtml());
-    this.container.append(this.settings, this.newCard, this.title, this.tags);
+    this.moveStage = makeDialog('move-stage-dialog', 'Move to stage', moveToStageHtml());
+    this.confirmDialog = document.createElement('modal-dialog') as ModalDialog;
+    this.confirmDialog.id = 'confirm-dialog';
+    this.container.append(
+      this.settings,
+      this.newCard,
+      this.title,
+      this.tags,
+      this.moveStage,
+      this.confirmDialog
+    );
     this.wireSettings();
     this.wireNewCard();
     this.wireTitle();
     this.wireTags();
+    this.wireMoveToStage();
   }
 
   private find<T extends HTMLElement>(dialog: ModalDialog, id: string): T {
@@ -553,6 +618,204 @@ export class BoardDialogs {
         }
         this.notify('Tags updated.', 'success');
       })();
+    });
+  }
+
+  // ---- Move to stage… ----------------------------------------------------------
+
+  /** Open the compact Stage / Phase / Column picker dialog for cross-stage or backlog promotion. */
+  openMoveToStage(request: MoveToStageRequest): void {
+    const stages = request.stages.filter((stage) => stage.phases.length > 0);
+    if (stages.length === 0 || request.columns.length === 0) {
+      this.notify('No destination stage is available.', 'warning');
+      return;
+    }
+    this.pendingMove = { ...request, stages };
+    this.find(this.moveStage, 'move-stage-summary').textContent =
+      `Move “${request.cardTitle}” to another stage and phase (local until check-in).`;
+
+    const pointer = request.currentPointer;
+    const defaultStage =
+      (pointer && stages.find((stage) => stage.stage === pointer.stage)?.stage) ??
+      stages[stages.length - 1]!.stage;
+
+    const stageSelect = this.find<HTMLSelectElement>(this.moveStage, 'move-stage-select');
+    render(
+      stageSelect,
+      html`${stages.map(
+        (stage) =>
+          html`<option value="${stage.stage}" ${stage.stage === defaultStage ? html`selected` : html``}>Stage ${stage.stage}${pointer?.stage === stage.stage ? ' ★' : ''}</option>`
+      )}`
+    );
+    stageSelect.value = String(defaultStage);
+    this.renderMovePhases(defaultStage);
+
+    const colSelect = this.find<HTMLSelectElement>(this.moveStage, 'move-column-select');
+    const preferredCol =
+      request.currentColumn && request.columns.some((col) => col.id === request.currentColumn)
+        ? request.currentColumn
+        : request.columns.some((col) => col.id === request.defaultColumn)
+          ? request.defaultColumn
+          : request.columns[0]!.id;
+    render(
+      colSelect,
+      html`${request.columns.map(
+        (col) =>
+          html`<option value="${col.id}" ${col.id === preferredCol ? html`selected` : html``}>${col.label}</option>`
+      )}`
+    );
+    colSelect.value = preferredCol;
+    this.syncMoveConfirm();
+    this.moveStage.open();
+  }
+
+  private renderMovePhases(stageNumber: number): void {
+    const request = this.pendingMove;
+    const phaseSelect = this.find<HTMLSelectElement>(this.moveStage, 'move-phase-select');
+    if (!request) {
+      render(phaseSelect, html``);
+      return;
+    }
+    const stage = request.stages.find((candidate) => candidate.stage === stageNumber);
+    const phases = stage?.phases ?? [];
+    const pointer = request.currentPointer;
+    const defaultPhase =
+      (pointer && pointer.stage === stageNumber
+        ? phases.find((phase) => phase.phase === pointer.phase)
+        : undefined) ?? phases[0];
+
+    render(
+      phaseSelect,
+      html`${phases.map(
+        (phase) =>
+          html`<option value="${phase.path}" ${phase.path === defaultPhase?.path ? html`selected` : html``}>Phase ${phase.phase}${pointer?.stage === stageNumber && pointer.phase === phase.phase ? ' ★' : ''}</option>`
+      )}`
+    );
+    if (defaultPhase) phaseSelect.value = defaultPhase.path;
+  }
+
+  private syncMoveConfirm(): void {
+    const phasePath = this.find<HTMLSelectElement>(this.moveStage, 'move-phase-select').value;
+    const column = this.find<HTMLSelectElement>(this.moveStage, 'move-column-select').value;
+    const confirm = this.find<HTMLButtonElement>(this.moveStage, 'confirm-move-stage');
+    const disabled = phasePath === '' || column === '';
+    confirm.disabled = disabled;
+    confirm.classList.toggle('disabled', disabled);
+  }
+
+  private wireMoveToStage(): void {
+    const stageSelect = this.find<HTMLSelectElement>(this.moveStage, 'move-stage-select');
+    const phaseSelect = this.find<HTMLSelectElement>(this.moveStage, 'move-phase-select');
+    const colSelect = this.find<HTMLSelectElement>(this.moveStage, 'move-column-select');
+
+    stageSelect.addEventListener('change', () => {
+      this.renderMovePhases(Number(stageSelect.value));
+      this.syncMoveConfirm();
+    });
+    phaseSelect.addEventListener('change', () => this.syncMoveConfirm());
+    colSelect.addEventListener('change', () => this.syncMoveConfirm());
+
+    this.find(this.moveStage, 'cancel-move-stage').addEventListener('click', () =>
+      this.moveStage.close()
+    );
+    this.find(this.moveStage, 'confirm-move-stage').addEventListener('click', () => {
+      const request = this.pendingMove;
+      const boardPath = phaseSelect.value;
+      const column = colSelect.value;
+      this.moveStage.close();
+      if (!request || boardPath === '' || column === '') return;
+      request.onConfirm({ boardPath, column });
+    });
+  }
+
+  // ---- Confirmations (`<modal-dialog id="confirm-dialog">`) --------------------
+
+  /**
+   * Ask a confirmation question in the board's own `<modal-dialog>`. Resolves
+   * `true` only when the confirm button is chosen; Cancel, Escape, or the close
+   * button resolve `false`. A second prompt while one is open declines cleanly.
+   */
+  confirm(request: ConfirmDialogRequest): Promise<boolean> {
+    if (this.confirming) return Promise.resolve(false);
+    this.confirming = true;
+    const dialog = this.confirmDialog;
+    const focusConfirm = request.defaultFocus === 'confirm';
+    const paths = request.paths ?? [];
+
+    dialog.setAttribute('title', request.title);
+    render(
+      dialog,
+      html`
+        <div slot="body">
+          <p class="confirm-message">${request.message}</p>
+          ${
+            paths.length > 0
+              ? html`<ul class="confirm-paths">${paths.map((p) => html`<li><code>${p}</code></li>`)}</ul>`
+              : html``
+          }
+          ${request.help ? html`<p class="form-help">${request.help}</p>` : html``}
+        </div>
+        <div slot="footer">
+          <button
+            type="button"
+            class="button button-secondary"
+            id="cancel-confirm"
+            data-answer="cancel"
+            ${!focusConfirm ? html`data-autofocus` : html``}
+          >${request.cancelLabel ?? 'Cancel'}</button>
+          <button
+            type="button"
+            class="button button-primary"
+            id="accept-confirm"
+            data-answer="confirm"
+            ${focusConfirm ? html`data-autofocus` : html``}
+          >${request.confirmLabel}</button>
+        </div>`
+    );
+
+    return new Promise<boolean>((resolve) => {
+      let answer = false;
+      const onClick = (event: Event): void => {
+        const button = (event.target as Element).closest<HTMLElement>('[data-answer]');
+        if (!button) return;
+        answer = button.dataset.answer === 'confirm';
+        dialog.close();
+      };
+      const onClosed = (): void => {
+        dialog.removeEventListener('click', onClick);
+        dialog.removeEventListener('modal-closed', onClosed);
+        this.confirming = false;
+        resolve(answer);
+      };
+      dialog.addEventListener('click', onClick);
+      dialog.addEventListener('modal-closed', onClosed);
+      dialog.open();
+    });
+  }
+
+  /** Ask whether to rewrite inbound markdown links pointing at a moved card's old path. */
+  confirmMovedLinks(paths: readonly string[]): Promise<boolean> {
+    const noun = paths.length === 1 ? 'file links' : 'files link';
+    return this.confirm({
+      title: 'Update links to moved card?',
+      message: `${paths.length} ${noun} to this card’s old location:`,
+      paths,
+      help: 'Updated files stay local until you check them in.',
+      confirmLabel: 'Update links',
+      cancelLabel: 'Leave as is',
+      defaultFocus: 'confirm',
+    });
+  }
+
+  /** Ask before discarding local changes to a diverged card ("Take latest"). */
+  confirmDiscardChanges(): Promise<boolean> {
+    return this.confirm({
+      title: 'Discard local changes?',
+      message:
+        'Your local draft for this card will be discarded and replaced with the latest version.',
+      confirmLabel: 'Discard changes',
+      cancelLabel: 'Cancel',
+      defaultFocus: 'cancel',
     });
   }
 }

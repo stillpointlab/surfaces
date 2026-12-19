@@ -48,6 +48,8 @@ export interface FileOpsContext {
   showAddress(state: { path: string; view: View } | null): void;
   /** Whether a folder holds an app's locked files, so its files cannot all be moved from here. */
   holdsLocked?(folder: string): boolean;
+  /** Pick files to bring into `folder` (`bring-in.ts`): the menu's Add files…, when given. */
+  addFiles?(folder: string): void;
 }
 
 export interface FileOps {
@@ -217,13 +219,18 @@ export function createFileOps(host: HTMLElement, context: FileOpsContext): FileO
         { ...entry(menu.delete, () => void remove(path, 'file')), danger: true },
       ];
     }
-    if (path === '') return [entry(menu.newFile, () => void newFile(''))];
+    const { addFiles } = context;
+    const add = (problem: string | null) =>
+      addFiles ? [entry(words.bringIn.entry, () => addFiles(path), problem)] : [];
+    if (path === '') return [entry(menu.newFile, () => void newFile('')), ...add(null)];
     const index = context.listing();
     const problem =
       folderProblem(index, path) ?? (context.holdsLocked?.(path) ? words.menu.holdsLocked : null);
+    // A separate repository takes no new file from here; a cut listing still can.
+    const separate = index.separate.has(path) ? problem : null;
     return [
-      // A separate repository takes no new file from here; a cut listing still can.
-      entry(menu.newFile, () => void newFile(path), index.separate.has(path) ? problem : null),
+      entry(menu.newFile, () => void newFile(path), separate),
+      ...add(separate),
       entry(menu.rename, () => void rename(path, 'folder'), problem),
       { ...entry(menu.delete, () => void remove(path, 'folder'), problem), danger: true },
     ];

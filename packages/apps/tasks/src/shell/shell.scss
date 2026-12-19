@@ -1,36 +1,41 @@
 @use 'common/src/styles/tokens' as *;
 
-// The tasks app's page: the top bar above the tab strip and the board, in the
-// shell's light DOM. Where the page sits (a host's header, its margins) is the
-// host's; the column, the bar and the layout are the app's. Moved from Context
-// Manager's task board page styles, on the shared tokens; its check-in dialog's
-// rules stay with the dialog.
-//
-// A host with a fixed header sets `--spl-tasks-app-sticky-top` to its height,
-// so the pool sidebar sticks below it.
-
+// The tasks app's page: the top bar, the merged two-row Stage + Phase/Filter
+// header, and the unified Sheet Matrix board (or Backlog / empty state).
 spl-tasks-app {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: $spacing-md;
+  gap: 10px;
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
-  padding: $spacing-lg;
+  padding: $spacing-md $spacing-lg;
   color: $text-color;
 
-  // The identity row: back, the task icon, where the instance lives, then
-  // Refresh and, on a board, Settings (an instance-level concern, not a stage verb).
+  // Top bar: back, task icon, location on the left; Refresh, Settings, and
+  // Check in (when uncommitted changes exist) on the right.
   .tasks-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-sm;
+    min-width: 0;
+  }
+
+  .tasks-topbar-left {
     display: flex;
     align-items: center;
     gap: $spacing-sm;
     min-width: 0;
+  }
 
-    .tasks-board-settings {
-      margin-left: auto;
-    }
+  .tasks-topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
   }
 
   .back-button {
@@ -54,21 +59,19 @@ spl-tasks-app {
     max-width: 24rem;
     font-size: 0.9rem;
     font-weight: 600;
-    color: $text-color;
+    color: $text-primary;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  // The bar's verbs, in the treatment the tab strip gives its own (+ stage,
-  // Close…, Set current).
   .tasks-topbar .tasks-nav-button {
-    font-size: 0.8rem;
-    border: 1px solid $border-color;
-    border-radius: $border-radius-sm;
-    background: none;
-    color: $text-secondary;
-    padding: 3px 10px;
+    font-size: 0.75rem;
+    border: 1px solid $border-dark;
+    border-radius: $border-radius-md;
+    background-color: $background-muted;
+    color: $text-primary;
+    padding: 3px 8px;
     cursor: pointer;
     white-space: nowrap;
 
@@ -78,7 +81,7 @@ spl-tasks-app {
 
     &:focus-visible {
       outline: 2px solid $focus-ring;
-      outline-offset: 2px;
+      outline-offset: 1px;
     }
 
     &:disabled {
@@ -87,55 +90,144 @@ spl-tasks-app {
     }
   }
 
-  // The strip above the board, the pool sidebar flanking both. The board is
-  // `display: contents` (light DOM), so the sidebar and `.task-board` it
-  // renders are placed by this grid. Column 1 is the sidebar (auto: nothing
-  // when it is collapsed or absent); no column gap, so an empty track leaves no
-  // indent, and the sidebar carries its own margin.
-  .board-layout {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    row-gap: $spacing-sm;
+  .tasks-dirty-summary {
+    font-size: 0.75rem;
+    color: $warning-color;
+    white-space: nowrap;
+  }
 
-    > .tasks-nav {
-      grid-column: 2;
-      grid-row: 1;
+  .tasks-topbar-checkin {
+    font-size: 0.75rem;
+    font-weight: 500;
+    border: 1px solid $button-bg;
+    border-radius: $border-radius-md;
+    background-color: $button-bg;
+    color: $button-text;
+    padding: 3px 9px;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+      filter: brightness(1.08);
     }
 
-    spl-task-board {
-      display: contents;
-    }
-
-    .board-pool-sidebar {
-      grid-column: 1;
-      grid-row: 1 / 3;
-      margin-right: $spacing-lg;
-      align-self: start;
-      position: sticky;
-      top: calc(var(--spl-tasks-app-sticky-top, 0px) + #{$spacing-sm});
-      max-height: calc(100vh - var(--spl-tasks-app-sticky-top, 0px) - 2rem);
-    }
-
-    .task-board {
-      grid-column: 2;
-      grid-row: 2;
-      min-width: 0;
-      min-height: 0;
-    }
-
-    // The empty and missing states have no sidebar: they span the layout.
-    .task-board-empty,
-    .board-empty,
-    .tasks-app-missing {
-      grid-column: 1 / 3;
-      grid-row: 2;
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
     }
   }
 
-  // No boards yet: centred and quiet; "+ stage" in the strip above is the action.
+  // Main column: one compact merged two-row header section above the main surface.
+  .board-layout {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  // Merged two-row Stage + Phase/Filter header (no separate boxes or hrule between rows).
+  .tasks-header-section {
+    background-color: $background-primary;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-lg;
+    padding: 7px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tasks-header-row2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px $spacing-sm;
+
+    // Place <spl-tasks-filter>'s trigger bar on Row 2's right edge while letting
+    // its expanded panel wrap cleanly full-width directly below inside the same box.
+    > spl-tasks-filter {
+      display: contents;
+
+      .tasks-filter-bar {
+        margin-left: auto;
+      }
+
+      .tasks-filter-panel {
+        flex: 1 0 100%;
+        width: 100%;
+        box-sizing: border-box;
+      }
+    }
+  }
+
+  .tasks-phase-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+  }
+
+  .tasks-phase-label,
+  .tasks-pool-description {
+    color: $text-muted;
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  }
+
+  .tasks-phase-pill {
+    padding: 2px 8px;
+    border-radius: $border-radius-md;
+    border: 1px solid $border-light;
+    background-color: $background-muted;
+    color: $text-muted;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+      color: $text-primary;
+      background-color: $background-hover;
+    }
+
+    &.is-active {
+      border-color: $button-bg;
+      background-color: $background-hover;
+      color: $text-primary;
+      font-weight: 600;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  .tasks-new-phase {
+    font: inherit;
+    border: 1px dashed $border-dark;
+    border-radius: $border-radius-md;
+    background: transparent;
+    color: $text-muted;
+    padding: 2px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+      background-color: $background-hover;
+      color: $text-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  // No boards yet: centred and quiet; "+ Stage" in the strip above is the action.
   .task-board-empty {
     max-width: 34rem;
     margin: 3rem auto;

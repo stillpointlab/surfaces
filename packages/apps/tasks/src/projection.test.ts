@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import { tasksCore } from './core.js';
 import {
   columnOfContent,
+  projectCardEntry,
+  projectResolvedBacklog,
+  projectResolvedCard,
+  projectTasksBacklog,
   projectTasksBoard,
   projectTasksNav,
   projectTasksPool,
-  projectCardEntry,
-  projectResolvedCard,
   projectTasksStage,
   resolveTasks,
 } from './projection.js';
@@ -32,8 +35,8 @@ current:
   phase: 1
 tags: [infra, ui]
 templates:
-  brief: docs/tasks/templates/brief.md
-  spec: docs/tasks/templates/spec.md
+  brief: templates/brief.md
+  spec: templates/spec.md
 `;
 
 const PHASE = 'docs/tasks/stage1/phase1';
@@ -288,7 +291,7 @@ describe('the pool', () => {
     const s = snapshot({
       [POOL_A]: card(null),
       [POOL_B]: card('briefed'),
-      [ORDER]: `- ${POOL_B}\n- ${POOL_A}\n`,
+      [ORDER]: '- unassigned/briefs/b.md\n- unassigned/briefs/a.md\n',
     });
     const pool = projectTasksPool(s, resolved(s));
     expect(pool).toMatchObject({ path: 'docs/tasks/unassigned', orderPath: ORDER });
@@ -304,7 +307,7 @@ describe('the pool', () => {
     const listed = snapshot({
       [POOL_B]: card(null),
       [POOL_A]: card(null),
-      [ORDER]: `- ${POOL_B}\n`,
+      [ORDER]: '- unassigned/briefs/b.md\n',
     });
     expect(projectTasksPool(listed, resolved(listed)).cards.map((c) => c.path)).toEqual([
       POOL_B,
@@ -343,17 +346,17 @@ describe('the pool', () => {
 });
 
 describe('projectTasksStage', () => {
-  it('answers the stage’s phases as rows, numerically, with the pool', () => {
+  it('answers the stage’s phases as rows, numerically, with short Phase N labels and the pool', () => {
     const P10 = 'docs/tasks/stage1/phase10/briefs/x.md';
     const P2 = 'docs/tasks/stage1/phase2/briefs/y.md';
     const state = projectTasksStage(
       snapshot({ [IDEA]: card('briefed'), [P10]: card('done'), [P2]: card(null) }),
       1
     );
-    expect(state!.phases.map((p) => [p.phase, p.cards.map((c) => c.path)])).toEqual([
-      [1, [IDEA]],
-      [2, [P2]],
-      [10, [P10]],
+    expect(state!.phases.map((p) => [p.phase, p.label, p.cards.map((c) => c.path)])).toEqual([
+      [1, 'Phase 1', [IDEA]],
+      [2, 'Phase 2', [P2]],
+      [10, 'Phase 10', [P10]],
     ]);
     expect(state).toMatchObject({ stage: 1, tags: ['infra', 'ui'], housekeeping: [] });
     expect(state!.pool.path).toBe('docs/tasks/unassigned');
@@ -361,6 +364,62 @@ describe('projectTasksStage', () => {
 
   it('is null for a stage with no phases', () => {
     expect(projectTasksStage(snapshot({ [IDEA]: card('briefed') }), 7)).toBeNull();
+  });
+});
+
+describe('projectTasksBacklog', () => {
+  it('is null for a missing or broken manifest', () => {
+    expect(projectTasksBacklog({ manifestPath: MANIFEST, paths: [], files: {} })).toBeNull();
+    expect(projectTasksBacklog(snapshot({ [MANIFEST]: 'columns: 7\n' }))).toBeNull();
+    expect(
+      tasksCore.project({ manifestPath: MANIFEST, paths: [], files: {} }, { type: 'pool' }, {})
+    ).toBeNull();
+  });
+
+  it('projects an empty pool alongside manifest columns, defaultColumn, kinds, tags, and housekeeping', () => {
+    const state = projectTasksBacklog(snapshot({}), {
+      housekeeping: [{ path: MANIFEST, kind: 'manifest' }],
+    });
+    expect(state).toMatchObject({
+      pool: { path: 'docs/tasks/unassigned', orderPath: ORDER, cards: [] },
+      columns: [{ id: 'briefed' }, { id: 'in-progress' }, { id: 'done' }],
+      defaultColumn: 'briefed',
+      tags: ['infra', 'ui'],
+      housekeeping: [{ path: MANIFEST, kind: 'manifest' }],
+    });
+    expect(state!.kinds.length).toBeGreaterThan(0);
+    expect(state!.manifestWarnings).toBeUndefined();
+  });
+
+  it('projects an ordered pool with host facts and manifest warnings via tasksCore.project', () => {
+    const s = snapshot({
+      [MANIFEST]: `${MANIFEST_TEXT}extra: 1\n`,
+      [POOL_A]: card(null, 'title: Card A\n'),
+      [POOL_B]: card(null, 'title: Card B\n'),
+      [ORDER]: '- unassigned/briefs/b.md\n- unassigned/briefs/a.md\n',
+    });
+    const state = tasksCore.project(
+      s,
+      { type: 'pool' },
+      { order: { changed: true }, cards: { [POOL_B]: { changed: true } } }
+    );
+    expect(state!.pool.cards.map((c) => [c.path, c.frontmatterTitle, c.changed])).toEqual([
+      [POOL_B, 'Card B', true],
+      [POOL_A, 'Card A', false],
+    ]);
+    expect(state!.pool.order).toEqual({ changed: true });
+    expect(state!.manifestWarnings).toEqual(["unknown key 'extra' is ignored"]);
+  });
+
+  it('surfaces orderWarning on projectResolvedBacklog when order.yaml is invalid', () => {
+    const s = snapshot({ [POOL_B]: card(null), [POOL_A]: card(null), [ORDER]: 'a: [\n' });
+    const resolved = resolveTasks(s);
+    if (!resolved?.ok) throw new Error('no tasks');
+    const state = projectResolvedBacklog(s, resolved.tasks);
+    expect(state.pool.cards.map((c) => c.path)).toEqual([POOL_A, POOL_B]);
+    expect(state.pool.orderWarning).toBe(
+      'order.yaml could not be parsed — cards are shown in path order'
+    );
   });
 });
 

@@ -1,6 +1,8 @@
 // This format in the surfaces harness (`npm run dev`), mounted through its
 // descriptor. Preview only: a fixture's content is the image's URL, and its path's
-// file name the alternative text.
+// file name the alternative text. The harness drives an editor as a text editor
+// (`getContent`), so the editor of bytes is left out here; it is tried in the
+// local host.
 import { imageFormat } from '../src/format';
 
 import type { HarnessFormat } from '../../../../tooling/harness/types';
@@ -14,7 +16,7 @@ const scene =
   "<rect width='640' height='360' fill='#f4f7fb'/><circle cx='220' cy='160' r='72' fill='#4f8cff'/><path d='M80 300h480L410 145 300 245l-60-64z' fill='#234'/>";
 
 export default {
-  format: imageFormat,
+  format: { ...imageFormat, editor: undefined },
   fixtures: {
     'SVG scene (data URI)': { path: 'scene.svg', content: svg(scene) },
     'SVG with fixed size': {

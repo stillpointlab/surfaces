@@ -4,7 +4,7 @@
 // and reads no global configuration (`test-support.ts`).
 
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -265,6 +265,40 @@ describe('changes and status', () => {
       'twice.md': 'changed',
       'untracked.md': 'new',
     });
+  });
+
+  it('passes over a write’s temporary file, as the listing does: one still being received too', async () => {
+    writeFiles(repo, { 'docs/.a.md.surfaces-tmp-0123456789abcdef': 'left by a write' });
+    const p = port();
+    // A body on its way: its temporary file is on disk until it is put or removed.
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        start(c) {
+          controller = c;
+        },
+      },
+      { highWaterMark: 0 }
+    );
+    const where = await p.receivingFolder('pics/dot.png');
+    if ('ok' in where) throw new Error(where.message);
+    const receiving = p.receive(where.folder, 'pics/dot.png', body, { limit: 1024 });
+    for (let i = 0; i < 200 && !readdirSync(repo).some((n) => n.includes('surfaces-tmp')); i++) {
+      await new Promise((done) => setTimeout(done, 10));
+    }
+    expect(readdirSync(repo).filter((n) => n.includes('surfaces-tmp'))).toHaveLength(1);
+
+    expect(await changesOf()).toEqual([]);
+    expect(await access().status()).toEqual({});
+    expect(await p.status()).toEqual({});
+    expect((await p.list()).map((node) => node.path)).not.toContain(
+      expect.stringContaining('surfaces-tmp')
+    );
+
+    controller.enqueue(new Uint8Array([1]));
+    controller.close();
+    const got = await receiving;
+    if (got.ok) await p.discard(got.bytes);
   });
 
   it('a file in conflict is changed', async () => {

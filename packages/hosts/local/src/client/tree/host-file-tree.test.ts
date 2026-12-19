@@ -37,7 +37,7 @@ const focused = (tree: HostFileTree): string | undefined =>
   (tree.shadowRoot!.activeElement as HTMLElement | null)?.dataset.path;
 
 type Seen = { type: string; detail: Record<string, unknown> };
-const TYPES = ['tree-select', 'tree-activate', 'tree-toggle', 'tree-menu'];
+const TYPES = ['tree-select', 'tree-activate', 'tree-toggle', 'tree-menu', 'tree-files'];
 
 /** Every tree event, heard on the document, so each must bubble out of the shadow root. */
 function listen(): Seen[] {
@@ -357,6 +357,82 @@ describe('events', () => {
     tree.selected = null;
     expect(item(tree, 'b.md').getAttribute('aria-selected')).toBe('false');
     expect(seen).toEqual([]);
+  });
+});
+
+describe('files from outside', () => {
+  // jsdom has no DataTransfer: a stand-in with the part the tree reads.
+  const files = { types: ['Files'], dropEffect: 'none' } as unknown as DataTransfer;
+  const text = { types: ['text/plain'], dropEffect: 'none' } as unknown as DataTransfer;
+  function fire(target: EventTarget, type: string, data: DataTransfer): Event {
+    const event = new Event(type, { bubbles: true, composed: true, cancelable: true });
+    Object.defineProperty(event, type === 'paste' ? 'clipboardData' : 'dataTransfer', {
+      value: data,
+    });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  it('raises tree-files for a drop with the folder it lands in, and the browser’s data', () => {
+    const tree = mount(['docs/', 'docs/a.md', 'b.md']);
+    tree.reveal('docs/a.md');
+    seen = listen();
+    fire(line(tree, 'docs'), 'drop', files);
+    fire(line(tree, 'docs/a.md'), 'drop', files);
+    fire(line(tree, 'b.md'), 'drop', files);
+    fire(tree.shadowRoot!.querySelector('[role="tree"]')!, 'drop', files);
+    const detail = (path: string) => ({ path, kind: 'folder', data: files, how: 'drop' });
+    expect(seen).toEqual([
+      { type: 'tree-files', detail: detail('docs') },
+      { type: 'tree-files', detail: detail('docs') },
+      { type: 'tree-files', detail: detail('') },
+      { type: 'tree-files', detail: detail('') },
+    ]);
+  });
+
+  it('raises tree-files for a paste of files into the selected row’s folder, and none for text', () => {
+    const tree = mount(['docs/', 'docs/a.md']);
+    tree.reveal('docs/a.md');
+    seen = listen();
+    expect(fire(item(tree, 'docs/a.md'), 'paste', text).defaultPrevented).toBe(false);
+    expect(fire(line(tree, 'docs'), 'drop', text).defaultPrevented).toBe(false);
+    expect(seen).toEqual([]);
+    expect(fire(item(tree, 'docs/a.md'), 'paste', files).defaultPrevented).toBe(true);
+    expect(seen).toEqual([
+      { type: 'tree-files', detail: { path: 'docs', kind: 'folder', data: files, how: 'paste' } },
+    ]);
+  });
+
+  it('takes a paste of files the browser sent to the body while a row had the focus (Firefox)', () => {
+    const tree = mount(['docs/', 'docs/a.md', 'b.md']);
+    tree.reveal('docs/a.md');
+    item(tree, 'docs/a.md').focus();
+    seen = listen();
+    expect(fire(document.body, 'paste', files).defaultPrevented).toBe(true);
+    expect(seen).toEqual([
+      { type: 'tree-files', detail: { path: 'docs', kind: 'folder', data: files, how: 'paste' } },
+    ]);
+    // Heard once when it reached the row; and not at all with the focus elsewhere.
+    seen.length = 0;
+    fire(item(tree, 'b.md'), 'paste', files);
+    expect(seen).toHaveLength(1);
+    const field = document.createElement('textarea');
+    document.body.append(field);
+    field.focus();
+    seen.length = 0;
+    expect(fire(document.body, 'paste', files).defaultPrevented).toBe(false);
+    expect(seen).toEqual([]);
+  });
+
+  it('keeps the drop’s mark on a folder whose rows render again', () => {
+    const tree = mount(['docs/', 'docs/a.md', 'b.md']);
+    fire(line(tree, 'docs'), 'dragover', files);
+    expect(item(tree, 'docs').hasAttribute('data-drop')).toBe(true);
+    tree.setNodes(nodes('docs/', 'docs/a.md', 'b.md', 'c.md'));
+    fire(line(tree, 'docs'), 'dragover', files);
+    expect(item(tree, 'docs').hasAttribute('data-drop')).toBe(true);
+    fire(line(tree, 'docs'), 'drop', files);
+    expect(tree.shadowRoot!.querySelector('[data-drop]')).toBeNull();
   });
 });
 

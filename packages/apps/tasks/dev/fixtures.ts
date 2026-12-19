@@ -46,7 +46,8 @@ const NAV_TAG = 'spl-tasks-nav';
 const CREATE_TAG = 'spl-tasks-create';
 const NAV_LINKS: TasksNavLinks = {
   stage: (stage) => `#stage/${stage}`,
-  phase: (stage, phase) => `#stage/${stage}/phase/${phase}`,
+  phase: (stage, phase) => `#stage/${stage}?phase=${phase}`,
+  backlog: () => '#backlog',
   board: (path) => `#board/${path}`,
 };
 

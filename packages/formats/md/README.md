@@ -58,6 +58,11 @@ Or in HTML:
 | `readonly` attribute (`"true"`) | Render the editor read-only.                      |
 | `content-change` event          | Fired on edits; `detail.content` is the markdown. |
 
+A file dropped on the editor does nothing: no text is typed in, and the browser does not open the
+file. While files are dragged over it, the drag is told no drop can be made there (`dropEffect` is
+`none`). The drag's events still bubble to the host, cancelled. A drag of text, from inside the
+editor or from elsewhere, still moves or puts in its text.
+
 ### What a save keeps
 
 `getContent()` returns the text exactly as it was set until the user edits in the rich view. After

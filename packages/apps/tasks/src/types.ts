@@ -43,8 +43,9 @@ export interface SharedTaskKindDescriptor {
   /** Whether boards offer a "+ New <kind>" creation flow. */
   creatable: boolean;
   /**
-   * Repo-relative template path; must exist in the synced tree when declared.
-   * A creatable kind without one creates cards from a frontmatter stub.
+   * Template path relative to the manifest's folder (no leading `/` or `..`);
+   * must exist in the tree when declared. A creatable kind without one creates
+   * cards from a frontmatter stub.
    */
   template?: string;
 }
@@ -235,6 +236,29 @@ export interface SharedTaskStageState {
   housekeeping: SharedTaskHousekeepingFile[];
   /** The manifest's declared tag registry (drives the filter bar). */
   tags: string[];
+  /** Column id newly created cards land in (drives Settings and empty-phase drops). */
+  defaultColumn?: string;
+  /** Column id meaning "completed" (drives Settings and close sweeps). */
+  doneColumn?: string;
+  /** Non-fatal tasks.yaml parse warnings (unknown keys). */
+  manifestWarnings?: string[];
+}
+
+/** Everything the backlog page (`/backlog`) needs to render the global unassigned pool. */
+export interface SharedTaskBacklogState {
+  /** The global backlog pool: ordered unassigned cards and any `orderWarning`. */
+  pool: SharedTaskPoolState;
+  columns: SharedTasksManifestColumn[];
+  /** Column id newly created cards land in (and default target when promoting from backlog). */
+  defaultColumn: string;
+  /** Column id meaning "completed" (drives Settings). */
+  doneColumn?: string;
+  /** The manifest's resolved kind registry (badges, labels, display order). */
+  kinds: SharedTaskKindDescriptor[];
+  /** The manifest's declared tag registry. */
+  tags: string[];
+  /** Changed non-card repo files that join a check-in (pointer/tags, new folders). */
+  housekeeping: SharedTaskHousekeepingFile[];
   /** Non-fatal tasks.yaml parse warnings (unknown keys). */
   manifestWarnings?: string[];
 }

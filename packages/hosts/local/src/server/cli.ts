@@ -14,11 +14,13 @@
 import { readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 import { CLIENT_DIST } from './client-build';
 import { createOneTimeCodes, randomSecret, SECRET_VARIABLE, secretProblem } from './codes';
 import { CODE_PARAM, createHost } from './host';
+import { journalParent } from './journal/folder';
 import { nodeListener } from './node-http';
 import { createStaticPage } from './page';
 
@@ -80,6 +82,11 @@ export interface CliOptions {
   dev?: boolean;
   /** The built page to serve when not in development mode; `dist/client` by default. */
   clientDir?: string;
+  /**
+   * The folder that holds the journal's folders: the person's cache folder
+   * (`journalParent`) by default; a test gives a temporary one.
+   */
+  journalParent?: string;
 }
 
 export interface Serving {
@@ -95,6 +102,33 @@ export interface Serving {
   host: LocalHost;
   server: Server;
   close(): Promise<void>;
+}
+
+/**
+ * The signals that stop a running host: an interrupt (Ctrl+C), a termination,
+ * and a hangup (its terminal window closed, or its session dropped).
+ */
+export const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+/**
+ * Stop `serving` at the first of `STOP_SIGNALS`, then `exit(0)`: the stop
+ * removes the run's kept files and what it was receiving before the process
+ * ends. A second signal during the stop has its usual effect. Answers a
+ * function that stops listening (for a test).
+ */
+export function stopOnSignal(
+  serving: Pick<Serving, 'close'>,
+  exit: (code: number) => void
+): () => void {
+  const stop = (): void => {
+    off();
+    void serving.close().then(() => exit(0));
+  };
+  const off = (): void => {
+    for (const signal of STOP_SIGNALS) process.off(signal, stop);
+  };
+  for (const signal of STOP_SIGNALS) process.once(signal, stop);
+  return off;
 }
 
 /** Parse, check and start; a number is the exit code of a refusal. */
@@ -195,6 +229,7 @@ export async function runCli(
     env: gitEnv,
     warn: (message) => io.err(`surfaces: ${message}`),
     page: options.dev ? undefined : createStaticPage(options.clientDir ?? CLIENT_DIST),
+    journalFolder: options.journalParent ?? journalParent(process.platform, env, homedir()),
   });
   const api = nodeListener(
     (request) => host.fetch(request),

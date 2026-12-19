@@ -381,7 +381,10 @@ describe('the routes', () => {
       expect(refusals.map((response) => response.status)).toEqual([404, 416, 403, 400]);
       for (const response of [...refusals, await request('/api/file?path=a.md')]) {
         expect(response.headers.get('cache-control')).toBe('no-store');
-        expect(response.headers.get('etag')).toBeNull();
+        // The 416 names the file's validator, so an empty file can be written against.
+        expect(response.headers.get('etag')).toBe(
+          response.status === 416 ? await etagOf('/api/raw/img/dot.png') : null
+        );
         await response.arrayBuffer();
       }
     });

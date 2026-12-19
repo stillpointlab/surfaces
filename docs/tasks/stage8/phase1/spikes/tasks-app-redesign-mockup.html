@@ -1,0 +1,1761 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tasks App — Stage 8 Redesign Mockup</title>
+    <style>
+      /* Surfaces design tokens (from packages/common/src/styles/_tokens.scss)
+         with light defaults and a dark theme toggle for previewing both schemes. */
+      :root {
+        --spl-background-primary: #ffffff;
+        --spl-background-secondary: #f5f5f5;
+        --spl-background-muted: #f8f8f8;
+        --spl-background-hover: #e8e8e8;
+        --spl-header-bg: #f6f8fa;
+        --spl-surface-overlay: #ffffff;
+
+        --spl-text-primary: #111111;
+        --spl-text-secondary: #333333;
+        --spl-text-color: #444444;
+        --spl-text-muted: #666666;
+
+        --spl-border-color: #e5e5e5;
+        --spl-border-light: #dddddd;
+        --spl-border-dark: #cccccc;
+
+        --spl-primary-color: #33312a;
+        --spl-primary-blue: #0066cc;
+        --spl-button-bg: #2f6b5b;
+        --spl-button-text: #ffffff;
+
+        --spl-error-color: #dc3545;
+        --spl-warning-color: #9a6700;
+        --spl-success-color: #166534;
+        --spl-alert-color: #d9662b;
+        --spl-gold-color: #b98a24;
+        --spl-popover-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+      }
+
+      :root[data-theme='dark'] {
+        --spl-background-primary: #16181d;
+        --spl-background-secondary: #1e2128;
+        --spl-background-muted: #1b1e24;
+        --spl-background-hover: #282c35;
+        --spl-header-bg: #1f232b;
+        --spl-surface-overlay: #1f232b;
+
+        --spl-text-primary: #f0f2f5;
+        --spl-text-secondary: #d4d8e0;
+        --spl-text-color: #c5cbd6;
+        --spl-text-muted: #8b94a5;
+
+        --spl-border-color: #2b303b;
+        --spl-border-light: #343a47;
+        --spl-border-dark: #454d5e;
+
+        --spl-primary-color: #e5e0d5;
+        --spl-primary-blue: #58a6ff;
+        --spl-button-bg: #3b8572;
+        --spl-button-text: #ffffff;
+
+        --spl-error-color: #f87171;
+        --spl-warning-color: #e3b341;
+        --spl-success-color: #4ade80;
+        --spl-alert-color: #fb923c;
+        --spl-gold-color: #eab308;
+        --spl-popover-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-size: 13px;
+        line-height: 1.4;
+        background: var(--spl-background-secondary);
+        color: var(--spl-text-primary);
+      }
+
+      .page {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 12px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .box {
+        background: var(--spl-background-primary);
+        border: 1px solid var(--spl-border-light);
+        border-radius: 5px;
+      }
+
+      .topbar {
+        padding: 6px 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .app-title {
+        font-weight: 600;
+        font-size: 14px;
+      }
+
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      .muted {
+        color: var(--spl-text-muted);
+      }
+
+      .small {
+        font-size: 12px;
+      }
+
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .row-between {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      button,
+      select,
+      input {
+        font: inherit;
+        font-size: 12px;
+        color: var(--spl-text-primary);
+      }
+
+      .btn {
+        padding: 3px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-dark);
+        background: var(--spl-background-muted);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .btn:hover {
+        background: var(--spl-background-hover);
+      }
+
+      .btn-primary {
+        background: var(--spl-button-bg);
+        border-color: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .btn-primary:hover {
+        filter: brightness(1.08);
+      }
+
+      .btn-dashed {
+        border-style: dashed;
+        color: var(--spl-text-muted);
+        background: transparent;
+      }
+
+      .btn-dashed:hover {
+        color: var(--spl-text-primary);
+      }
+
+      .btn-ghost {
+        border: none;
+        background: transparent;
+        color: var(--spl-text-muted);
+        padding: 1px 5px;
+        border-radius: 3px;
+        cursor: pointer;
+      }
+
+      .btn-ghost:hover {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+      }
+
+      .btn.is-active {
+        background: var(--spl-button-bg);
+        border-color: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .pill-btn {
+        padding: 2px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-light);
+        background: var(--spl-background-muted);
+        color: var(--spl-text-muted);
+        cursor: pointer;
+      }
+
+      .pill-btn:hover {
+        color: var(--spl-text-primary);
+        background: var(--spl-background-hover);
+      }
+
+      .pill-btn.is-active {
+        border-color: var(--spl-button-bg);
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+        font-weight: 600;
+      }
+
+      .count-badge {
+        padding: 0 5px;
+        border-radius: 3px;
+        background: var(--spl-background-secondary);
+        color: var(--spl-text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .btn.is-active .count-badge {
+        background: rgba(255, 255, 255, 0.2);
+        color: var(--spl-button-text);
+      }
+
+      .nav-sep {
+        color: var(--spl-border-dark);
+        margin: 0 2px;
+      }
+
+      /* Unified Stage + Phase + Filter Section (two compact rows, no hrule between them) */
+      .nav-section {
+        padding: 7px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .active-filter-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-button-bg);
+        background: var(--spl-background-muted);
+        max-width: 360px;
+      }
+
+      .active-filter-pill span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .filter-panel {
+        padding-top: 8px;
+        border-top: 1px solid var(--spl-border-color);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .text-input {
+        flex: 1;
+        min-width: 220px;
+        padding: 5px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-dark);
+        background: var(--spl-background-muted);
+      }
+
+      .text-input:focus {
+        outline: 1px solid var(--spl-primary-blue);
+        border-color: var(--spl-primary-blue);
+      }
+
+      .filter-error {
+        color: var(--spl-error-color);
+      }
+
+      .group-box {
+        border: 1px solid var(--spl-border-light);
+        border-radius: 4px;
+        background: var(--spl-background-muted);
+        padding: 7px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .group-box.nested {
+        margin-left: 14px;
+        border-left: 3px solid var(--spl-button-bg);
+      }
+
+      .cond-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .cond-op {
+        width: 28px;
+        text-align: right;
+        color: var(--spl-text-muted);
+        flex-shrink: 0;
+      }
+
+      .not-btn {
+        width: 40px;
+        text-align: center;
+        padding: 2px 4px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-dark);
+        background: var(--spl-background-primary);
+        color: var(--spl-text-muted);
+        cursor: pointer;
+      }
+
+      .not-btn.is-not {
+        border-color: var(--spl-error-color);
+        color: var(--spl-error-color);
+        font-weight: 600;
+      }
+
+      .select-sm {
+        padding: 2px 6px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-dark);
+        background: var(--spl-background-primary);
+        cursor: pointer;
+      }
+
+      /* Unified Sheet Matrix Table */
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      table.sheet-matrix {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+
+      @media (max-width: 760px) {
+        table.sheet-matrix {
+          table-layout: auto;
+          min-width: 680px;
+        }
+      }
+
+      .sheet-matrix thead th {
+        background: var(--spl-header-bg);
+        padding: 6px 10px;
+        text-align: left;
+        font-size: 12px;
+        font-weight: 600;
+        border-bottom: 1px solid var(--spl-border-light);
+      }
+
+      .sheet-matrix thead th + th {
+        border-left: 1px solid var(--spl-border-light);
+      }
+
+      .sheet-matrix tr.phase-header-row td {
+        background: var(--spl-header-bg);
+        padding: 4px 10px;
+        border-top: 1px solid var(--spl-border-light);
+        font-size: 12px;
+      }
+
+      .sheet-matrix tr.phase-header-row.is-empty {
+        opacity: 0.65;
+      }
+
+      .sheet-matrix tr.phase-cards-row td {
+        vertical-align: top;
+        padding: 0;
+        border-top: 1px solid var(--spl-border-color);
+        background: var(--spl-background-primary);
+      }
+
+      .sheet-matrix tr.phase-cards-row td + td {
+        border-left: 1px solid var(--spl-border-light);
+      }
+
+      .current-tag {
+        padding: 0 5px;
+        border-radius: 3px;
+        border: 1px solid var(--spl-button-bg);
+        color: var(--spl-button-bg);
+        font-weight: 600;
+      }
+
+      .card-row {
+        min-height: 26px;
+        padding: 3px 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border-top: 1px solid var(--spl-border-color);
+        cursor: pointer;
+        font-size: 12px;
+      }
+
+      .card-row:first-child {
+        border-top: none;
+      }
+
+      .card-row:hover {
+        background: var(--spl-background-hover);
+      }
+
+      .kind-stripe-seed {
+        box-shadow: inset 3px 0 0 var(--spl-text-muted);
+      }
+      .kind-stripe-spike {
+        box-shadow: inset 3px 0 0 var(--spl-warning-color);
+      }
+      .kind-stripe-brief {
+        box-shadow: inset 3px 0 0 var(--spl-gold-color);
+      }
+      .kind-stripe-spec {
+        box-shadow: inset 3px 0 0 var(--spl-border-dark);
+      }
+      .kind-stripe-review {
+        box-shadow: inset 3px 0 0 var(--spl-error-color);
+      }
+      .kind-stripe-test {
+        box-shadow: inset 3px 0 0 var(--spl-success-color);
+      }
+
+      .kind-code {
+        width: 18px;
+        flex-shrink: 0;
+        text-transform: uppercase;
+        color: var(--spl-text-muted);
+      }
+
+      .card-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .status-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .dot-dirty {
+        color: var(--spl-warning-color);
+        font-weight: 700;
+      }
+
+      .dot-blocked {
+        color: var(--spl-error-color);
+      }
+
+      .pr-chip {
+        padding: 0 4px;
+        border-radius: 3px;
+        border: 1px solid var(--spl-border-dark);
+        color: var(--spl-primary-blue);
+        line-height: 1.3;
+      }
+
+      .pr-chip.merged {
+        border-color: var(--spl-success-color);
+        color: var(--spl-success-color);
+      }
+
+      .empty-cell {
+        padding: 4px 8px;
+        color: var(--spl-text-muted);
+        opacity: 0.35;
+        user-select: none;
+      }
+
+      .row-actions {
+        opacity: 0.3;
+        transition: opacity 0.12s ease;
+        flex-shrink: 0;
+      }
+
+      .card-row:hover .row-actions,
+      .phase-header-row:hover .row-actions {
+        opacity: 1;
+      }
+
+      @media (max-width: 640px) {
+        .row-actions {
+          opacity: 1;
+        }
+      }
+
+      .backlog-header {
+        padding: 6px 10px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+      }
+
+      .rank-num {
+        width: 22px;
+        text-align: right;
+        color: var(--spl-text-muted);
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+
+      .footer {
+        padding: 6px 12px;
+      }
+
+      .toast {
+        color: var(--spl-primary-blue);
+        font-weight: 500;
+      }
+
+      /* Context popover */
+      .popover {
+        position: fixed;
+        z-index: 50;
+        min-width: 205px;
+        background: var(--spl-surface-overlay);
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 5px;
+        box-shadow: var(--spl-popover-shadow);
+        padding: 4px 0;
+        font-size: 12px;
+      }
+
+      .popover-header {
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--spl-text-muted);
+      }
+
+      .popover-divider {
+        margin: 4px 0;
+        border-top: 1px solid var(--spl-border-color);
+      }
+
+      .popover-item {
+        width: 100%;
+        border: none;
+        background: transparent;
+        text-align: left;
+        padding: 5px 10px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .popover-item:hover {
+        background: var(--spl-background-hover);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <!-- Top App Chrome -->
+      <header class="box topbar">
+        <div class="topbar-left">
+          <span class="app-title">Tasks</span>
+          <span class="small mono muted">docs/tasks/tasks.yaml</span>
+        </div>
+        <div class="row">
+          <button id="btn-theme" type="button" class="btn" title="Toggle light / dark scheme">
+            ☾ Dark
+          </button>
+          <button id="btn-refresh" type="button" class="btn">⟳ Refresh</button>
+          <button id="btn-settings" type="button" class="btn">⚙ Settings</button>
+          <button id="btn-checkin" type="button" class="btn btn-primary">Check in (2)</button>
+        </div>
+      </header>
+
+      <!-- Unified Stage + Phase + Filter Section -->
+      <section class="box nav-section">
+        <nav class="row-between">
+          <div class="row" id="nav-tabs"></div>
+          <span id="card-counter" class="small muted"></span>
+        </nav>
+
+        <div class="row-between">
+          <div class="row" id="phase-filter-bar"></div>
+          <div class="row">
+            <div id="active-filter-pill" class="active-filter-pill hidden small mono">
+              <span id="active-filter-text"></span>
+              <button id="btn-clear-pill" type="button" class="btn-ghost" title="Clear filter">
+                ✕
+              </button>
+            </div>
+            <button id="btn-toggle-filter" type="button" class="btn">
+              <span>Filter tags</span>
+              <span id="filter-chevron" class="muted">▾</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Expandable Infix Boolean Tag Filter Panel (hidden by default) -->
+        <div id="filter-panel" class="filter-panel hidden">
+          <div class="row">
+            <input
+              id="filter-text-input"
+              type="text"
+              class="text-input mono"
+              spellcheck="false"
+              placeholder="Infix filter, e.g. (apps AND (polish OR quick-win) AND NOT formats) — press Enter"
+            />
+            <button id="btn-apply-text" type="button" class="btn btn-primary">Apply</button>
+            <button id="btn-clear-filter" type="button" class="btn">Clear</button>
+          </div>
+          <div id="filter-error" class="filter-error small mono hidden"></div>
+
+          <div class="row-between small muted">
+            <span>Visual group builder — synced live with infix expression (explicit groups)</span>
+            <div class="row">
+              <span>Examples:</span>
+              <button type="button" data-preset="apps-polish" class="btn mono">
+                (apps AND (polish OR quick-win))
+              </button>
+              <button type="button" data-preset="not-major" class="btn mono">
+                (apps AND NOT major-feature)
+              </button>
+              <button type="button" data-preset="untagged" class="btn mono">untagged</button>
+            </div>
+          </div>
+          <div id="visual-builder"></div>
+        </div>
+      </section>
+
+      <!-- Main Surface: Unified Sheet Matrix OR Simple Backlog List -->
+      <main id="main-surface"></main>
+
+      <!-- Footer -->
+      <footer class="box footer row-between small muted">
+        <div class="row">
+          <span>
+            <strong style="color: var(--spl-text-primary)">Unified Sheet Matrix:</strong>
+            Single column header, full-width Phase rows, tags/filenames on hover.
+          </span>
+        </div>
+        <span id="toast" class="toast"></span>
+      </footer>
+    </div>
+
+    <div id="popover-menu" class="popover hidden"></div>
+
+    <script>
+      const TAG_REGISTRY = [
+        'feature',
+        'code',
+        'polish',
+        'docs',
+        'quick-win',
+        'major-feature',
+        'formats',
+        'apps',
+        'common',
+        'scaffold',
+        'dev-tooling',
+        'host-contract',
+        '(untagged)',
+      ];
+
+      const COLUMNS = [
+        { id: 'todo', label: 'Todo' },
+        { id: 'in-progress', label: 'In progress' },
+        { id: 'done', label: 'Done' },
+      ];
+
+      const KIND_BADGE = {
+        seed: 'sd',
+        spike: 'sk',
+        brief: 'b',
+        spec: 'sp',
+        review: 'r',
+        test: 't',
+      };
+
+      const STAGES = [
+        {
+          stage: 7,
+          label: 'Stage 7',
+          phases: [
+            {
+              phase: 1,
+              isCurrent: false,
+              cards: [
+                {
+                  id: 's7p1-1',
+                  kind: 'brief',
+                  title: 'Basic media editors',
+                  file: 'basic_media_editors.md',
+                  col: 'done',
+                  tags: ['formats', 'feature'],
+                  pr: '#231',
+                  prState: 'merged',
+                },
+                {
+                  id: 's7p1-2',
+                  kind: 'spike',
+                  title: 'The image editor in the page',
+                  file: 'the-image-editor-in-the-page.md',
+                  col: 'done',
+                  tags: ['formats', 'code'],
+                  pr: '#233',
+                  prState: 'merged',
+                },
+              ],
+            },
+            {
+              phase: 4,
+              isCurrent: false,
+              cards: [
+                {
+                  id: 's7p4-1',
+                  kind: 'spec',
+                  title: 'The image editor',
+                  file: 'the-image-editor.md',
+                  col: 'done',
+                  tags: ['formats', 'feature'],
+                  pr: '#249',
+                  prState: 'merged',
+                },
+                {
+                  id: 's7p4-2',
+                  kind: 'spec',
+                  title: 'JPEG orientation tag handling',
+                  file: 'jpeg-orientation.md',
+                  col: 'done',
+                  tags: ['formats', 'code'],
+                  pr: '#251',
+                  prState: 'merged',
+                },
+              ],
+            },
+            {
+              phase: 5,
+              isCurrent: false,
+              cards: [
+                {
+                  id: 's7p5-1',
+                  kind: 'review',
+                  title: 'Stage 7 Release Review — 2026-12-08',
+                  file: 'stage-7-release-review.md',
+                  col: 'in-progress',
+                  tags: ['formats', 'host-contract', 'code'],
+                  pr: '#264',
+                  prState: 'open',
+                },
+                {
+                  id: 's7p5-2',
+                  kind: 'test',
+                  title: 'Stage 7 Validation (local)',
+                  file: 'stage-7-validation.test.md',
+                  col: 'todo',
+                  tags: ['formats'],
+                  dirty: true,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          stage: 8,
+          label: 'Stage 8',
+          phases: [
+            {
+              phase: 1,
+              isCurrent: true,
+              cards: [
+                {
+                  id: 's8p1-1',
+                  kind: 'spike',
+                  title: 'Tasks app redesign mockup and visual direction',
+                  file: 'tasks-app-redesign-mockup.md',
+                  col: 'in-progress',
+                  tags: ['apps', 'feature', 'polish'],
+                  dirty: true,
+                },
+                {
+                  id: 's8p1-2',
+                  kind: 'seed',
+                  title: 'Stage-only board and phase filter',
+                  file: 'stage-only-board-and-phase-filter.md',
+                  col: 'todo',
+                  tags: ['feature', 'apps', 'polish'],
+                },
+                {
+                  id: 's8p1-3',
+                  kind: 'seed',
+                  title: 'Boolean tag filter (infix + visual group builder)',
+                  file: 'boolean-tag-filter.md',
+                  col: 'todo',
+                  tags: ['feature', 'apps'],
+                },
+                {
+                  id: 's8p1-4',
+                  kind: 'seed',
+                  title: 'Separate Backlog page',
+                  file: 'separate-backlog-page.md',
+                  col: 'todo',
+                  tags: ['feature', 'apps'],
+                },
+                {
+                  id: 's8p1-5',
+                  kind: 'seed',
+                  title: 'Condensed unified sheet-matrix board UI',
+                  file: 'condensed-sheet-matrix-board-ui.md',
+                  col: 'todo',
+                  tags: ['feature', 'apps', 'polish'],
+                },
+              ],
+            },
+            {
+              phase: 2,
+              isCurrent: false,
+              cards: [
+                {
+                  id: 's8p2-1',
+                  kind: 'spec',
+                  title: 'Better card context menu with Move submenus',
+                  file: 'card-context-menu.md',
+                  col: 'todo',
+                  tags: ['apps', 'feature', 'quick-win'],
+                },
+                {
+                  id: 's8p2-2',
+                  kind: 'seed',
+                  title: 'Replace window.confirm dialogs on moved links',
+                  file: 'the-board-asks-about-moved-links-in-its-own-dialog.md',
+                  col: 'todo',
+                  tags: ['apps', 'polish'],
+                  blocked: 'Waiting on Phase 1 brief',
+                },
+                {
+                  id: 's8p2-3',
+                  kind: 'test',
+                  title: 'Stage 8 manual verification checklist',
+                  file: 'stage-8-validation.test.md',
+                  col: 'todo',
+                  tags: [],
+                },
+              ],
+            },
+            { phase: 3, isCurrent: false, cards: [] },
+          ],
+        },
+      ];
+
+      let BACKLOG_CARDS = [
+        {
+          id: 'b-1',
+          kind: 'seed',
+          title: 'Card move undo strands retargeted references',
+          file: 'move-undo-reference-strand.md',
+          tags: ['code', 'apps'],
+        },
+        {
+          id: 'b-2',
+          kind: 'seed',
+          title: 'A host gives the check-in review its length limits (+ display pass)',
+          file: 'checkin-review-length-limits.md',
+          tags: ['apps', 'host-contract', 'polish'],
+        },
+        {
+          id: 'b-3',
+          kind: 'seed',
+          title: 'Check-in diff when moving tasks',
+          file: 'check-in-diff.md',
+          tags: ['feature', 'apps'],
+        },
+        {
+          id: 'b-4',
+          kind: 'seed',
+          title: 'A title for a Tasks app (tasks.yaml label)',
+          file: 'a-title-for-a-tasks-app.md',
+          tags: ['apps', 'feature'],
+        },
+        {
+          id: 'b-5',
+          kind: 'seed',
+          title: "The host's words in an app (repository vs folder)",
+          file: 'the-hosts-words-in-an-app.md',
+          tags: ['apps', 'host-contract', 'polish'],
+        },
+        {
+          id: 'b-6',
+          kind: 'seed',
+          title: 'Phase close ritual (changelog + git tag)',
+          file: 'phase-close-ritual.md',
+          tags: ['feature', 'apps'],
+        },
+        {
+          id: 'b-7',
+          kind: 'seed',
+          title: 'Backlog view (inline expandable editor grooming)',
+          file: 'backlog-view.md',
+          tags: ['feature', 'apps', 'major-feature'],
+        },
+        {
+          id: 'b-8',
+          kind: 'seed',
+          title: 'Roadmap view (stage/phase Gantt)',
+          file: 'roadmap-view.md',
+          tags: ['feature', 'apps', 'major-feature'],
+        },
+        {
+          id: 'b-9',
+          kind: 'seed',
+          title: 'Finding a word anywhere in a PDF',
+          file: 'finding-a-word-anywhere-in-a-pdf.md',
+          tags: ['formats', 'feature'],
+        },
+        {
+          id: 'b-10',
+          kind: 'seed',
+          title: 'Uncategorized scratch note',
+          file: 'scratch-note.md',
+          tags: [],
+        },
+      ];
+
+      let activeTab = 'stage:8';
+      let phaseFilter = null;
+      let filterPanelOpen = false;
+      let filterAst = { type: 'group', op: 'AND', not: false, children: [] };
+
+      // Honor OS color scheme initially
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+
+      function syncThemeButton() {
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        document.getElementById('btn-theme').textContent = isDark ? '☀ Light' : '☾ Dark';
+      }
+
+      function isEmptyAst(node) {
+        if (!node) return true;
+        if (node.type === 'tag') return !node.tag;
+        return node.children.every(isEmptyAst);
+      }
+
+      function serializeInfix(node) {
+        if (isEmptyAst(node)) return '';
+        if (node.type === 'tag') {
+          const atom = node.tag === '(untagged)' ? 'untagged' : node.tag;
+          return node.not ? `NOT ${atom}` : atom;
+        }
+        const active = node.children.filter((c) => !isEmptyAst(c));
+        if (active.length === 0) return '';
+        const inner =
+          active.length === 1
+            ? serializeInfix(active[0])
+            : `(${active.map(serializeInfix).join(` ${node.op} `)})`;
+        return node.not ? `NOT ${inner.startsWith('(') ? inner : `(${inner})`}` : inner;
+      }
+
+      function evalAst(node, card) {
+        if (isEmptyAst(node)) return true;
+        if (node.type === 'tag') {
+          const has =
+            node.tag === '(untagged)' ? card.tags.length === 0 : card.tags.includes(node.tag);
+          return node.not ? !has : has;
+        }
+        const active = node.children.filter((c) => !isEmptyAst(c));
+        if (active.length === 0) return true;
+        const res =
+          node.op === 'AND'
+            ? active.every((c) => evalAst(c, card))
+            : active.some((c) => evalAst(c, card));
+        return node.not ? !res : res;
+      }
+
+      function parseInfix(raw) {
+        const s = raw.trim();
+        if (!s) return { type: 'group', op: 'AND', not: false, children: [] };
+        const tokens = [];
+        let i = 0;
+        while (i < s.length) {
+          if (/\s/.test(s[i])) {
+            i++;
+            continue;
+          }
+          if (s[i] === '(' || s[i] === ')') {
+            tokens.push({ type: s[i], value: s[i] });
+            i++;
+            continue;
+          }
+          let j = i;
+          while (j < s.length && !/[\s()]/.test(s[j])) j++;
+          const word = s.slice(i, j);
+          const upper = word.toUpperCase();
+          if (upper === 'AND' || upper === 'OR' || upper === 'NOT') {
+            tokens.push({ type: upper, value: upper });
+          } else {
+            tokens.push({ type: 'IDENT', value: word });
+          }
+          i = j;
+        }
+
+        let pos = 0;
+        const peek = () => tokens[pos];
+        const next = () => tokens[pos++];
+
+        function parseExpr() {
+          const items = [parseTerm()];
+          let op = null;
+          while (peek() && (peek().type === 'AND' || peek().type === 'OR')) {
+            const curOp = next().type;
+            if (op && op !== curOp) {
+              throw new Error(
+                `Mixed ${op} and ${curOp} without parentheses — group sub-expressions with (...)`
+              );
+            }
+            op = curOp;
+            items.push(parseTerm());
+          }
+          return items.length === 1 ? items[0] : { type: 'group', op, not: false, children: items };
+        }
+
+        function parseTerm() {
+          const t = peek();
+          if (!t) throw new Error('Unexpected end of expression');
+          if (t.type === 'NOT') {
+            next();
+            const target = parseTerm();
+            target.not = !target.not;
+            return target;
+          }
+          if (t.type === '(') {
+            next();
+            const inner = parseExpr();
+            if (peek()?.type !== ')') throw new Error("Expected closing ')'");
+            next();
+            return inner;
+          }
+          if (t.type === 'IDENT') {
+            next();
+            const norm = t.value.toLowerCase() === 'untagged' ? '(untagged)' : t.value;
+            return { type: 'tag', tag: norm, not: false };
+          }
+          throw new Error(`Unexpected token "${t.value}"`);
+        }
+
+        const ast = parseExpr();
+        if (pos < tokens.length) throw new Error(`Unexpected token "${tokens[pos].value}"`);
+        return ast.type === 'group'
+          ? ast
+          : { type: 'group', op: 'AND', not: false, children: [ast] };
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(
+          /[&<>"']/g,
+          (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]
+        );
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          el.textContent = '';
+        }, 3200);
+      }
+
+      function closePopover() {
+        document.getElementById('popover-menu').classList.add('hidden');
+      }
+
+      function openPopover(anchorEl, items) {
+        const menu = document.getElementById('popover-menu');
+        menu.innerHTML = items
+          .map((item, idx) => {
+            if (item.divider) return `<div class="popover-divider"></div>`;
+            if (item.header) return `<div class="popover-header">${escapeHtml(item.header)}</div>`;
+            return `<button type="button" class="popover-item" data-idx="${idx}">
+              <span>${escapeHtml(item.label)}</span>
+              ${item.hint ? `<span class="muted">${escapeHtml(item.hint)}</span>` : ''}
+            </button>`;
+          })
+          .join('');
+        const rect = anchorEl.getBoundingClientRect();
+        menu.classList.remove('hidden');
+        const left = Math.min(rect.left, window.innerWidth - 220);
+        const top = Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8);
+        menu.style.left = `${Math.max(8, left)}px`;
+        menu.style.top = `${Math.max(8, top)}px`;
+        menu.querySelectorAll('button[data-idx]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const it = items[Number(btn.dataset.idx)];
+            closePopover();
+            if (it.action) it.action();
+          };
+        });
+      }
+
+      document.addEventListener('click', closePopover);
+
+      function renderNav() {
+        const nav = document.getElementById('nav-tabs');
+        const stageHtml = STAGES.map((s) => {
+          const id = `stage:${s.stage}`;
+          const active = activeTab === id ? ' is-active' : '';
+          const hasCurrent = s.phases.some((p) => p.isCurrent);
+          return `<button type="button" data-tab="${id}" class="btn${active}">${s.label}${hasCurrent ? ' ★' : ''}</button>`;
+        }).join('');
+        const backlogActive = activeTab === 'backlog' ? ' is-active' : '';
+        nav.innerHTML = `${stageHtml}<span class="nav-sep">|</span><button type="button" data-tab="backlog" class="btn${backlogActive}">Backlog <span class="count-badge">${BACKLOG_CARDS.length}</span></button><button type="button" id="btn-new-stage" class="btn btn-dashed">+ Stage</button>`;
+        nav.querySelectorAll('button[data-tab]').forEach((b) => {
+          b.onclick = () => {
+            activeTab = b.dataset.tab;
+            phaseFilter = null;
+            renderAll();
+          };
+        });
+        document.getElementById('btn-new-stage').onclick = () =>
+          showToast('Would create Stage 9 via tasks core op');
+      }
+
+      function renderPhaseFilterBar() {
+        const bar = document.getElementById('phase-filter-bar');
+        if (activeTab === 'backlog') {
+          bar.innerHTML = `<span class="small muted">Unassigned pool · ordered priority list (<span class="mono">unassigned/order.yaml</span>)</span>`;
+          return;
+        }
+        const stageNum = Number(activeTab.split(':')[1]);
+        const stage = STAGES.find((s) => s.stage === stageNum);
+        const pills = [
+          `<button type="button" data-phase="all" class="pill-btn${phaseFilter === null ? ' is-active' : ''}">All phases</button>`,
+          ...stage.phases.map(
+            (p) =>
+              `<button type="button" data-phase="${p.phase}" class="pill-btn${phaseFilter === p.phase ? ' is-active' : ''}">P${p.phase}${p.isCurrent ? ' ★' : ''} (${p.cards.length})</button>`
+          ),
+          `<button type="button" id="btn-add-phase" class="btn btn-dashed">+ Phase</button>`,
+        ];
+        bar.innerHTML = `<span class="small muted">Phase:</span>${pills.join('')}`;
+        bar.querySelectorAll('button[data-phase]').forEach((btn) => {
+          btn.onclick = () => {
+            phaseFilter = btn.dataset.phase === 'all' ? null : Number(btn.dataset.phase);
+            renderAll();
+          };
+        });
+        document.getElementById('btn-add-phase').onclick = () =>
+          showToast(`Would add Phase ${stage.phases.length + 1} to ${stage.label}`);
+      }
+
+      function renderFilterUi() {
+        const panel = document.getElementById('filter-panel');
+        const chev = document.getElementById('filter-chevron');
+        panel.classList.toggle('hidden', !filterPanelOpen);
+        chev.textContent = filterPanelOpen ? '▴' : '▾';
+
+        const expr = serializeInfix(filterAst);
+        const input = document.getElementById('filter-text-input');
+        if (document.activeElement !== input) input.value = expr;
+
+        const pill = document.getElementById('active-filter-pill');
+        const pillText = document.getElementById('active-filter-text');
+        if (expr && !filterPanelOpen) {
+          pill.classList.remove('hidden');
+          pillText.textContent = expr;
+        } else {
+          pill.classList.add('hidden');
+        }
+
+        const container = document.getElementById('visual-builder');
+        container.innerHTML = '';
+        container.appendChild(buildGroupElement(filterAst, null, -1, 0));
+      }
+
+      function buildGroupElement(group, parentGroup, indexInParent, depth) {
+        const box = document.createElement('div');
+        box.className = `group-box${depth > 0 ? ' nested' : ''}`;
+
+        const header = document.createElement('div');
+        header.className = 'row-between';
+
+        const left = document.createElement('div');
+        left.className = 'row';
+
+        const notBtn = document.createElement('button');
+        notBtn.type = 'button';
+        notBtn.textContent = group.not ? 'NOT' : '+ NOT';
+        notBtn.className = `not-btn mono${group.not ? ' is-not' : ''}`;
+        notBtn.onclick = () => {
+          group.not = !group.not;
+          syncFromVisual();
+        };
+
+        const opSelect = document.createElement('select');
+        opSelect.className = 'select-sm mono';
+        opSelect.innerHTML = `<option value="AND"${group.op === 'AND' ? ' selected' : ''}>Match ALL (AND)</option><option value="OR"${group.op === 'OR' ? ' selected' : ''}>Match ANY (OR)</option>`;
+        opSelect.onchange = () => {
+          group.op = opSelect.value;
+          syncFromVisual();
+        };
+
+        left.append(notBtn, opSelect);
+
+        const right = document.createElement('div');
+        right.className = 'row';
+
+        const addTagBtn = document.createElement('button');
+        addTagBtn.type = 'button';
+        addTagBtn.textContent = '+ Tag';
+        addTagBtn.className = 'btn';
+        addTagBtn.onclick = () => {
+          group.children.push({ type: 'tag', tag: 'apps', not: false });
+          syncFromVisual();
+        };
+
+        const addGroupBtn = document.createElement('button');
+        addGroupBtn.type = 'button';
+        addGroupBtn.textContent = '+ Group';
+        addGroupBtn.className = 'btn';
+        addGroupBtn.onclick = () => {
+          group.children.push({
+            type: 'group',
+            op: group.op === 'AND' ? 'OR' : 'AND',
+            not: false,
+            children: [{ type: 'tag', tag: 'polish', not: false }],
+          });
+          syncFromVisual();
+        };
+
+        right.append(addTagBtn, addGroupBtn);
+
+        if (parentGroup) {
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.textContent = '✕';
+          rmBtn.className = 'btn-ghost';
+          rmBtn.onclick = () => {
+            parentGroup.children.splice(indexInParent, 1);
+            syncFromVisual();
+          };
+          right.append(rmBtn);
+        }
+
+        header.append(left, right);
+        box.appendChild(header);
+
+        if (group.children.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'small muted';
+          empty.style.fontStyle = 'italic';
+          empty.textContent = 'No tag conditions — showing all cards. Click "+ Tag" or "+ Group".';
+          box.appendChild(empty);
+        } else {
+          group.children.forEach((child, idx) => {
+            if (child.type === 'group') {
+              box.appendChild(buildGroupElement(child, group, idx, depth + 1));
+            } else {
+              const row = document.createElement('div');
+              row.className = 'cond-row';
+
+              const lead = document.createElement('span');
+              lead.className = 'cond-op mono';
+              lead.textContent = idx > 0 ? group.op : '';
+
+              const nBtn = document.createElement('button');
+              nBtn.type = 'button';
+              nBtn.textContent = child.not ? 'NOT' : 'IS';
+              nBtn.className = `not-btn mono${child.not ? ' is-not' : ''}`;
+              nBtn.onclick = () => {
+                child.not = !child.not;
+                syncFromVisual();
+              };
+
+              const sel = document.createElement('select');
+              sel.className = 'select-sm mono';
+              sel.innerHTML = TAG_REGISTRY.map(
+                (t) =>
+                  `<option value="${escapeHtml(t)}"${child.tag === t ? ' selected' : ''}>${escapeHtml(t)}</option>`
+              ).join('');
+              sel.onchange = () => {
+                child.tag = sel.value;
+                syncFromVisual();
+              };
+
+              const rm = document.createElement('button');
+              rm.type = 'button';
+              rm.textContent = '✕';
+              rm.className = 'btn-ghost';
+              rm.onclick = () => {
+                group.children.splice(idx, 1);
+                syncFromVisual();
+              };
+
+              row.append(lead, nBtn, sel, rm);
+              box.appendChild(row);
+            }
+          });
+        }
+        return box;
+      }
+
+      function syncFromVisual() {
+        document.getElementById('filter-error').classList.add('hidden');
+        renderAll();
+      }
+
+      function cardTooltip(c) {
+        const tags = c.tags.length ? c.tags.join(', ') : 'none';
+        return `${c.title}\nFile: ${c.file}\nKind: ${c.kind} | Tags: ${tags}`;
+      }
+
+      function statusPillsHtml(c) {
+        const parts = [];
+        if (c.dirty) parts.push(`<span title="Uncommitted change" class="dot-dirty">●</span>`);
+        if (c.blocked)
+          parts.push(`<span title="${escapeHtml(c.blocked)}" class="dot-blocked">⛔</span>`);
+        if (c.pr) {
+          parts.push(
+            `<span class="pr-chip mono${c.prState === 'merged' ? ' merged' : ''}">${escapeHtml(c.pr)}</span>`
+          );
+        }
+        return parts.join('');
+      }
+
+      function renderStageMatrix(stage) {
+        const main = document.getElementById('main-surface');
+        const phases =
+          phaseFilter === null ? stage.phases : stage.phases.filter((p) => p.phase === phaseFilter);
+
+        let totalAll = 0;
+        let totalShown = 0;
+        const colTotals = Object.fromEntries(COLUMNS.map((c) => [c.id, 0]));
+
+        phases.forEach((p) => {
+          totalAll += p.cards.length;
+          p.cards
+            .filter((c) => evalAst(filterAst, c))
+            .forEach((c) => {
+              totalShown++;
+              if (colTotals[c.col] !== undefined) colTotals[c.col]++;
+            });
+        });
+
+        const headerCols = COLUMNS.map(
+          (col) => `
+          <th>
+            <div class="row-between">
+              <span>${col.label}</span>
+              <span class="muted" style="font-weight: 400">${colTotals[col.id]}</span>
+            </div>
+          </th>`
+        ).join('');
+
+        const rowsHtml = phases
+          .map((p) => {
+            const visible = p.cards.filter((c) => evalAst(filterAst, c));
+            const isEmpty = p.cards.length === 0;
+
+            const phaseHeaderRow = `
+            <tr class="phase-header-row${isEmpty ? ' is-empty' : ''}">
+              <td colspan="${COLUMNS.length}">
+                <div class="row-between">
+                  <div class="row">
+                    <strong>Phase ${p.phase}</strong>
+                    ${p.isCurrent ? `<span class="current-tag">★ current</span>` : ''}
+                    <span class="muted">${visible.length}${visible.length !== p.cards.length ? ` / ${p.cards.length}` : ''} ${visible.length === 1 ? 'card' : 'cards'}</span>
+                  </div>
+                  <button type="button" data-phase-menu="${p.phase}" class="btn-ghost row-actions" title="Phase actions (+ New card, Set current, Close)">⋯</button>
+                </div>
+              </td>
+            </tr>`;
+
+            if (isEmpty) return phaseHeaderRow;
+
+            const colCells = COLUMNS.map((col) => {
+              const colCards = visible.filter((c) => c.col === col.id);
+              const content =
+                colCards.length === 0
+                  ? `<div class="empty-cell">—</div>`
+                  : colCards
+                      .map(
+                        (c) => `
+                    <div class="card-row kind-stripe-${c.kind}" title="${escapeHtml(cardTooltip(c))}" data-open-card="${c.id}">
+                      <span class="kind-code mono">${KIND_BADGE[c.kind] || c.kind[0]}</span>
+                      <span class="card-title">${escapeHtml(c.title)}</span>
+                      <span class="status-group">${statusPillsHtml(c)}</span>
+                      <button type="button" data-card-menu="${c.id}" class="btn-ghost row-actions" title="Card actions">⋯</button>
+                    </div>`
+                      )
+                      .join('');
+              return `<td>${content}</td>`;
+            }).join('');
+
+            return `${phaseHeaderRow}<tr class="phase-cards-row">${colCells}</tr>`;
+          })
+          .join('');
+
+        main.innerHTML = `
+          <div class="box table-wrap">
+            <table class="sheet-matrix">
+              <thead><tr>${headerCols}</tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>`;
+
+        document.getElementById('card-counter').textContent =
+          totalShown === totalAll ? `${totalAll} cards` : `Showing ${totalShown} of ${totalAll}`;
+
+        wireBoardEvents(stage);
+      }
+
+      function renderBacklogView() {
+        const main = document.getElementById('main-surface');
+        const visible = BACKLOG_CARDS.filter((c) => evalAst(filterAst, c));
+        document.getElementById('card-counter').textContent =
+          visible.length === BACKLOG_CARDS.length
+            ? `${BACKLOG_CARDS.length} backlog items`
+            : `Showing ${visible.length} of ${BACKLOG_CARDS.length}`;
+
+        const rows =
+          visible.length === 0
+            ? `<div style="padding: 16px; text-align: center" class="small muted">No backlog items match the current tag filter.</div>`
+            : visible
+                .map(
+                  (c, idx) => `
+              <div class="card-row kind-stripe-${c.kind}" title="${escapeHtml(cardTooltip(c))}" data-open-backlog="${c.id}">
+                <span class="rank-num">${idx + 1}</span>
+                <span class="kind-code mono">${KIND_BADGE[c.kind] || c.kind[0]}</span>
+                <span class="card-title">${escapeHtml(c.title)}</span>
+                <span class="row-actions row" style="gap: 2px">
+                  <button type="button" data-move-up="${c.id}" class="btn-ghost" title="Move up">↑</button>
+                  <button type="button" data-move-down="${c.id}" class="btn-ghost" title="Move down">↓</button>
+                  <button type="button" data-backlog-menu="${c.id}" class="btn-ghost" title="Card actions">⋯</button>
+                </span>
+              </div>`
+                )
+                .join('');
+
+        main.innerHTML = `
+          <section class="box">
+            <div class="backlog-header row-between small">
+              <span><strong>Backlog</strong> <span class="muted">(hover row to inspect tags &amp; filename)</span></span>
+              <button type="button" id="btn-new-seed" class="btn">+ New seed</button>
+            </div>
+            <div>${rows}</div>
+          </section>`;
+
+        document.getElementById('btn-new-seed').onclick = () =>
+          showToast('Would open New Seed dialog in unassigned/seeds/');
+        main.querySelectorAll('[data-open-backlog]').forEach((el) => {
+          el.onclick = () => {
+            const card = BACKLOG_CARDS.find((x) => x.id === el.dataset.openBacklog);
+            showToast(`Open editor: unassigned/seeds/${card.file}`);
+          };
+        });
+        main.querySelectorAll('[data-move-up]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const i = BACKLOG_CARDS.findIndex((x) => x.id === btn.dataset.moveUp);
+            if (i > 0) {
+              [BACKLOG_CARDS[i - 1], BACKLOG_CARDS[i]] = [BACKLOG_CARDS[i], BACKLOG_CARDS[i - 1]];
+              renderAll();
+            }
+          };
+        });
+        main.querySelectorAll('[data-move-down]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const i = BACKLOG_CARDS.findIndex((x) => x.id === btn.dataset.moveDown);
+            if (i >= 0 && i < BACKLOG_CARDS.length - 1) {
+              [BACKLOG_CARDS[i + 1], BACKLOG_CARDS[i]] = [BACKLOG_CARDS[i], BACKLOG_CARDS[i + 1]];
+              renderAll();
+            }
+          };
+        });
+        main.querySelectorAll('[data-backlog-menu]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const card = BACKLOG_CARDS.find((x) => x.id === btn.dataset.backlogMenu);
+            openPopover(btn, [
+              { label: 'Edit title…', action: () => showToast(`Edit title: ${card.title}`) },
+              {
+                label: 'Edit tags…',
+                hint: `${card.tags.length}`,
+                action: () => showToast(`Tags: ${card.tags.join(', ') || 'none'}`),
+              },
+              { divider: true },
+              { header: 'Move to Stage 8 →' },
+              {
+                label: 'Stage 8 · Phase 1 ★',
+                hint: 'Todo',
+                action: () => moveBacklogToPhase(card.id, 8, 1),
+              },
+              {
+                label: 'Stage 8 · Phase 2',
+                hint: 'Todo',
+                action: () => moveBacklogToPhase(card.id, 8, 2),
+              },
+            ]);
+          };
+        });
+      }
+
+      function moveBacklogToPhase(cardId, stageNum, phaseNum) {
+        const idx = BACKLOG_CARDS.findIndex((x) => x.id === cardId);
+        if (idx < 0) return;
+        const [card] = BACKLOG_CARDS.splice(idx, 1);
+        const st = STAGES.find((s) => s.stage === stageNum);
+        const ph = st.phases.find((p) => p.phase === phaseNum);
+        ph.cards.push({ ...card, col: 'todo', dirty: true });
+        showToast(`Moved "${card.title}" → Stage ${stageNum} Phase ${phaseNum}`);
+        renderAll();
+      }
+
+      function wireBoardEvents(stage) {
+        const main = document.getElementById('main-surface');
+        main.querySelectorAll('[data-open-card]').forEach((el) => {
+          el.onclick = () => {
+            const card = stage.phases
+              .flatMap((p) => p.cards)
+              .find((c) => c.id === el.dataset.openCard);
+            if (card)
+              showToast(`Open card: ${card.file} (tags: ${card.tags.join(', ') || 'none'})`);
+          };
+        });
+        main.querySelectorAll('[data-phase-menu]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const pNum = Number(btn.dataset.phaseMenu);
+            const phase = stage.phases.find((p) => p.phase === pNum);
+            openPopover(btn, [
+              { header: `Phase ${pNum} actions` },
+              {
+                label: '+ New seed / spike / brief…',
+                action: () => showToast(`Create card in ${stage.label} Phase ${pNum}`),
+              },
+              {
+                label: phase.isCurrent ? '★ Already current phase' : 'Set as current phase',
+                action: () => {
+                  STAGES.forEach((s) => s.phases.forEach((p) => (p.isCurrent = false)));
+                  phase.isCurrent = true;
+                  showToast(`tasks.yaml current: Stage ${stage.stage} Phase ${pNum}`);
+                  renderAll();
+                },
+              },
+              { divider: true },
+              {
+                label: 'Close phase…',
+                action: () => showToast(`Open Close Phase dialog for Phase ${pNum}`),
+              },
+              {
+                label: 'Close stage…',
+                action: () => showToast(`Open Close Stage dialog for ${stage.label}`),
+              },
+            ]);
+          };
+        });
+        main.querySelectorAll('[data-card-menu]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            let ownerPhase = null;
+            let card = null;
+            for (const p of stage.phases) {
+              const f = p.cards.find((c) => c.id === btn.dataset.cardMenu);
+              if (f) {
+                ownerPhase = p;
+                card = f;
+                break;
+              }
+            }
+            if (!card) return;
+            openPopover(btn, [
+              { label: 'Edit title…', action: () => showToast(`Edit title: ${card.title}`) },
+              {
+                label: 'Edit tags…',
+                hint: `${card.tags.length}`,
+                action: () => showToast(`Edit tags (${card.tags.join(', ') || 'none'})`),
+              },
+              { divider: true },
+              { header: 'Move column →' },
+              ...COLUMNS.filter((col) => col.id !== card.col).map((col) => ({
+                label: col.label,
+                action: () => {
+                  card.col = col.id;
+                  card.dirty = true;
+                  showToast(`Moved to ${col.label}`);
+                  renderAll();
+                },
+              })),
+              { divider: true },
+              { header: 'Move phase / backlog →' },
+              ...stage.phases
+                .filter((p) => p.phase !== ownerPhase.phase)
+                .map((p) => ({
+                  label: `Phase ${p.phase}${p.isCurrent ? ' ★' : ''}`,
+                  action: () => {
+                    ownerPhase.cards = ownerPhase.cards.filter((x) => x.id !== card.id);
+                    p.cards.push({ ...card, dirty: true });
+                    showToast(`Moved "${card.title}" → Phase ${p.phase}`);
+                    renderAll();
+                  },
+                })),
+              {
+                label: 'Move to Backlog',
+                action: () => {
+                  ownerPhase.cards = ownerPhase.cards.filter((x) => x.id !== card.id);
+                  BACKLOG_CARDS.unshift({
+                    id: card.id,
+                    kind: card.kind,
+                    title: card.title,
+                    file: card.file,
+                    tags: card.tags,
+                  });
+                  showToast(`Moved "${card.title}" → Backlog`);
+                  renderAll();
+                },
+              },
+            ]);
+          };
+        });
+      }
+
+      function renderAll() {
+        syncThemeButton();
+        renderNav();
+        renderPhaseFilterBar();
+        renderFilterUi();
+        if (activeTab === 'backlog') renderBacklogView();
+        else renderStageMatrix(STAGES.find((s) => s.stage === Number(activeTab.split(':')[1])));
+      }
+
+      document.getElementById('btn-theme').onclick = () => {
+        document.documentElement.dataset.theme =
+          document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        syncThemeButton();
+      };
+      document.getElementById('btn-toggle-filter').onclick = () => {
+        filterPanelOpen = !filterPanelOpen;
+        renderFilterUi();
+      };
+      document.getElementById('btn-clear-filter').onclick = () => {
+        filterAst = { type: 'group', op: 'AND', not: false, children: [] };
+        document.getElementById('filter-error').classList.add('hidden');
+        renderAll();
+      };
+      document.getElementById('btn-clear-pill').onclick = () => {
+        filterAst = { type: 'group', op: 'AND', not: false, children: [] };
+        renderAll();
+      };
+
+      function applyTextInput() {
+        const val = document.getElementById('filter-text-input').value;
+        const errEl = document.getElementById('filter-error');
+        try {
+          filterAst = parseInfix(val);
+          errEl.classList.add('hidden');
+          renderAll();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.remove('hidden');
+        }
+      }
+
+      document.getElementById('btn-apply-text').onclick = applyTextInput;
+      document.getElementById('filter-text-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') applyTextInput();
+      });
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.onclick = () => {
+          const p = btn.dataset.preset;
+          if (p === 'apps-polish') {
+            filterAst = {
+              type: 'group',
+              op: 'AND',
+              not: false,
+              children: [
+                { type: 'tag', tag: 'apps', not: false },
+                {
+                  type: 'group',
+                  op: 'OR',
+                  not: false,
+                  children: [
+                    { type: 'tag', tag: 'polish', not: false },
+                    { type: 'tag', tag: 'quick-win', not: false },
+                  ],
+                },
+              ],
+            };
+          } else if (p === 'not-major') {
+            filterAst = {
+              type: 'group',
+              op: 'AND',
+              not: false,
+              children: [
+                { type: 'tag', tag: 'apps', not: false },
+                { type: 'tag', tag: 'major-feature', not: true },
+              ],
+            };
+          } else if (p === 'untagged') {
+            filterAst = {
+              type: 'group',
+              op: 'AND',
+              not: false,
+              children: [{ type: 'tag', tag: '(untagged)', not: false }],
+            };
+          }
+          document.getElementById('filter-error').classList.add('hidden');
+          renderAll();
+        };
+      });
+
+      document.getElementById('btn-refresh').onclick = () =>
+        showToast('Refreshed board & PR chips');
+      document.getElementById('btn-settings').onclick = () =>
+        showToast('Opened Board Settings (now reachable from Stage view)');
+      document.getElementById('btn-checkin').onclick = () =>
+        showToast('Opened <checkin-review> for 2 uncommitted changes');
+
+      renderAll();
+    </script>
+  </body>
+</html>

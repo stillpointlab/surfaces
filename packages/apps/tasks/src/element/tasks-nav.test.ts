@@ -9,9 +9,6 @@ import './tasks-nav.js';
 import type { TasksNav, TasksNavLinks, TasksNavOps, TasksNavState } from './tasks-nav.js';
 import type { AppOp, Result } from '@stillpointlab/common-format/app';
 
-// The strip's rules (moved from Context Manager's renderTasksNavStrip and
-// tasksNav.ts) and every control's op or request.
-
 const host = vi.fn<(op: AppOp<TasksNavOps>) => Promise<Result<object>>>();
 const notified = vi.fn();
 const navigated = vi.fn();
@@ -21,7 +18,8 @@ const reported = vi.fn();
 const BASE = '/tasks/view_1';
 const LINKS: TasksNavLinks = {
   stage: (stage) => `${BASE}/stage/${stage}`,
-  phase: (stage, phase) => `${BASE}/stage/${stage}/phase/${phase}`,
+  phase: (stage, phase) => `${BASE}/stage/${stage}?phase=${phase}`,
+  backlog: () => `${BASE}/backlog`,
   board: (path) => `${BASE}?path=${encodeURIComponent(path)}`,
 };
 
@@ -44,10 +42,11 @@ const NAV = {
 
 const state = (overrides: Partial<TasksNavState> = {}): TasksNavState => ({
   nav: NAV,
-  current: { stage: 3, phase: 6, other: false, boardPath: 'docs/tasks/stage3/phase6' },
+  current: { stage: 3, phase: null, other: false, boardPath: '' },
   currentPointer: { stage: 3, phase: 6 },
   currentPointerPath: 'docs/tasks/stage3/phase6',
   doneColumn: 'done',
+  backlogCount: 5,
   ...overrides,
 });
 
@@ -70,9 +69,6 @@ const change = (select: HTMLSelectElement, value: string): void => {
   select.value = value;
   select.dispatchEvent(new Event('change', { bubbles: true }));
 };
-const selectClose = (el: TasksNav, itemId: 'close-phase' | 'close-stage'): void => {
-  el.dispatchEvent(new CustomEvent('options-menu-select', { detail: { itemId } }));
-};
 
 let stopHost: () => void = () => {};
 beforeEach(() => {
@@ -86,51 +82,52 @@ afterEach(() => {
   for (const mock of [host, notified, navigated, reloads, reported]) mock.mockReset();
 });
 
-describe('the strip', () => {
-  it('renders a tab per stage, the active one holding its phase select, then + stage', async () => {
+describe('Row 1 strip', () => {
+  it('renders Stage tabs (★ on pointer stage), Backlog tab with live count, + Stage, and removes old dropdown/buttons', async () => {
     const el = mount();
     await el.whenReady();
-    const tabs = [...el.querySelectorAll('.tasks-tab:not(.tasks-tab--other)')];
-    expect(tabs.map((tab) => tab.querySelector('.tasks-tab-link')!.textContent)).toEqual([
+
+    const stageTabs = [
+      ...el.querySelectorAll('.tasks-tab:not(.tasks-tab--backlog):not(.tasks-tab--other)'),
+    ];
+    expect(stageTabs.map((tab) => tab.querySelector('.tasks-tab-link')!.textContent)).toEqual([
       'Stage 2',
-      'Stage 3',
+      'Stage 3 ★',
     ]);
-    expect(tabs.map((tab) => tab.classList.contains('is-active'))).toEqual([false, true]);
-    expect(tabs[0]!.querySelector('select')).toBeNull();
-    expect(el.querySelector('.tasks-tab-link')!.getAttribute('href')).toBe(`${BASE}/stage/2`);
-    const options = [...el.querySelectorAll<HTMLOptionElement>('.tasks-tab-filter option')];
-    expect(options.map((option) => [option.value, option.textContent, option.selected])).toEqual([
-      ['', 'All', false],
-      ['6', 'Phase 6 ★', true],
-      ['7', 'Phase 7', false],
-      ['__new__', '+ New phase', false],
-    ]);
-    expect(el.querySelector<HTMLSelectElement>('.tasks-tab-filter')!.dataset.stage).toBe('3');
-    expect(el.querySelector('.tasks-new-stage')!.textContent).toBe('+ stage');
-  });
+    expect(stageTabs.map((tab) => tab.classList.contains('is-active'))).toEqual([false, true]);
+    expect(stageTabs[0]!.querySelector('.tasks-tab-link')!.getAttribute('href')).toBe(
+      `${BASE}/stage/2`
+    );
 
-  it('marks the pointer phase ★ current, and offers Set current on another listed phase', () => {
-    let el = mount();
-    expect(el.querySelector('.tasks-current-marker')!.textContent).toBe('★ current');
+    const backlogTab = el.querySelector('.tasks-tab--backlog')!;
+    expect(backlogTab.classList.contains('is-active')).toBe(false);
+    expect(backlogTab.querySelector('.tasks-tab-link')!.getAttribute('href')).toBe(
+      `${BASE}/backlog`
+    );
+    expect(backlogTab.querySelector('.tasks-count-badge')!.textContent).toBe('5');
+
+    expect(el.querySelector('.tasks-new-stage')!.textContent).toBe('+ Stage');
+
+    // Old per-tab phase <select> and top-strip Set current / Close… controls are retired.
+    expect(el.querySelector('.tasks-tab-filter')).toBeNull();
     expect(el.querySelector('.tasks-set-current')).toBeNull();
-
-    el.remove();
-    el = mount(state({ current: { stage: 3, phase: 7, other: false, boardPath: '' } }));
-    expect(el.querySelector('.tasks-current-marker')).toBeNull();
-    const button = el.querySelector<HTMLButtonElement>('.tasks-set-current')!;
-    expect([button.dataset.stage, button.dataset.phase]).toEqual(['3', '7']);
+    expect(el.querySelector('.tasks-close')).toBeNull();
   });
 
-  it('a gap phase (not in the nav) gets neither Set current nor the marker', () => {
-    const el = mount(state({ current: { stage: 3, phase: 9, other: false, boardPath: '' } }));
-    expect(el.querySelector('.tasks-set-current')).toBeNull();
-    expect(el.querySelector('.tasks-current-marker')).toBeNull();
-  });
+  it('activates the Backlog tab when current.backlog is true and updates live badge/counter', () => {
+    const el = mount(
+      state({ current: { stage: null, phase: null, other: false, backlog: true, boardPath: '' } })
+    );
+    expect(el.querySelector('.tasks-tab--backlog')!.classList.contains('is-active')).toBe(true);
+    expect(el.querySelector('.tasks-tab.is-active:not(.tasks-tab--backlog)')).toBeNull();
 
-  it('the stage view selects All and offers no pointer control', () => {
-    const el = mount(state({ current: { stage: 3, phase: null, other: false, boardPath: '' } }));
-    expect(el.querySelector<HTMLSelectElement>('.tasks-tab-filter')!.value).toBe('');
-    expect(el.querySelector('.tasks-set-current, .tasks-current-marker')).toBeNull();
+    el.backlogCount = 9;
+    expect(el.querySelector('.tasks-tab--backlog .tasks-count-badge')!.textContent).toBe('9');
+
+    el.cardCounter = 'Showing 3 of 9';
+    const counter = el.querySelector<HTMLElement>('.tasks-card-counter')!;
+    expect(counter.hidden).toBe(false);
+    expect(counter.textContent).toBe('Showing 3 of 9');
   });
 
   it('puts boards outside the stages in a Boards… bucket, escaped', () => {
@@ -147,16 +144,15 @@ describe('the strip', () => {
     expect(el.querySelector('.tasks-tab.is-active:not(.tasks-tab--other)')).toBeNull();
   });
 
-  it('has no bucket without other boards, and no Close… without a pointer', () => {
+  it('has no bucket without other boards and no ★ without a pointer', () => {
     const el = mount(
       state({ nav: { ...NAV, other: [] }, currentPointer: null, currentPointerPath: null })
     );
     expect(el.querySelector('.tasks-tab--other')).toBeNull();
-    expect(el.querySelector('.tasks-close')).toBeNull();
-    expect(el.querySelector('.tasks-current-marker')).toBeNull();
+    expect(el.textContent).not.toContain('★');
   });
 
-  it('without links, renders stage names as text', () => {
+  it('without links, renders tab names as text', () => {
     const el = mount(state(), null);
     expect(el.querySelector('a')).toBeNull();
     expect(el.querySelector('.tasks-tab-link')!.textContent).toBe('Stage 2');
@@ -165,23 +161,14 @@ describe('the strip', () => {
   it('a new state re-renders the strip and keeps the close dialog attached', () => {
     const el = mount();
     const dialog = el.querySelector('#close-dialog');
-    el.setState(state({ currentPointer: { stage: 3, phase: 7 } }));
+    el.setState(state({ currentPointer: { stage: 2, phase: 1 } }));
     expect(el.querySelector('#close-dialog')).toBe(dialog);
     expect(el.lastElementChild!.classList.contains('tasks-nav-dialogs')).toBe(true);
-    expect(el.querySelector('.tasks-set-current')).not.toBeNull();
+    expect(el.querySelector('.tasks-tab-link')!.textContent).toBe('Stage 2 ★');
   });
 });
 
 describe('navigation', () => {
-  it('choosing a phase, or All, asks to go to its link', () => {
-    const el = mount();
-    const select = el.querySelector<HTMLSelectElement>('.tasks-tab-filter')!;
-    change(select, '7');
-    change(el.querySelector<HTMLSelectElement>('.tasks-tab-filter')!, '');
-    expect(navigated.mock.calls).toEqual([[`${BASE}/stage/3/phase/7`], [`${BASE}/stage/3`]]);
-    expect(host).not.toHaveBeenCalled();
-  });
-
   it('choosing a board from the bucket asks to go to its link', () => {
     const el = mount();
     change(el.querySelector<HTMLSelectElement>('.tasks-other-select')!, 'docs/other/board');
@@ -196,7 +183,7 @@ describe('navigation', () => {
       event.preventDefault();
     };
     document.addEventListener('navigate', claim);
-    change(el.querySelector<HTMLSelectElement>('.tasks-tab-filter')!, '7');
+    change(el.querySelector<HTMLSelectElement>('.tasks-other-select')!, 'docs/other/board');
     document.removeEventListener('navigate', claim);
     expect(seen).toHaveLength(1);
     expect(seen[0]!.bubbles && seen[0]!.composed && seen[0]!.cancelable).toBe(true);
@@ -205,7 +192,7 @@ describe('navigation', () => {
 });
 
 describe('creating a stage or phase', () => {
-  it('+ stage asks create-stage-phase, announces it, and goes to the new phase', async () => {
+  it('+ Stage asks create-stage-phase, announces it, and goes to the new phase', async () => {
     const el = mount();
     answerNext(ok({ stage: 4, phase: 1 }));
     el.querySelector<HTMLButtonElement>('.tasks-new-stage')!.click();
@@ -216,19 +203,16 @@ describe('creating a stage or phase', () => {
       message: 'Created stage 4 / phase 1 — local until check-in.',
       type: 'success',
     });
-    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/4/phase/1`);
+    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/4?phase=1`);
   });
 
-  it('+ New phase snaps the select back and asks for the stage’s next phase', async () => {
+  it('createPhase asks for the stage’s next phase and navigates to it', async () => {
     const el = mount();
     answerNext(ok({ stage: 3, phase: 8 }));
-    const select = el.querySelector<HTMLSelectElement>('.tasks-tab-filter')!;
-    change(select, '__new__');
+    await el.createPhase(3);
 
-    expect(select.value).toBe('6');
-    await flush();
     expect(host.mock.calls[0]![0]).toEqual({ type: 'create-stage-phase', kind: 'phase', stage: 3 });
-    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/3/phase/8`);
+    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/3?phase=8`);
   });
 
   it('a refusal is reported and notified, and goes nowhere', async () => {
@@ -247,14 +231,10 @@ describe('creating a stage or phase', () => {
 });
 
 describe('Set current', () => {
-  const mountOnPhase7 = (): TasksNav =>
-    mount(state({ current: { stage: 3, phase: 7, other: false, boardPath: '' } }));
-
-  it('asks set-current, announces it, and asks for a reload', async () => {
-    const el = mountOnPhase7();
+  it('setCurrentPhase asks set-current, announces it, and asks for a reload', async () => {
+    const el = mount();
     answerNext(ok());
-    el.querySelector<HTMLButtonElement>('.tasks-set-current')!.click();
-    await flush();
+    await el.setCurrentPhase(3, 7);
 
     expect(host.mock.calls[0]![0]).toEqual({ type: 'set-current', stage: 3, phase: 7 });
     expect(notified).toHaveBeenCalledWith({
@@ -265,10 +245,9 @@ describe('Set current', () => {
   });
 
   it('a refusal notifies and asks for no reload', async () => {
-    const el = mountOnPhase7();
+    const el = mount();
     answerNext(fail('API_ERROR', ''));
-    el.querySelector<HTMLButtonElement>('.tasks-set-current')!.click();
-    await flush();
+    await el.setCurrentPhase(3, 7);
 
     expect(notified).toHaveBeenCalledWith({
       message: 'Could not set the current phase.',
@@ -287,23 +266,10 @@ describe('closing a phase or stage', () => {
   const isOpen = (el: TasksNav): boolean =>
     el.querySelector('#close-dialog')!.hasAttribute('is-open');
 
-  it('Close… raises the host’s options menu with phase and stage', () => {
-    const el = mount();
-    let detail: { items: { id: string }[]; anchor: Element } | null = null;
-    el.addEventListener('open-options-menu', (event) => {
-      detail = (event as CustomEvent).detail;
-    });
-    el.querySelector<HTMLButtonElement>('.tasks-close')!.click();
-
-    expect(detail!.items.map((item) => item.id)).toEqual(['close-phase', 'close-stage']);
-    expect(detail!.anchor).toBe(el.querySelector('.tasks-close'));
-  });
-
-  it('offers the pointer phase’s unfinished cards, all checked', async () => {
+  it('openClose offers the pointer phase’s unfinished cards, all checked', async () => {
     const el = mount();
     answerNext(ok({ cards: CARDS }));
-    selectClose(el, 'close-phase');
-    await flush();
+    await el.openClose('phase');
 
     expect(host.mock.calls[0]![0]).toEqual({
       type: 'close-candidates',
@@ -325,8 +291,7 @@ describe('closing a phase or stage', () => {
   it('a stage close names the next stage; a clean phase says so', async () => {
     const el = mount();
     answerNext(ok({ cards: [CARDS[1]] }));
-    selectClose(el, 'close-stage');
-    await flush();
+    await el.openClose('stage');
 
     expect(el.querySelector('#close-dialog')!.getAttribute('title')).toBe('Close stage');
     expect(el.querySelector('#close-summary')!.textContent).toContain('stage 4 / phase 1');
@@ -338,8 +303,7 @@ describe('closing a phase or stage', () => {
   it('a candidates refusal shows in the list', async () => {
     const el = mount();
     answerNext(fail('NOT_FOUND', 'gone'));
-    selectClose(el, 'close-phase');
-    await flush();
+    await el.openClose('phase');
 
     expect(el.querySelector('#close-cards')!.textContent!.trim()).toBe(
       'Could not load the phase board.'
@@ -349,8 +313,7 @@ describe('closing a phase or stage', () => {
   it('confirm closes with the checked paths, announces it and goes to the target', async () => {
     const el = mount();
     answerNext(ok({ cards: CARDS }));
-    selectClose(el, 'close-phase');
-    await flush();
+    await el.openClose('phase');
     el.querySelector<HTMLInputElement>(
       `#close-cards input[data-path="${CARDS[2]!.path}"]`
     )!.checked = false;
@@ -370,21 +333,19 @@ describe('closing a phase or stage', () => {
         'Closed — pointer now at stage 3 / phase 7 (created), 1 card(s) moved. Local until check-in.',
       type: 'success',
     });
-    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/3/phase/7`);
+    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/3?phase=7`);
   });
 
   it('a close refusal notifies and goes nowhere; Cancel asks nothing', async () => {
     const el = mount();
     answerNext(ok({ cards: [] }));
-    selectClose(el, 'close-phase');
-    await flush();
+    await el.openClose('phase');
     el.querySelector<HTMLButtonElement>('#cancel-close')!.click();
     expect(isOpen(el)).toBe(false);
     expect(host).toHaveBeenCalledOnce();
 
     answerNext(ok({ cards: [] }));
-    selectClose(el, 'close-phase');
-    await flush();
+    await el.openClose('phase');
     answerNext(fail('TASKS_NO_CURRENT_POINTER', 'tasks.yaml has no current: pointer'));
     el.querySelector<HTMLButtonElement>('#confirm-close')!.click();
     await flush();
@@ -396,10 +357,9 @@ describe('closing a phase or stage', () => {
     expect(navigated).not.toHaveBeenCalled();
   });
 
-  it('without a pointer, a close selection opens nothing', async () => {
+  it('without a pointer, openClose opens nothing', async () => {
     const el = mount(state({ currentPointer: null, currentPointerPath: null }));
-    selectClose(el, 'close-phase');
-    await flush();
+    await el.openClose('phase');
     expect(isOpen(el)).toBe(false);
     expect(host).not.toHaveBeenCalled();
   });

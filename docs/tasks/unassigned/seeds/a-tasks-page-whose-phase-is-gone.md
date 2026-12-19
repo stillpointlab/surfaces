@@ -37,3 +37,9 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
 - whether an empty stage should exist on disk (a `.gitkeep`, which `fromChanges` already counts
   as housekeeping) so that it outlives the pointer;
 - Context Manager's page has the same rule and no undo: whether the two hosts change together.
+
+> **2026-12-18 note:** Largely superseded by Stage 8's
+> [stage-only board and phase filter](../../stage8/phase1/seeds/stage-only-board-and-phase-filter.md),
+> which removes `/stage/:stage/phase/:phase` as a standalone board (redirecting to
+> `/stage/:stage?phase=:phase`). Re-evaluate after the Stage 8 redesign for the remaining
+> vanished-stage undo edge case.

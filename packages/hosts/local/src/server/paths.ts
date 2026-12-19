@@ -10,6 +10,12 @@
 // that would hold it) must be inside the real path of the root. A symbolic link
 // that leaves the root fails the second check wherever it stands on the path, so
 // it is listed and cannot be opened, written through, moved or deleted.
+//
+// A path a write makes a file at (a create, a move's target, a write) may not
+// end in the name the host gives a file while it writes (`TEMP_NAME`), which
+// the listing, the changes and the watcher pass over: such a file would be on
+// disk and never shown. Reading one, deleting one and listing are as for any
+// other name.
 
 import { lstat, readlink, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -40,6 +46,31 @@ export function isGitName(name: string): boolean {
 interface Problem {
   why: string;
   leaves: boolean;
+}
+
+/**
+ * The name a write's temporary file has: `.<name>.surfaces-tmp-` and its own
+ * part, in one of two shapes. A file the port makes to put in place (a body it
+ * receives, a text's new bytes) is `<tag>-<pid>-<8 hex>`, the run that made it
+ * (`run.ts`), so a later run can remove one that a host stopped by force left
+ * (`tempRunOf`). A file kept aside during a write (it may hold a file's earlier
+ * bytes, for a person to recover), and any file of the shape before the run's
+ * part, is `<16 hex>`, and is never removed but by the write that made it. The
+ * listing, the changes and the watcher pass over both, and a write may not make
+ * a file so named (`pathRefusal`'s `writing`).
+ */
+export const TEMP_NAME = /\.surfaces-tmp-(?:[0-9a-f]{16}|[0-9a-f]{8}-[1-9][0-9]*-[0-9a-f]{8})$/;
+
+/** The shape of a file the port makes to put in place: the run that made it. */
+const FRESH_NAME = /\.surfaces-tmp-([0-9a-f]{8})-([1-9][0-9]*)-[0-9a-f]{8}$/;
+
+/**
+ * The run that made the temporary file at `path` (its tag and process id), for
+ * a file the port made to put in place; `null` for any other name.
+ */
+export function tempRunOf(path: string): { tag: string; pid: number } | null {
+  const match = FRESH_NAME.exec(path);
+  return match ? { tag: match[1], pid: Number(match[2]) } : null;
 }
 
 const written = (why: string): Problem => ({ why, leaves: false });
@@ -79,9 +110,15 @@ export function outsideRoot(path: string, why: string): Failure {
  * The first check as a refusal, or `null` for a path that passes it:
  * `HOST_PATH_OUTSIDE_ROOT` for a path that would leave the root, and
  * `HOST_PATH_INVALID` for one that stays inside and is not a path the host takes.
+ * With `writing`, for a path a write makes a file at, a name of the host's
+ * temporary files is `HOST_PATH_INVALID` too.
  */
-export function pathRefusal(path: unknown): Failure | null {
-  const problem = problemOf(path);
+export function pathRefusal(path: unknown, writing = false): Failure | null {
+  const problem =
+    problemOf(path) ??
+    (writing && TEMP_NAME.test(path as string)
+      ? written('The name is the one the host gives a file while it writes it.')
+      : null);
   if (problem === null) return null;
   const shown = typeof path === 'string' ? path : String(path);
   if (problem.leaves) return outsideRoot(shown, problem.why);

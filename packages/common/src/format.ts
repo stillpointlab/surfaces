@@ -33,6 +33,13 @@ export interface FormatFile {
 export interface FormatElementEntry {
   tag: string;
   /**
+   * What this element is given, where it is not what the descriptor's `needs`
+   * says: an SVG's descriptor needs a URL for its preview and names the code
+   * editor, given text, as its editor. Read on an `editor` entry alone; a
+   * `preview` entry's is always the descriptor's. `needsOf` reads it.
+   */
+  needs?: 'text' | 'url';
+  /**
    * Load the module that defines `tag`. It resolves to the same module as the
    * package's `./preview` or `./editor` entry, so an element is never defined twice.
    */
@@ -44,11 +51,24 @@ export interface FormatDescriptor {
   id: string;
   /** The extensions it opens: lower case, with the dot (`.md`). */
   opens: readonly string[];
-  /** A `text` format is given `FormatFile.text` and no `url`; a `url` format the reverse. */
+  /**
+   * A `text` format is given `FormatFile.text` and no `url`; a `url` format the
+   * reverse. Its editor is given what its entry's `needs` says, where it says.
+   */
   needs: 'text' | 'url';
   preview: FormatElementEntry;
+  /**
+   * A host mounts the editor by what it needs (`needsOf`): given a URL, it
+   * answers to `BytesEditorElement`; given text, to `EditorElement`. One editor
+   * per descriptor: two files of one format that want different editors are two
+   * descriptors, the narrower registered first.
+   */
   editor?: FormatElementEntry;
-  /** Hand a mounted preview or editor its content, with the attributes the path implies. */
+  /**
+   * Hand a mounted preview or editor its content, with the attributes the path
+   * implies. The file carries `url` or `text`, as the element needs, and `apply`
+   * tells the two by which is there.
+   */
   apply(element: HTMLElement, file: FormatFile): void;
   /**
    * Give a mounted element the attributes `path` implies and leave its content
@@ -65,6 +85,15 @@ export interface FormatRegistry {
   /** What opens a text file nothing matched. */
   readonly fallback: FormatDescriptor | null;
   readonly formats: readonly FormatDescriptor[];
+}
+
+/**
+ * What a format's `preview` or `editor` is given: the editor entry's `needs`
+ * where it has one, the descriptor's otherwise. A preview is given what the
+ * descriptor needs, whatever its entry says.
+ */
+export function needsOf(format: FormatDescriptor, role: 'preview' | 'editor'): 'text' | 'url' {
+  return (role === 'editor' ? format.editor?.needs : undefined) ?? format.needs;
 }
 
 /** The last segment of a path: `docs/notes.md` → `notes.md`. */

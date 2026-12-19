@@ -78,8 +78,8 @@ may strike any of them._
   disk. It knew a file by its inode number after closing it. The btrfs and tmpfs here never
   gave that number to another file, so every run passed; CI's ext4 did, about one run in six.
   Neither the review nor my own run of the fix found it. A test that failed now and then in CI
-  did, once on a pull request that changed only docs. An ext4 image mounted in user space, with no root, then showed
-  it every time: 0 of 220 runs without the second fix, 220 of 220 with it.
+  did, once on a pull request that changed only docs. An ext4 image mounted in user space, with
+  no root, then showed it every time: 0 of 220 runs without the second fix, 220 of 220 with it.
 - (claude) The review found more than stage 6's: three High and nine Medium in 12,878 lines,
   where stage 6's found one High and four Medium. Most of the twelve are about two things
   happening at once: an undo during a save, Reload during a save, Cancel after the last byte, a
@@ -93,9 +93,9 @@ may strike any of them._
   wrote fourteen.
 - (claude) Stage 6's reflections proposed asking for a hand's checks at the phase that raises
   them. I did not do it. Four entries went to the validation card between 2026-12-07 and
-  2026-12-09, and the card was run on 2026-12-19. Jamie had said holding them to the close was fine, and it
-  was his to say. Its cost is that the three faults were found eleven days after the image
-  editor merged, with the stage's review and walk already done around them.
+  2026-12-09, and the card was run on 2026-12-19. Jamie had said holding them to the close was
+  fine, and it was his to say. Its cost is that the three faults were found eleven days after
+  the image editor merged, with the stage's review and walk already done around them.
 - (claude) The stage was built in five days, 2026-12-03 to 2026-12-08, and reviewed, fixed and
   walked by 2026-12-09. It then stood for ten days short of its validation while two changes to
   packages merged and stage 8 closed three phases, with the board's pointer still here. Stage 7

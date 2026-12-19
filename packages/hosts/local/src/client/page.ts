@@ -30,11 +30,13 @@
 //   commit's words and the branch, read again each time it sets the input.
 // - the notice under the header is the page's one: the commit's message, an
 //   app's `notification` and the problems a lock reports all show there, a line
-//   and a short list, the newest in place of the last, until it is dismissed. It
-//   is a live region, so a screen reader says it. Once the client says the
-//   server was started again (`restarted`), the notice says so for good: no
-//   close button, and nothing replaces it, since nothing else here works until
-//   the person opens the new address. Undo, Redo and Commit are disabled then:
+//   and a short list, the newest in place of the last, until it is dismissed;
+//   while files brought in are on their way, the run's line and its Cancel stay,
+//   and another notice shows as lines under it (`showNotice`). It is a live
+//   region, so a screen reader says it. Once the client says the server was
+//   started again (`restarted`), the notice says so for good: no close button,
+//   and nothing replaces it, since nothing else here works until the person
+//   opens the new address. Undo, Redo and Commit are disabled then:
 //   the server would refuse them, and the notice would not say so. An error
 //   since (an app's op, refused) shows under its words.
 // - apps (`apps/`): the page reads the instances with the listing. A locked
@@ -69,6 +71,7 @@ import { CreateDialog } from './apps/create-dialog';
 import { appTreeView, holdsChanges, holdsLocked, lockedBy } from './apps/tree-view';
 import { CommitReview } from './commit/review';
 import { createConfirm } from './confirm';
+import { createBringIn } from './file-ops/bring-in';
 import { createFileOps } from './file-ops/file-ops';
 import { filesUnder, indexListing } from './file-ops/paths';
 import { deepActiveElement, HostMenu } from './menu/menu';
@@ -87,6 +90,7 @@ import type { Address, AppAddress, View } from './address';
 import type { Notice } from './apps/app-pane';
 import type { ClientApps } from './apps/registry';
 import type { Confirm } from './confirm';
+import type { ActionNotice, BringIn } from './file-ops/bring-in';
 import type { FileOps } from './file-ops/file-ops';
 import type {
   FoundInstance,
@@ -128,6 +132,8 @@ export interface HostPage {
   readonly menu: HostMenu;
   /** Create, rename and delete: the explorer's entries, dialogs and writes. */
   readonly fileOps: FileOps;
+  /** Files brought into the folder: dropped on the tree, pasted into it, or picked. */
+  readonly bringIn: BringIn;
   /** The explorer's commit: the check-in review, over the folder's changes. */
   readonly commit: CommitReview;
   /** The dialog that creates an app's instance. */
@@ -249,6 +255,11 @@ export function startPage(options: PageOptions): HostPage {
   let stepping: Promise<boolean> | null = null;
   /** Whether the server was started again since this page loaded: its notice stays. */
   let restarted = false;
+  /** The shown notice's own button (a run's Cancel), in place of its close button. */
+  let noticeAction: (() => void) | null = null;
+  /** A run's line while it is on its way, and the notice from elsewhere shown under it. */
+  let ongoing: ActionNotice | null = null;
+  let aside: ActionNotice | null = null;
 
   const pane: FilePane = new FilePane(filePaneElement, {
     client,
@@ -266,6 +277,27 @@ export function startPage(options: PageOptions): HostPage {
       git?.state === 'repository' && Object.hasOwn(statuses, path) ? statuses[path] : undefined,
     onState: showState,
     lockedBy: (path) => lockedBy(instances, path)?.label ?? null,
+    // "Save a copy" asks in the explorer's dialog, against the listing; once a
+    // copy lands the tree shows it and the pane opens it in its editor.
+    copies: {
+      askPath: (request) => fileOps.dialog.askPath(request),
+      listing: () => (listingIndex ??= indexListing(nodes, truncated)),
+      undoable: () => journal.undo !== null,
+      landed: async (path, unkept) => {
+        // A copy the host could not keep empties the journal, and with it the
+        // steps before it, where there were any.
+        if (unkept) {
+          showNotice({
+            text: unkept.emptied ? words.bytes.copyCannotUndoEmptied : words.bytes.copyCannotUndo,
+            tone: 'warning',
+          });
+        }
+        await refresh();
+        tree.reveal(path);
+        // The original's edits are in the copy: no question on the way to it.
+        await navigate({ path, view: 'edit' }, 'push', true, false);
+      },
+    },
   });
 
   const appPane = new AppPane(appPaneElement, {
@@ -440,12 +472,23 @@ export function startPage(options: PageOptions): HostPage {
    * The page's one notice: a line and a short list, or nothing. Once the server
    * was started again its words stay, and an error since shows under them, the
    * newest in place of the last: an app's refused op says so nowhere else.
+   * While a run of files brought in is on its way (`fromRun`, its line
+   * `ongoing`), its line and its Cancel stay: a notice from elsewhere shows as
+   * lines under it until the run ends, and `null` takes it away.
    */
-  function showNotice(shown: Notice | null): void {
+  function showNotice(asked: ActionNotice | null, fromRun = false): void {
     if (restarted) {
-      if (shown?.tone === 'error') renderRestarted(shown.text);
+      if (asked?.tone === 'error') renderRestarted(asked.text);
       return;
     }
+    if (fromRun) {
+      ongoing = asked?.ongoing ? asked : null;
+      if (ongoing === null) aside = null;
+    } else if (ongoing !== null) {
+      aside = asked;
+    }
+    const shown = ongoing === null ? asked : besideRun(ongoing, aside);
+    noticeAction = shown?.action?.run ?? null;
     notice.dataset.tone = shown?.tone ?? 'info';
     render(
       notice,
@@ -455,8 +498,22 @@ export function startPage(options: PageOptions): HostPage {
             shown.lines && shown.lines.length > 0
               ? html`<ul class="page-notice-lines">${shown.lines.map((line) => html`<li>${line}</li>`)}</ul>`
               : ''
-          }</div><button type="button" class="page-notice-close" aria-label="${words.commit.dismiss}" title="${words.commit.dismiss}">×</button>`
+          }</div>${
+            shown.action
+              ? html`<button type="button" class="button page-notice-action">${shown.action.label}</button>`
+              : html`<button type="button" class="page-notice-close" aria-label="${words.commit.dismiss}" title="${words.commit.dismiss}">×</button>`
+          }`
     );
+  }
+
+  /** A run's line with a notice from elsewhere under it, in that notice's tone where it warns. */
+  function besideRun(run: ActionNotice, other: ActionNotice | null): ActionNotice {
+    if (other === null) return run;
+    return {
+      ...run,
+      lines: [other.text, ...(other.lines ?? [])],
+      tone: other.tone === 'error' || other.tone === 'warning' ? other.tone : run.tone,
+    };
   }
 
   /**
@@ -529,7 +586,8 @@ export function startPage(options: PageOptions): HostPage {
   async function navigate(
     address: Address | null,
     how: 'push' | 'replace' = 'push',
-    focus = false
+    focus = false,
+    ask = true
   ): Promise<boolean> {
     if (address?.view === 'app') {
       // Leaving a file with unsaved edits for an app asks first.
@@ -538,7 +596,7 @@ export function startPage(options: PageOptions): HostPage {
       showApp(address);
       return true;
     }
-    if (!showsFile(address) && !(await pane.confirmLeave())) return false;
+    if (ask && !showsFile(address) && !(await pane.confirmLeave())) return false;
     writeAddress(
       address ? { ...address, view: pane.viewFor(address.path, address.view) } : null,
       how
@@ -890,6 +948,21 @@ export function startPage(options: PageOptions): HostPage {
   // ---- the menus ----
 
   const menu = new HostMenu(host);
+  const bringIn = createBringIn(
+    host,
+    {
+      client,
+      tree,
+      listing: () => (listingIndex ??= indexListing(nodes, truncated)),
+      refresh,
+      navigate: (address, how, focus) => navigate(address, how, focus),
+      notify: (shown) => showNotice(shown, true),
+      lockedBy: (path) => lockedBy(instances, path)?.label ?? null,
+      undoable: () => journal.undo !== null,
+      inRepository: () => git?.state === 'repository',
+    },
+    signal
+  );
   const fileOps = createFileOps(host, {
     client,
     tree,
@@ -899,6 +972,7 @@ export function startPage(options: PageOptions): HostPage {
     navigate: (address, how, focus) => navigate(address, how, focus),
     showAddress: (state) => writeAddress(state, 'replace'),
     holdsLocked: (folder) => holdsLocked(instances, folder),
+    addFiles: (folder) => bringIn.pick(folder),
   });
 
   /** An app row's entries: Open, then the lock's, and New file… while its files are shown. */
@@ -1077,6 +1151,7 @@ export function startPage(options: PageOptions): HostPage {
     notice.addEventListener(
       'click',
       (event) => {
+        if ((event.target as Element).closest('.page-notice-action')) return noticeAction?.();
         if (!(event.target as Element).closest('.page-notice-close')) return;
         showNotice(null);
         // Back to the button, or, when nothing is left to commit, the tree's row.
@@ -1095,8 +1170,10 @@ export function startPage(options: PageOptions): HostPage {
           !event.shiftKey &&
           shortcutLetter(event) === 's'
         ) {
-          // Never the browser's own Save Page, here.
+          // Never the browser's own Save Page, here. While one of the page's
+          // dialogs is open the key is the dialog's, and saves nothing.
           event.preventDefault();
+          if (host.querySelector('modal-dialog[is-open]')) return;
           void pane.save();
         }
       },
@@ -1172,6 +1249,7 @@ export function startPage(options: PageOptions): HostPage {
     confirm,
     menu,
     fileOps,
+    bringIn,
     commit,
     createDialog,
     createApp,
@@ -1194,6 +1272,7 @@ export function startPage(options: PageOptions): HostPage {
       appPane.close();
       menu.destroy();
       fileOps.destroy();
+      bringIn.destroy();
       commit.destroy();
       createDialog.destroy();
     },

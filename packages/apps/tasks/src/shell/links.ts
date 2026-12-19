@@ -17,17 +17,18 @@ const pagePath = (matches: (path: string) => boolean): string =>
 
 /** `''`: the landing, which takes `?path=` for a board outside the convention. */
 const LANDING = pagePath((path) => path === '');
-/** `/stage/:stage`: one stage's phases. */
+/** `/stage/:stage`: one stage's phases (takes optional `?phase=` filter). */
 const STAGE_PAGE = pagePath((path) => path.endsWith('/:stage'));
-/** `/stage/:stage/phase/:phase`: one phase's board. */
-const PHASE_PAGE = pagePath((path) => path.endsWith('/:phase'));
+/** `/backlog`: the global backlog pool. */
+const BACKLOG_PAGE = pagePath((path) => path === '/backlog');
 
 /** The strip's links under `base`. */
 export function tasksLinks(base: string): TasksNavLinks {
   return {
     stage: (stage) => pageHref(base, STAGE_PAGE, { stage: String(stage) }),
     phase: (stage, phase) =>
-      pageHref(base, PHASE_PAGE, { stage: String(stage), phase: String(phase) }),
+      pageHref(base, STAGE_PAGE, { stage: String(stage) }, { phase: String(phase) }),
+    backlog: () => pageHref(base, BACKLOG_PAGE),
     board: (path) => pageHref(base, LANDING, {}, { path }),
   };
 }
@@ -62,6 +63,12 @@ export function docsRootOf(extras: Record<string, unknown> | undefined): string 
   return typeof extras?.docsRoot === 'string' ? extras.docsRoot : '';
 }
 
+/** Optional phase filter seeded from `/stage/:stage?phase=<N>` (or `null` when absent). */
+export function phaseFilterOf(extras: Record<string, unknown> | undefined): number | null {
+  const value = extras?.phaseFilter;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
 /** A nav read through `project`, or `null` when it is not one. */
 export function asNavProjection(state: unknown): TasksNavProjection | null {
   return isNavProjection(state) ? state : null;
@@ -69,14 +76,17 @@ export function asNavProjection(state: unknown): TasksNavProjection | null {
 
 /** The view a page shows, as far as the shell tells them apart. */
 export type TasksShellView =
-  { type: 'board'; path: string } | { type: 'stage'; stage: number } | null;
+  { type: 'board'; path: string } | { type: 'stage'; stage: number } | { type: 'pool' } | null;
 
 /**
  * The selection a view stands for, for a strip the page gave no selection: a
- * stage, a listed phase, or a board outside the stages.
+ * stage, the backlog pool, a listed phase, or a board outside the stages.
  */
 export function currentOf(view: TasksShellView, nav: TasksNavProjection): TasksNavCurrent {
   if (view === null) return { stage: null, phase: null, other: false, boardPath: '' };
+  if (view.type === 'pool') {
+    return { stage: null, phase: null, other: false, backlog: true, boardPath: '' };
+  }
   if (view.type === 'stage') {
     return { stage: view.stage, phase: null, other: false, boardPath: '' };
   }
@@ -93,7 +103,7 @@ export function currentOf(view: TasksShellView, nav: TasksNavProjection): TasksN
  * Whether a fresh nav leaves the page with nothing to show, so the app goes
  * back to its landing (Context Manager's rule after a refresh): the empty state,
  * which a refresh may have filled, or a stage the nav no longer has phases for.
- * A phase's board always stays: a phase the nav lost shows as an empty board.
+ * A phase's board and `/backlog` always stay.
  */
 export function leavesPage(view: TasksShellView, nav: TasksNavProjection): boolean {
   if (view === null) return true;

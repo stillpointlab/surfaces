@@ -8,7 +8,10 @@
 // root; `put` writes all the changes or none, one call at a time, a path once
 // per call, each `base` checked, a `create` or a `move` only where nothing is,
 // and a `move` without content keeps the text. With `status`, a port made over
-// committed files says what each kind of change did.
+// committed files says what each kind of change did. With `bytes`, a way to
+// read a file's bytes, it checks the bytes change: a `create` and a `write` of
+// a `Blob`, the version of the bytes kind they answer and a `base` of either
+// kind on any change, checked as the kind it is.
 //
 //   import { describeStoragePort } from '@stillpointlab/common-format/testing/host';
 //   describeStoragePort('memory', (files) => createMemoryPort(files));
@@ -25,7 +28,26 @@ export interface StoragePortSuiteOptions {
    * outside a repository).
    */
   status?: boolean;
+  /**
+   * A file's bytes as they are now, or `null` when no file is there: the port
+   * has no method that reads bytes, so whoever runs the suite reads them its
+   * own way (the memory port's `bytes`, the disk). Without it the bytes cases
+   * do not run.
+   */
+  bytes?(port: StoragePort, path: string): Uint8Array | null | Promise<Uint8Array | null>;
 }
+
+/** Bytes that are not text: a PNG's signature, with its NUL bytes. */
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+/**
+ * Other bytes that are not text, each a different length: a version of the
+ * bytes kind may be made of the size and the time (the node port's), and two
+ * writes of one size can share a time on a file system with coarse times.
+ */
+const PNG_2 = new Uint8Array([...PNG, 0x49, 0x48, 0x44, 0x52]);
+const PNG_3 = new Uint8Array([...PNG_2, 0, 0, 0, 1]);
+
+const utf8 = (text: string) => Uint8Array.from(new TextEncoder().encode(text));
 
 /** `get` refuses a file over this many bytes of UTF-8. */
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
@@ -66,6 +88,7 @@ export function describeStoragePort(
   options: StoragePortSuiteOptions = {}
 ): void {
   const withStatus = options.status ?? true;
+  const readBytes = options.bytes;
 
   describe(`${name}: the storage port`, () => {
     describe('list', () => {
@@ -339,6 +362,247 @@ export function describeStoragePort(
       it('answers an empty call with no versions', async () => {
         const port = await make(FILES);
         expect(await port.put([])).toEqual({ ok: true, versions: {} });
+      });
+    });
+
+    describe.runIf(readBytes !== undefined)('bytes', () => {
+      /** A file's bytes as numbers, so a `Buffer` and a `Uint8Array` compare alike; `null` for none. */
+      const bytesOf = async (port: StoragePort, path: string): Promise<number[] | null> => {
+        const read = await readBytes!(port, path);
+        return read === null ? null : Array.from(read);
+      };
+
+      /** Write, and answer the version, or throw the refusal. */
+      async function written(port: StoragePort, change: PortChange): Promise<string> {
+        const answer = await port.put([change]);
+        if (!answer.ok) throw new Error(`${change.path}: ${answer.code} ${answer.message}`);
+        return answer.versions[change.path];
+      }
+
+      it('creates a file from bytes, with the folders it needs, and answers its version', async () => {
+        const port = await make(FILES);
+        const answer = await port.put([
+          { kind: 'create', path: 'pictures/new/dot.png', bytes: new Blob([PNG]) },
+        ]);
+        expect(answer).toEqual({
+          ok: true,
+          versions: { 'pictures/new/dot.png': expect.any(String) },
+        });
+        expect(await bytesOf(port, 'pictures/new/dot.png')).toEqual(Array.from(PNG));
+        expect(await port.get('pictures/new/dot.png')).toMatchObject({ code: 'HOST_NOT_TEXT' });
+      });
+
+      it('creates an empty file from bytes, and writes it at its version', async () => {
+        const port = await make(FILES);
+        const empty = await written(port, {
+          kind: 'create',
+          path: 'empty.bin',
+          bytes: new Blob([]),
+        });
+        expect(await bytesOf(port, 'empty.bin')).toEqual([]);
+        await written(port, {
+          kind: 'write',
+          path: 'empty.bin',
+          bytes: new Blob([PNG]),
+          base: empty,
+        });
+        expect(await bytesOf(port, 'empty.bin')).toEqual(Array.from(PNG));
+      });
+
+      it('writes bytes at the version a bytes change answered, and without a base', async () => {
+        const port = await make(FILES);
+        const first = await written(port, {
+          kind: 'create',
+          path: 'dot.png',
+          bytes: new Blob([PNG]),
+        });
+        const second = await written(port, {
+          kind: 'write',
+          path: 'dot.png',
+          bytes: new Blob([PNG_2]),
+          base: first,
+        });
+        expect(second).not.toBe(first);
+        expect(await bytesOf(port, 'dot.png')).toEqual(Array.from(PNG_2));
+        await written(port, { kind: 'write', path: 'dot.png', bytes: new Blob([PNG_3]) });
+        expect(await bytesOf(port, 'dot.png')).toEqual(Array.from(PNG_3));
+      });
+
+      it('writes bytes over a text at the text version', async () => {
+        const port = await make(FILES);
+        const base = await versionOf(port, 'a.md');
+        await written(port, { kind: 'write', path: 'a.md', bytes: new Blob([PNG]), base });
+        expect(await bytesOf(port, 'a.md')).toEqual(Array.from(PNG));
+      });
+
+      it('refuses a stale bytes base, and leaves the bytes as they were', async () => {
+        const port = await make(FILES);
+        const first = await written(port, {
+          kind: 'create',
+          path: 'dot.png',
+          bytes: new Blob([PNG]),
+        });
+        await written(port, { kind: 'write', path: 'dot.png', bytes: new Blob([PNG_2]) });
+        expect(
+          await port.put([
+            { kind: 'write', path: 'dot.png', bytes: new Blob([PNG_3]), base: first },
+          ])
+        ).toMatchObject({ ok: false, code: 'HOST_FILE_CHANGED' });
+        expect(await bytesOf(port, 'dot.png')).toEqual(Array.from(PNG_2));
+      });
+
+      it.each<[string, (base: string) => PortChange]>([
+        ['a delete', (base) => ({ kind: 'delete', path: 'dot.png', base })],
+        ['a move', (base) => ({ kind: 'move', from: 'dot.png', path: 'moved/dot.png', base })],
+        ['a text write', (base) => ({ kind: 'write', path: 'dot.png', content: 'text', base })],
+      ])('takes %s at a fresh bytes version', async (_what, change) => {
+        const port = await make(FILES);
+        const base = await written(port, {
+          kind: 'create',
+          path: 'dot.png',
+          bytes: new Blob([PNG]),
+        });
+        const answer = await port.put([change(base)]);
+        expect(answer.ok).toBe(true);
+        const made = change(base);
+        if (made.kind === 'delete') expect(await bytesOf(port, 'dot.png')).toBeNull();
+        if (made.kind === 'move') {
+          expect(await bytesOf(port, 'dot.png')).toBeNull();
+          expect(await bytesOf(port, 'moved/dot.png')).toEqual(Array.from(PNG));
+        }
+        if (made.kind === 'write') expect(await textOf(port, 'dot.png')).toBe('text');
+      });
+
+      it.each<[string, (base: string) => PortChange]>([
+        ['a delete', (base) => ({ kind: 'delete', path: 'dot.png', base })],
+        ['a move', (base) => ({ kind: 'move', from: 'dot.png', path: 'moved/dot.png', base })],
+        ['a text write', (base) => ({ kind: 'write', path: 'dot.png', content: 'text', base })],
+      ])('refuses %s at a stale bytes version, and writes nothing', async (_what, change) => {
+        const port = await make(FILES);
+        const stale = await written(port, {
+          kind: 'create',
+          path: 'dot.png',
+          bytes: new Blob([PNG]),
+        });
+        await written(port, { kind: 'write', path: 'dot.png', bytes: new Blob([PNG_2]) });
+        expect(await port.put([change(stale)])).toMatchObject({
+          ok: false,
+          code: 'HOST_FILE_CHANGED',
+        });
+        expect(await bytesOf(port, 'dot.png')).toEqual(Array.from(PNG_2));
+        expect(await bytesOf(port, 'moved/dot.png')).toBeNull();
+      });
+
+      it('reads bytes that are text as any text, with a version of the text kind', async () => {
+        const port = await make(FILES);
+        const bytesVersion = await written(port, {
+          kind: 'create',
+          path: 'note.md',
+          bytes: new Blob([utf8('\ufeffhé\r\nllo')]),
+        });
+        const read = await port.get('note.md');
+        expect(read).toMatchObject({ ok: true, text: '\ufeffhé\r\nllo' });
+        // Two kinds of version, told apart; each one checked as its kind.
+        expect(read.ok && read.version).not.toBe(bytesVersion);
+        const textVersion = read.ok ? read.version : '';
+        await written(port, {
+          kind: 'write',
+          path: 'note.md',
+          content: 'again',
+          base: textVersion,
+        });
+        expect(await textOf(port, 'note.md')).toBe('again');
+      });
+
+      it('refuses to read bytes that are not text', async () => {
+        const port = await make(FILES);
+        await written(port, { kind: 'create', path: 'dot.png', bytes: new Blob([PNG]) });
+        await written(port, {
+          kind: 'create',
+          path: 'latin1.txt',
+          bytes: new Blob([utf8('a'), new Uint8Array([0xe9])]),
+        });
+        expect(await port.get('dot.png')).toMatchObject({ ok: false, code: 'HOST_NOT_TEXT' });
+        expect(await port.get('latin1.txt')).toMatchObject({ ok: false, code: 'HOST_NOT_TEXT' });
+      });
+
+      it.each<[string, (bytes: string, text: string) => PortChange[]]>([
+        [
+          'the bytes change',
+          (bytes, text) => [
+            { kind: 'write', path: 'dot.png', bytes: new Blob([PNG_3]), base: bytes },
+            { kind: 'write', path: 'a.md', content: 'A', base: text },
+          ],
+        ],
+        [
+          'the text change',
+          (bytes, text) => [
+            { kind: 'create', path: 'new.png', bytes: new Blob([PNG]) },
+            { kind: 'write', path: 'dot.png', bytes: new Blob([PNG_3]), base: bytes },
+            { kind: 'write', path: 'a.md', content: 'A', base: text },
+          ],
+        ],
+      ])('writes nothing of a call with bytes and text when %s is stale', async (stale, call) => {
+        const port = await make(FILES);
+        const bytes = await written(port, {
+          kind: 'create',
+          path: 'dot.png',
+          bytes: new Blob([PNG]),
+        });
+        const text = await versionOf(port, 'a.md');
+        if (stale === 'the bytes change') {
+          await written(port, { kind: 'write', path: 'dot.png', bytes: new Blob([PNG_2]) });
+        } else {
+          await written(port, { kind: 'write', path: 'a.md', content: 'what a is now' });
+        }
+        const before = { a: await textOf(port, 'a.md'), dot: await bytesOf(port, 'dot.png') };
+        expect(await port.put(call(bytes, text))).toMatchObject({
+          ok: false,
+          code: 'HOST_FILE_CHANGED',
+        });
+        expect({ a: await textOf(port, 'a.md'), dot: await bytesOf(port, 'dot.png') }).toEqual(
+          before
+        );
+        expect(await bytesOf(port, 'new.png')).toBeNull();
+      });
+
+      it.each<[string, PortChange[], string]>([
+        [
+          'a bytes create onto a file',
+          [{ kind: 'create', path: 'a.md', bytes: new Blob([PNG]) }],
+          'HOST_PATH_EXISTS',
+        ],
+        [
+          'a bytes write of a missing file',
+          [{ kind: 'write', path: 'none.png', bytes: new Blob([PNG]) }],
+          'HOST_FILE_NOT_FOUND',
+        ],
+        [
+          'a change with both content and bytes',
+          [{ kind: 'write', path: 'a.md', content: 'A', bytes: new Blob([PNG]) } as never],
+          'HOST_BAD_REQUEST',
+        ],
+        [
+          'bytes that are not a Blob',
+          [{ kind: 'create', path: 'n.png', bytes: Array.from(PNG) } as never],
+          'HOST_BAD_REQUEST',
+        ],
+        [
+          'a move with bytes',
+          [{ kind: 'move', from: 'a.md', path: 'c.png', bytes: new Blob([PNG]) } as never],
+          'HOST_BAD_REQUEST',
+        ],
+        [
+          'a bytes create outside the root',
+          [{ kind: 'create', path: '../out.png', bytes: new Blob([PNG]) }],
+          'HOST_PATH_OUTSIDE_ROOT',
+        ],
+      ])('refuses %s, and writes nothing', async (_what, changes, code) => {
+        const port = await make(FILES);
+        const before = await contents(port);
+        expect(await port.put(changes)).toMatchObject({ ok: false, code });
+        expect(await contents(port)).toEqual(before);
+        expect(nodes(await port.list())).toEqual(['f a.md', 'd docs', 'f docs/b.md']);
       });
     });
 

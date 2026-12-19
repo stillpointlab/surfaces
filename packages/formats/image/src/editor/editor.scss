@@ -1,0 +1,279 @@
+// Styles for the <image-editor> shadow root: a toolbar, the open tool's fields,
+// and the picture fitted to the stage under them, with the crop box over it.
+
+@use 'common/src/styles/tokens' as *;
+@use 'common/src/styles/status';
+@use 'common/src/styles/toolbar';
+
+:host {
+  display: block;
+  height: 100%;
+  min-height: 320px;
+  color: $text-primary;
+  background: $background-primary;
+}
+
+.image-editor {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: inherit;
+  outline: none;
+}
+
+.image-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: $spacing-xs $spacing-sm;
+  background-color: $background-secondary;
+  border-bottom: 1px solid $border-light;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.image-editor__tool,
+.image-editor__action {
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 2px $spacing-sm;
+  color: $text-color;
+  font: inherit;
+  font-size: 0.875rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: $border-radius-sm;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background-color: $background-hover;
+  }
+
+  @include toolbar.focus-ring;
+  @include toolbar.disabled;
+}
+
+// Undo and Redo stand apart from the edits.
+.image-editor__tool[name='undo'] {
+  margin-left: $spacing-sm;
+  border-left-color: $border-dark;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.image-editor__action {
+  border-color: $border-dark;
+}
+
+.image-editor__action[name='apply'] {
+  color: $button-text;
+  background-color: $button-bg;
+  border-color: $button-bg;
+
+  &:hover:not(:disabled) {
+    color: $button-text;
+    background-color: $button-bg;
+    filter: brightness(1.1);
+  }
+}
+
+.image-editor__size {
+  margin-left: auto;
+  color: $text-muted;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.image-editor__panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm $spacing-md;
+  margin: 0;
+  padding: $spacing-sm;
+  font-size: 0.875rem;
+  border-bottom: 1px solid $border-light;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.image-editor__field,
+.image-editor__keep {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  color: $text-secondary;
+}
+
+.image-editor__field input {
+  box-sizing: border-box;
+  width: 6.5em;
+  padding: 2px $spacing-xs;
+  color: $text-primary;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  background: $background-primary;
+  border: 1px solid $border-dark;
+  border-radius: $border-radius-sm;
+
+  @include toolbar.focus-ring;
+}
+
+.image-editor__keep input {
+  @include toolbar.focus-ring;
+}
+
+.image-editor__problem {
+  flex-basis: 100%;
+  margin: 0;
+  color: $error-color;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.image-editor__note {
+  margin: 0;
+  padding: $spacing-xs $spacing-sm;
+  color: $warning-color;
+  font-size: 0.8125rem;
+  background: $warning-bg;
+  border-bottom: 1px solid $warning-border;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.image-editor__stage {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: $spacing-lg;
+  overflow: hidden;
+  background: $background-muted;
+}
+
+.image-editor__picture {
+  position: relative;
+  // A clear picture lies on a check of two greys, as image editors show it.
+  background-color: $background-primary;
+  background-image:
+    linear-gradient(45deg, $background-hover 25%, transparent 25%),
+    linear-gradient(-45deg, $background-hover 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, $background-hover 75%),
+    linear-gradient(-45deg, transparent 75%, $background-hover 75%);
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+  background-size: 16px 16px;
+  box-shadow: $overlay-shadow;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.image-editor__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.image-editor__crop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// What the crop cuts away is shaded: the box's own shadow covers the picture
+// outside it, and the crop layer's hidden overflow keeps the shade on the
+// picture. The scrim twice over (half black, by default) lets a quarter of the
+// picture through, so the shade reads on a dark picture too, in either theme.
+.image-editor__box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid $button-text;
+  outline: 1px solid $media-backdrop;
+  box-shadow:
+    0 0 0 100vmax $overlay-scrim,
+    0 0 0 100vmax $overlay-scrim;
+  cursor: move;
+}
+
+.image-editor__handle {
+  position: absolute;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: $button-text;
+  border: 1px solid $media-backdrop;
+  border-radius: 2px;
+
+  &--nw {
+    top: 0;
+    left: 0;
+    cursor: nwse-resize;
+  }
+
+  &--n {
+    top: 0;
+    left: 50%;
+    cursor: ns-resize;
+  }
+
+  &--ne {
+    top: 0;
+    left: 100%;
+    cursor: nesw-resize;
+  }
+
+  &--e {
+    top: 50%;
+    left: 100%;
+    cursor: ew-resize;
+  }
+
+  &--se {
+    top: 100%;
+    left: 100%;
+    cursor: nwse-resize;
+  }
+
+  &--s {
+    top: 100%;
+    left: 50%;
+    cursor: ns-resize;
+  }
+
+  &--sw {
+    top: 100%;
+    left: 0;
+    cursor: nesw-resize;
+  }
+
+  &--w {
+    top: 50%;
+    left: 0;
+    cursor: ew-resize;
+  }
+}

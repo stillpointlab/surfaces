@@ -6,10 +6,57 @@ What every surface shares. No elements of its own.
   default. One module instance serves every format, so a host configures it once; each format also
   re-exports the setters for callers that configure through the format they load.
 - **Contracts.** `PreviewElement`, `EditorElement`, `UrlPreviewElement` (a preview given a URL;
-  `ImagePreviewElement` is its older name), `DiffElement` and the
+  `ImagePreviewElement` is its older name), `BytesEditorElement` (an editor given a URL, below),
+  `DiffElement` and the
   keymap-mode types: the structural interfaces a host drives a surface through. All extend
   `ReadyElement`: `whenReady()` resolves once the element is hydrated and its latest content is in
   the DOM, mirrored by a `ready` attribute and event.
+- **The bytes editor.** `BytesEditorElement` is the editor of a format that is given a URL: a
+  `UrlPreviewElement` that reads its source by `setSource(url, name)` and answers the file's bytes
+  for the host to save. The version the file is saved against is the host's to keep; the element
+  never sees it.
+  - `getSaves()` answers `BytesSaves`: `over`, whether its bytes may replace the file, and `copy`,
+    the ending (`.png`) of the file a copy would be, or `null` when it can make none. Until the
+    source has loaded it is `{ over: false, copy: null }`. Some files are shown and cannot be
+    saved over (a GIF, a 16-bit PNG), and which they are is partly in the file's content, so the
+    element says, and the host draws Save and "Save a copy" from it.
+  - `getBytes('over' | 'copy')` answers `{ bytes: Blob, edit }`: the file as it would be saved now
+    and the count of edits it includes. It rejects, with an `Error` whose message a host may show,
+    for a save `getSaves()` does not offer or one it cannot make, and changes nothing when it does.
+  - `markSaved(edit)`: the host saved over the file what `getBytes('over')` answered with `edit`,
+    so the file now holds that state. It is for a save over the file alone; a copy is another
+    file.
+  - Two events, neither bubbling. `dirty-change` (`{ dirty }`, `DirtyChangeDetail`) is sent when
+    what the editor holds stops or starts being its clean state, what it was last given or what
+    `markSaved` last said the file holds: on an edit, on its own undo back to that state, on
+    `markSaved`, and on a new source after edits; never twice running with the same value.
+    `saves-change` (a `BytesSaves`) is sent when `getSaves()` would answer otherwise than it last
+    did: once the source has loaded, and on an edit that changes what can be saved.
+  - **The count.** `edit` counts every change to what the editor holds, its own undo among them,
+    and only grows while one source is held, so a count names one state of what it holds.
+    `markSaved(edit)` makes the state `getBytes('over')` answered with that count the clean one,
+    whatever has been edited or undone since, and the editor says by `dirty-change` whether what
+    it holds now differs from it. So an edit made while a save is on its way stays unsaved, and so
+    does an undo back to what the editor was given, since the file holds the edit; an undo back to
+    the saved state later is clean. A count the editor never answered from `getBytes('over')` for
+    the source it holds now (one from before a new source, one answered for a copy alone, a number
+    it never gave) changes nothing. To keep this, the editor keeps the state it answered for each
+    count until a new source; it may keep the latest few alone, since a host waits for one save
+    before the next, and a count it let go changes nothing and leaves it unsaved. A save takes
+    time, and comparing two pictures is a read of both, so the count stands where the text pane
+    compares strings.
+  - **One read for each source.** The editor reads its address once for each source it is given,
+    and `getBytes` answers from what it read: it never asks for that address again while it holds
+    the source. A host may leave it on an address whose file has since been renamed, changed or
+    saved over, which may then answer another file, or none; only a new source is a new read.
+  - A new source drops the edits and the editor's own history and is never an edit; the empty one
+    lets the file go. A saved file is not a step to undo: the editor keeps its own history across
+    saves while the file is open. `readonly="true"` disables editing; `getBytes` still answers.
+  - **What a host does, in order:** listen for `dirty-change` and `saves-change`, then set the
+    source; on Save, `getBytes('over')`, write the bytes over the file at the version the host
+    holds for it (the one it learned just before it gave the source, or its last save's), and
+    when the write lands `markSaved(edit)` with the count that call answered; on "Save a copy",
+    `getBytes('copy')` and write a new file with that ending, with no `markSaved`.
 - **Ready gate.** `createReadyGate(host)` implements that for an element: `begin()` returns a cycle
   token before asynchronous work, `settle(token)` marks the element ready when that cycle lands
   (ignored if a newer cycle began), `settle()` with no token is for synchronous work, and `begin()`
@@ -38,6 +85,35 @@ What every surface shares. No elements of its own.
     format whose elements take attributes from the path may also have `applyPath(element, path)`,
     which sets those and leaves the content alone, for a host that renames an open file with
     edits in it.
+  - **What an element is given.** An `editor` entry may have its own `needs`, where it is not what
+    the descriptor's says; a `preview` entry's is always the descriptor's. `needsOf(format, role)`
+    answers it: the editor entry's `needs` where it has one, the descriptor's otherwise. A host
+    mounts an editor by what it needs: given a URL, it answers to `BytesEditorElement`; given
+    text, to `EditorElement`. `apply` is then called with a file that carries `url` or `text`
+    accordingly, and tells the two by which is there. So a format that needs a URL may name an
+    editor of its bytes, or one of its text (`needs: 'text'` on the entry).
+  - **One editor per descriptor.** Two files of one format that want different editors are two
+    descriptors, the narrower registered first, since the registry's first match wins. An SVG is
+    an image and text: its descriptor is the host's to compose, opening `.svg` alone, from the
+    image format's preview (given a URL) and the code format's editor (given text), and is
+    registered before `image`:
+
+    ```ts
+    const svgFormat: FormatDescriptor = {
+      id: 'svg',
+      opens: ['.svg'],
+      needs: 'url',
+      preview: imageFormat.preview,
+      editor: { ...codeFormat.editor!, needs: 'text' },
+      apply(element, file) {
+        if (file.url !== undefined) return imageFormat.apply(element, file);
+        codeFormat.apply(element, file);
+        // The code format knows no `.svg`; its source is XML.
+        element.setAttribute('language', 'XML');
+      },
+    };
+    ```
+
   - `createFormatRegistry(formats, { fallback })`: `find(path)` answers the first registered
     format whose `opens` has the path's extension, without regard to case, or `null`. The
     extension is the file name's last dot onwards (`types.d.ts` matches `.ts`; a dotfile such as
@@ -125,13 +201,37 @@ reusable })` whether they fit among a host's paths.
   view `describeRawViewContract` and `describeKeymapModeContract`, and for app elements
   `describeAppElementContract`: vitest suites a format or app runs for each element it ships, asserting what the contracts promise and nothing more.
   They import `vitest`, so they live in their own entry and never reach a runtime bundle.
+  - **Bytes editors.** `describeBytesEditorContract(tag, options)` runs `describeUrlPreviewContract`
+    first, with the same options, and then the bytes editor's own cases: no `dirty-change` for
+    `setSource`; `getSaves()` before the load and `saves-change` after it; one `dirty-change` for
+    an edit; an undo back to what was given or saved; `getBytes`'s count; `markSaved` with the
+    count, after an edit made since, after an undo made since, and with a count never answered;
+    the refusals; a new source after an edit; one read of each source, a second refused, with an
+    edit, `getBytes` and `markSaved` still working; `readonly="true"`; and `focus()`. Its own
+    options: `edit(el)`, one edit a person would make; `undo(el)`, optional, the editor's own undo
+    (without it the undo cases are skipped, and their names say so); `saves`, what `getSaves()`
+    answers once `src` has loaded (the `markSaved` cases need `over`); `readBytes(blob)`,
+    optional, asserting on each `Blob` the suite reads; `reads()`, optional, how many times the
+    element has asked for a source so far (without it the case of one read is skipped, and its
+    name says so); and `readonly`, default true.
+  - **The sample bytes editor.** `defineSampleBytesEditor(tag, { fetch?, saves? })` defines the
+    least element that keeps that contract, for tests (`common` runs the suite over it; a host's
+    tests of its Save mount it): it fetches its source, shows the file's size, and has
+    `button[name="append"]`, which appends a byte, and `button[name="undo"]`, which takes the last
+    edit back. It saves over any file, and its copy keeps the file's ending. jsdom has no server,
+    so a test gives it a `fetch` and answers each request when it chooses (with a `Response` over
+    a `Uint8Array`, or any `{ ok, status, arrayBuffer() }`); `saves(bytes, name)` replaces what it
+    can save, so a host's test can see Save or "Save a copy" go away. No page ships it.
   - **Format descriptors.** `describeFormatDescriptor(format, samples, { load })`, which each
     format runs in a test file that imports only its `./format` entry: importing the entry defines
     none of the format's tags, `preview.load()` (and `editor.load()`) defines its tag, and for each
     sample `apply` on a connected element then `whenReady()` settles, with `getContent()` reading
-    back the text for a text format's editor. A format with `applyPath` is given another
-    sample's path and its own again: the content stays and the attributes are back to what
-    `apply` set. Samples are `FormatFile`s, at least one per family of extensions. `load` finishes what jsdom never loads (an image) before the wait.
+    back the text for an editor given text. Each entry is given what it needs itself (`needsOf`):
+    the sample's text, or its URL. A format with `applyPath` is given another sample's path and
+    its own again: the content stays and the attributes are back to what `apply` set. Samples are
+    `FormatFile`s, at least one per family of extensions, with `text` where an entry needs text
+    and `url` where one needs a URL (both for an SVG's shape: a preview given a URL, an editor
+    given the text). `load` finishes what jsdom never loads (an image) before the wait.
   - **Hostile states.** `hostile(state, { except })` returns a deep copy with `HOSTILE_PAYLOAD`
     appended to every string (object keys and the `except`ed property names, such as a `mode` the
     element switches on, stay as they are). The payload breaks out of a quoted attribute and opens
@@ -162,7 +262,16 @@ reusable })` whether they fit among a host's paths.
     all or none, and `status()` per path (`FileStatus`: `changed`, `new`, `moved`, `deleted`).
   - `PortChange`: an app's `FileChange` with an optional `base`, the version the writer read (a
     mismatch refuses the whole `put`), plus a `delete`, and a `move` without `content` that keeps the
-    file's bytes. `HostRefusalCode` names the `HOST_` codes a port refuses with.
+    file's bytes. A `write` or a `create` may carry `bytes: Blob` in place of `content`
+    (`BytesChange`), exactly one of the two: a picture, a recording, any file that is not text. A
+    string in `content` is always written as that text, base64 or not. `HostRefusalCode` names the
+    `HOST_` codes a port refuses with.
+  - **Two kinds of version**, both opaque strings: the one `get` answers for a text, and the one
+    `put` answers for a bytes change (the local host's is its raw route's validator, size and
+    time, which it also sends as the file's `ETag`). A `base` may be either kind on any change, and
+    the port checks it as the kind it is, so a `delete` or a `move` of a picture names the version
+    its reader holds. A file written as bytes whose bytes are text is read by `get` as any text.
+    No method reads bytes: a bytes read is the host's URL for the file.
   - What a host's server sends a page: `HostEvent` (`changed` with paths, or `listed`),
     `HostListing` and `HostRoot`. The local host's routes are in
     [`packages/hosts/local`](../hosts/local/README.md).
@@ -181,11 +290,16 @@ reusable })` whether they fit among a host's paths.
     (a file that moved on under an op is a `conflict`); any other code is the module's.
   - **The memory port**, `createMemoryPort(files, { committed? })`: a `StoragePort` over a map of
     paths to text with the local host's rules for `put` and its refusal codes, and `changes()`,
-    `commit(paths?)` and `files()` beside them. The harness runs its apps on it.
+    `commit(paths?)` and `files()` beside them. The harness runs its apps on it. It takes a bytes
+    change: its version is `"<size>-<digest>"` in quotes, never a text's bare hex; `bytes(path)`
+    answers any file's bytes, `files()` the text files alone, and `changes()` lists a file that is
+    not text without its `base`.
 - **Storage port suite** (`@stillpointlab/common-format/testing/host`).
-  `describeStoragePort(name, make, { status? })`: the port's rules as vitest tests, which the
+  `describeStoragePort(name, make, { status?, bytes? })`: the port's rules as vitest tests, which the
   memory port runs here and the local host's port runs over a temporary repository, so the two
-  cannot drift apart. A separate entry, so it never loads the element suites.
+  cannot drift apart. Given `bytes(port, path)`, a way to read a file's bytes, it runs the bytes
+  change's cases too: a create and a write of a `Blob`, and a `base` of either kind on every
+  change. A separate entry, so it never loads the element suites.
 - **Tokens.** `src/styles/_tokens.scss`: the `--spl-*` color custom properties with defaults, plus
   spacing and radius scales. Formats pull them in with `@use 'common/src/styles/tokens' as *;`
   (the style generator adds `packages/` to the Sass load path).

@@ -39,8 +39,8 @@ frontmatterKey: column
 defaultColumn: briefed
 
 templates:
-  brief: docs/tasks/brief.template.md
-  spec: docs/tasks/spec.template.md
+  brief: brief.template.md
+  spec: spec.template.md
 `;
 
 function expectOnlyDiff(

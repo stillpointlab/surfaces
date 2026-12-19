@@ -1,0 +1,41 @@
+# Stage 8 Follow-ups
+
+Write-ahead log of knowingly deferred work — short bullets appended at the moment of deferral, by
+humans and agents alike. No triage, estimates, or owners at capture time. Reviewed at the next
+stage's setup. See [devlogs](../README.md#follow-up-wal).
+
+Opened 2026-12-18 during Stage 8, Phase 2.
+
+## Phase 2
+
+- 2026-12-18 (stage-only routing and pool view): `<spl-tasks-app>` currently renders a minimal
+  `.tasks-backlog-placeholder` for `{ type: 'pool' }` (without check-in wiring, reorder controls, or
+  a `Backlog` tab link in `<spl-tasks-nav>`), and `/stage/:stage?phase=<N>` passes
+  `extras.phaseFilter` through without yet filtering stage phase rows in `<spl-task-board>`. Both
+  are intentionally deferred to Phase 4 (`separate-backlog-page` and `unified-sheet-matrix-and-nav`).
+  - **Carried** to Phase 4 (2026-12-19, Jamie).
+  - **Resolved** 2026-12-19 (Phase 4): `<spl-tasks-nav>` now renders the `Backlog` tab with live
+    pool count, `<spl-tasks-app>` seeds `extras.phaseFilter` into Row 2 phase pills and
+    `<spl-task-board>`, and `/backlog` renders `<spl-tasks-backlog>` with priority reordering,
+    `<spl-tasks-filter>`, `"Move to stage…"`, and `"Tasks check-in: Backlog"` check-in wiring.
+- 2026-12-18 (noticed in passing during local test run on macOS / Node v24.21.0):
+  `packages/hosts/local/src/server/journal/host.test.ts` (`a renamed link is still a link after the
+rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8; CI runs on
+  Ubuntu).
+  - **Fixed** 2026-12-19 (Phase 3 closeout): `packages/hosts/local/src/server/port.ts` moved entries
+    via `link(2)` + `unlink(2)`, and macOS/BSD `link(2)` follows symlinks by default (turning a
+    renamed symlink into a hard link to its target). Added `moveSymlink` (`readlink` + atomic
+    `symlink` + `unlink`) for contentless moves of symbolic links, with a direct unit test in
+    `port.test.ts`; `journal/host.test.ts` now passes all 30 tests on macOS and Linux.
+
+## Phase 3
+
+- 2026-12-19 (boolean tag filter): `<spl-tasks-filter>` is exported from
+  `@stillpointlab/tasks-app/element` and `tagFilter.ts` from `@stillpointlab/tasks-app`, ready to be
+  wired into `<spl-task-board>` and `<spl-tasks-backlog>` in Phase 4. Filter expression persistence
+  (URL / `localStorage`) remains intentionally out of scope per spec, and light/dark visual tuning
+  across hosts rides Phase 5 (`light-dark-theme-and-local-validation`).
+  - **Carried** to Phases 4–5 (2026-12-19, Jamie).
+  - **Partially resolved** 2026-12-19 (Phase 4): `<spl-tasks-filter>` is now wired into both the
+    Stage view (`<spl-task-board>`) and `/backlog` (`<spl-tasks-backlog>`). Light/dark cross-host
+    visual tuning remains carried to Phase 5 (`light-dark-theme-and-local-validation`).

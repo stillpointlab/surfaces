@@ -2,7 +2,7 @@
 // In Node: the registry and its helpers touch no DOM.
 import { describe, expect, it } from 'vitest';
 
-import { createFormatRegistry, extensionOf, fileNameOf } from './format';
+import { createFormatRegistry, extensionOf, fileNameOf, needsOf } from './format';
 
 import type { FormatDescriptor } from './format';
 
@@ -106,5 +106,48 @@ describe('createFormatRegistry', () => {
     expect(() => createFormatRegistry([descriptor('odd', [extension])])).toThrow(
       /expected a lower-case extension/
     );
+  });
+});
+
+describe('an editor of another kind than its format', () => {
+  // The SVG as a host composes it: the image format's preview, given a URL, and
+  // the code format's editor, given text.
+  const image: FormatDescriptor = {
+    id: 'image',
+    opens: ['.png', '.svg'],
+    needs: 'url',
+    preview: { tag: 'image-preview', load: async () => ({}) },
+    editor: { tag: 'image-editor', load: async () => ({}) },
+    apply: () => {},
+  };
+  const svg: FormatDescriptor = {
+    id: 'svg',
+    opens: ['.svg'],
+    needs: 'url',
+    preview: image.preview,
+    editor: { tag: 'code-editor', needs: 'text', load: async () => ({}) },
+    apply: () => {},
+  };
+
+  it('is a second descriptor, found before the wider one when registered first', () => {
+    const registry = createFormatRegistry([svg, image]);
+
+    expect(registry.find('drawing.svg')).toBe(svg);
+    expect(registry.find('photo.png')).toBe(image);
+    expect(createFormatRegistry([image, svg]).find('drawing.svg')).toBe(image);
+  });
+
+  it("is given what its entry needs, and an entry without `needs` the descriptor's", () => {
+    expect(needsOf(svg, 'editor')).toBe('text');
+    expect(needsOf(svg, 'preview')).toBe('url');
+    expect(needsOf(image, 'editor')).toBe('url');
+    expect(needsOf(md, 'editor')).toBe('text');
+    expect(needsOf(md, 'preview')).toBe('text');
+  });
+
+  it("reads a preview entry's `needs` as the descriptor's, whatever it says", () => {
+    const odd: FormatDescriptor = { ...image, preview: { ...image.preview, needs: 'text' } };
+
+    expect(needsOf(odd, 'preview')).toBe('url');
   });
 });

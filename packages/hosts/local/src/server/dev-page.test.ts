@@ -31,7 +31,7 @@ beforeAll(async () => {
   const result = await runCli(
     ['site', '--port', '0'],
     { cwd: folder.path, out: () => undefined, err: (line) => err.push(line) },
-    { dev: true }
+    { dev: true, journalParent: join(folder.path, 'journal') }
   );
   if (typeof result === 'number') throw new Error(`exit ${result}: ${err.join('\n')}`);
   serving = result;

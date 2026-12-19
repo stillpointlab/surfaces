@@ -1,7 +1,10 @@
 export { report, reportError, setErrorHandler, setReporter } from './log';
 export type { ErrorHandler, Level, Reporter } from './log';
 export type {
+  BytesEditorElement,
+  BytesSaves,
   DiffElement,
+  DirtyChangeDetail,
   EditorElement,
   EditorKeymapMode,
   EditorKeymapModeResult,

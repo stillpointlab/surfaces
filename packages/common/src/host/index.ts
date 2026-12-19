@@ -20,18 +20,49 @@ export type FileStatus = AppFileChange['status'];
  * A change a host writes. `base` is the version the writer read; absent means
  * "do not check". A `move` without `content` keeps the file's bytes, which is how
  * a file that is not text (an image) is renamed.
+ *
+ * A `write` or a `create` carries the file's text as `content`, or its bytes as
+ * `bytes`: exactly one of the two (`HOST_BAD_REQUEST` otherwise). A string in
+ * `content` is always written as that text, base64 or not.
+ *
+ * There are two kinds of version, both opaque strings: the one `get` answers
+ * for a text, and the one `put` answers for a bytes change (which a host may
+ * also give another way: the local host's raw route sends it as the `ETag`). A
+ * `base` may be either kind on any change, and the port checks it as the kind
+ * it is, so a `delete` or a `move` of a picture can name the version its reader
+ * holds. No method reads bytes: a bytes read is the host's URL for the file.
  */
 export type PortChange =
-  | (FileChange & { base?: string })
-  | { kind: 'move'; from: string; path: string; content?: undefined; base?: string }
-  | { kind: 'delete'; path: string; base?: string };
+  | (FileChange & { base?: string; bytes?: undefined })
+  | BytesChange
+  | {
+      kind: 'move';
+      from: string;
+      path: string;
+      content?: undefined;
+      bytes?: undefined;
+      base?: string;
+    }
+  | { kind: 'delete'; path: string; content?: undefined; bytes?: undefined; base?: string };
+
+/** A `write` or a `create` of a file's bytes: a picture, a recording, any file that is not text. */
+export type BytesChange =
+  | { kind: 'write'; path: string; bytes: Blob; content?: undefined; base?: string }
+  | { kind: 'create'; path: string; bytes: Blob; content?: undefined; base?: string };
 
 export interface StoragePort {
   /** Every file and folder under the root, by path. */
   list(): Promise<FolderNode[]>;
-  /** A text file's content, with an opaque version of it. */
+  /**
+   * A text file's content, with an opaque version of it. A file written as
+   * bytes whose bytes are text is read as any text file is.
+   */
   get(path: string): Promise<Result<{ text: string; version: string }>>;
-  /** Write all the changes or none. Answers the new version of each path written. */
+  /**
+   * Write all the changes or none, text and bytes alike. Answers the new
+   * version of each path written: for a bytes change, a version of the bytes
+   * kind.
+   */
   put(changes: readonly PortChange[]): Promise<Result<{ versions: Record<string, string> }>>;
   /**
    * What differs from the last commit, by path, deleted files included. Empty

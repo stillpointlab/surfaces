@@ -440,6 +440,23 @@ describe('the review', () => {
     expect(inReview('.checkin-review-note')!.textContent).toBe(words.commit.unsaved('a.md'));
   });
 
+  it('owns Ctrl+S while it is open: the open file is not saved', async () => {
+    await start({ hash: '#/edit/a.md' });
+    ($('.pane-body').firstElementChild as FakeEditor).type('more');
+    await openReview();
+    expect(modal().isOpen).toBe(true);
+    const event = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true });
+    window.dispatchEvent(event);
+    await settle();
+    expect(event.defaultPrevented).toBe(true);
+    expect(host.puts).toEqual([]);
+    await press('cancel');
+    expect(modal().isOpen).toBe(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
+    await settle();
+    expect(host.puts).toHaveLength(1);
+  });
+
   it('reads the changes again when they move: checks kept, a new row unchecked, a gone one gone', async () => {
     await start();
     await openReview();

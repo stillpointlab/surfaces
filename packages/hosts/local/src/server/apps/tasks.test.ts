@@ -119,26 +119,44 @@ describe('tasks’ pages through the page route', () => {
     ]);
   });
 
-  it('redirects the landing to the current phase’s board, under the app’s base', async () => {
+  it('redirects the landing to the current stage, under the app’s base', async () => {
     expect(await page()).toEqual({
       status: 200,
       ok: true,
-      redirect: '#/app/docs/tasks/tasks.yaml/stage/1/phase/1',
+      redirect: '#/app/docs/tasks/tasks.yaml/stage/1',
     });
   });
 
-  it('answers a phase’s board, a stage, and a board by its old ?path= link', async () => {
-    const phase = await page('/stage/1/phase/1');
-    expect(phase).toMatchObject({ status: 200, view: { type: 'board', path: PHASE1 } });
-    expect(phase.extras).toMatchObject({ docsRoot: 'docs/tasks' });
+  it('answers a stage (with optional ?phase=), legacy phase redirects, /backlog, and old ?path= links', async () => {
+    const legacyPhase = await page('/stage/1/phase/1');
+    expect(legacyPhase).toEqual({
+      status: 200,
+      ok: true,
+      redirect: '#/app/docs/tasks/tasks.yaml/stage/1?phase=1',
+      permanent: true,
+    });
     const stage = await page('/stage/1');
     expect(stage).toMatchObject({
       status: 200,
       view: { type: 'stage', stage: 1 },
       title: 'Stage 1 — Tasks',
+      extras: { docsRoot: 'docs/tasks', phaseFilter: null },
+    });
+    const filteredStage = await page('/stage/1', 'phase=1');
+    expect(filteredStage).toMatchObject({
+      status: 200,
+      view: { type: 'stage', stage: 1 },
+      extras: { phaseFilter: 1, nav: { current: { stage: 1, phase: 1 } } },
+    });
+    const backlog = await page('/backlog');
+    expect(backlog).toMatchObject({
+      status: 200,
+      view: { type: 'pool' },
+      title: 'Backlog — Tasks',
+      extras: { docsRoot: 'docs/tasks', nav: { current: { backlog: true } } },
     });
     expect(await page('', `path=${encodeURIComponent(PHASE2)}`)).toMatchObject({
-      redirect: '#/app/docs/tasks/tasks.yaml/stage/1/phase/2',
+      redirect: '#/app/docs/tasks/tasks.yaml/stage/1?phase=2',
       permanent: true,
     });
     expect((await page('/stage/9')).status).toBe(404);
@@ -238,9 +256,11 @@ describe('tasks’ facts on a real repository', () => {
     expect(card.path.startsWith(`${PHASE2}/`)).toBe(true);
     expect(git(root, env, 'status', '--porcelain').trim()).toBe(`R  ${CARD} -> ${card.path}`);
     // Read again through the page, the mark is still there.
-    const board = await page('/stage/1/phase/2');
-    const cards = (board.state as { cards: Card[] }).cards;
-    expect(cards.find((candidate) => candidate.path === card.path)).toMatchObject({
+    const stage = await page('/stage/1');
+    const phase2 = (stage.state as { phases: { phase: number; cards: Card[] }[] }).phases.find(
+      (candidate) => candidate.phase === 2
+    )!;
+    expect(phase2.cards.find((candidate) => candidate.path === card.path)).toMatchObject({
       movedFrom: CARD,
     });
   });
@@ -319,5 +339,229 @@ describe('creating an instance', () => {
     const bad = await create({ app: 'tasks', folder: 'x', input: { columns: [] } });
     expect(bad.status).toBe(400);
     expect((await create({ app: 'tasks' })).status).toBe(400);
+  });
+});
+
+describe('manifest-relative template and pool order paths across served layouts', () => {
+  const manifestWithTemplate = (template = 'brief.template.md') =>
+    [
+      'version: 1',
+      'columns:',
+      '  - id: todo',
+      '    label: Todo',
+      '  - id: done',
+      '    label: Done',
+      'kinds:',
+      '  - id: seed',
+      '  - id: brief',
+      `    template: ${template}`,
+      'current:',
+      '  stage: 1',
+      '  phase: 1',
+      '',
+    ].join('\n');
+
+  const boardOf = async (manifestPath: string) => {
+    const params = new URLSearchParams({ manifestPath, path: '/backlog', query: '' });
+    return (await (await request(`/api/apps/page?${params}`)).json()) as {
+      ok: boolean;
+      state: { pool: { cards: { path: string }[] } };
+    };
+  };
+
+  it('opens sibling repos under a parent folder, keeps pool order, creates cards, and writes manifest-relative order', async () => {
+    await start(
+      {
+        'alpha/docs/tasks/tasks.yaml': manifestWithTemplate(),
+        'alpha/docs/tasks/brief.template.md': '---\ncolumn: todo\n---\n\n# Alpha Template\n',
+        'alpha/docs/tasks/unassigned/seeds/a.md': '---\ntitle: A\n---\n\n# A\n',
+        'alpha/docs/tasks/unassigned/seeds/b.md': '---\ntitle: B\n---\n\n# B\n',
+        'alpha/docs/tasks/unassigned/order.yaml':
+          '# Priority\n- unassigned/seeds/b.md  # top\n- unassigned/seeds/a.md\n',
+        'beta/docs/tasks/tasks.yaml': manifestWithTemplate(),
+        'beta/docs/tasks/brief.template.md': '---\ncolumn: todo\n---\n\n# Beta Template\n',
+      },
+      false
+    );
+
+    expect(await apps()).toMatchObject([
+      { app: 'tasks', manifestPath: 'alpha/docs/tasks/tasks.yaml', valid: true, errors: [] },
+      { app: 'tasks', manifestPath: 'beta/docs/tasks/tasks.yaml', valid: true, errors: [] },
+    ]);
+
+    const alphaBoard = await boardOf('alpha/docs/tasks/tasks.yaml');
+    expect(alphaBoard.ok).toBe(true);
+    expect(alphaBoard.state.pool.cards.map((c) => c.path)).toEqual([
+      'alpha/docs/tasks/unassigned/seeds/b.md',
+      'alpha/docs/tasks/unassigned/seeds/a.md',
+    ]);
+
+    for (const repo of ['alpha', 'beta']) {
+      const created = await post('/api/apps/op', {
+        manifestPath: `${repo}/docs/tasks/tasks.yaml`,
+        op: {
+          type: 'create-card',
+          boardPath: `${repo}/docs/tasks/stage1/phase1`,
+          title: 'Hello',
+          kind: 'brief',
+        },
+      });
+      expect(created.status).toBe(200);
+      expect(
+        readFileSync(join(root, `${repo}/docs/tasks/stage1/phase1/briefs/hello.md`), 'utf8')
+      ).toContain(repo === 'alpha' ? '# Alpha Template' : '# Beta Template');
+    }
+
+    const reordered = await post('/api/apps/op', {
+      manifestPath: 'alpha/docs/tasks/tasks.yaml',
+      op: {
+        type: 'reorder-pool',
+        paths: ['alpha/docs/tasks/unassigned/seeds/a.md', 'alpha/docs/tasks/unassigned/seeds/b.md'],
+      },
+    });
+    expect(reordered.status).toBe(200);
+    expect(readFileSync(join(root, 'alpha/docs/tasks/unassigned/order.yaml'), 'utf8')).toBe(
+      '# Priority\n- unassigned/seeds/a.md\n- unassigned/seeds/b.md  # top\n'
+    );
+
+    const moved = await post('/api/apps/op', {
+      manifestPath: 'alpha/docs/tasks/tasks.yaml',
+      op: {
+        type: 'move-file',
+        path: 'alpha/docs/tasks/unassigned/seeds/a.md',
+        target: { boardPath: 'alpha/docs/tasks/stage1/phase1', column: 'todo' },
+      },
+    });
+    expect(moved.status).toBe(200);
+    expect(readFileSync(join(root, 'alpha/docs/tasks/unassigned/order.yaml'), 'utf8')).toBe(
+      '# Priority\n- unassigned/seeds/b.md  # top\n'
+    );
+  });
+
+  it('opens a served subfolder inside a repository (e.g. serving docs/)', async () => {
+    await start(
+      {
+        'docs/tasks/tasks.yaml': manifestWithTemplate(),
+        'docs/tasks/brief.template.md': '---\ncolumn: todo\n---\n\n# Subfolder Template\n',
+        'docs/tasks/unassigned/seeds/a.md': '---\ntitle: A\n---\n\n# A\n',
+        'docs/tasks/unassigned/seeds/b.md': '---\ntitle: B\n---\n\n# B\n',
+        'docs/tasks/unassigned/order.yaml': '- unassigned/seeds/b.md\n- unassigned/seeds/a.md\n',
+      },
+      true
+    );
+    await host.close();
+    host = createHost({
+      root: join(root, 'docs'),
+      origin,
+      token: null,
+      env,
+      warn: () => undefined,
+    });
+    await host.ready();
+
+    expect(await apps()).toMatchObject([
+      { app: 'tasks', manifestPath: 'tasks/tasks.yaml', valid: true, errors: [] },
+    ]);
+    const board = await boardOf('tasks/tasks.yaml');
+    expect(board.state.pool.cards.map((c) => c.path)).toEqual([
+      'tasks/unassigned/seeds/b.md',
+      'tasks/unassigned/seeds/a.md',
+    ]);
+    const created = await post('/api/apps/op', {
+      manifestPath: 'tasks/tasks.yaml',
+      op: { type: 'create-card', boardPath: 'tasks/stage1/phase1', title: 'Sub', kind: 'brief' },
+    });
+    expect(created.status).toBe(200);
+    expect(readFileSync(join(root, 'docs/tasks/stage1/phase1/briefs/sub.md'), 'utf8')).toContain(
+      '# Subfolder Template'
+    );
+  });
+
+  it('works at a repository’s own root and when the tasks folder is moved without editing files', async () => {
+    const portable = {
+      'tasks.yaml': manifestWithTemplate(),
+      'brief.template.md': '---\ncolumn: todo\n---\n\n# Repo Template\n',
+      'unassigned/seeds/a.md': '---\ntitle: A\n---\n\n# A\n',
+      'unassigned/seeds/b.md': '---\ntitle: B\n---\n\n# B\n',
+      'unassigned/order.yaml': '- unassigned/seeds/b.md\n- unassigned/seeds/a.md\n',
+    };
+    const at = (dir: string) =>
+      Object.fromEntries(Object.entries(portable).map(([k, v]) => [`${dir}/${k}`, v]));
+
+    await start(at('docs/tasks'), true);
+    expect(await apps()).toMatchObject([
+      { app: 'tasks', manifestPath: 'docs/tasks/tasks.yaml', valid: true, errors: [] },
+    ]);
+    expect((await boardOf('docs/tasks/tasks.yaml')).state.pool.cards.map((c) => c.path)).toEqual([
+      'docs/tasks/unassigned/seeds/b.md',
+      'docs/tasks/unassigned/seeds/a.md',
+    ]);
+
+    await host.close();
+    root = join(folder.path, 'moved');
+    await start(at('planning/work'), false);
+    expect(await apps()).toMatchObject([
+      { app: 'tasks', manifestPath: 'planning/work/tasks.yaml', valid: true, errors: [] },
+    ]);
+    expect((await boardOf('planning/work/tasks.yaml')).state.pool.cards.map((c) => c.path)).toEqual(
+      ['planning/work/unassigned/seeds/b.md', 'planning/work/unassigned/seeds/a.md']
+    );
+  });
+
+  it('writes manifest-relative order entries for a template-less nested board with no order.yaml', async () => {
+    await start(
+      {
+        'repo/docs/tasks/tasks.yaml': [
+          'version: 1',
+          'columns:',
+          '  - id: todo',
+          '    label: Todo',
+          '  - id: done',
+          '    label: Done',
+          'kinds:',
+          '  - id: seed',
+          'current:',
+          '  stage: 1',
+          '  phase: 1',
+          '',
+        ].join('\n'),
+        'repo/docs/tasks/unassigned/seeds/a.md': '---\ntitle: A\n---\n\n# A\n',
+        'repo/docs/tasks/unassigned/seeds/b.md': '---\ntitle: B\n---\n\n# B\n',
+      },
+      false
+    );
+
+    const reordered = await post('/api/apps/op', {
+      manifestPath: 'repo/docs/tasks/tasks.yaml',
+      op: {
+        type: 'reorder-pool',
+        paths: ['repo/docs/tasks/unassigned/seeds/b.md', 'repo/docs/tasks/unassigned/seeds/a.md'],
+      },
+    });
+    expect(reordered.status).toBe(200);
+    expect(readFileSync(join(root, 'repo/docs/tasks/unassigned/order.yaml'), 'utf8')).toContain(
+      '- unassigned/seeds/b.md\n- unassigned/seeds/a.md\n'
+    );
+  });
+
+  it('refuses an old-form repo-root template path instead of resolving it', async () => {
+    await start(
+      {
+        'docs/tasks/tasks.yaml': manifestWithTemplate('docs/tasks/brief.template.md'),
+        'docs/tasks/brief.template.md': '---\ncolumn: todo\n---\n\n# Old\n',
+      },
+      true
+    );
+
+    expect(await apps()).toMatchObject([
+      {
+        app: 'tasks',
+        manifestPath: 'docs/tasks/tasks.yaml',
+        valid: false,
+        errors: [
+          "template for kind 'brief': 'docs/tasks/docs/tasks/brief.template.md' does not exist",
+        ],
+      },
+    ]);
   });
 });

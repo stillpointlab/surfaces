@@ -72,13 +72,16 @@ export interface Renaming {
 /**
  * Why `path` cannot be created, or renamed to: the page's own check before
  * anything is sent. The server checks again, and refuses what this lets by (a
- * `.` segment, a backslash, git's folder, a file the listing did not show).
+ * backslash, git's folder, a file the listing did not show). A `.` segment is
+ * refused here: the browser drops it from the address before the server sees
+ * it, so the file would land under another name than the one typed.
  */
 export function pathProblem(index: ListingIndex, path: string, renaming?: Renaming): string | null {
   const check = words.fileOps.check;
   if (path === '') return check.empty;
   if (path.startsWith('/')) return check.leadingSlash;
   if (path.split('/').includes('..')) return check.dotDot;
+  if (path.split('/').includes('.')) return check.dot;
   if (path.endsWith('/')) return check.noName;
   if (renaming?.kind === 'folder' && path.startsWith(`${renaming.from}/`)) {
     return check.insideItself;

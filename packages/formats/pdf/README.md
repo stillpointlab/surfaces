@@ -221,7 +221,9 @@ is what a person sees; the text is there to be selected, found and read.
   whose text pdf.js cannot read is the same, and nothing is said of it.
 - **A drag past a line's end** does what pdf.js's viewer does: while the mouse is down in the
   column, an element at the end of each page's text covers the page under the text, and cannot be
-  selected, so the drag keeps to the text it crossed rather than taking the rest of the page. It
+  selected, so the drag keeps to the text it crossed rather than taking the rest of the page. A drag
+  through empty space takes only the text the pointer passed over, where a text editor would
+  take every line between: that is pdf.js's design, and its viewer does the same. It
   is the column's class (`pdf-preview__pages--selecting`), not a page's, so a drag into the next
   page finds that page covered too. A page's box clips with `overflow: clip`, not `hidden`, which
   makes it a scroll container: in Firefox a drag from one page into the next then took the rest of
@@ -344,7 +346,8 @@ magick -size 200x150 -seed 7 plasma:red-blue -blur 0x2 -depth 8 -define jp2:rate
 # first twice as tall as the others), cjk.pdf (Japanese text,
 # UniJIS-UCS2-H), jpx.pdf (the image above, JPXDecode), dense.pdf (a page of dense text, 6,457
 # characters in 67 lines, for measuring the text), not-a-pdf.pdf (text under a .pdf name) and
-# count.pdf (one page, in a page tree that says it has 4,294,967,296)
+# count.pdf (one page, named twice in a page tree that says it has 4,294,967,296, so pages 1 and
+# 2 are the same page and no page after them can be drawn)
 node dev/make-pdfs.ts
 # dev/media/password.pdf: text.pdf with the password "secret" to open it, and "owner" its owner's
 gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOwnerPassword=owner -sUserPassword=secret -dEncryptionR=3 -dKeyLength=128 -o dev/media/password.pdf dev/media/text.pdf

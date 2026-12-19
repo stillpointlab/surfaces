@@ -38,6 +38,11 @@ contract (`put` is a proposal), so both share `packages/common` and the scaffold
   just those (inventory's `./paths`).
 - **Shared types** (the app's file model, its path rules) are exported from the root, so a host
   imports them from the package and keeps no copy.
+- **Paths in structural files anchor at the manifest's folder.** Any path an app stores in its own
+  structural files (manifests, order files) is relative to `dirname(manifestPath)` and may not
+  escape it (no leading `/`, no `..`), so an app folder stays portable across served roots and
+  moves without edits. User content (Markdown links inside cards, say) stays file-relative, and
+  ops, views and snapshots still use the host's served paths.
 - **The README is the file-format reference**: what the manifest and the files in scope hold, for
   someone editing them by hand.
 - **Build and test** with the shared tooling: `formatPackage` from `tooling/tsup.ts`, and

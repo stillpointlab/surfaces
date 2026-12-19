@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { checkinCountOf, checkinRequestOf, hasUncommittedChange } from './checkinRequest.js';
 
-import type { SharedTaskBoardState, SharedTaskCard, SharedTaskStageState } from './types.js';
+import type {
+  SharedTaskBacklogState,
+  SharedTaskBoardState,
+  SharedTaskCard,
+  SharedTaskStageState,
+} from './types.js';
 
 const card = (path: string, facts: Partial<SharedTaskCard> = {}): SharedTaskCard =>
   ({ path, column: 'todo', dirty: false, changed: false, ...facts }) as SharedTaskCard;
@@ -65,5 +70,22 @@ describe('checkinRequestOf', () => {
     });
     expect(request.cards.map((found) => found.path)).toEqual(['s3/p1/a.md']);
     expect(checkinCountOf(request)).toBe(1);
+  });
+
+  it('the backlog pool: changed pool cards, order file, and housekeeping, titled Backlog', () => {
+    const state = {
+      pool: { ...pool, path: 'docs/tasks/unassigned' },
+      housekeeping: [{ path: 'docs/tasks/tasks.yaml', kind: 'manifest' }],
+    } as unknown as SharedTaskBacklogState;
+    const request = checkinRequestOf(state, 'pool');
+    expect(request).toMatchObject({
+      boardPath: 'docs/tasks/unassigned',
+      boardLabel: 'Backlog',
+      stage: null,
+      orderFile: { path: pool.orderPath },
+      housekeeping: [{ path: 'docs/tasks/tasks.yaml', kind: 'manifest' }],
+    });
+    expect(request.cards.map((found) => found.path)).toEqual(['docs/tasks/unassigned/seeds/a.md']);
+    expect(checkinCountOf(request)).toBe(3);
   });
 });

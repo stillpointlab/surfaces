@@ -267,6 +267,41 @@ describe('editing and saving', () => {
     expect(host.puts).toHaveLength(1);
   });
 
+  it('Ctrl+S and Cmd+S save nothing while a dialog is open: the path dialog, a confirm', async () => {
+    await openInEditor('a.md');
+    editor().type('x');
+    const save = (how: { ctrlKey: true } | { metaKey: true }) => {
+      const event = new KeyboardEvent('keydown', { key: 's', cancelable: true, ...how });
+      window.dispatchEvent(event);
+      return event;
+    };
+    // The New file dialog.
+    void page.fileOps.newFile('');
+    await settle();
+    const pathDialog = $<ModalDialog>('modal-dialog.file-op');
+    expect(pathDialog.isOpen).toBe(true);
+    // Still never the browser's own Save Page.
+    expect(save({ ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(save({ metaKey: true }).defaultPrevented).toBe(true);
+    await settle();
+    expect(host.puts).toEqual([]);
+    pathDialog.querySelector<HTMLButtonElement>('[data-answer="cancel"]')!.click();
+    await settle();
+    // The question before unsaved edits are left.
+    treeEvent('tree-activate', 'docs/b.md');
+    await settle();
+    expect(asking()).not.toBeNull();
+    save({ ctrlKey: true });
+    await settle();
+    expect(host.puts).toEqual([]);
+    await answer('cancel');
+    // With every dialog closed, the key saves again.
+    save({ ctrlKey: true });
+    await settle();
+    expect(host.puts).toHaveLength(1);
+    expect(host.disk.get('a.md')).toBe('# A\nx');
+  });
+
   it('a save refused with HOST_FILE_CHANGED shows the banner, with no event', async () => {
     await openInEditor('a.md');
     editor().type('mine');
@@ -385,6 +420,30 @@ describe('a change on disk', () => {
     expect(host.disk.get('a.md')).toBe('# A\nmine');
     expect(banner()).toBeNull();
     expect(unsaved()).toBe(false);
+  });
+
+  it('disables Reload while a save under the banner is on its way', async () => {
+    await openInEditor('a.md');
+    editor().type('mine');
+    host.writeOutside('a.md', 'theirs');
+    await settle();
+    host.holdPut = true;
+    void page.pane.save();
+    await settle();
+    await answer('confirm');
+    expect(banner()).not.toBeNull();
+    expect($<HTMLButtonElement>('.pane-reload').disabled).toBe(true);
+    $<HTMLButtonElement>('.pane-reload').click();
+    await settle();
+    expect(asking()).toBeNull();
+    host.holdPut = false;
+    host.releasePut();
+    await settle();
+    expect(host.disk.get('a.md')).toBe('# A\nmine');
+    expect(editor().getContent()).toBe('# A\nmine');
+    expect(banner()).toBeNull();
+    expect(unsaved()).toBe(false);
+    expect($<HTMLButtonElement>('.pane-reload').disabled).toBe(false);
   });
 
   it('when the disk now holds exactly the edits, nothing is unsaved', async () => {
@@ -632,6 +691,20 @@ describe('a server started again', () => {
     ]);
     expect(notice.dataset.tone).toBe('error');
     expect(notice.querySelector('.page-notice-close')).toBeNull();
+  });
+});
+
+describe('the notice', () => {
+  it('scrolls its many lines inside a longest height, with its button outside them', async () => {
+    start();
+    await page.ready;
+    const lines = Array.from({ length: 300 }, (_, n) => `f${n}.txt was added as f${n} 2.txt.`);
+    page.notify({ text: 'Added 300 files.', lines, tone: 'warning' });
+    const list = $('.page-notice-lines');
+    expect(list.querySelectorAll('li')).toHaveLength(300);
+    expect(getComputedStyle(list).maxHeight).not.toBe('none');
+    expect(getComputedStyle(list).overflowY).toBe('auto');
+    expect(list.contains($('.page-notice-close'))).toBe(false);
   });
 });
 

@@ -50,6 +50,79 @@ describe('CodeEditor content buffering (pre-view)', () => {
     document.body.replaceChildren();
   });
 
+  /** What a drag of files from the desktop carries; a drop can read the files. */
+  const fileTransfer = () =>
+    ({
+      types: ['Files'],
+      files: [new File(['DROPPED TEXT\n'], 'dropped.txt', { type: 'text/plain' })],
+      dropEffect: 'copy',
+      getData: () => '',
+    }) as unknown as DataTransfer;
+
+  /** What a drag of words carries. */
+  const textTransfer = (text: string) =>
+    ({
+      types: ['text/plain'],
+      files: [],
+      dropEffect: 'copy',
+      getData: (type: string) => (type === 'text/plain' || type === 'Text' ? text : ''),
+    }) as unknown as DataTransfer;
+
+  const drag = (target: HTMLElement, type: string, dataTransfer: DataTransfer) => {
+    const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
+    Object.defineProperties(event, {
+      dataTransfer: { value: dataTransfer },
+      clientX: { value: 0 },
+      clientY: { value: 0 },
+    });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  // A file read takes a turn of the event loop or two.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  it('refuses a dropped file: nothing is typed in and the browser does not open it', async () => {
+    const { el, editorContent } = await connect('const value = 1;');
+    const listener = vi.fn();
+    el.addEventListener('content-change', listener);
+    const heard = vi.fn();
+    document.addEventListener('drop', heard);
+
+    const dropped = drag(editorContent, 'drop', fileTransfer());
+    await settle();
+    document.removeEventListener('drop', heard);
+
+    expect(el.getContent()).toBe('const value = 1;');
+    expect(listener).not.toHaveBeenCalled();
+    expect(dropped.defaultPrevented).toBe(true);
+    // The host still hears it.
+    expect(heard).toHaveBeenCalledOnce();
+  });
+
+  it('shows no drop while files are dragged over it', async () => {
+    const { editorContent } = await connect('const value = 1;');
+
+    for (const type of ['dragenter', 'dragover']) {
+      const data = fileTransfer();
+      const event = drag(editorContent, type, data);
+      expect(event.defaultPrevented).toBe(true);
+      expect(data.dropEffect).toBe('none');
+    }
+  });
+
+  it('still takes a drop of text', async () => {
+    const { el, editorContent } = await connect('const value = 1;');
+
+    const data = textTransfer('let ');
+    const over = drag(editorContent, 'dragover', data);
+    const dropped = drag(editorContent, 'drop', data);
+
+    expect(over.defaultPrevented).toBe(false);
+    expect(dropped.defaultPrevented).toBe(true);
+    expect(el.getContent()).toContain('let ');
+  });
+
   it('defaults to empty content', () => {
     expect(create().getContent()).toBe('');
   });

@@ -52,26 +52,25 @@ async function resolve(
 }
 
 describe('tasksPages: the landing', () => {
-  it.each(BASES)('redirects to the highest phase over %s', async (base) => {
-    expect(await resolve('', { base })).toEqual({ redirect: `${base}/stage/3/phase/6` });
+  it.each(BASES)('redirects to the highest stage over %s', async (base) => {
+    expect(await resolve('', { base })).toEqual({ redirect: `${base}/stage/3` });
     expect(asked).toEqual([{ type: 'nav' }]);
   });
 
-  it('lands on the pointer’s phase when the nav has it', async () => {
-    nav!.nav.stages[0].phases.unshift({
-      phase: 5,
-      path: 'docs/tasks/stage3/phase5',
-      label: 'Phase 5',
+  it('lands on the pointer’s stage when the nav has it', async () => {
+    nav!.nav.stages.unshift({
+      stage: 2,
+      phases: [{ phase: 5, path: 'docs/tasks/stage2/phase5', label: 'Phase 5' }],
     });
-    nav = { ...nav!, currentPointer: { stage: 3, phase: 5 } };
-    expect(await resolve('')).toEqual({ redirect: '/apps/x/stage/3/phase/5' });
+    nav = { ...nav!, currentPointer: { stage: 2, phase: 5 } };
+    expect(await resolve('')).toEqual({ redirect: '/apps/x/stage/2' });
     nav = { ...nav, currentPointer: { stage: 9, phase: 9 } };
-    expect(await resolve('')).toEqual({ redirect: '/apps/x/stage/3/phase/6' });
+    expect(await resolve('')).toEqual({ redirect: '/apps/x/stage/3' });
   });
 
   it.each(BASES)('redirects an old ?path= link to a phase for good, over %s', async (base) => {
     expect(await resolve('', { base, query: { path: 'docs/tasks/stage3/phase6' } })).toEqual({
-      redirect: `${base}/stage/3/phase/6`,
+      redirect: `${base}/stage/3?phase=6`,
       permanent: true,
     });
   });
@@ -132,35 +131,61 @@ describe('tasksPages: the landing', () => {
   });
 });
 
-describe('tasksPages: a stage and a phase', () => {
-  it('shows a phase’s board with the strip’s state beside it', async () => {
-    expect(await resolve('/stage/3/phase/6')).toEqual({
-      view: { type: 'board', path: 'docs/tasks/stage3/phase6' },
-      extras: {
-        nav: {
-          ...nav,
-          current: { stage: 3, phase: 6, other: false, boardPath: 'docs/tasks/stage3/phase6' },
-        },
-        docsRoot: 'docs/tasks',
-      },
-    });
-  });
+describe('tasksPages: stage, legacy phase redirect, and backlog', () => {
+  it.each(BASES)(
+    'redirects legacy /stage/:s/phase/:p permanently to ?phase=, over %s',
+    async (base) => {
+      expect(await resolve('/stage/3/phase/6', { base })).toEqual({
+        redirect: `${base}/stage/3?phase=6`,
+        permanent: true,
+      });
+      expect(await resolve('/stage/3/phase/9', { base })).toEqual({
+        redirect: `${base}/stage/3?phase=9`,
+        permanent: true,
+      });
+    }
+  );
 
-  it('shows a phase the nav does not have as a board at its conventional path', async () => {
-    expect(await resolve('/stage/3/phase/9')).toMatchObject({
-      view: { type: 'board', path: 'docs/tasks/stage3/phase9' },
-    });
-    expect(await resolve('/stage/3/phase/9', { manifestPath: 'tasks.yaml' })).toMatchObject({
-      view: { type: 'board', path: 'stage3/phase9' },
-      extras: { docsRoot: '' },
-    });
-  });
-
-  it('shows a stage’s phases, with the strip on the stage', async () => {
+  it('shows a stage’s phases, with the strip on the stage and phaseFilter null by default', async () => {
     expect(await resolve('/stage/3')).toEqual({
       view: { type: 'stage', stage: 3 },
       extras: {
         nav: { ...nav, current: { stage: 3, phase: null, other: false, boardPath: '' } },
+        docsRoot: 'docs/tasks',
+        phaseFilter: null,
+      },
+    });
+  });
+
+  it('parses an optional valid ?phase= query on /stage/:stage, and ignores invalid values', async () => {
+    expect(await resolve('/stage/3', { query: { phase: '6' } })).toEqual({
+      view: { type: 'stage', stage: 3 },
+      extras: {
+        nav: { ...nav, current: { stage: 3, phase: 6, other: false, boardPath: '' } },
+        docsRoot: 'docs/tasks',
+        phaseFilter: 6,
+      },
+    });
+    for (const invalid of ['0', 'abc', '06', '-1', '']) {
+      expect(await resolve('/stage/3', { query: { phase: invalid } }), invalid).toEqual({
+        view: { type: 'stage', stage: 3 },
+        extras: {
+          nav: { ...nav, current: { stage: 3, phase: null, other: false, boardPath: '' } },
+          docsRoot: 'docs/tasks',
+          phaseFilter: null,
+        },
+      });
+    }
+  });
+
+  it('serves /backlog with the pool view and backlog selected in nav', async () => {
+    expect(await resolve('/backlog')).toEqual({
+      view: { type: 'pool' },
+      extras: {
+        nav: {
+          ...nav,
+          current: { stage: null, phase: null, other: false, backlog: true, boardPath: '' },
+        },
         docsRoot: 'docs/tasks',
       },
     });
@@ -195,7 +220,7 @@ describe('tasksPages: a stage and a phase', () => {
 describe('tasksPages', () => {
   it('answers not found on every page when there is no nav to project', async () => {
     nav = null;
-    for (const path of ['', '/stage/3', '/stage/3/phase/6']) {
+    for (const path of ['', '/stage/3', '/stage/3/phase/6', '/backlog']) {
       expect(await resolve(path), path).toEqual({ notFound: true });
     }
     expect(await resolve('', { query: { path: 'docs/tasks/stage3/phase6' } })).toEqual({
@@ -203,20 +228,31 @@ describe('tasksPages', () => {
     });
   });
 
-  it('serve the same sub-paths as Context Manager’s', () => {
+  it('serve landing, stage, legacy phase redirect, and backlog sub-paths', () => {
     expect(tasksPages.map((page) => page.path)).toEqual([
       '',
       '/stage/:stage',
       '/stage/:stage/phase/:phase',
+      '/backlog',
     ]);
   });
 
-  it('title a board by its label, a stage by its number, and the empty state as Tasks', () => {
-    const [landing, stagePage, phasePage] = tasksPages;
+  it('title a board by its label, a stage by its number, backlog as Backlog, and the empty state as Tasks', () => {
+    const [landing, stagePage, phasePage, backlogPage] = tasksPages;
     const board = { board: { label: 'Stage 3 — Phase 6' }, cards: [], pool: { cards: [] } };
     const stage = { stage: 3, phases: [], pool: { cards: [] } };
+    const pool = {
+      pool: { cards: [] },
+      columns: [],
+      defaultColumn: 'todo',
+      kinds: [],
+      tags: [],
+      housekeeping: [],
+    };
     expect(phasePage.title(board)).toBe('Stage 3 — Phase 6 — Tasks');
     expect(stagePage.title(stage)).toBe('Stage 3 — Tasks');
+    expect(backlogPage.title(pool)).toBe('Backlog — Tasks');
+    expect(backlogPage.title(null)).toBe('Tasks');
     expect(landing.title(board)).toBe('Stage 3 — Phase 6 — Tasks');
     expect(landing.title(null)).toBe('Tasks');
   });

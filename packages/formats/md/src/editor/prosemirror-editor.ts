@@ -106,6 +106,22 @@ interface EditorModules {
   frontmatterViewPlugin: typeof frontmatterViewPlugin;
 }
 
+/**
+ * A drag that carries files is refused. ProseMirror would type in any text it
+ * carries besides (a drag of files can carry their addresses as `text/uri-list`),
+ * and it leaves a drop of files alone uncancelled, to the browser. Returning true
+ * skips ProseMirror's own handling, which cancels nothing then, so this does; the
+ * event still bubbles to the host. A drag of text carries no files and is left to
+ * ProseMirror.
+ */
+const refuseFiles = (_view: EditorView, event: DragEvent): boolean => {
+  const data = event.dataTransfer;
+  if (!data || !Array.from(data.types ?? []).includes('Files')) return false;
+  event.preventDefault();
+  data.dropEffect = 'none';
+  return true;
+};
+
 // The engine's modules: imported on first connect and shared by every instance.
 const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
   const modules = await Promise.all([
@@ -414,6 +430,11 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
         // Every transaction refreshes the toolbar, selection changes included
         // (ProseMirror dispatches one for each, mouse selection too), so no polling.
         this.toolbar?.updateState();
+      },
+      handleDOMEvents: {
+        dragenter: refuseFiles,
+        dragover: refuseFiles,
+        drop: refuseFiles,
       },
       handlePaste: (view: EditorView, event: ClipboardEvent) => {
         const text = event.clipboardData?.getData('text/plain');
