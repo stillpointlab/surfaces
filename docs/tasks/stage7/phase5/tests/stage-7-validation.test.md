@@ -24,9 +24,9 @@ tags: [local-host, formats]
 
 ## Setup (once)
 
-- [ ] In this repository, on `main`: `npm ci && npm run build`.
-- [ ] A scratch folder with a note, a code file, a folder, and a few of the image package's
-      test pictures:
+- [x] In this repository, on `main`: `npm ci && npm run build`.
+- [x] A scratch folder with a note, a code file, a folder, and a few of the image package's test
+      pictures:
 
   ```sh
   S=$PWD   # this repository
@@ -38,67 +38,78 @@ tags: [local-host, formats]
   git add -A && git commit -qm start
   ```
 
-- [ ] `node $S/packages/hosts/local/bin/surfaces.js ~/s7`. Nothing here touches a remote.
-- [ ] Outside `~/s7`, on the desktop or in the file manager: a picture to drag, and two photos
-      of your own from a camera or a phone, JPEGs, one of them large (20 megapixels or more).
-      Copies: the steps below write over them.
+- [x] `node $S/packages/hosts/local/bin/surfaces.js ~/s7`. Nothing here touches a remote.
+- [x] Outside `~/s7`, on the desktop or in the file manager: a picture to drag, and two photos of
+      your own from a camera or a phone, JPEGs, one of them large (20 megapixels or more). Copies:
+      the steps below write over them.
 
 ---
 
 ## 1. A file brought into the folder
 
-- [ ] **Carried (phase 3):** open `readme.md`, then drag the picture from the file manager and
-      drop it on the pane, not on the tree → the page stays as it was, the note still open; the
-      browser does not leave the page to show the picture. In Chromium, and in Firefox. The
-      scripts' browsers do not open a dropped file on any page, so no script could show this.
-- [ ] With `readme.md` in Edit, and then `app.js` in Edit: drop the picture on the text →
-      nothing is typed in, nothing is added, and the page stays. In Firefox too: no script
-      drives a real drag from the desktop there, so this is the one place it is shown.
+- [x] **Carried (phase 3):** open `readme.md`, then drag the picture from the file manager and drop
+      it on the pane, not on the tree → the page stays as it was, the note still open; the browser
+      does not leave the page to show the picture. In Chromium, and in Firefox. The scripts'
+      browsers do not open a dropped file on any page, so no script could show this.
+- [x] With `readme.md` in Edit, and then `app.js` in Edit: drop the picture on the text → nothing is
+      typed in, nothing is added, and the page stays. In Firefox too: no script drives a real drag
+      from the desktop there, so this is the one place it is shown.
 - [ ] **Carried (phase 3):** drag the picture over the `art` folder in the tree → the folder is
       marked. Press Escape while still dragging → the mark clears, and nothing is added.
-- [ ] Drop the picture on `art` → it lands there, the tree shows it, and it opens. Undo takes
-      it away.
+  - NOTE: dragging here over the folder has the + icon on MacOS and if I press Escape that plus icon
+    disappears. However, the file still is dragging (probably an OS thing) and if I release drag
+    with the + sign missing it still adds the file to the art folder
+- [x] Drop the picture on `art` → it lands there, the tree shows it, and it opens.
+- [ ] Undo takes it away.
+  - If I press Cmd-Z on MacOS after the successful drop the image remains in the art folder (nothing
+    seems to happen at all)
 
 ## 2. The image editor
 
 Bring the two photos in first: drop them on the tree.
 
-- [ ] Open a photo and choose Edit → the picture, with Crop, Turn left, Turn right, Flip
-      across, Flip down, Resize, Undo and Redo above it, and its size in pixels.
-- [ ] Crop: drag a corner and a side of the box → what will be cut away is shaded; the four
-      fields follow the box. Apply → the picture is the box. Does the drag feel right under
-      the hand?
-- [ ] Ctrl+Z with the focus in the editor → the crop is undone, and the page's own Undo button
-      did nothing to the folder. Ctrl+Shift+Z → cropped again.
-- [ ] Resize: halve the width with "Keep proportions" ticked → the height follows. Apply, then
-      Save → the Preview shows the smaller, cropped picture, and the tree marks the file
-      changed.
-- [ ] **Carried (phase 4):** open the other photo, a JPEG from a camera or a phone, in Edit,
-      press Turn right, and Save. Open the saved file in the desktop's own image viewer,
-      outside the browser → it shows turned, as the Preview does. The save set the file's
-      orientation tag and encoded nothing, and no script here drives a desktop viewer.
-- [ ] **Carried (phase 4):** on the large photo (20 megapixels or more), in Edit: crop it, and
-      Save → the save feels prompt, about a second, and the page answers while it works. In
-      Chromium, and in Firefox. The walk's scripts measured 0.4 s in Chromium and 0.5 s in
-      Firefox for 24 megapixels, where the build's had measured 0.6 to 1.6 s, and in Firefox the
-      page paused for up to 0.2 s while it worked; this step is how it feels.
-- [ ] Turn a photo and do not save. Click another file in the tree → asked first. Stay, then
-      turn it back the other way → nothing is unsaved, and leaving asks nothing.
-- [ ] Turn a photo and do not save. In a terminal, `touch` the file → "This file changed on
-      disk after you opened it. Your edits are not saved.", and the turn is still there.
-- [ ] `quarters.gif` in Edit → the tools, no Save, and a line that says the browsers cannot
-      write a GIF. Turn it, then "Save a copy" → the dialog offers `quarters.png`; saved, it
-      opens, turned. The page's Undo takes the copy away.
+- [x] Open a photo and choose Edit → the picture, with Crop, Turn left, Turn right, Flip across,
+      Flip down, Resize, Undo and Redo above it, and its size in pixels.
+- [x] Crop: drag a corner and a side of the box → what will be cut away is shaded; the four fields
+      follow the box. Apply → the picture is the box. Does the drag feel right under the hand?
+- [x] Ctrl+Z with the focus in the editor → the crop is undone, and the page's own Undo button did
+      nothing to the folder. Ctrl+Shift+Z → cropped again.
+- [x] Resize: halve the width with "Keep proportions" ticked → the height follows. Apply, then Save
+      → the Preview shows the smaller, cropped picture, and the tree marks the file changed.
+  - NOTE: I was editing a webp image I got an error on save: "Your edits could not be saved. The
+    browser wrote image/png where WebP was asked for, so nothing was saved."
+- [ ] **Carried (phase 4):** open the other photo, a JPEG from a camera or a phone, in Edit, press
+      Turn right, and Save. Open the saved file in the desktop's own image viewer, outside the
+      browser → it shows turned, as the Preview does. The save set the file's orientation tag and
+      encoded nothing, and no script here drives a desktop viewer.
+  - NOTE: I was editing a jpeg here and got the same error as above: "Your edits could not be saved.
+    The browser wrote image/png where WebP was asked for, so nothing was saved."
+- [ ] **Carried (phase 4):** on the large photo (20 megapixels or more), in Edit: crop it, and Save
+      → the save feels prompt, about a second, and the page answers while it works. In Chromium, and
+      in Firefox. The walk's scripts measured 0.4 s in Chromium and 0.5 s in Firefox for 24
+      megapixels, where the build's had measured 0.6 to 1.6 s, and in Firefox the page paused for up
+      to 0.2 s while it worked; this step is how it feels.
+  - NOTE: did not test large photo
+- [x] Turn a photo and do not save. Click another file in the tree → asked first. Stay, then turn it
+      back the other way → nothing is unsaved, and leaving asks nothing.
+- [x] Turn a photo and do not save. In a terminal, `touch` the file → "This file changed on disk
+      after you opened it. Your edits are not saved.", and the turn is still there.
+- [x] `quarters.gif` in Edit → the tools, no Save, and a line that says the browsers cannot write a
+      GIF. Turn it, then "Save a copy" → the dialog offers `quarters.png`; saved, it opens, turned.
+      The page's Undo takes the copy away.
 - [ ] `moving.gif` in Edit → a line that says it moves and has 3 frames, and no tool.
-- [ ] With the system in its other theme, dark or light: the tools, the crop's shade and the
-      crop and resize panels read well. The walk kept screenshots of each and no script judges
-      a look.
+  - NOTE: no line that shows the number of frames, just the "The browsers cannot write a GIF, so
+    this picture is saved as a copy, a PNG.". All tools are shown
+- [ ] With the system in its other theme, dark or light: the tools, the crop's shade and the crop
+      and resize panels read well. The walk kept screenshots of each and no script judges a look.
+  - NOTE: no control in surfaces allows me to set dark/light mode. I won't change system settings to
+    test this
 
 ## 3. A picture deleted, and an SVG's source
 
-- [ ] Delete a photo from its row's menu, then the page's Undo → it is back, and opens.
-- [ ] `square.svg` → its Preview is a red rectangle. Edit → its source, as text. Change `red`
-      to `blue` and save → the Preview is blue.
+- [x] Delete a photo from its row's menu, then the page's Undo → it is back, and opens.
+- [x] `square.svg` → its Preview is a red rectangle. Edit → its source, as text. Change `red` to
+      `blue` and save → the Preview is blue.
 
 ---
 
