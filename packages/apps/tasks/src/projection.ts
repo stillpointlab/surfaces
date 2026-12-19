@@ -1,9 +1,9 @@
 /**
  * Tasks from a host's files (phase 7, tasks-rules): the snapshot a host hands
- * the core, the instance resolved from it, and the three states the elements
- * render — a board, a stage, the nav. Pure: the host reads the files (drafts
- * already laid over) and supplies the facts only it knows; nothing here sees
- * goods, users, caches or a repository.
+ * the core, the instance resolved from it, and the four states the elements
+ * render — a board, a stage, the backlog pool, the nav. Pure: the host reads
+ * the files (drafts already laid over) and supplies the facts only it knows;
+ * nothing here sees goods, users, caches or a repository.
  */
 import { fail, ok } from '@stillpointlab/common-format/app';
 
@@ -28,6 +28,7 @@ import { orderPoolCards, parseOrderFileDetailed } from './pool.js';
 import type { TaskPoolDescriptor } from './boardDetection.js';
 import type { CardProjection } from './cardProjection.js';
 import type {
+  SharedTaskBacklogState,
   SharedTaskBoardDescriptor,
   SharedTaskBoardState,
   SharedTaskCard,
@@ -372,12 +373,30 @@ export function projectResolvedStage(
     phases: boards.map((board) => ({
       phase: board.phase!,
       path: board.path,
-      label: board.label,
+      label: `Phase ${board.phase!}`,
       cards: projectCards(snapshot, tasks, board, 'board', facts).sort(byPath),
     })),
     pool: projectTasksPool(snapshot, tasks, facts),
     housekeeping: [...(facts.housekeeping ?? [])],
     tags: manifest.tags,
+    ...(manifestWarnings.length > 0 ? { manifestWarnings } : {}),
+  };
+}
+
+/** The global backlog pool view from a resolved instance. */
+export function projectResolvedBacklog(
+  snapshot: TasksSnapshot,
+  tasks: ResolvedTasks,
+  facts: TasksHostFacts = {}
+): SharedTaskBacklogState {
+  const { manifest, manifestWarnings } = tasks;
+  return {
+    pool: projectTasksPool(snapshot, tasks, facts),
+    columns: manifest.columns,
+    defaultColumn: manifest.defaultColumn,
+    kinds: manifest.kinds,
+    tags: manifest.tags,
+    housekeeping: [...(facts.housekeeping ?? [])],
     ...(manifestWarnings.length > 0 ? { manifestWarnings } : {}),
   };
 }
@@ -420,6 +439,15 @@ export function projectTasksStage(
 ): SharedTaskStageState | null {
   const tasks = resolvedOrNull(snapshot);
   return tasks && projectResolvedStage(snapshot, tasks, stage, facts);
+}
+
+/** The global backlog pool view; `null` for a missing or broken manifest. */
+export function projectTasksBacklog(
+  snapshot: TasksSnapshot,
+  facts: TasksHostFacts = {}
+): SharedTaskBacklogState | null {
+  const tasks = resolvedOrNull(snapshot);
+  return tasks && projectResolvedBacklog(snapshot, tasks, facts);
 }
 
 /** The nav; `null` for a missing or broken manifest. */

@@ -256,8 +256,9 @@ describe('tasksBounds.op: edit-manifest', () => {
 });
 
 describe('tasksBounds.view', () => {
-  it('takes a board by a path of up to 1024 characters, a stage, and the nav', () => {
+  it('takes a board by a path of up to 1024 characters, a stage, the backlog pool, and the nav', () => {
     expect(tasksBounds.view({ type: 'nav' })).toEqual({ ok: true, view: { type: 'nav' } });
+    expect(tasksBounds.view({ type: 'pool' })).toEqual({ ok: true, view: { type: 'pool' } });
     expect(viewOk({ type: 'board', path: x(1024) })).toBe(true);
     expect(viewOk({ type: 'board', path: '' })).toBe(true);
     expect(viewOk({ type: 'board', path: x(1025) })).toBe(false);
@@ -273,6 +274,7 @@ describe('tasksBounds.view', () => {
       code: 'APP_VIEW_INVALID',
     });
     expect(viewOk({ type: 'nav', stage: 1 })).toBe(false);
+    expect(viewOk({ type: 'pool', stage: 1 })).toBe(false);
     expect(viewOk({ type: 'board' })).toBe(false);
   });
 });

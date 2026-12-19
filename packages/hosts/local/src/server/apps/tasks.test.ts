@@ -119,26 +119,44 @@ describe('tasks’ pages through the page route', () => {
     ]);
   });
 
-  it('redirects the landing to the current phase’s board, under the app’s base', async () => {
+  it('redirects the landing to the current stage, under the app’s base', async () => {
     expect(await page()).toEqual({
       status: 200,
       ok: true,
-      redirect: '#/app/docs/tasks/tasks.yaml/stage/1/phase/1',
+      redirect: '#/app/docs/tasks/tasks.yaml/stage/1',
     });
   });
 
-  it('answers a phase’s board, a stage, and a board by its old ?path= link', async () => {
-    const phase = await page('/stage/1/phase/1');
-    expect(phase).toMatchObject({ status: 200, view: { type: 'board', path: PHASE1 } });
-    expect(phase.extras).toMatchObject({ docsRoot: 'docs/tasks' });
+  it('answers a stage (with optional ?phase=), legacy phase redirects, /backlog, and old ?path= links', async () => {
+    const legacyPhase = await page('/stage/1/phase/1');
+    expect(legacyPhase).toEqual({
+      status: 200,
+      ok: true,
+      redirect: '#/app/docs/tasks/tasks.yaml/stage/1?phase=1',
+      permanent: true,
+    });
     const stage = await page('/stage/1');
     expect(stage).toMatchObject({
       status: 200,
       view: { type: 'stage', stage: 1 },
       title: 'Stage 1 — Tasks',
+      extras: { docsRoot: 'docs/tasks', phaseFilter: null },
+    });
+    const filteredStage = await page('/stage/1', 'phase=1');
+    expect(filteredStage).toMatchObject({
+      status: 200,
+      view: { type: 'stage', stage: 1 },
+      extras: { phaseFilter: 1, nav: { current: { stage: 1, phase: 1 } } },
+    });
+    const backlog = await page('/backlog');
+    expect(backlog).toMatchObject({
+      status: 200,
+      view: { type: 'pool' },
+      title: 'Backlog — Tasks',
+      extras: { docsRoot: 'docs/tasks', nav: { current: { backlog: true } } },
     });
     expect(await page('', `path=${encodeURIComponent(PHASE2)}`)).toMatchObject({
-      redirect: '#/app/docs/tasks/tasks.yaml/stage/1/phase/2',
+      redirect: '#/app/docs/tasks/tasks.yaml/stage/1?phase=2',
       permanent: true,
     });
     expect((await page('/stage/9')).status).toBe(404);
@@ -238,9 +256,11 @@ describe('tasks’ facts on a real repository', () => {
     expect(card.path.startsWith(`${PHASE2}/`)).toBe(true);
     expect(git(root, env, 'status', '--porcelain').trim()).toBe(`R  ${CARD} -> ${card.path}`);
     // Read again through the page, the mark is still there.
-    const board = await page('/stage/1/phase/2');
-    const cards = (board.state as { cards: Card[] }).cards;
-    expect(cards.find((candidate) => candidate.path === card.path)).toMatchObject({
+    const stage = await page('/stage/1');
+    const phase2 = (stage.state as { phases: { phase: number; cards: Card[] }[] }).phases.find(
+      (candidate) => candidate.phase === 2
+    )!;
+    expect(phase2.cards.find((candidate) => candidate.path === card.path)).toMatchObject({
       movedFrom: CARD,
     });
   });
@@ -342,7 +362,7 @@ describe('manifest-relative template and pool order paths across served layouts'
     ].join('\n');
 
   const boardOf = async (manifestPath: string) => {
-    const params = new URLSearchParams({ manifestPath, path: '/stage/1/phase/1', query: '' });
+    const params = new URLSearchParams({ manifestPath, path: '/backlog', query: '' });
     return (await (await request(`/api/apps/page?${params}`)).json()) as {
       ok: boolean;
       state: { pool: { cards: { path: string }[] } };

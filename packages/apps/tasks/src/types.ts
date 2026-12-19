@@ -240,6 +240,23 @@ export interface SharedTaskStageState {
   manifestWarnings?: string[];
 }
 
+/** Everything the backlog page (`/backlog`) needs to render the global unassigned pool. */
+export interface SharedTaskBacklogState {
+  /** The global backlog pool: ordered unassigned cards and any `orderWarning`. */
+  pool: SharedTaskPoolState;
+  columns: SharedTasksManifestColumn[];
+  /** Column id newly created cards land in (and default target when promoting from backlog). */
+  defaultColumn: string;
+  /** The manifest's resolved kind registry (badges, labels, display order). */
+  kinds: SharedTaskKindDescriptor[];
+  /** The manifest's declared tag registry. */
+  tags: string[];
+  /** Changed non-card repo files that join a check-in (pointer/tags, new folders). */
+  housekeeping: SharedTaskHousekeepingFile[];
+  /** Non-fatal tasks.yaml parse warnings (unknown keys). */
+  manifestWarnings?: string[];
+}
+
 /** Everything the board page needs to render one phase board. */
 export interface SharedTaskBoardState {
   board: SharedTaskBoardDescriptor;

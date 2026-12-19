@@ -190,25 +190,36 @@ describe('an app’s options menu', () => {
 });
 
 describe('a page route’s redirect', () => {
-  it('opens the landing’s redirect in place of the address, and passes a ?path= link’s query', async () => {
+  it('opens the landing’s redirect in place of the address, and passes query parameters', async () => {
     start([BOARD]);
     await page.ready;
     host.pageAnswer = (_m, path, query) =>
       path === '' && query === ''
-        ? { ok: true, redirect: '#/app/work/board.yaml/stage/1/phase/1' }
-        : {
-            ok: true,
-            view: { type: 'board', path, query },
-            state: {},
-            title: 'Board',
-            revision: 'r',
-          };
+        ? { ok: true, redirect: '#/app/work/board.yaml/stage/1' }
+        : path === '/stage/1/phase/2'
+          ? { ok: true, redirect: '#/app/work/board.yaml/stage/1?phase=2', permanent: true }
+          : {
+              ok: true,
+              view: { type: 'board', path, query },
+              state: {},
+              title: 'Board',
+              revision: 'r',
+            };
     const before = history.length;
     await page.navigate({ view: 'app', manifestPath: BOARD.manifestPath, subPath: '', query: '' });
     await settle();
-    expect(location.hash).toBe('#/app/work/board.yaml/stage/1/phase/1');
+    expect(location.hash).toBe('#/app/work/board.yaml/stage/1');
     expect(history.length).toBe(before + 1);
-    expect(host.appCalls).toEqual(['page:work/board.yaml', 'page:work/board.yaml/stage/1/phase/1']);
+    expect(host.appCalls).toEqual(['page:work/board.yaml', 'page:work/board.yaml/stage/1']);
+    await page.navigate({
+      view: 'app',
+      manifestPath: BOARD.manifestPath,
+      subPath: '/stage/1/phase/2',
+      query: '',
+    });
+    await settle();
+    expect(location.hash).toBe('#/app/work/board.yaml/stage/1?phase=2');
+    expect(host.appCalls.at(-1)).toBe('page:work/board.yaml/stage/1?phase=2');
     await page.navigate({
       view: 'app',
       manifestPath: BOARD.manifestPath,

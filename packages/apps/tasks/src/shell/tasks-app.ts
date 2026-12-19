@@ -68,7 +68,11 @@ import { shellStyles } from './shell.styles';
 
 import type { TaskBoard, TaskBoardCheckinRequest } from '../element/task-board.js';
 import type { TasksNav } from '../element/tasks-nav.js';
-import type { SharedTaskBoardState, SharedTaskStageState } from '../types.js';
+import type {
+  SharedTaskBacklogState,
+  SharedTaskBoardState,
+  SharedTaskStageState,
+} from '../types.js';
 import type { TasksShellView } from './links.js';
 import type { CheckinAccepted, CheckinReview } from '@stillpointlab/checkin-review-component';
 import type {
@@ -119,8 +123,8 @@ const SETTINGS_UNAVAILABLE = 'Board settings is unavailable — the board state 
 
 type NotificationType = 'info' | 'success' | 'warning' | 'error';
 
-/** What the body shows: a phase's board, a stage's swimlanes, the empty state, or nothing known. */
-type Body = 'board' | 'stage' | 'empty' | 'missing';
+/** What the body shows: a phase's board, a stage's swimlanes, the backlog pool, the empty state, or nothing known. */
+type Body = 'board' | 'stage' | 'pool' | 'empty' | 'missing';
 
 type ClaimedOp = { type: string } & Record<string, unknown>;
 
@@ -133,6 +137,9 @@ function viewOf(input: AppShellInput): TasksShellView | undefined {
   }
   if (view.type === 'stage' && typeof view.stage === 'number') {
     return { type: 'stage', stage: view.stage };
+  }
+  if (view.type === 'pool') {
+    return { type: 'pool' };
   }
   return undefined;
 }
@@ -164,6 +171,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   private shown: string | null = null;
   private bar: HTMLElement | null = null;
   private board: TaskBoard | null = null;
+  private poolSection: HTMLElement | null = null;
   private strip: TasksNav | null = null;
   private review: CheckinReview | null = null;
   private refreshing = false;
@@ -200,7 +208,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     void this.readViewAgain();
   }
 
-  /** A pool reorder answers the pool of the view on screen: a board's, or a stage's. */
+  /** A pool reorder answers the pool of the view on screen: a board's, a stage's, or the backlog's. */
   opView(op: { type: string }): ({ type: string } & Record<string, unknown>) | undefined {
     if (op.type !== 'reorder-pool') return undefined;
     return this.view() ?? undefined;
@@ -270,6 +278,9 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       this.append(this.review);
       this.bar = this.querySelector<HTMLElement>(':scope > .tasks-topbar');
       this.board = this.querySelector<TaskBoard>(':scope > .board-layout > spl-task-board');
+      this.poolSection = this.querySelector<HTMLElement>(
+        ':scope > .board-layout > .tasks-backlog-placeholder'
+      );
       this.strip = this.querySelector<TasksNav>(':scope > .board-layout spl-tasks-nav');
       this.shown = shown;
       this.settingsUnavailable = false;
@@ -281,7 +292,9 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     const navState = navStateOf(input.extras);
     if (navState) strip.setState(navState);
 
-    if (this.board && input.state !== null) {
+    if (body === 'pool') {
+      this.paintPool(input.state as SharedTaskBacklogState | null);
+    } else if (this.board && input.state !== null) {
       if (body === 'stage') this.board.setStageState(input.state as SharedTaskStageState);
       else this.board.setState(input.state as SharedTaskBoardState);
     }
@@ -291,6 +304,10 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     if (body === 'board' || body === 'stage') {
       // Without a state the board says it could not load.
       return html`<spl-task-board variant="${body}" storage-key="${input.base}"></spl-task-board>`;
+    }
+    if (body === 'pool') {
+      // Minimal pass-through placeholder until Phase 4 introduces `<spl-tasks-backlog>`.
+      return html`<section class="tasks-backlog-placeholder"></section>`;
     }
     if (body === 'empty') {
       const docsRoot = docsRootOf(input.extras);
@@ -314,6 +331,31 @@ export class TasksApp extends HTMLElement implements AppShellElement {
         <p>There is nothing to show here.</p>
         <a href="${landingHref(input.base)}">Open the tasks</a>
       </div>`;
+  }
+
+  /** Minimal backlog view render until Phase 4 replaces it with `<spl-tasks-backlog>`. */
+  private paintPool(state: SharedTaskBacklogState | null): void {
+    if (!this.poolSection) return;
+    if (state === null) {
+      render(this.poolSection, html`<h2>Backlog</h2><p>Could not load the backlog.</p>`);
+      return;
+    }
+    const cards = Array.isArray(state.pool?.cards) ? state.pool.cards : [];
+    render(
+      this.poolSection,
+      html`
+        <h2>Backlog</h2>
+        ${
+          typeof state.pool?.orderWarning === 'string' && state.pool.orderWarning !== ''
+            ? html`<p class="tasks-backlog-warning">${state.pool.orderWarning}</p>`
+            : ''
+        }
+        ${
+          cards.length === 0
+            ? html`<p>No unassigned items.</p>`
+            : html`<ul>${cards.map((card) => html`<li>${card.frontmatterTitle ?? card.title}</li>`)}</ul>`
+        }`
+    );
   }
 
   private paintBar(): void {
@@ -405,8 +447,13 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       reportError('Failed to read the board again', res);
       return;
     }
-    if (res.state === null || !this.board || !this.input) return;
+    if (res.state === null || !this.input) return;
     this.input = { ...this.input, state: res.state };
+    if (view.type === 'pool') {
+      this.paintPool(res.state as SharedTaskBacklogState);
+      return;
+    }
+    if (!this.board) return;
     if (view.type === 'stage') this.board.setStageState(res.state as SharedTaskStageState);
     else this.board.setState(res.state as SharedTaskBoardState);
     this.reviewFollows();

@@ -1,5 +1,6 @@
 ---
-column: todo
+column: in-progress
+pr: 275
 created: 2026-12-18T15:30:00-07:00
 tags: [apps, host-contract, code]
 ---
@@ -102,10 +103,10 @@ cleanly to `/stage/:stage?phase=:phase`), add a first-class `{ type: 'pool' }` v
 
 ## Acceptance / completion checklist
 
-- [ ] `tasksCore.project(snapshot, { type: 'pool' }, facts)` projects `SharedTaskBacklogState` with
+- [x] `tasksCore.project(snapshot, { type: 'pool' }, facts)` projects `SharedTaskBacklogState` with
       unit tests covering empty pool, ordered pool, `orderWarning`, and missing/invalid manifest.
-- [ ] `tasksBounds.view` accepts `{ type: 'pool' }` and rejects unknown keys.
-- [ ] `tasksPages` redirects `''` → `/stage/:stage`, redirects `/stage/:s/phase/:p` →
+- [x] `tasksBounds.view` accepts `{ type: 'pool' }` and rejects unknown keys.
+- [x] `tasksPages` redirects `''` → `/stage/:stage`, redirects `/stage/:s/phase/:p` →
       `/stage/:s?phase=:p`, parses `?phase=` on `/stage/:s`, and serves `/backlog`.
-- [ ] `projectResolvedStage` emits `"Phase N"` for phase row labels.
-- [ ] `npm run check` passes across all workspaces in `surfaces`.
+- [x] `projectResolvedStage` emits `"Phase N"` for phase row labels.
+- [x] `npm run check` passes across all workspaces in `surfaces`.

@@ -15,8 +15,9 @@ entry (`.`) exports:
   and the boards its tree shows);
 - the module: `tasksModule`, the `AppModule` a host runs the app with (below), and what it carries
   beside the core: `tasksMeta` (name, icon, create copy), `tasksBounds` (the op, view and create
-  schemas a host checks input with), `tasksPages` (the landing at `''`, `/stage/:stage` and
-  `/stage/:stage/phase/:phase`) and `tasksFromChanges` (the facts from a host's file changes);
+  schemas a host checks input with), `tasksPages` (the landing at `''`, `/stage/:stage`, the
+  permanent `/stage/:stage/phase/:phase` redirect, and `/backlog`) and `tasksFromChanges` (the facts
+  from a host's file changes);
 - no exceptions for rules: the manifest patches answer `Result<{ content }>` from
   `@stillpointlab/common-format/app`, and a refusal carries a `code`, a `message` and, where there
   are some, zod `details`, which the host maps to its own errors.
@@ -59,16 +60,17 @@ A host hands the core a `TasksSnapshot`, the app contract's `AppSnapshot` with t
   it passed through are for finding links to fix; a card created at one since still shows.
 
 **Projection.** `projectTasksBoard(snapshot, path, facts)` is one board,
-`projectTasksStage(snapshot, stage, facts)` one stage's phases as rows, and
+`projectTasksStage(snapshot, stage, facts)` one stage's phases as rows (with `"Phase N"` row
+labels), `projectTasksBacklog(snapshot, facts)` the global backlog pool view, and
 `projectTasksNav(snapshot)` the tab strip's nav with the `current:` pointer and the done column.
 Each is `null` when the manifest is missing or does not parse, and for a path that is no board or a
 stage with no phases. A phase with no folders yet (the pointer's, or `stage1/phase1` of a bare
-manifest) is an empty board. All three are built on `resolveTasks(snapshot)`, which a host reads
-to refuse a broken manifest: `null` when it is gone, `TASKS_MANIFEST_INVALID` when it does not
-parse, else the manifest, its warnings, the boards and the pool. The `projectResolved…` forms take
-that resolution, and `projectResolvedCard(snapshot, tasks, path, facts)` is one card where it sits,
-for a host answering with a single card; `projectCardEntry` projects one from its entry and
-location when the host already knows them.
+manifest) is an empty board. All four are built on `resolveTasks(snapshot)`, which a host reads to
+refuse a broken manifest: `null` when it is gone, `TASKS_MANIFEST_INVALID` when it does not parse,
+else the manifest, its warnings, the boards and the pool. The `projectResolved…` forms take that
+resolution, and `projectResolvedCard(snapshot, tasks, path, facts)` is one card where it sits, for a
+host answering with a single card; `projectCardEntry` projects one from its entry and location when
+the host already knows them.
 
 `facts` are what only the host knows, laid onto the states: per card by path, its `title`,
 `tracked`, `changed`, `dirty`, `versionColumn`, `diverged`, `movedFrom`, `checkinPrUrl` and
@@ -133,11 +135,11 @@ and `placeTasksCreate(plan, { taken, reusable })` refuses a seed path, or a fold
 already a file.
 
 **The contract.** `tasksCore` is the same functions as the app contract's `AppCore`: views
-`board { path }`, `stage { stage }` and `nav`, the ops above (`move`, `move-file`, `reorder-pool`,
-`set-title`, `set-tags`, `create-card`, `fix-references`, `add-tag`, `edit-manifest`,
-`create-stage-phase`, `set-current`, `close`), and `seed` (`planTasksCreate`). The app-core test
-holds every op to the contract's round trip; fixing references runs over a snapshot with a pending
-move, laid on through the op's `snapshot`.
+`board { path }`, `stage { stage }`, `pool` and `nav`, the ops above (`move`, `move-file`,
+`reorder-pool`, `set-title`, `set-tags`, `create-card`, `fix-references`, `add-tag`,
+`edit-manifest`, `create-stage-phase`, `set-current`, `close`), and `seed` (`planTasksCreate`). The
+app-core test holds every op to the contract's round trip; fixing references runs over a snapshot
+with a pending move, laid on through the op's `snapshot`.
 `findTaskCard(tasks, path)` is a card's kind and where it sits, for a host that needs them.
 
 **The module.** `tasksModule` is the app as a host runs it (`AppModule`): the twelve ops above are
@@ -152,9 +154,12 @@ endpoints send. The op maps both elements ask with (`TaskBoardOps`, `TasksNavOps
 Beside the core, the module carries what a host would otherwise keep a file for. `bounds` checks an
 op (the core's twelve; a host bounds its own), a view and a create's columns and kinds, refusing
 with `APP_OP_INVALID`, `APP_VIEW_INVALID` or `APP_CREATE_INVALID` and the schema's issues. `pages`
-are the landing (the pointer's phase, else the highest, as a redirect; an old `?path=` link to a
-phase redirects for good, and one to a board outside the convention shows it), a stage and a
-phase, each with the strip's state as `extras.nav` and the manifest's folder as `extras.docsRoot`.
+are the landing (the pointer's stage, else the highest, as a redirect; an old `?path=` link to a
+phase redirects permanently to `/stage/:stage?phase=:phase`, and one to a board outside the
+convention shows it), a stage (`/stage/:stage` with optional `?phase=<N>` parsed into
+`extras.phaseFilter`), a permanent legacy redirect (`/stage/:stage/phase/:phase` →
+`/stage/:stage?phase=:phase`), and `/backlog` (`{ type: 'pool' }`), each with the strip's state as
+`extras.nav` and the manifest's folder as `extras.docsRoot`.
 A page answers not found for a number that is not positive and when there is no nav to project,
 and joins a redirect as text onto its base, so a fragment base works. `placeCreate` is
 `placeTasksCreate`. `fromChanges` reads a host's file statuses as facts: a changed, new or moved
@@ -248,8 +253,8 @@ places it.
 - **State in.** `setState({ nav, current, currentPointer, currentPointerPath, doneColumn })`: the
   core's `buildTasksNav` result, the page's selection (`stage`, `phase`, `other`, `boardPath`), the
   pointer and its board path, and the done column. `navState` reads it back.
-- **Links in.** `links: TasksNavLinks` gives `stage(n)`, `phase(n, m)` and `board(path)`; without
-  them stage names render as text.
+- **Links in.** `links: TasksNavLinks` gives `stage(n)`, `phase(n, m)`, `backlog()` and
+  `board(path)`; without them stage names render as text.
 - **Ops out:**
 
   | Op                   | Fields           | Reply                                           |
@@ -293,9 +298,10 @@ and lays them out under its top bar, in light DOM.
   **Settings** (`.tasks-board-settings`), which opens the board's settings dialog, or says it is
   unavailable when the board has no state to edit.
 - **Links** are built from `base` and `tasksPages`, joined as text with `pageHref` (a base can be
-  a fragment): a stage is `base/stage/<n>`, a phase `base/stage/<n>/phase/<m>`, and a board
-  outside the stages `base?path=<path>`. A followed link raises `navigate { href }` (bubbling,
-  cancelable); a host that claims it navigates itself, and otherwise the browser follows the link.
+  a fragment): a stage is `base/stage/<n>`, a phase filter `base/stage/<n>?phase=<m>`, the backlog
+  `base/backlog`, and a board outside the stages `base?path=<path>`. A followed link raises
+  `navigate { href }` (bubbling, cancelable); a host that claims it navigates itself, and otherwise
+  the browser follows the link.
   The strip's own `navigate` (a phase or board chosen, one created or closed to) is cancelable too,
   and so is the shell's when a refresh leaves the page with nothing to show. Neither has a link
   behind it, so unclaimed it goes nowhere. The shell never sets `location`.
