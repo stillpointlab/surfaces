@@ -1,85 +1,107 @@
 /// <reference lib="dom" />
-/* eslint-disable no-restricted-syntax -- the board builds its markup as string
-   templates, escaping every value with escapeHtml. Moving it onto html`` from
-   common-format/html is in the stage 2 follow-ups; this exception is the reminder. */
 import { createReadyGate, reportError, requestOp } from '@stillpointlab/common-format/app';
 import { defineElement } from '@stillpointlab/common-format/elements';
-import { escapeHtml } from '@stillpointlab/common-format/html';
+import { html, render } from '@stillpointlab/common-format/html';
 import { enablePointerDrag } from '@stillpointlab/common-format/pointer-drag';
 
 import { checkinCountOf, checkinRequestOf, hasUncommittedChange } from '../checkinRequest.js';
+import { emptyTagFilter, matchesTagFilter } from '../tagFilter.js';
 import { taskKindById } from '../types.js';
 
 import { boardStyles } from './board.styles';
 import { BoardDialogs } from './dialogs.js';
 
 import type { TaskBoardCheckinRequest } from '../checkinRequest.js';
-import type { TaskBoardOps } from '../elementOps.js';
+import type { TaskBoardOps, TasksNavOps } from '../elementOps.js';
+import type { TagFilterGroup } from '../tagFilter.js';
 import type {
   SharedTaskBoardState,
   SharedTaskCard,
   SharedTaskKindDescriptor,
   SharedTaskPoolState,
+  SharedTasksNavStage,
+  SharedTaskStagePhase,
   SharedTaskStageState,
 } from '../types.js';
 import type { AppElement } from '@stillpointlab/common-format/app';
+import type { SafeHtml } from '@stillpointlab/common-format/html';
 
 // Max gap between two clicks on the same card to count as a double-click
 // (open the good's editor). render() replaces the node, so native dblclick
 // can't fire — same manual detection as folder-tree/repo-tree.
 const DOUBLE_CLICK_MS = 400;
 
-// Drop-target id for the pool column ('unassigned' is a reserved manifest id,
-// but a distinct sentinel keeps column moves and file moves unmistakable).
-const POOL_COLUMN_ID = '__pool__';
+/** Raised (bubbling, composed) when a phase row's ⋯ menu asks to open Close phase/stage. */
+export const CLOSE_REQUEST_EVENT = 'close-request';
 
-export type { TaskBoardOps };
+/** Raised (bubbling, composed) whenever visible counts, dirty count, or pool count change. */
+export const BOARD_SUMMARY_EVENT = 'board-summary';
 
-export type { TaskBoardCheckinRequest };
+/** Navigation context handed down from `<spl-tasks-app>` for phase menus and "Move to stage…". */
+export interface BoardNavContext {
+  stages: readonly SharedTasksNavStage[];
+  currentPointer: { stage: number; phase: number } | null;
+  doneColumn?: string;
+}
+
+/** Live counts and metadata derived from the board's current state and active filters. */
+export interface TaskBoardSummary {
+  visibleCount: number;
+  totalCount: number;
+  changedCount: number;
+  poolCount: number;
+  phaseCounts: Record<number, number>;
+  availableTags: string[];
+  checkinRequest: TaskBoardCheckinRequest | null;
+}
+
+export type { TaskBoardCheckinRequest, TaskBoardOps };
+
+type PendingMenu =
+  | { kind: 'card'; path: string }
+  | { kind: 'phase'; stage: number; phase: number; boardPath: string };
 
 /**
- * Kanban board over a phase folder's briefs/tasks (ADR-0014). Light-DOM (like
- * folder-tree) so drag-and-drop works across one composed tree. State arrives
- * through `setState` / `setStageState`; the board settles (`whenReady`) once it
- * has rendered some.
+ * Unified Sheet Matrix board (`<spl-task-board>`). Light DOM, rendered
+ * exclusively via `html` / `render` from `@stillpointlab/common-format/html`
+ * and styled with `--spl-*` tokens.
  *
- * Transport-blind (ADR-0037): moving a card (drag, or the per-card ⋯ "Move to"
- * menu — the keyboard/touch fallback) asks the host for a `move` op by path,
- * and the host's answer is the server's card. The UI moves optimistically and
- * settles on (or rolls back to) that answer. Errors surface via a bubbling
- * `notification` event for the host page.
+ * Stage view (`variant="stage"`) renders one continuous `<table>` with a single
+ * column header row, full-width `Phase N` divider rows (with tucked `⋯` phase
+ * actions), collapsed empty phase drop targets, and compact 1-line cards whose
+ * tags and file paths live in hover tooltips. Non-stage `?path=` boards render
+ * as a single-board table with the same compact 1-line card density.
  */
 export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoardState> {
   private state: SharedTaskBoardState | null = null;
+  private stageState: SharedTaskStageState | null = null;
+  private variant: 'board' | 'stage' = 'board';
+  private activePhaseFilter: number | null = null;
+  private activeTagFilter: TagFilterGroup = emptyTagFilter();
+  private navInfo: BoardNavContext | null = null;
+  private suppressCheckinBar = false;
 
   private readonly ready = createReadyGate(this);
+  private styleElement: HTMLStyleElement | null = null;
 
   /** Cards (by path) with a column move in flight — a second drag is dropped (M11). */
   private pendingColumnMoves = new Set<string>();
-
-  /** File moves/reorders mutate whole lists; strictly one at a time (M11). */
+  /** File moves mutate whole lists; strictly one at a time (M11). */
   private listMutationInFlight = false;
-  /** Stage view (ADR-0020): set instead of `state` when variant="stage". */
-  private stageState: SharedTaskStageState | null = null;
-  private variant: 'board' | 'stage' = 'board';
+
   private selectedPath: string | null = null;
   private lastSelectPath: string | null = null;
   private lastSelectAt = 0;
-  private pendingMenuPath: string | null = null;
+  private pendingMenu: PendingMenu | null = null;
   private disposeDrag: (() => void) | null = null;
-  /** Tags toggled OFF in the filter bar (plus NO_TAGS for untagged cards). */
-  private hiddenTags = new Set<string>();
-
-  /**
-   * The Unassigned pool panel collapsed away (spec board_chrome_tidy).
-   * Presentation only — persisted per instance so the choice survives
-   * reloads; while collapsed, the ⋯ menu's pool moves remain the path.
-   */
-  private poolCollapsed = false;
   /** Open read-only preview of a tracked file, if any (ADR-0023). */
   private trackedPreview: { path: string; content: string | null } | null = null;
-  /** The settings, new-card, title and tags dialogs: made once, kept across repaints. */
+  /** The settings, new-card, title, tags, and move-to-stage dialogs: kept across repaints. */
   private boardDialogs: BoardDialogs | null = null;
+  /** Cards whose check-in job is currently running. */
+  private checkinInFlightPaths = new Set<string>();
+  /** Monotonic issue-order for refreshStage: only the newest may settle. */
+  private stageRefreshSeq = 0;
 
   whenReady(): Promise<void> {
     return this.ready.whenReady();
@@ -87,7 +109,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
 
   connectedCallback(): void {
     this.variant = this.getAttribute('variant') === 'stage' ? 'stage' : 'board';
-    this.poolCollapsed = this.readPoolCollapsed();
+    this.suppressCheckinBar = this.suppressCheckinBar || this.hasAttribute('hide-checkin');
     this.render();
     this.addEventListener('click', this.handleClick);
     this.addEventListener('options-menu-select', this.handleMenuSelect);
@@ -96,72 +118,38 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       // Tracked cards drag too: the drop links the file first (ADR-0023
       // state 1 → 2 — the edit is what imports it), then the move proceeds.
       itemSelector: '.board-card',
-      // Pool CARDS are targets too: dropping on one inserts before it
-      // (within-pool reorder) or files a board card into the pool there.
-      // An empty phase on the stage view is one too: it is drawn as its
-      // header alone, with no column to aim at.
-      targetSelector: '.board-card--pool, .board-column, .stage-row--empty',
+      // Column cells (`td.sheet-cell`) and collapsed empty phase rows
+      // (`tr.phase-header-row--empty`) are valid drop targets.
+      targetSelector: '.sheet-cell, .phase-header-row--empty',
       onDrop: (item, target) => {
         if (!this.hasState()) return;
-        // Tracked and linked cards alike: the host links a tracked file as
-        // part of answering the op (ADR-0023 state 1 → 2, ADR-0037).
         const path = item.getAttribute('data-path');
         if (path === null) return;
-        const fromPool = item.getAttribute('data-pool-card') === '1';
-        const act = (run: (cardPath: string) => Promise<void>): void => {
-          void run(path);
-        };
 
-        if (target.classList.contains('board-card--pool')) {
-          // Ordering is by PATH (order.yaml is a path list), so tracked cards
-          // reorder without linking, and a tracked neighbour is a valid
-          // "insert before me" anchor.
-          const beforePath = target.getAttribute('data-path');
-          if (fromPool) void this.reorderPool(path, beforePath);
-          else act((cardPath) => this.moveCardFile(cardPath, { pool: true }));
-          return;
-        }
-
-        if (target.classList.contains('stage-row--empty')) {
-          // A phase with no card: the card's file moves there, in the column
-          // it is in. A pool card, or one in no column, takes the first, as
-          // the card menu's move to another phase does.
+        if (target.classList.contains('phase-header-row--empty')) {
           const boardPath = target.getAttribute('data-board-path');
-          const column =
-            (fromPool ? null : this.findCard(path)?.card.column) ?? this.columnDefs()[0]?.id;
-          if (boardPath === null || !column) return;
-          act((cardPath) => this.moveCardFile(cardPath, { boardPath, column }));
+          const column = this.defaultColumnId();
+          if (boardPath === null || column === '') return;
+          void this.moveCardFile(path, { boardPath, column });
           return;
         }
 
         const columnId = target.getAttribute('data-column-id');
         if (columnId === null) return;
-        if (columnId === POOL_COLUMN_ID) {
-          if (fromPool)
-            void this.reorderPool(path, null); // drop on empty space → end
-          else act((cardPath) => this.moveCardFile(cardPath, { pool: true }));
-          return;
-        }
-        // Stage mode: columns carry their row's board path — a drop on
-        // another row is a FILE move; same row is a column move (ADR-0020).
         const targetRow = target.getAttribute('data-board-path');
-        const sourceRow = fromPool ? null : this.rowPathOf(path);
-        if (fromPool) {
-          const boardPath = targetRow ?? this.state?.board.path;
-          if (boardPath === undefined || boardPath === null) return;
-          act((cardPath) => this.moveCardFile(cardPath, { boardPath, column: columnId }));
-        } else if (targetRow !== null && sourceRow !== null && targetRow !== sourceRow) {
-          act((cardPath) =>
-            this.moveCardFile(cardPath, { boardPath: targetRow, column: columnId })
-          );
+        const sourceRow = this.rowPathOf(path);
+        if (targetRow !== null && sourceRow !== null && targetRow !== sourceRow) {
+          void this.moveCardFile(path, { boardPath: targetRow, column: columnId });
         } else {
-          act((cardPath) => this.moveCard(cardPath, columnId));
+          void this.moveCard(path, columnId);
         }
       },
     });
   }
 
   disconnectedCallback(): void {
+    this.removeEventListener('click', this.handleClick);
+    this.removeEventListener('options-menu-select', this.handleMenuSelect);
     this.disposeDrag?.();
     this.disposeDrag = null;
     this.ready.begin();
@@ -172,24 +160,113 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     return this.state;
   }
 
+  /** The current stage state (stage variant; null on the board variant). */
+  get stageBoardState(): SharedTaskStageState | null {
+    return this.stageState;
+  }
+
+  /** Active phase filter for Stage view (`null` shows all phases). */
+  get phaseFilter(): number | null {
+    return this.activePhaseFilter;
+  }
+
+  set phaseFilter(phase: number | null) {
+    const next =
+      typeof phase === 'number' && Number.isSafeInteger(phase) && phase > 0 ? phase : null;
+    if (this.activePhaseFilter === next) return;
+    this.activePhaseFilter = next;
+    if (this.isConnected && this.hasState()) this.render();
+  }
+
+  /** Active boolean tag filter AST (defaults to `emptyTagFilter()`). */
+  get tagFilter(): TagFilterGroup {
+    return this.activeTagFilter;
+  }
+
+  set tagFilter(ast: TagFilterGroup) {
+    this.activeTagFilter = ast ?? emptyTagFilter();
+    if (this.isConnected && this.hasState()) this.render();
+  }
+
+  /** Navigation context for `★ current`, phase actions, and "Move to stage…". */
+  get navContext(): BoardNavContext | null {
+    return this.navInfo;
+  }
+
+  set navContext(context: BoardNavContext | null) {
+    this.navInfo = context;
+    if (this.isConnected && this.hasState()) this.render();
+  }
+
+  /** When true, suppresses the board's inline check-in summary (rendered in the shell top bar). */
+  get hideCheckin(): boolean {
+    return this.suppressCheckinBar || this.hasAttribute('hide-checkin');
+  }
+
+  set hideCheckin(hide: boolean) {
+    this.suppressCheckinBar = Boolean(hide);
+    if (this.isConnected && this.hasState()) this.render();
+  }
+
   /**
-   * Open the settings dialog on this board's manifest (columns, kinds, the
-   * default and done columns). The host's own button calls it. False, and
-   * reported, when there is no board state to edit (the stage view, or a
-   * state that did not load): the host decides what its button does then.
+   * Open the settings dialog on the loaded manifest (works on both Stage and
+   * Board views). Returns false and reports when no state has loaded yet.
    */
   openSettings(): boolean {
-    if (!this.state) {
+    const snapshot = this.state
+      ? {
+          columns: this.state.columns,
+          kinds: this.state.kinds,
+          defaultColumn: this.state.defaultColumn,
+          doneColumn: this.state.doneColumn,
+        }
+      : this.stageState
+        ? {
+            columns: this.stageState.columns,
+            kinds: this.stageState.kinds,
+            defaultColumn: this.defaultColumnId(),
+            doneColumn: this.doneColumnId(),
+          }
+        : null;
+    if (!snapshot) {
       reportError('Board settings opened without a manifest snapshot');
       return false;
     }
-    this.dialogs().openSettings({
-      columns: this.state.columns,
-      kinds: this.state.kinds,
-      defaultColumn: this.state.defaultColumn,
-      doneColumn: this.state.doneColumn,
-    });
+    this.dialogs().openSettings(snapshot);
     return true;
+  }
+
+  /** Live counts and metadata for the merged header and top bar. */
+  getSummary(): TaskBoardSummary {
+    const request = this.checkinRequest();
+    const changedCount = request ? checkinCountOf(request) : 0;
+    const poolCount = this.poolState()?.cards.length ?? 0;
+    const phaseCounts: Record<number, number> = {};
+
+    let totalCount = 0;
+    let visibleCount = 0;
+    if (this.variant === 'stage' && this.stageState) {
+      for (const phase of this.stageState.phases) {
+        phaseCounts[phase.phase] = phase.cards.length;
+      }
+      for (const phase of this.visiblePhases(this.stageState)) {
+        totalCount += phase.cards.length;
+        visibleCount += phase.cards.filter((card) => this.isVisible(card)).length;
+      }
+    } else if (this.state) {
+      totalCount = this.state.cards.length;
+      visibleCount = this.state.cards.filter((card) => this.isVisible(card)).length;
+    }
+
+    return {
+      visibleCount,
+      totalCount,
+      changedCount,
+      poolCount,
+      phaseCounts,
+      availableTags: this.availableTags(),
+      checkinRequest: request,
+    };
   }
 
   private dialogs(): BoardDialogs {
@@ -198,20 +275,29 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
   }
 
   /**
-   * Replace what the board shows, keeping the dialogs' container as the last
-   * child: never detached, so a repaint behind an open dialog leaves its
-   * inputs and focus where they were.
+   * Replace what the board shows via `common-format/html`, keeping the dialogs'
+   * container last and attached so repaints never disturb open dialogs.
    */
-  private paint(markup: string): void {
+  private paint(content: SafeHtml): void {
     const keep = this.dialogs().container;
-    for (const node of [...this.childNodes]) if (node !== keep) node.remove();
+    for (const node of [...this.childNodes]) {
+      if (node !== keep && node !== this.styleElement) node.remove();
+    }
+    if (!this.styleElement) {
+      this.styleElement = document.createElement('style');
+      this.styleElement.textContent = boardStyles;
+    }
     const template = document.createElement('template');
-    template.innerHTML = markup;
-    if (keep.parentNode === this) this.insertBefore(template.content, keep);
-    else this.append(template.content, keep);
+    render(template, content);
+    const anchor = keep.parentNode === this ? keep : null;
+    if (this.styleElement.parentNode !== this) {
+      this.insertBefore(this.styleElement, anchor);
+    }
+    this.insertBefore(template.content, anchor);
+    if (keep.parentNode !== this) this.append(keep);
   }
 
-  /** Replace the board state and re-render (used by refresh / later specs). */
+  /** Replace the board state and re-render (non-stage `?path=` board variant). */
   setState(state: SharedTaskBoardState): void {
     this.notifyReplacedCheckinPr(
       this.state ? [...this.state.cards, ...this.state.pool.cards] : null,
@@ -255,26 +341,11 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     }
   }
 
-  /**
-   * Frontmatter `pr:` — a link when it's a URL, a plain chip otherwise. With a
-   * cached `prState` (spec task_board_refresh) the chip wears the state as a
-   * class + title; without one it renders exactly as before.
-   */
-  private metaPrBadge(card: SharedTaskCard): string {
-    if (!card.pr) return '';
-    const label = /^\d+$/.test(card.pr) ? `#${card.pr}` : 'PR';
-    const stateClass = card.prState ? ` card-badge--meta-pr-${card.prState}` : '';
-    const stateSuffix = card.prState ? ` — ${card.prState}` : '';
-    return /^https?:\/\//.test(card.pr)
-      ? `<a class="card-badge card-badge--meta-pr${stateClass}" href="${escapeHtml(card.pr)}" target="_blank" rel="noopener" title="Pull request${stateSuffix}">${label}</a>`
-      : `<span class="card-badge card-badge--meta-pr${stateClass}" title="Pull request ${escapeHtml(card.pr)}${stateSuffix}">${escapeHtml(label)}</span>`;
-  }
-
   private baseName(path: string): string {
     return path.slice(path.lastIndexOf('/') + 1);
   }
 
-  /** All board cards across the current view (one board, or every row). */
+  /** All board cards across the current view (one board, or every phase row). */
   private allCards(): SharedTaskCard[] {
     if (this.variant === 'stage') {
       return (this.stageState?.phases ?? []).flatMap((p) => p.cards);
@@ -290,8 +361,43 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     return this.state?.columns ?? this.stageState?.columns ?? [];
   }
 
+  private defaultColumnId(): string {
+    return (
+      this.state?.defaultColumn ?? this.stageState?.defaultColumn ?? this.columnDefs()[0]?.id ?? ''
+    );
+  }
+
+  private doneColumnId(): string {
+    const columns = this.columnDefs();
+    return (
+      this.state?.doneColumn ??
+      this.stageState?.doneColumn ??
+      this.navInfo?.doneColumn ??
+      columns[columns.length - 1]?.id ??
+      ''
+    );
+  }
+
   private tagRegistry(): string[] {
     return this.state?.tags ?? this.stageState?.tags ?? [];
+  }
+
+  /** Tags offered to `<spl-tasks-filter>`: registry order plus any extra tags used on cards. */
+  private availableTags(): string[] {
+    const registry = this.tagRegistry();
+    const seen = new Set(registry.map((tag) => tag.toLowerCase()));
+    const extra: string[] = [];
+    for (const card of this.allCards()) {
+      for (const tag of card.tags ?? []) {
+        const lower = tag.toLowerCase();
+        if (!seen.has(lower)) {
+          seen.add(lower);
+          extra.push(tag);
+        }
+      }
+    }
+    extra.sort((a, b) => a.localeCompare(b));
+    return [...registry, ...extra];
   }
 
   /** The manifest's resolved kind registry (display order). */
@@ -304,12 +410,12 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     return this.kindDefs().findIndex((k) => k.id === kind);
   }
 
-  /** Collapsed pool-badge text for a kind (first letter when undeclared). */
+  /** Compact monospace badge text for a kind (first letter when undeclared). */
   private kindBadgeOf(kind: string): string {
     return taskKindById(this.kindDefs(), kind)?.badge ?? kind.slice(0, 1);
   }
 
-  /** The swimlane row (board path) a card currently lives on, in stage mode. */
+  /** The phase row (board path) a card currently lives on, in stage mode. */
   private rowPathOf(path: string | null): string | null {
     if (path === null) return null;
     for (const phase of this.stageState?.phases ?? []) {
@@ -322,14 +428,41 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     return this.state !== null || this.stageState !== null;
   }
 
-  /**
-   * Cards whose check-in job is currently running. Their (stale) PR chip
-   * would otherwise keep pointing at the PREVIOUS check-in for the seconds-
-   * to-tens-of-seconds the job takes — the walk's chip-lag finding
-   * (2026-08-27) — so it renders as a pending chip instead until the page's
-   * terminal handler clears the set and refreshes.
-   */
-  private checkinInFlightPaths = new Set<string>();
+  private isCurrentPhase(stage: number, phase: number): boolean {
+    const pointer = this.navInfo?.currentPointer;
+    return (
+      pointer !== null &&
+      pointer !== undefined &&
+      pointer.stage === stage &&
+      pointer.phase === phase
+    );
+  }
+
+  private visiblePhases(state: SharedTaskStageState): SharedTaskStagePhase[] {
+    if (this.activePhaseFilter === null) return state.phases;
+    return state.phases.filter((phase) => phase.phase === this.activePhaseFilter);
+  }
+
+  private isVisible(card: SharedTaskCard): boolean {
+    return matchesTagFilter(this.activeTagFilter, card.tags);
+  }
+
+  private stagesForMove(): readonly SharedTasksNavStage[] {
+    if (this.navInfo && this.navInfo.stages.length > 0) return this.navInfo.stages;
+    if (this.stageState && this.stageState.phases.length > 0) {
+      return [
+        {
+          stage: this.stageState.stage,
+          phases: this.stageState.phases.map((p) => ({
+            phase: p.phase,
+            path: p.path,
+            label: p.label,
+          })),
+        },
+      ];
+    }
+    return [];
+  }
 
   /** Mark the submitted cards' chips (by path) pending while their check-in job runs. */
   markCheckinInFlight(paths: string[]): void {
@@ -344,25 +477,6 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     this.render();
   }
 
-  /** The card's check-in chip: pending while its job runs, else the PR link. */
-  private checkinChip(card: SharedTaskCard): string {
-    if (!card.tracked && this.checkinInFlightPaths.has(card.path)) {
-      return '<span class="card-badge card-badge--checkin-pending" title="Check-in in progress — the pull request is being opened">PR…</span>';
-    }
-    return card.checkinPrUrl
-      ? `<a class="card-badge card-badge--pr" href="${escapeHtml(card.checkinPrUrl)}" target="_blank" rel="noopener" title="Checked in — view pull request">PR</a>`
-      : '';
-  }
-
-  /** Monotonic issue-order for refreshStage: only the newest may settle. */
-  private stageRefreshSeq = 0;
-
-  /**
-   * Re-fetch the whole stage state after a mutation (stage mode settles
-   * hard). Sequenced like the page's refreshBoard: concurrent refreshes
-   * resolve in arbitrary order (stage reads can hit GitHub on cache misses),
-   * and a stale slow response must not clobber a newer settle.
-   */
   private async refreshStage(): Promise<void> {
     if (!this.stageState) return;
     const seq = ++this.stageRefreshSeq;
@@ -377,126 +491,26 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     }
   }
 
-  /** Sentinel for the filter bar's "no tags" entry. */
-  private static readonly NO_TAGS = '(no tags)';
-
-  /** Show/hide tag filter: a card hides when any of its tags is hidden. */
-  private isVisible(card: SharedTaskCard): boolean {
-    if (this.hiddenTags.size === 0) return true;
-    const tags = card.tags ?? [];
-    if (tags.length === 0) return !this.hiddenTags.has(TaskBoard.NO_TAGS);
-    return !tags.some((tag) => this.hiddenTags.has(tag.toLowerCase()));
-  }
-
-  private cardsIn(columnId: string | null): SharedTaskCard[] {
-    return (this.state?.cards ?? []).filter((c) => c.column === columnId && this.isVisible(c));
-  }
-
-  /** Tags offered by the filter bar: registry order, then unknown tags in use. */
-  private tagsInUse(): string[] {
-    const all = [...this.allCards(), ...(this.poolState()?.cards ?? [])];
-    const used = new Set(all.flatMap((c) => (c.tags ?? []).map((tag) => tag.toLowerCase())));
-    const registry = this.tagRegistry().filter((tag) => used.has(tag.toLowerCase()));
-    const known = new Set(registry.map((tag) => tag.toLowerCase()));
-    const unknown = [...used].filter((tag) => !known.has(tag)).sort();
-    return [...registry, ...unknown];
-  }
-
-  /**
-   * What a check-in would take, by the one rule the shell shares
-   * (`checkinRequest.ts`): the changed cards on the board and in the pool,
-   * the pool's order file, the housekeeping files. `null` with no state yet.
-   */
   private checkinRequest(): TaskBoardCheckinRequest | null {
     const state = this.variant === 'stage' ? this.stageState : this.state;
     return state ? checkinRequestOf(state, this.variant) : null;
   }
 
-  /**
-   * Everything with an uncommitted change — cards, housekeeping files, the
-   * pool order — drives the toolbar's change count and Check-in button. A
-   * close-phase pointer advance or a pool reorder must surface the button
-   * even when no card changed.
-   */
   private changedCount(): number {
     const request = this.checkinRequest();
     return request ? checkinCountOf(request) : 0;
   }
 
-  private findCard(path: string): { card: SharedTaskCard; fromPool: boolean } | null {
-    const onBoard = this.allCards().find((c) => c.path === path);
-    if (onBoard) return { card: onBoard, fromPool: false };
-    const inPool = this.poolState()?.cards.find((c) => c.path === path);
-    return inPool ? { card: inPool, fromPool: true } : null;
+  private findCard(path: string): SharedTaskCard | null {
+    return this.allCards().find((c) => c.path === path) ?? null;
   }
 
-  /**
-   * Reorder within the pool: place the card at `movingPath` before the card
-   * at `beforePath` (or at the end with null). Everything is keyed by path —
-   * order.yaml is a path list, so tracked cards (no good) reorder exactly
-   * like linked ones, on both sides of the drop (ADR-0023). Optimistic;
-   * settles on the server's fresh pool state.
-   */
-  private async reorderPool(movingPath: string, beforePath: string | null): Promise<void> {
-    if (this.listMutationInFlight) {
-      this.notify('Another move is still in flight — one at a time.', 'info');
-      return;
-    }
-    this.listMutationInFlight = true;
-    try {
-      await this.reorderPoolLatched(movingPath, beforePath);
-    } finally {
-      this.listMutationInFlight = false;
-    }
-  }
+  // ---- Card mutations --------------------------------------------------------
 
-  private async reorderPoolLatched(movingPath: string, beforePath: string | null): Promise<void> {
-    const pool = this.poolState();
-    if (!pool) return;
-    const cards = pool.cards;
-    const moving = cards.find((c) => c.path === movingPath);
-    if (!moving || moving.path === beforePath) return;
-    const rest = cards.filter((c) => c.path !== movingPath);
-    let index = beforePath === null ? rest.length : rest.findIndex((c) => c.path === beforePath);
-    if (index < 0) index = rest.length;
-    const next = [...rest.slice(0, index), moving, ...rest.slice(index)];
-    if (next.map((c) => c.path).join(',') === cards.map((c) => c.path).join(',')) return;
-
-    const previous = cards;
-    pool.cards = next;
-    this.render();
-
-    const res = await requestOp<TaskBoardOps, 'reorder-pool'>(this, {
-      type: 'reorder-pool',
-      paths: next.map((c) => c.path),
-    });
-    if (!this.hasState()) return;
-    // The state object may have been replaced mid-flight (a board refresh);
-    // rolling back into the dead object would be a silent no-op — and
-    // touching the LIVE object would clobber fresher data (M11).
-    if (this.poolState() !== pool) return;
-    if (!res.ok) {
-      pool.cards = previous;
-      this.render();
-      reportError('Failed to reorder the backlog', res);
-      this.notify(res.message || 'Could not reorder the backlog.', 'error');
-      return;
-    }
-    if (this.state) this.state.pool = res.pool;
-    else if (this.stageState) this.stageState.pool = res.pool;
-    this.render();
-  }
-
-  /**
-   * FILE move (ADR-0020): pool ↔ phase relocation. Optimistic across the two
-   * lists, settling on the server card (which carries the new path).
-   */
   private async moveCardFile(
     path: string,
     target: { pool: true } | { boardPath: string; column: string }
   ): Promise<void> {
-    // File moves snapshot and mutate whole lists — strictly serialized, or a
-    // failure rollback would revert another move's optimistic render (M11).
     if (this.listMutationInFlight) {
       this.notify('Another move is still in flight — one at a time.', 'info');
       return;
@@ -513,8 +527,6 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     path: string,
     target: { pool: true } | { boardPath: string; column: string }
   ): Promise<void> {
-    // Stage mode: no optimistic surgery across rows — request, then settle on
-    // a full stage refresh (the simple-and-correct v1; flagged in the spec).
     if (this.variant === 'stage') {
       const res = await requestOp<TaskBoardOps, 'move-file'>(this, {
         type: 'move-file',
@@ -532,19 +544,14 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     }
 
     if (!this.state) return;
-    const found = this.findCard(path);
-    if (!found) return;
+    const card = this.findCard(path);
+    if (!card) return;
     const prevCards = [...this.state.cards];
     const prevPool = [...this.state.pool.cards];
 
-    if (found.fromPool) {
-      if ('pool' in target) return;
-      this.state.pool.cards = this.state.pool.cards.filter((c) => c.path !== path);
-      this.state.cards.push({ ...found.card, column: target.column, changed: true });
-    } else {
-      if (!('pool' in target)) return; // cross-board moves are the stage view's
-      this.state.cards = this.state.cards.filter((c) => c.path !== path);
-      this.state.pool.cards.push({ ...found.card, column: null, changed: true });
+    this.state.cards = this.state.cards.filter((c) => c.path !== path);
+    if ('pool' in target) {
+      this.state.pool.cards.push({ ...card, column: null, changed: true });
     }
     this.render();
 
@@ -566,20 +573,14 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       this.notify(message, 'error');
       return;
     }
-    // The answer carries the card's new path; it replaces the optimistic
-    // card, which still sits under the old one.
-    const list = 'pool' in target ? this.state.pool.cards : this.state.cards;
-    const index = list.findIndex((c) => c.path === path);
-    if (index >= 0) list[index] = res.card;
+    if ('pool' in target) {
+      const index = this.state.pool.cards.findIndex((c) => c.path === path);
+      if (index >= 0) this.state.pool.cards[index] = res.card;
+    }
     this.render();
     void this.offerReferenceFix(res.card.path);
   }
 
-  /**
-   * Inbound links (spec 15): after a move, offer to update files that link
-   * to the old location. Opt-in — declining leaves them; they resurface on
-   * the next move touching the same card.
-   */
   private async offerReferenceFix(path: string): Promise<void> {
     const scan = await requestOp<TaskBoardOps, 'scan-references'>(this, {
       type: 'scan-references',
@@ -610,14 +611,8 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     if (this.variant === 'stage') await this.refreshStage();
   }
 
-  /**
-   * Move a card to `column` (null → Unassigned): optimistic re-render, then
-   * settle on the server-computed card, or roll back and toast on failure.
-   */
   private async moveCard(path: string, column: string | null): Promise<void> {
     if (!this.hasState()) return;
-    // One in-flight move per card: a second drag mid-request would snapshot
-    // the optimistic state and the responses could settle out of order (M11).
     if (this.pendingColumnMoves.has(path)) {
       this.notify('That card has a move in flight — try again in a second.', 'info');
       return;
@@ -639,7 +634,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
   ): Promise<void> {
     const previous = { ...card };
     card.column = column;
-    card.dirty = true; // tentative; the server's card corrects it
+    card.dirty = true;
     card.changed = true;
     card.versionColumn = previous.versionColumn ?? previous.column;
     this.render();
@@ -669,16 +664,10 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     this.render();
   }
 
-  /**
-   * Read-only preview of a tracked file: its bytes come from the repo file
-   * endpoint (the same sha-keyed cache the board projections use), never from
-   * a good — there is none. Editing it is the link-on-edit slice's job.
-   */
   private async openTrackedPreview(path: string): Promise<void> {
     this.trackedPreview = { path, content: null };
     this.render();
     const res = await requestOp<TaskBoardOps, 'read-file'>(this, { type: 'read-file', path });
-    // A second card opened while this one was in flight owns the modal now.
     if (this.trackedPreview?.path !== path) return;
     if (!res.ok) {
       this.trackedPreview = null;
@@ -691,33 +680,6 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     this.render();
   }
 
-  private renderTrackedPreview(): string {
-    if (!this.trackedPreview) return '';
-    const { path, content } = this.trackedPreview;
-    const body =
-      content === null
-        ? '<p class="tracked-preview-loading">Loading…</p>'
-        : `<pre class="tracked-preview-content">${escapeHtml(content)}</pre>`;
-    // Edit is the link moment (ADR-0023 state 1 → 2): import this one file,
-    // then land in the good editor with a draft to work on.
-    const editButton =
-      content === null
-        ? ''
-        : `<button type="button" class="tracked-preview-edit" data-action="tracked-edit" data-path="${escapeHtml(path)}">Edit in app</button>`;
-    return `
-      <div class="tracked-preview-backdrop" data-action="close-preview">
-        <section class="tracked-preview" role="dialog" aria-modal="true" aria-label="${escapeHtml(path)}">
-          <header class="tracked-preview-header">
-            <span class="tracked-preview-path" title="${escapeHtml(path)}">${escapeHtml(path)}</span>
-            <span class="tracked-preview-note">Tracked from the repository — read only</span>
-            ${editButton}
-            <button type="button" class="tracked-preview-close" data-action="close-preview" aria-label="Close preview">×</button>
-          </header>
-          ${body}
-        </section>
-      </div>`;
-  }
-
   private notify(message: string, type: 'info' | 'success' | 'warning' | 'error'): void {
     this.dispatchEvent(
       new CustomEvent('notification', {
@@ -728,441 +690,417 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     );
   }
 
-  /**
-   * A tracked card (ADR-0023 state 1): rendered straight from the repo blob,
-   * with no good behind it. Deliberately inert — no drag handle (the drag util
-   * skips `.board-card--tracked`), no ⋯ menu, and a click opens the read-only
-   * preview instead of selecting. Editing arrives with link-on-edit.
-   */
-  private renderTrackedCard(card: SharedTaskCard, pool: boolean): string {
+  private emitSummary(): void {
+    this.dispatchEvent(
+      new CustomEvent<TaskBoardSummary>(BOARD_SUMMARY_EVENT, {
+        detail: this.getSummary(),
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+
+  // ---- Rendering (`common-format/html`) --------------------------------------
+
+  private cardTooltip(card: SharedTaskCard): string {
     const displayTitle = card.frontmatterTitle ?? this.baseName(card.path);
-    const badges = [
-      pool
-        ? `<span class="card-badge card-badge--kind" title="${escapeHtml(card.kind)}">${escapeHtml(this.kindBadgeOf(card.kind))}</span>`
-        : card.kind !== 'spec'
-          ? `<span class="card-badge card-badge--kind-name">${escapeHtml(card.kind)}</span>`
-          : '',
-      '<span class="card-badge card-badge--tracked" title="Tracked from the repository — not imported">repo</span>',
-      card.parseError
-        ? `<span class="card-badge card-badge--error" title="${escapeHtml(card.parseError)}">!</span>`
-        : '',
-      card.warning
-        ? `<span class="card-badge card-badge--warn" title="${escapeHtml(card.warning)}">⚠</span>`
-        : '',
-      card.blocked
-        ? `<span class="card-badge card-badge--blocked" title="${escapeHtml(card.blocked)}">${pool ? '⛔' : 'blocked'}</span>`
-        : '',
-      this.metaPrBadge(card),
-      card.completed
-        ? `<span class="card-badge card-badge--completed" title="Completed ${escapeHtml(card.completed)}">✓</span>`
-        : '',
-    ].join('');
-    const classes = `board-card board-card--tracked${pool ? ' board-card--pool' : ''}`;
-    const common = `class="${classes}" data-kind="${escapeHtml(card.kind)}" data-kind-index="${this.kindIndexOf(card.kind)}" data-action="tracked-preview" data-path="${escapeHtml(card.path)}" data-tracked="1" role="button" tabindex="0"`;
-    if (pool) {
-      return `
-      <li ${common} data-pool-card="1" title="${escapeHtml(card.path)}">
-        <span class="card-title">${escapeHtml(displayTitle)}</span>
-        <span class="card-pool-badges">${badges}</span>
-      </li>`;
+    const tags = card.tags && card.tags.length > 0 ? card.tags.join(', ') : 'none';
+    return `${displayTitle}\nFile: ${card.path}\nKind: ${card.kind} | Tags: ${tags}`;
+  }
+
+  private metaPrBadge(card: SharedTaskCard): SafeHtml {
+    if (!card.pr) return html``;
+    const label = /^\d+$/.test(card.pr) ? `#${card.pr}` : 'PR';
+    const stateClass = card.prState ? ` card-badge--meta-pr-${card.prState}` : '';
+    const stateSuffix = card.prState ? ` — ${card.prState}` : '';
+    if (/^https?:\/\//.test(card.pr)) {
+      return html`<a class="card-badge card-badge--meta-pr${stateClass}" href="${card.pr}" target="_blank" rel="noopener" title="Pull request${stateSuffix}">${label}</a>`;
     }
-    const tagChips = (card.tags ?? [])
-      .map((tag) => `<span class="card-tag">${escapeHtml(tag)}</span>`)
-      .join('');
-    const pathSpan = card.frontmatterTitle
-      ? `<span class="card-path" title="${escapeHtml(card.path)}">${escapeHtml(this.baseName(card.path))}</span>`
-      : '';
-    return `
-      <li ${common}>
-        <span class="card-top">
-          <span class="card-title">${escapeHtml(displayTitle)}</span>
-        </span>
-        <span class="card-meta">
-          ${pathSpan}${badges}
-        </span>
-        ${tagChips ? `<span class="card-tags">${tagChips}</span>` : ''}
-      </li>`;
+    return html`<span class="card-badge card-badge--meta-pr${stateClass}" title="Pull request ${card.pr}${stateSuffix}">${label}</span>`;
   }
 
-  private renderCard(card: SharedTaskCard): string {
-    if (card.tracked) return this.renderTrackedCard(card, false);
-    const selected = this.selectedPath === card.path ? ' selected' : '';
-    const badges = [
-      // Specs are the default card kind — every other kind wears its name.
-      card.kind !== 'spec'
-        ? `<span class="card-badge card-badge--kind-name">${escapeHtml(card.kind)}</span>`
-        : '',
-      // Any uncommitted change, not a column move alone: a card moved to another
-      // phase or edited is counted in the bar, and marked here as a pool card is.
-      // (`dirty` alone still marks, for a host whose card says no more than that.)
-      card.dirty || hasUncommittedChange(card)
-        ? '<span class="card-badge card-badge--dirty" title="Uncommitted change">●</span>'
-        : '',
-      card.parseError
-        ? `<span class="card-badge card-badge--error" title="${escapeHtml(card.parseError)}">!</span>`
-        : '',
-      card.blocked
-        ? `<span class="card-badge card-badge--blocked" title="${escapeHtml(card.blocked)}">blocked</span>`
-        : '',
-      this.divergedBadge(card),
-      this.metaPrBadge(card),
-      card.completed
-        ? `<span class="card-badge card-badge--completed" title="Completed ${escapeHtml(card.completed)}">✓</span>`
-        : '',
-      this.checkinChip(card),
-    ].join('');
-    // Frontmatter title on the top line when set, filename in the meta row;
-    // without one, the filename IS the top line (shown exactly once either way).
-    const displayTitle = card.frontmatterTitle ?? this.baseName(card.path);
-    const pathSpan = card.frontmatterTitle
-      ? `<span class="card-path" title="${escapeHtml(card.path)}">${escapeHtml(this.baseName(card.path))}</span>`
-      : '';
-    const tagChips = (card.tags ?? [])
-      .map((tag) => `<span class="card-tag">${escapeHtml(tag)}</span>`)
-      .join('');
-    return `
-      <li class="board-card${selected}" data-kind="${escapeHtml(card.kind)}" data-kind-index="${this.kindIndexOf(card.kind)}" data-action="select" data-path="${escapeHtml(card.path)}" role="button" tabindex="0">
-        <span class="card-top">
-          <span class="card-title">${escapeHtml(displayTitle)}</span>
-          <button type="button" class="card-menu-btn" data-action="card-menu" data-path="${escapeHtml(card.path)}" aria-label="Card actions" aria-haspopup="true">⋯</button>
-        </span>
-        <span class="card-meta">
-          ${pathSpan}${badges}
-        </span>
-        ${tagChips ? `<span class="card-tags">${tagChips}</span>` : ''}
-      </li>`;
+  private checkinChip(card: SharedTaskCard): SafeHtml {
+    if (!card.tracked && this.checkinInFlightPaths.has(card.path)) {
+      return html`<span class="card-badge card-badge--checkin-pending" title="Check-in in progress — the pull request is being opened">PR…</span>`;
+    }
+    if (card.checkinPrUrl) {
+      return html`<a class="card-badge card-badge--pr" href="${card.checkinPrUrl}" target="_blank" rel="noopener" title="Checked in — view pull request">PR</a>`;
+    }
+    return html``;
   }
 
-  /**
-   * The ⇅ badge, worn only by divergence that survived the server's
-   * auto-rebase pass (drift_resolution_doctrine): a same-key metadata
-   * collision or a body-editing draft — the tooltip says which.
-   */
-  private divergedBadge(card: SharedTaskCard): string {
-    if (!card.diverged) return '';
+  private divergedBadge(card: SharedTaskCard): SafeHtml {
+    if (!card.diverged) return html``;
     const title =
       card.diverged === 'metadata'
         ? 'Upstream and your draft changed the same card fields — resolve from the card menu'
         : 'Upstream changed beneath your body-edited draft — resolve from the card menu';
-    return `<span class="card-badge card-badge--diverged" title="${title}">⇅</span>`;
+    return html`<span class="card-badge card-badge--diverged" title="${title}">⇅</span>`;
   }
 
-  /** One-line collapsed pool card: title only, condensed badges (ADR-0020). */
-  private renderPoolCard(card: SharedTaskCard): string {
-    if (card.tracked) return this.renderTrackedCard(card, true);
-    const selected = this.selectedPath === card.path ? ' selected' : '';
-    const badges = [
-      `<span class="card-badge card-badge--kind" title="${escapeHtml(card.kind)}">${escapeHtml(this.kindBadgeOf(card.kind))}</span>`,
-      hasUncommittedChange(card)
-        ? '<span class="card-badge card-badge--dirty" title="Uncommitted change">●</span>'
-        : '',
-      card.parseError
-        ? `<span class="card-badge card-badge--error" title="${escapeHtml(card.parseError)}">!</span>`
-        : '',
-      card.warning
-        ? `<span class="card-badge card-badge--warn" title="${escapeHtml(card.warning)}">⚠</span>`
-        : '',
-      card.blocked
-        ? `<span class="card-badge card-badge--blocked" title="${escapeHtml(card.blocked)}">⛔</span>`
-        : '',
-      this.divergedBadge(card),
-      this.checkinChip(card),
-      (card.tags?.length ?? 0) > 0
-        ? `<span class="card-badge card-badge--tags" title="${escapeHtml((card.tags ?? []).join(', '))}">#${card.tags!.length}</span>`
-        : '',
-    ].join('');
+  private renderCard(card: SharedTaskCard): SafeHtml {
     const displayTitle = card.frontmatterTitle ?? this.baseName(card.path);
-    return `
-      <li class="board-card board-card--pool${selected}" data-pool-card="1" data-kind="${escapeHtml(card.kind)}" data-kind-index="${this.kindIndexOf(card.kind)}" data-action="select" data-path="${escapeHtml(card.path)}" role="button" tabindex="0" title="${escapeHtml(card.path)}">
-        <span class="card-title">${escapeHtml(displayTitle)}</span>
-        <span class="card-pool-badges">${badges}</span>
-        <button type="button" class="card-menu-btn" data-action="card-menu" data-path="${escapeHtml(card.path)}" aria-label="Card actions" aria-haspopup="true">⋯</button>
+    const kindIndex = this.kindIndexOf(card.kind);
+    const tooltip = this.cardTooltip(card);
+    const selected = !card.tracked && this.selectedPath === card.path ? ' selected' : '';
+    const classes = `board-card${card.tracked ? ' board-card--tracked' : ''}${selected}`;
+
+    const dirtyBadge =
+      !card.tracked && (card.dirty || hasUncommittedChange(card))
+        ? html`<span class="card-badge card-badge--dirty" title="Uncommitted change">●</span>`
+        : html``;
+    const errorBadge = card.parseError
+      ? html`<span class="card-badge card-badge--error" title="${card.parseError}">!</span>`
+      : html``;
+    const warnBadge = card.warning
+      ? html`<span class="card-badge card-badge--warn" title="${card.warning}">⚠</span>`
+      : html``;
+    const blockedBadge = card.blocked
+      ? html`<span class="card-badge card-badge--blocked" title="${card.blocked}">⛔</span>`
+      : html``;
+    const completedBadge = card.completed
+      ? html`<span class="card-badge card-badge--completed" title="Completed ${card.completed}">✓</span>`
+      : html``;
+    const trackedBadge = card.tracked
+      ? html`<span class="card-badge card-badge--tracked" title="Tracked from the repository — not imported">repo</span>`
+      : html``;
+    const menuButton = card.tracked
+      ? html``
+      : html`<button type="button" class="card-menu-btn" data-action="card-menu" data-path="${card.path}" aria-label="Card actions" aria-haspopup="true">⋯</button>`;
+
+    return html`
+      <li
+        class="${classes}"
+        data-kind="${card.kind}"
+        data-kind-index="${kindIndex}"
+        data-action="${card.tracked ? 'tracked-preview' : 'select'}"
+        data-path="${card.path}"
+        ${card.tracked ? html`data-tracked="1"` : html``}
+        role="button"
+        tabindex="0"
+        title="${tooltip}"
+      >
+        <span class="card-badge card-badge--kind" title="${card.kind}">${this.kindBadgeOf(card.kind)}</span>
+        <span class="card-title">${displayTitle}</span>
+        <span class="card-status">
+          ${dirtyBadge}${errorBadge}${warnBadge}${blockedBadge}${this.divergedBadge(card)}${this.metaPrBadge(card)}${completedBadge}${this.checkinChip(card)}${trackedBadge}
+        </span>
+        ${menuButton}
       </li>`;
   }
 
-  /** Collapse-state persistence: per instance, presentation only. */
-  private poolCollapsedKey(): string {
-    return `taskBoard.poolCollapsed.${this.getAttribute('storage-key') ?? ''}`;
-  }
-
-  private readPoolCollapsed(): boolean {
-    // localStorage can throw (privacy modes); an unpersisted preference is
-    // not worth surfacing anything for.
-    try {
-      return window.localStorage.getItem(this.poolCollapsedKey()) === '1';
-    } catch {
-      return false;
-    }
-  }
-
-  private setPoolCollapsed(collapsed: boolean): void {
-    this.poolCollapsed = collapsed;
-    try {
-      if (collapsed) window.localStorage.setItem(this.poolCollapsedKey(), '1');
-      else window.localStorage.removeItem(this.poolCollapsedKey());
-    } catch {
-      // Session-only preference when storage is unavailable.
-    }
-    this.render();
-  }
-
-  /**
-   * The toolbar's reopen affordance while the pool panel is collapsed —
-   * carries the live count so the backlog stays visible at a glance.
-   */
-  private renderPoolToggle(): string {
-    if (!this.poolCollapsed) return '';
-    const count = this.poolState()?.cards.length ?? 0;
-    return `<button type="button" class="board-pool-toggle" data-action="pool-expand" title="Show the Unassigned pool" aria-expanded="false">Unassigned (${count})</button>`;
-  }
-
-  /**
-   * The backlog pool as a SIDEBAR flanking the whole stage section — tabs row
-   * included (spec board_pool_sidebar). Rendered as a sibling ahead of
-   * `.task-board`; the page grid places it (the host is display: contents).
-   * Keeps the board-column classes: the drag-target contract keys off them.
-   */
-  private renderPoolSidebar(): string {
-    if (this.poolCollapsed) return '';
-    const pool = this.poolState();
-    const cards = (pool?.cards ?? []).filter((c) => this.isVisible(c));
-    const orderWarning = pool?.orderWarning
-      ? `<p class="pool-order-warning" role="status">⚠ ${escapeHtml(pool.orderWarning)}</p>`
-      : '';
-    return `
-      <aside class="board-pool-sidebar board-column board-column--pool" data-column-id="${POOL_COLUMN_ID}" aria-label="Unassigned pool">
-        <header class="column-header">
-          <span class="column-label">Unassigned</span>
-          <span class="column-count">${cards.length}</span>
-          <button type="button" class="pool-collapse" data-action="pool-collapse" title="Hide the Unassigned pool" aria-label="Hide the Unassigned pool">×</button>
-        </header>
-        ${orderWarning}
-        <ul class="column-cards">${cards.map((c) => this.renderPoolCard(c)).join('')}</ul>
-      </aside>`;
-  }
-
-  private renderColumn(
-    id: string,
-    label: string,
-    cards: SharedTaskCard[],
-    boardPath?: string
-  ): string {
-    const rowAttr = boardPath !== undefined ? ` data-board-path="${escapeHtml(boardPath)}"` : '';
-    return `
-      <section class="board-column" data-column-id="${escapeHtml(id)}"${rowAttr}>
-        <header class="column-header">
-          <span class="column-label">${escapeHtml(label)}</span>
-          <span class="column-count">${cards.length}</span>
-        </header>
-        <ul class="column-cards">${cards.map((c) => this.renderCard(c)).join('')}</ul>
-      </section>`;
-  }
-
-  private renderFilterBar(): string {
-    const filterTags = this.tagsInUse();
-    if (filterTags.length === 0) return '';
-    return `<div class="board-filter" role="group" aria-label="Filter by tag">
-        <span class="board-filter-label">Tags</span>
-        ${[...filterTags, TaskBoard.NO_TAGS]
-          .map((tag) => {
-            const key = tag === TaskBoard.NO_TAGS ? tag : tag.toLowerCase();
-            const hidden = this.hiddenTags.has(key) ? ' is-hidden' : '';
-            return `<button type="button" class="board-filter-tag${hidden}" data-action="toggle-tag" data-tag="${escapeHtml(key)}" aria-pressed="${hidden === ''}">${escapeHtml(tag)}</button>`;
-          })
-          .join('')}
+  private renderTrackedPreview(): SafeHtml {
+    if (!this.trackedPreview) return html``;
+    const { path, content } = this.trackedPreview;
+    const body =
+      content === null
+        ? html`<p class="tracked-preview-loading">Loading…</p>`
+        : html`<pre class="tracked-preview-content">${content}</pre>`;
+    const editButton =
+      content === null
+        ? html``
+        : html`<button type="button" class="tracked-preview-edit" data-action="tracked-edit" data-path="${path}">Edit in app</button>`;
+    return html`
+      <div class="tracked-preview-backdrop" data-action="close-preview">
+        <section class="tracked-preview" role="dialog" aria-modal="true" aria-label="${path}">
+          <header class="tracked-preview-header">
+            <span class="tracked-preview-path" title="${path}">${path}</span>
+            <span class="tracked-preview-note">Tracked from the repository — read only</span>
+            ${editButton}
+            <button type="button" class="tracked-preview-close" data-action="close-preview" aria-label="Close preview">×</button>
+          </header>
+          ${body}
+        </section>
       </div>`;
   }
 
-  /** The stage view (ADR-0020): pool rail + one swimlane row per phase. */
-  private renderStage(state: SharedTaskStageState): void {
-    const changed = this.changedCount();
-    const summary =
-      changed > 0
-        ? `<span class="board-dirty-summary">${changed} uncommitted change${changed === 1 ? '' : 's'}</span>
-           <button type="button" class="board-checkin" data-action="checkin">Check in</button>`
-        : '';
+  private renderTableHeader(
+    columns: readonly { id: string; label: string }[],
+    colTotals: ReadonlyMap<string, number>
+  ): SafeHtml {
+    return html`
+      <thead>
+        <tr>
+          ${columns.map(
+            (col) => html`
+              <th scope="col" data-column-id="${col.id}">
+                <span class="sheet-col-header">
+                  <span class="column-label">${col.label}</span>
+                  <span class="column-count">${colTotals.get(col.id) ?? 0}</span>
+                </span>
+              </th>`
+          )}
+        </tr>
+      </thead>`;
+  }
 
-    const rows = state.phases
-      .map((phaseRow) => {
-        const visible = phaseRow.cards.filter((c) => this.isVisible(c));
-        if (phaseRow.cards.length === 0) {
-          // Empty phases render collapsed (header only) — visible but quiet.
-          // The row is a drop target by its board path, as a column is.
-          return `<section class="stage-row stage-row--empty" data-phase="${phaseRow.phase}" data-board-path="${escapeHtml(phaseRow.path)}">
-              <header class="stage-row-header">${escapeHtml(phaseRow.label)} <span class="column-count">0</span></header>
-            </section>`;
+  private renderColumnCell(
+    columnId: string,
+    cards: readonly SharedTaskCard[],
+    boardPath?: string
+  ): SafeHtml {
+    return html`
+      <td
+        class="board-column sheet-cell"
+        data-column-id="${columnId}"
+        ${boardPath !== undefined ? html`data-board-path="${boardPath}"` : html``}
+      >
+        ${
+          cards.length === 0
+            ? html`<div class="sheet-empty-cell" aria-hidden="true">—</div>`
+            : html`<ul class="column-cards">${cards.map((card) => this.renderCard(card))}</ul>`
         }
-        const attention = visible.filter((c) => c.column === null);
-        const columns = state.columns
-          .map((column) =>
-            this.renderColumn(
-              column.id,
-              column.label,
-              visible.filter((c) => c.column === column.id),
-              phaseRow.path
-            )
-          )
-          .join('');
-        const attentionHtml = attention.length
-          ? `<div class="board-attention">
-              <span class="board-attention-label">Needs attention</span>
-              <ul class="column-cards board-attention-cards">${attention.map((c) => this.renderCard(c)).join('')}</ul>
-            </div>`
-          : '';
-        return `<section class="stage-row" data-phase="${phaseRow.phase}">
-            <header class="stage-row-header">${escapeHtml(phaseRow.label)} <span class="column-count">${visible.length}</span></header>
-            <div class="board-columns board-columns--compact">${columns}</div>
-            ${attentionHtml}
-          </section>`;
-      })
-      .join('');
+      </td>`;
+  }
 
-    this.paint(`
-      <style>${boardStyles}</style>
-      ${this.renderPoolSidebar()}
+  private renderCheckinSummary(): SafeHtml {
+    if (this.hideCheckin) return html``;
+    const changed = this.changedCount();
+    if (changed <= 0) return html``;
+    return html`
+      <span class="board-dirty-summary">${changed} uncommitted change${changed === 1 ? '' : 's'}</span>
+      <button type="button" class="board-checkin" data-action="checkin">Check in</button>`;
+  }
+
+  private renderStage(state: SharedTaskStageState): void {
+    const phases = this.visiblePhases(state);
+    const colTotals = new Map<string, number>(state.columns.map((col) => [col.id, 0]));
+    const visibleByPhase = new Map<number, SharedTaskCard[]>();
+
+    for (const phaseRow of phases) {
+      const visible = phaseRow.cards.filter((card) => this.isVisible(card));
+      visibleByPhase.set(phaseRow.phase, visible);
+      for (const card of visible) {
+        if (card.column !== null && colTotals.has(card.column)) {
+          colTotals.set(card.column, (colTotals.get(card.column) ?? 0) + 1);
+        }
+      }
+    }
+
+    const colSpan = Math.max(1, state.columns.length);
+    const bodyRows: SafeHtml[] =
+      phases.length === 0
+        ? [
+            html`<tr><td colspan="${colSpan}" class="sheet-empty-state">No Phase ${this.activePhaseFilter ?? ''} in Stage ${state.stage}.</td></tr>`,
+          ]
+        : phases.map((phaseRow) => {
+            const visible = visibleByPhase.get(phaseRow.phase) ?? [];
+            const isEmpty = phaseRow.cards.length === 0;
+            const isCurrent = this.isCurrentPhase(state.stage, phaseRow.phase);
+            const countText =
+              visible.length !== phaseRow.cards.length
+                ? `${visible.length} / ${phaseRow.cards.length}`
+                : `${visible.length}`;
+            const noun = visible.length === 1 ? 'card' : 'cards';
+
+            const headerRow = html`
+              <tr
+                class="phase-header-row${isEmpty ? ' phase-header-row--empty' : ''}"
+                data-phase="${phaseRow.phase}"
+                data-board-path="${phaseRow.path}"
+              >
+                <td colspan="${colSpan}">
+                  <div class="phase-header-inner">
+                    <div class="phase-header-meta">
+                      <strong class="phase-header-title">${phaseRow.label}</strong>
+                      ${
+                        isCurrent
+                          ? html`<span class="phase-current-badge" title="This is the current phase (tasks.yaml current:)">★ current</span>`
+                          : html``
+                      }
+                      <span class="phase-header-count">${countText} ${noun}</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="phase-menu-btn"
+                      data-action="phase-menu"
+                      data-phase="${phaseRow.phase}"
+                      data-board-path="${phaseRow.path}"
+                      aria-label="${phaseRow.label} actions"
+                      aria-haspopup="true"
+                      title="Phase actions (+ New card, Set current, Close)"
+                    >⋯</button>
+                  </div>
+                </td>
+              </tr>`;
+
+            if (isEmpty) return headerRow;
+
+            const attention = visible.filter((card) => card.column === null);
+            const cardsRow = html`
+              <tr class="phase-cards-row" data-phase="${phaseRow.phase}">
+                ${state.columns.map((col) =>
+                  this.renderColumnCell(
+                    col.id,
+                    visible.filter((card) => card.column === col.id),
+                    phaseRow.path
+                  )
+                )}
+              </tr>`;
+
+            const attentionRow =
+              attention.length > 0
+                ? html`
+                    <tr class="phase-attention-row" data-phase="${phaseRow.phase}">
+                      <td colspan="${colSpan}">
+                        <div class="board-attention">
+                          <span class="board-attention-label">Needs attention</span>
+                          <ul class="column-cards board-attention-cards">${attention.map((card) => this.renderCard(card))}</ul>
+                        </div>
+                      </td>
+                    </tr>`
+                : html``;
+
+            return html`${headerRow}${cardsRow}${attentionRow}`;
+          });
+
+    const summaryHtml = this.renderCheckinSummary();
+    const toolbar =
+      !this.hideCheckin && this.changedCount() > 0
+        ? html`<div class="board-toolbar"><span class="board-toolbar-spacer"></span>${summaryHtml}</div>`
+        : html``;
+
+    this.paint(html`
       <div class="task-board task-board--stage">
-        <div class="board-toolbar">
-          ${this.renderPoolToggle()}
-          <span class="board-toolbar-spacer"></span>
-          ${summary}
+        ${toolbar}
+        <div class="sheet-matrix-wrap">
+          <table class="sheet-matrix">
+            ${this.renderTableHeader(state.columns, colTotals)}
+            <tbody>${bodyRows}</tbody>
+          </table>
         </div>
-        ${this.renderFilterBar()}
-        <div class="stage-rows">${rows}</div>
+      </div>
+      ${this.renderTrackedPreview()}`);
+  }
+
+  private renderBoard(state: SharedTaskBoardState): void {
+    const visible = state.cards.filter((card) => this.isVisible(card));
+    const colTotals = new Map<string, number>(state.columns.map((col) => [col.id, 0]));
+    for (const card of visible) {
+      if (card.column !== null && colTotals.has(card.column)) {
+        colTotals.set(card.column, (colTotals.get(card.column) ?? 0) + 1);
+      }
+    }
+
+    const attentionCards = visible.filter((card) => card.column === null);
+    const attention =
+      attentionCards.length > 0
+        ? html`
+            <div class="board-attention">
+              <span class="board-attention-label">Needs attention (corrupt or unknown column — drag to a column to fix)</span>
+              <ul class="column-cards board-attention-cards">${attentionCards.map((card) => this.renderCard(card))}</ul>
+            </div>`
+        : html``;
+
+    const latestPr = state.cards
+      .filter((c) => c.checkinPrUrl)
+      .map((c) => c.checkinPrUrl as string)
+      .pop();
+    const prChip = latestPr
+      ? html`<a class="board-pr" href="${latestPr}" target="_blank" rel="noopener" title="View the check-in pull request">PR</a>`
+      : html``;
+
+    const newButtons = state.kinds
+      .filter((kind) => kind.creatable)
+      .map(
+        (kind) =>
+          html`<button type="button" class="board-new-card" data-action="new-card" data-kind="${kind.id}" data-kind-dir="${kind.dir}" data-kind-templated="${kind.template !== undefined ? '1' : ''}">+ New ${kind.id}</button>`
+      );
+
+    this.paint(html`
+      <div class="task-board">
+        <div class="board-toolbar">
+          ${newButtons}
+          <span class="board-toolbar-spacer"></span>
+          ${prChip}${this.renderCheckinSummary()}
+        </div>
+        <div class="sheet-matrix-wrap">
+          <table class="sheet-matrix">
+            ${this.renderTableHeader(state.columns, colTotals)}
+            <tbody>
+              <tr class="phase-cards-row">
+                ${state.columns.map((col) =>
+                  this.renderColumnCell(
+                    col.id,
+                    visible.filter((card) => card.column === col.id)
+                  )
+                )}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        ${attention}
       </div>
       ${this.renderTrackedPreview()}`);
   }
 
   private render(): void {
     this.renderState();
-    // Ready once a state is in the DOM (rendering is synchronous).
-    if (this.hasState()) this.ready.settle();
+    if (this.hasState()) {
+      this.ready.settle();
+      this.emitSummary();
+    }
   }
 
   private renderState(): void {
     if (this.variant === 'stage') {
       if (!this.stageState) {
-        this.paint(
-          `<style>${boardStyles}</style><div class="board-empty">Could not load this stage.</div>`
-        );
+        this.paint(html`<div class="board-empty">Could not load this stage.</div>`);
         return;
       }
       this.renderStage(this.stageState);
       return;
     }
     if (!this.state) {
-      this.paint(
-        `<style>${boardStyles}</style><div class="board-empty">Could not load this board.</div>`
-      );
+      this.paint(html`<div class="board-empty">Could not load this board.</div>`);
       return;
     }
-    // The global pool as its own panel first (ADR-0020, spec
-    // board_chrome_tidy), then the manifest's columns in declared order.
-    // Null-column board cards are needs-attention, not a column.
-    const columns = this.state.columns
-      .map((column) => this.renderColumn(column.id, column.label, this.cardsIn(column.id)))
-      .join('');
-
-    const attentionCards = this.cardsIn(null);
-    const attention = attentionCards.length
-      ? `<div class="board-attention">
-          <span class="board-attention-label">Needs attention (corrupt or unknown column — drag to a column to fix)</span>
-          <ul class="column-cards board-attention-cards">${attentionCards.map((c) => this.renderCard(c)).join('')}</ul>
-        </div>`
-      : '';
-
-    const changed = this.changedCount();
-    const latestPr = this.state.cards
-      .filter((c) => c.checkinPrUrl)
-      .map((c) => c.checkinPrUrl as string)
-      .pop();
-    const prChip = latestPr
-      ? `<a class="board-pr" href="${escapeHtml(latestPr)}" target="_blank" rel="noopener" title="View the check-in pull request">PR</a>`
-      : '';
-    const summary =
-      changed > 0
-        ? `<span class="board-dirty-summary">${changed} uncommitted change${changed === 1 ? '' : 's'}</span>
-           <button type="button" class="board-checkin" data-action="checkin">Check in</button>`
-        : '';
-
-    const filterBar = this.renderFilterBar();
-
-    this.paint(`
-      <style>${boardStyles}</style>
-      ${this.renderPoolSidebar()}
-      <div class="task-board">
-        <div class="board-toolbar">
-          ${this.state.kinds
-            // Every creatable kind, folder or no folder — a template-less
-            // kind creates from a frontmatter stub (manifest_card_kinds).
-            .filter((kind) => kind.creatable)
-            .map(
-              (kind) =>
-                `<button type="button" class="board-new-card" data-action="new-card" data-kind="${escapeHtml(kind.id)}" data-kind-dir="${escapeHtml(kind.dir)}" data-kind-templated="${kind.template !== undefined ? '1' : ''}">+ New ${escapeHtml(kind.id)}</button>`
-            )
-            .join('')}
-          ${this.renderPoolToggle()}
-          <span class="board-toolbar-spacer"></span>
-          ${prChip}${summary}
-        </div>
-        ${filterBar}
-        <div class="board-columns">${columns}</div>
-        ${attention}
-      </div>
-      ${this.renderTrackedPreview()}`);
+    this.renderBoard(this.state);
   }
 
-  /**
-   * The ⋯ menu's move targets. Board cards: the other columns (frontmatter
-   * move) plus the pool (FILE move). Pool cards: reorder up/down (the
-   * keyboard/touch fallback for drag-reorder) plus each column (FILE move).
-   */
-  private moveMenuItems(card: SharedTaskCard, fromPool: boolean): { id: string; label: string }[] {
-    if (!this.hasState()) return [];
-    const columns = this.columnDefs();
-    // Stage mode: other phases are FILE-move targets (the drag fallback).
-    const rowTargets = (this.stageState?.phases ?? [])
-      .filter((phaseRow) => phaseRow.path !== (fromPool ? '' : this.rowPathOf(card.path)))
-      .map((phaseRow) => ({
-        id: `move-row:${phaseRow.path}`,
-        label: `Move to Phase ${phaseRow.phase}`,
-      }));
-    if (fromPool) {
-      return [
-        { id: 'pool-up', label: 'Move up' },
-        { id: 'pool-down', label: 'Move down' },
-        ...(this.variant === 'stage'
-          ? rowTargets
-          : columns.map((c) => ({ id: `move-file:${c.id}`, label: `Move to ${c.label}` }))),
-      ];
-    }
-    return [
-      ...columns
-        .filter((c) => c.id !== card.column)
-        .map((c) => ({ id: `move:${c.id}`, label: `Move to ${c.label}` })),
-      ...rowTargets,
-      { id: 'move-file:pool', label: 'Move to Unassigned pool' },
-    ];
-  }
+  // ---- Menus & clicks --------------------------------------------------------
 
   private handleMenuSelect = (e: Event): void => {
-    const path = this.pendingMenuPath;
-    this.pendingMenuPath = null;
-    if (!path) return;
+    const pending = this.pendingMenu;
+    this.pendingMenu = null;
+    if (!pending) return;
     const { itemId } = (e as CustomEvent).detail as { itemId: string };
-    // Title and tags are phase-board edits: the stage view does not offer them.
+
+    if (pending.kind === 'phase') {
+      this.handlePhaseMenuSelect(pending, itemId);
+      return;
+    }
+
+    const { path } = pending;
     if (itemId === 'set-title') {
-      const card = this.findCard(path)?.card;
-      if (!card || !this.state) return;
-      // The title the card is SHOWING, not just the frontmatter one — a card
-      // without a `title:` key displays its filename, and opening the dialog
-      // empty made renaming a retype rather than an edit.
+      const card = this.findCard(path);
+      if (!card || !this.hasState()) return;
       this.dialogs().openTitle(path, card.frontmatterTitle ?? this.baseName(card.path));
       return;
     }
     if (itemId === 'set-tags') {
-      const card = this.findCard(path)?.card;
-      if (!card || !this.state) return;
+      const card = this.findCard(path);
+      if (!card || !this.hasState()) return;
       this.dialogs().openTags(path, card.tags ?? [], this.tagRegistry());
+      return;
+    }
+    if (itemId === 'move-to-stage') {
+      const card = this.findCard(path);
+      if (!card || !this.hasState()) return;
+      this.dialogs().openMoveToStage({
+        path,
+        cardTitle: card.frontmatterTitle ?? this.baseName(card.path),
+        stages: this.stagesForMove(),
+        columns: this.columnDefs(),
+        currentPointer: this.navInfo?.currentPointer ?? null,
+        defaultColumn: this.defaultColumnId(),
+        currentColumn: card.column,
+        onConfirm: (target) => void this.moveCardFile(path, target),
+      });
+      return;
+    }
+    if (itemId === 'move-file:pool') {
+      void this.moveCardFile(path, { pool: true });
       return;
     }
     if (itemId === 'resolve-rebase' || itemId === 'resolve-take-latest') {
@@ -1180,11 +1118,8 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
         if (this.variant === 'stage') {
           await this.refreshStage();
         } else if (this.state) {
-          const lists = [this.state.cards, this.state.pool.cards];
-          for (const list of lists) {
-            const index = list.findIndex((c) => c.path === path);
-            if (index >= 0) list[index] = res.card;
-          }
+          const index = this.state.cards.findIndex((c) => c.path === path);
+          if (index >= 0) this.state.cards[index] = res.card;
           this.render();
         }
         this.notify(
@@ -1192,41 +1127,55 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
           'success'
         );
       })();
-      return;
     }
-    if (itemId === 'pool-up' || itemId === 'pool-down') {
-      const cards = this.state?.pool.cards ?? [];
-      const index = cards.findIndex((c) => c.path === path);
-      if (index < 0) return;
-      if (itemId === 'pool-up' && index > 0) {
-        void this.reorderPool(cards[index].path, cards[index - 1].path);
-      } else if (itemId === 'pool-down' && index < cards.length - 1) {
-        void this.reorderPool(cards[index].path, cards[index + 2]?.path ?? null);
-      }
-      return;
-    }
-    if (itemId.startsWith('move-row:')) {
-      const boardPath = itemId.slice('move-row:'.length);
-      const card = this.findCard(path)?.card;
-      const column = card?.column ?? this.columnDefs()[0]?.id;
-      if (column === undefined) return;
-      void this.moveCardFile(path, { boardPath, column });
-      return;
-    }
-    if (itemId.startsWith('move-file:')) {
-      const target = itemId.slice('move-file:'.length);
-      if (target === 'pool') {
-        void this.moveCardFile(path, { pool: true });
-        return;
-      }
-      if (!this.state) return;
-      void this.moveCardFile(path, { boardPath: this.state.board.path, column: target });
-      return;
-    }
-    if (!itemId.startsWith('move:')) return;
-    const columnId = itemId.slice('move:'.length);
-    void this.moveCard(path, columnId);
   };
+
+  private handlePhaseMenuSelect(
+    pending: Extract<PendingMenu, { kind: 'phase' }>,
+    itemId: string
+  ): void {
+    if (itemId.startsWith('phase-new:')) {
+      const kindId = itemId.slice('phase-new:'.length);
+      const kind = this.kindDefs().find((k) => k.id === kindId && k.creatable);
+      if (!kind) return;
+      this.dialogs().openNewCard({
+        boardPath: pending.boardPath,
+        kind: kind.id,
+        kindDir: kind.dir,
+        templated: kind.template !== undefined,
+      });
+      return;
+    }
+    if (itemId === 'phase-set-current') {
+      if (this.isCurrentPhase(pending.stage, pending.phase)) return;
+      void (async () => {
+        const res = await requestOp<TasksNavOps, 'set-current'>(this, {
+          type: 'set-current',
+          stage: pending.stage,
+          phase: pending.phase,
+        });
+        if (!res.ok) {
+          reportError('Failed to set the current phase', res);
+          this.notify(res.message || 'Could not set the current phase.', 'error');
+          return;
+        }
+        this.notify('Current phase updated — local until check-in.', 'success');
+        this.dispatchEvent(new CustomEvent('reload-request', { bubbles: true, composed: true }));
+      })();
+      return;
+    }
+    if (itemId === 'phase-close-phase' || itemId === 'phase-close-stage') {
+      const kind = itemId === 'phase-close-phase' ? 'phase' : 'stage';
+      this.dispatchEvent(
+        new CustomEvent(CLOSE_REQUEST_EVENT, {
+          detail: { kind },
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        })
+      );
+    }
+  }
 
   private handleClick = (e: Event): void => {
     const el = (e.target as HTMLElement).closest('[data-action]') as HTMLElement | null;
@@ -1239,15 +1188,11 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     }
 
     if (el.dataset.action === 'tracked-edit') {
-      // Edit is the link moment (ADR-0023 state 1 → 2): the host links the
-      // file and opens its editor.
       if (path) this.openCard(path);
       return;
     }
 
     if (el.dataset.action === 'close-preview') {
-      // Only the backdrop itself closes — a click inside the panel bubbles to
-      // it but must not dismiss the dialog.
       if (el.classList.contains('tracked-preview-backdrop') && e.target !== el) return;
       this.trackedPreview = null;
       this.render();
@@ -1255,31 +1200,15 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     }
 
     if (el.dataset.action === 'new-card') {
-      if (!this.state) return; // creation lives on phase boards, not the stage view
-      // The kind and its folder ride the button's data attrs: the dialog's
-      // copy needs the folder.
+      if (!this.state) return;
       const kind = el.dataset.kind;
       if (!kind) return;
       this.dialogs().openNewCard({
         boardPath: this.state.board.path,
         kind,
         kindDir: el.dataset.kindDir ?? `${kind}s`,
-        // Template-less kinds create from a stub; the dialog's copy says so.
         templated: el.dataset.kindTemplated === '1',
       });
-      return;
-    }
-
-    if (el.dataset.action === 'pool-collapse' || el.dataset.action === 'pool-expand') {
-      this.setPoolCollapsed(el.dataset.action === 'pool-collapse');
-      return;
-    }
-
-    if (el.dataset.action === 'toggle-tag') {
-      const tag = el.dataset.tag ?? '';
-      if (this.hiddenTags.has(tag)) this.hiddenTags.delete(tag);
-      else this.hiddenTags.add(tag);
-      this.render();
       return;
     }
 
@@ -1292,20 +1221,53 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       return;
     }
 
+    if (el.dataset.action === 'phase-menu') {
+      if (!this.stageState) return;
+      const phase = Number(el.dataset.phase ?? '0');
+      const boardPath = el.dataset.boardPath ?? '';
+      if (!phase || !boardPath) return;
+      const isCurrent = this.isCurrentPhase(this.stageState.stage, phase);
+      const hasPointer = Boolean(this.navInfo?.currentPointer);
+      const items = [
+        ...this.kindDefs()
+          .filter((kind) => kind.creatable)
+          .map((kind) => ({ id: `phase-new:${kind.id}`, label: `+ New ${kind.id}` })),
+        isCurrent
+          ? {
+              id: 'phase-set-current',
+              label: '★ Current phase',
+              disabled: true,
+              title: 'This is already the current phase (tasks.yaml current:)',
+            }
+          : { id: 'phase-set-current', label: 'Set as current phase' },
+        ...(hasPointer
+          ? [
+              { id: 'phase-close-phase', label: 'Close phase…' },
+              { id: 'phase-close-stage', label: 'Close stage…' },
+            ]
+          : []),
+      ];
+      this.pendingMenu = { kind: 'phase', stage: this.stageState.stage, phase, boardPath };
+      this.dispatchEvent(
+        new CustomEvent('open-options-menu', {
+          detail: { items, anchor: el },
+          bubbles: true,
+          composed: true,
+        })
+      );
+      return;
+    }
+
     if (el.dataset.action === 'card-menu') {
       if (!path) return;
-      const found = this.findCard(path);
-      if (!found) return;
+      const card = this.findCard(path);
+      if (!card) return;
       const items = [
-        ...this.moveMenuItems(found.card, found.fromPool),
-        { id: 'set-title', label: 'Set title…' },
-        { id: 'set-tags', label: 'Tags…' },
-        // Rebase applies only to metadata-only divergence (the service
-        // refuses a body-editing draft, ADR-0020 spec 13): on 'content' the
-        // item stays visible but disabled, with the reason on its tooltip.
-        ...(found.card.diverged
+        { id: 'set-title', label: 'Edit title…' },
+        { id: 'set-tags', label: 'Edit tags…' },
+        ...(card.diverged
           ? [
-              found.card.diverged === 'content'
+              card.diverged === 'content'
                 ? {
                     id: 'resolve-rebase',
                     label: 'Update onto latest (keep my metadata)',
@@ -1317,8 +1279,12 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
               { id: 'resolve-take-latest', label: 'Take latest (discard my changes)' },
             ]
           : []),
+        ...(this.stagesForMove().length > 0
+          ? [{ id: 'move-to-stage', label: 'Move to stage…' }]
+          : []),
+        { id: 'move-file:pool', label: 'Move to Backlog' },
       ];
-      this.pendingMenuPath = path;
+      this.pendingMenu = { kind: 'card', path };
       this.dispatchEvent(
         new CustomEvent('open-options-menu', {
           detail: { items, anchor: el },
@@ -1350,3 +1316,9 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
 }
 
 defineElement('spl-task-board', TaskBoard);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'spl-task-board': TaskBoard;
+  }
+}

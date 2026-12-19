@@ -379,6 +379,8 @@ export function projectResolvedStage(
     pool: projectTasksPool(snapshot, tasks, facts),
     housekeeping: [...(facts.housekeeping ?? [])],
     tags: manifest.tags,
+    defaultColumn: manifest.defaultColumn,
+    doneColumn: manifest.doneColumn,
     ...(manifestWarnings.length > 0 ? { manifestWarnings } : {}),
   };
 }

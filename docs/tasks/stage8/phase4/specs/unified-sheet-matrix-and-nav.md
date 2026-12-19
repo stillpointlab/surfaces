@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-18T15:30:00-07:00
 tags: [apps, feature, polish, code]
 ---
@@ -118,14 +118,14 @@ true }`).
 
 ## Acceptance / completion checklist
 
-- [ ] `task-board.ts` has zero `innerHTML` / `eslint-disable` escapes and renders via
+- [x] `task-board.ts` has zero `innerHTML` / `eslint-disable` escapes and renders via
       `common-format/html`.
-- [ ] Stage view renders the merged two-row header, single `<thead>`, `colspan` `Phase N` divider
+- [x] Stage view renders the merged two-row header, single `<thead>`, `colspan` `Phase N` divider
       rows, tucked phase `⋯` actions, Settings in top bar, and 1-line condensed cards without tags
       or repeated filenames.
-- [ ] `<spl-tasks-filter>` filters visible cards across all phases live and updates header/column
+- [x] `<spl-tasks-filter>` filters visible cards across all phases live and updates header/column
       counts.
-- [ ] Unit tests (`task-board.test.ts`, `tasks-nav.test.ts`, `tasks-app.test.ts`) cover the unified
+- [x] Unit tests (`task-board.test.ts`, `tasks-nav.test.ts`, `tasks-app.test.ts`) cover the unified
       table, merged header, `<spl-tasks-filter>`, `pointerDrag` drop targets, and `"Move to stage…"`
       modal.
-- [ ] `npm run check` passes across `surfaces`.
+- [x] `npm run check` passes across `surfaces`.

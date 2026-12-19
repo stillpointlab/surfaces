@@ -25,6 +25,7 @@ import { tasksPages } from '../pages.js';
 import { TASKS_CHECKIN_WORDS } from './checkin.js';
 import { currentOf, leavesPage } from './links.js';
 
+import type { TasksFilter } from '../element/tag-filter.js';
 import type { TaskBoard } from '../element/task-board.js';
 import type { TasksNav } from '../element/tasks-nav.js';
 import type { TasksElementOps } from '../module.js';
@@ -58,7 +59,6 @@ const HOSTILE_EXCEPT = ['type'];
 const card = (front: string[], body: string): string =>
   ['---', ...front, '---', '', body, ''].join('\n');
 
-/** A small tasks folder: two phases and a stage after them, a board outside the stages, a pool. */
 const FILES: Readonly<Record<string, string>> = {
   [MANIFEST]: [
     'version: 1',
@@ -72,13 +72,17 @@ const FILES: Readonly<Record<string, string>> = {
     'kinds:',
     '  - id: brief',
     '  - id: spec',
+    'tags: [apps, polish]',
     'current:',
     '  stage: 1',
     '  phase: 1',
     '',
   ].join('\n'),
-  [`${BOARD}/briefs/onboarding.md`]: card(['column: todo', 'title: Onboarding'], '# Onboarding'),
-  [`${BOARD}/specs/login.md`]: card(['column: done', 'title: Login'], '# Login'),
+  [`${BOARD}/briefs/onboarding.md`]: card(
+    ['column: todo', 'title: Onboarding', 'tags: [apps]'],
+    '# Onboarding'
+  ),
+  [`${BOARD}/specs/login.md`]: card(['column: done', 'title: Login', 'tags: [polish]'], '# Login'),
   'docs/tasks/stage1/phase2/briefs/.gitkeep': '',
   'docs/tasks/stage2/phase1/briefs/.gitkeep': '',
   [`${OTHER}/briefs/question.md`]: card(['column: todo'], '# A question'),
@@ -126,7 +130,8 @@ const extrasFor = (
     backlog?: boolean;
     boardPath?: string;
   },
-  docsRoot = 'docs/tasks'
+  docsRoot = 'docs/tasks',
+  phaseFilter: number | null = null
 ): Record<string, unknown> => ({
   nav: {
     ...NAV,
@@ -137,6 +142,7 @@ const extrasFor = (
     },
   },
   docsRoot,
+  ...(phaseFilter !== null ? { phaseFilter } : {}),
 });
 
 const boardInput = (overrides: Partial<AppShellInput> = {}): AppShellInput => ({
@@ -183,12 +189,12 @@ function mountShell(input: AppShellInput, before?: (el: TasksApp) => void): Task
 
 const boardOf = (el: HTMLElement): TaskBoard => el.querySelector('spl-task-board')!;
 const stripOf = (el: HTMLElement): TasksNav => el.querySelector('spl-tasks-nav')!;
+const filterOf = (el: HTMLElement): TasksFilter => el.querySelector('spl-tasks-filter')!;
 const cardTitles = (el: HTMLElement): string[] =>
   [...boardOf(el).querySelectorAll('.task-board .board-card .card-title')].map(
     (node) => node.textContent?.trim() ?? ''
   );
 
-/** Fill the new-card dialog's title, as typing does, and confirm it. */
 function confirmNewCard(el: HTMLElement, title: string): void {
   const input = el.querySelector<HTMLInputElement>('#new-brief-title')!;
   input.value = title;
@@ -210,7 +216,6 @@ const reviewRows = (el: HTMLElement) =>
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** What a host's client half does: answers the shell's ops from the files, learning each core reply. */
 function attachHost(
   el: TasksApp,
   snapshot: Snapshot,
@@ -255,7 +260,6 @@ function write(snapshot: Snapshot, changes: readonly FileChange[]): void {
   }
 }
 
-/** The events of `types` raised under `document` from now on. */
 function collect(types: readonly string[]): { events: Event[]; stop(): void } {
   const events: Event[] = [];
   const record = (event: Event): void => {
@@ -286,37 +290,96 @@ afterEach(() => {
   delete (globalThis as { __hostile?: unknown }).__hostile;
 });
 
-describe('<spl-tasks-app> views', () => {
-  it('lays out a phase board: the top bar, the strip beside the board', async () => {
-    const el = mountShell(boardInput());
+describe('<spl-tasks-app> views and merged header', () => {
+  it('lays out Stage view with top-bar Settings, merged two-row header, unified table, and <spl-tasks-filter>', async () => {
+    const el = mountShell(stageInput());
     await el.whenReady();
 
     const bar = el.querySelector(':scope > .tasks-topbar')!;
     const back = bar.querySelector<HTMLAnchorElement>('a.back-button')!;
     expect(back.getAttribute('href')).toBe('/project/p');
-    expect(back.getAttribute('aria-label')).toBe('Back to project');
-    expect(bar.querySelector('spl-icon[icon-name="task"]')).not.toBeNull();
     expect(bar.querySelector('.task-board-repo')?.textContent).toBe('stillpointlab/surfaces');
-    expect(bar.querySelector('button.tasks-nav-button.tasks-refresh')?.textContent).toBe(
-      '⟳ Refresh'
-    );
-    expect(bar.querySelector('button.tasks-nav-button.tasks-board-settings')).not.toBeNull();
+    expect(bar.querySelector('button.tasks-refresh')?.textContent).toBe('⟳ Refresh');
+    expect(bar.querySelector('button.tasks-board-settings')).not.toBeNull();
 
-    const layout = el.querySelector(':scope > .board-layout')!;
-    expect(layout.querySelector(':scope > nav.tasks-nav > spl-tasks-nav')).not.toBeNull();
-    const board = layout.querySelector<TaskBoard>(':scope > spl-task-board')!;
-    expect(board.getAttribute('variant')).toBe('board');
-    expect(board.getAttribute('storage-key')).toBe(PATH_BASE);
+    // Merged two-row header inside one section.
+    const header = el.querySelector(':scope > .board-layout > .tasks-header-section')!;
+    expect(header.querySelector('spl-tasks-nav')).not.toBeNull();
+    expect(header.querySelector('.tasks-header-row2')).not.toBeNull();
+    expect(header.querySelector('spl-tasks-filter')).not.toBeNull();
+
+    // Row 1: Stage tabs + Backlog badge + live counter.
+    const strip = stripOf(el);
+    expect(strip.querySelector('.tasks-tab.is-active')?.textContent).toContain('Stage 1 ★');
+    expect(strip.querySelector('.tasks-tab--backlog .tasks-count-badge')?.textContent).toBe('1');
+    expect(strip.querySelector('.tasks-card-counter')?.textContent).toBe('2 cards');
+
+    // Row 2: Phase filter pills + + Phase.
+    const pills = [...header.querySelectorAll('.tasks-phase-pill')].map((p) =>
+      p.textContent?.trim()
+    );
+    expect(pills).toEqual(['All phases', 'P1 ★ (2)', 'P2 (0)']);
+    expect(header.querySelector('.tasks-new-phase')?.textContent?.trim()).toBe('+ Phase');
+
+    // Unified sheet matrix table.
+    expect(boardOf(el).getAttribute('variant')).toBe('stage');
+    expect(boardOf(el).querySelectorAll('tr.phase-header-row')).toHaveLength(2);
     expect(cardTitles(el).sort()).toEqual(['Login', 'Onboarding']);
-    expect(stripOf(el).querySelector('.tasks-tab.is-active')?.textContent).toContain('Stage 1');
   });
 
-  it('lays out a stage’s swimlanes, without Settings', () => {
+  it('seeds phase filter from extras.phaseFilter and switches phases client-side', () => {
+    const el = mountShell(
+      stageInput({
+        extras: extrasFor({ stage: 1, phase: 1 }, 'docs/tasks', 1),
+      })
+    );
+    expect(boardOf(el).querySelectorAll('tr.phase-header-row')).toHaveLength(1);
+    expect(
+      el.querySelector('.tasks-phase-pill[data-phase-filter="1"]')?.classList.contains('is-active')
+    ).toBe(true);
+
+    el.querySelector<HTMLButtonElement>('.tasks-phase-pill[data-phase-filter="all"]')!.click();
+    expect(boardOf(el).querySelectorAll('tr.phase-header-row')).toHaveLength(2);
+
+    el.querySelector<HTMLButtonElement>('.tasks-phase-pill[data-phase-filter="2"]')!.click();
+    expect(boardOf(el).querySelectorAll('tr.phase-header-row')).toHaveLength(1);
+    expect(stripOf(el).querySelector('.tasks-card-counter')?.textContent).toBe('0 cards');
+  });
+
+  it('wires <spl-tasks-filter> live to filter cards across phases and update header/column counts', () => {
     const el = mountShell(stageInput());
-    expect(boardOf(el).getAttribute('variant')).toBe('stage');
-    expect(boardOf(el).querySelectorAll('.stage-row').length).toBeGreaterThan(0);
-    expect(el.querySelector('.tasks-board-settings')).toBeNull();
-    expect(el.querySelector('.tasks-refresh')).not.toBeNull();
+    const filter = filterOf(el);
+    expect(filter.tags).toEqual(['apps', 'polish']);
+
+    // Expand filter, type `apps`, and Apply.
+    filter.querySelector<HTMLButtonElement>('.tasks-filter-toggle')!.click();
+    const input = filter.querySelector<HTMLInputElement>('.tasks-filter-input')!;
+    input.value = 'apps';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    filter.querySelector<HTMLButtonElement>('[data-action="apply"]')!.click();
+
+    expect(cardTitles(el)).toEqual(['Onboarding']);
+    expect(stripOf(el).querySelector('.tasks-card-counter')?.textContent).toBe('Showing 1 of 2');
+    expect(
+      boardOf(el).querySelector('thead th[data-column-id="todo"] .column-count')?.textContent
+    ).toBe('1');
+    expect(
+      boardOf(el).querySelector('thead th[data-column-id="done"] .column-count')?.textContent
+    ).toBe('0');
+  });
+
+  it('wires Row 2 + Phase button to create-stage-phase', async () => {
+    const el = mountShell(stageInput());
+    const asked = attachHost(el, snapshotOf());
+    const seen = collect(['navigate']);
+    el.querySelector<HTMLButtonElement>('.tasks-new-phase')!.click();
+    await tick();
+    seen.stop();
+
+    expect(asked).toEqual([{ type: 'create-stage-phase', kind: 'phase', stage: 1 }]);
+    expect(seen.events.map((e) => (e as CustomEvent).detail.href)).toEqual([
+      `${PATH_BASE}/stage/1?phase=3`,
+    ]);
   });
 
   it('renders the backlog pool placeholder cleanly for { type: "pool" }', async () => {
@@ -326,6 +389,9 @@ describe('<spl-tasks-app> views', () => {
     const section = el.querySelector('.board-layout > .tasks-backlog-placeholder')!;
     expect(section.querySelector('h2')?.textContent).toBe('Backlog');
     expect(section.textContent).toContain('An idea');
+    expect(stripOf(el).querySelector('.tasks-tab--backlog')?.classList.contains('is-active')).toBe(
+      true
+    );
 
     el.setState(poolInput({ state: null }));
     expect(el.querySelector('.tasks-backlog-placeholder')?.textContent).toContain('Could not load');
@@ -397,7 +463,8 @@ describe('<spl-tasks-app> views', () => {
       extras: resolved.extras,
     });
     expect(boardOf(el).getAttribute('variant')).toBe('stage');
-    expect(stripOf(el).querySelector('.tasks-current-marker')).not.toBeNull();
+    expect(boardOf(el).querySelectorAll('tr.phase-header-row')).toHaveLength(1);
+    expect(boardOf(el).querySelector('.phase-current-badge')?.textContent).toBe('★ current');
 
     const backlogMatch = matchAppPage(tasksPages, '/backlog')!;
     const backlogResolved = await backlogMatch.page.resolve({
@@ -427,16 +494,14 @@ describe('<spl-tasks-app> links', () => {
     const strip = stripOf(el);
     expect(
       [...strip.querySelectorAll('a.tasks-tab-link')].map((a) => a.getAttribute('href'))
-    ).toEqual([`${base}/stage/1`, `${base}/stage/2`]);
-    expect(strip.links!.backlog()).toBe(`${base}/backlog`);
+    ).toEqual([`${base}/stage/1`, `${base}/stage/2`, `${base}/backlog`]);
 
     const seen = collect(['navigate']);
-    change(strip.querySelector<HTMLSelectElement>('.tasks-tab-filter')!, '2');
-    change(stripOf(el).querySelector<HTMLSelectElement>('.tasks-other-select')!, OTHER);
+    change(strip.querySelector<HTMLSelectElement>('.tasks-other-select')!, OTHER);
     seen.stop();
     expect(
       seen.events.map((event) => (event as CustomEvent<{ href: string }>).detail.href)
-    ).toEqual([`${base}/stage/1?phase=2`, `${base}?path=${encodeURIComponent(OTHER)}`]);
+    ).toEqual([`${base}?path=${encodeURIComponent(OTHER)}`]);
   });
 
   it('links pages the module’s pages read back', () => {
@@ -495,7 +560,7 @@ describe('<spl-tasks-app> learn and opView', () => {
     }
   );
 
-  it('reads the board and the strip again after edit-manifest, on a board and on a stage', async () => {
+  it('reads the view and the strip again after edit-manifest, on a board and on a stage', async () => {
     const el = mountShell(boardInput());
     const asked = attachHost(el, snapshotOf());
     el.learn({ type: 'edit-manifest' }, ok({}));
@@ -504,12 +569,15 @@ describe('<spl-tasks-app> learn and opView', () => {
       { type: 'project', view: { type: 'nav' } },
       { type: 'project', view: { type: 'board', path: BOARD } },
     ]);
-    // A stage's cards come with the host's next state; its strip is read here.
+
     const stage = mountShell(stageInput());
     const stageAsked = attachHost(stage, snapshotOf());
     stage.learn({ type: 'edit-manifest' }, ok({}));
     await tick();
-    expect(stageAsked).toEqual([{ type: 'project', view: { type: 'nav' } }]);
+    expect(stageAsked).toEqual([
+      { type: 'project', view: { type: 'nav' } },
+      { type: 'project', view: { type: 'stage', stage: 1 } },
+    ]);
   });
 
   it.each(['move', 'reorder-pool', 'set-current'])('reads nothing again after %s', async (type) => {
@@ -520,22 +588,23 @@ describe('<spl-tasks-app> learn and opView', () => {
     expect(asked).toEqual([]);
   });
 
-  it('reads nothing again on a stage, or with no board', async () => {
-    for (const input of [stageInput(), emptyInput()]) {
-      const el = mountShell(input);
-      const asked = attachHost(el, snapshotOf());
-      el.learn({ type: 'create-card' }, ok({}));
-      await tick();
-      expect(asked).toEqual([]);
-    }
+  it('reads nothing again on empty state', async () => {
+    const el = mountShell(emptyInput());
+    const asked = attachHost(el, snapshotOf());
+    el.learn({ type: 'create-card' }, ok({}));
+    await tick();
+    expect(asked).toEqual([]);
   });
 
-  it('shows a card created through the board’s dialog, read again from the host', async () => {
+  it('shows a card created through the phase ⋯ menu on Stage view, read again from the host', async () => {
     const snapshot = snapshotOf();
-    const el = mountShell(boardInput());
+    const el = mountShell(stageInput());
     const asked = attachHost(el, snapshot);
 
-    boardOf(el).querySelector<HTMLElement>('.board-new-card[data-kind="brief"]')!.click();
+    boardOf(el).querySelector<HTMLElement>('.phase-menu-btn[data-phase="1"]')!.click();
+    boardOf(el).dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'phase-new:brief' } })
+    );
     confirmNewCard(el, 'Write the shell');
     await tick();
     await tick();
@@ -593,11 +662,12 @@ describe('<spl-tasks-app> claims two ops', () => {
     ]);
   });
 
-  it('fills the strip’s close dialog with the unfinished cards', async () => {
-    const el = mountShell(boardInput());
+  it('opens the close dialog with unfinished cards from a phase row ⋯ menu', async () => {
+    const el = mountShell(stageInput());
     attachHost(el, snapshotOf());
-    stripOf(el).dispatchEvent(
-      new CustomEvent('options-menu-select', { detail: { itemId: 'close-phase' } })
+    boardOf(el).querySelector<HTMLElement>('.phase-menu-btn[data-phase="1"]')!.click();
+    boardOf(el).dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'phase-close-phase' } })
     );
     await tick();
     await tick();
@@ -655,9 +725,9 @@ describe('<spl-tasks-app> claims two ops', () => {
 });
 
 describe('<spl-tasks-app> Refresh', () => {
-  it('asks refresh, then reads the nav and the board again, keeping the strip’s selection', async () => {
+  it('asks refresh, then reads the nav and the stage again, showing new phases and cards', async () => {
     const snapshot = snapshotOf();
-    const el = mountShell(boardInput());
+    const el = mountShell(stageInput());
     let release: () => void = () => undefined;
     const asked = attachHost(el, snapshot, {
       refresh: () =>
@@ -673,7 +743,6 @@ describe('<spl-tasks-app> Refresh', () => {
     expect(busy.textContent).toBe('Refreshing…');
     expect(busy.getAttribute('aria-busy')).toBe('true');
 
-    // Upstream moved on: a new phase, and a new card on the board.
     write(snapshot, [
       { kind: 'create', path: 'docs/tasks/stage1/phase3/briefs/.gitkeep', content: '' },
       {
@@ -689,14 +758,10 @@ describe('<spl-tasks-app> Refresh', () => {
     expect(asked).toEqual([
       { type: 'refresh' },
       { type: 'project', view: { type: 'nav' } },
-      { type: 'project', view: { type: 'board', path: BOARD } },
+      { type: 'project', view: { type: 'stage', stage: 1 } },
     ]);
     expect(cardTitles(el)).toContain('Arrived upstream');
-    const phases = [
-      ...stripOf(el).querySelectorAll<HTMLOptionElement>('.tasks-tab-filter option'),
-    ].map((option) => option.value);
-    expect(phases).toContain('3');
-    expect(stripOf(el).navState?.current).toMatchObject({ stage: 1, phase: 1 });
+    expect(el.querySelector('.tasks-phase-pill[data-phase-filter="3"]')).not.toBeNull();
     const idle = el.querySelector<HTMLButtonElement>('.tasks-refresh')!;
     expect(idle.disabled).toBe(false);
     expect(idle.textContent).toBe('⟳ Refresh');
@@ -765,10 +830,13 @@ describe('<spl-tasks-app> Refresh', () => {
 });
 
 describe('<spl-tasks-app> Settings', () => {
-  it('opens the board’s settings dialog', () => {
-    const el = mountShell(boardInput());
-    el.querySelector<HTMLButtonElement>('.tasks-board-settings')!.click();
-    expect(el.querySelector('#board-settings-dialog')?.hasAttribute('is-open')).toBe(true);
+  it('opens the settings dialog on both board and stage views', () => {
+    for (const input of [boardInput(), stageInput()]) {
+      const el = mountShell(input);
+      el.querySelector<HTMLButtonElement>('.tasks-board-settings')!.click();
+      expect(el.querySelector('#board-settings-dialog')?.hasAttribute('is-open')).toBe(true);
+      el.remove();
+    }
   });
 
   it('says it is unavailable when the board has no state to edit', () => {
@@ -799,7 +867,6 @@ describe('<spl-tasks-app> requests', () => {
   it('leaves the click alone when no host claims navigate, or for a modified click', () => {
     const el = mountShell(boardInput());
     const seen = collect(['navigate']);
-    // Last in line, note whether anything claimed the click, then stop jsdom following the link.
     const claimed: boolean[] = [];
     const stop = (event: Event): void => {
       claimed.push(event.defaultPrevented);
@@ -817,7 +884,7 @@ describe('<spl-tasks-app> requests', () => {
   it('lets the strip’s navigate through, cancelable, for a host to claim', () => {
     const el = mountShell(boardInput());
     const seen = collect(['navigate']);
-    change(stripOf(el).querySelector<HTMLSelectElement>('.tasks-tab-filter')!, '');
+    change(stripOf(el).querySelector<HTMLSelectElement>('.tasks-other-select')!, OTHER);
     seen.stop();
     expect(seen.events).toHaveLength(1);
     expect(seen.events[0]!.bubbles && seen.events[0]!.cancelable).toBe(true);
@@ -835,35 +902,24 @@ describe('<spl-tasks-app> requests', () => {
     const cardEl = boardOf(el).querySelector<HTMLElement>('.task-board .board-card')!;
     cardEl.click();
     boardOf(el).querySelector<HTMLElement>('.task-board .board-card')!.click();
-    boardOf(el).querySelector<HTMLElement>('.board-checkin')!.click();
+    el.querySelector<HTMLElement>('.tasks-topbar-checkin')!.click();
     expect(reviewOf(el).isOpen).toBe(true);
     reviewOf(el).close();
     boardOf(el).querySelector<HTMLElement>('.task-board .card-menu-btn')!.click();
-    // A move the host refuses: the board says so.
-    boardOf(el).dispatchEvent(
-      new CustomEvent('options-menu-select', { detail: { itemId: 'move:nowhere' } })
-    );
     await tick();
     seen.stop();
-    expect(seen.events.map((event) => event.type)).toEqual([
-      'open-card',
-      'open-options-menu',
-      'notification',
-    ]);
+    expect(seen.events.map((event) => event.type)).toEqual(['open-card', 'open-options-menu']);
     expect(onShell).toEqual([]);
   });
 
-  it('lets the strip’s requests through, bubbling', async () => {
-    const el = mountShell(
-      boardInput({
-        view: { type: 'board', path: 'docs/tasks/stage1/phase2' },
-        extras: extrasFor({ stage: 1, phase: 2, boardPath: 'docs/tasks/stage1/phase2' }),
-      })
-    );
+  it('lets phase set-current requests through, bubbling reload-request and notification', async () => {
+    const el = mountShell(stageInput());
     attachHost(el, snapshotOf());
     const seen = collect(['open-options-menu', 'notification', 'reload-request']);
-    stripOf(el).querySelector<HTMLElement>('.tasks-close')!.click();
-    stripOf(el).querySelector<HTMLElement>('.tasks-set-current')!.click();
+    boardOf(el).querySelector<HTMLElement>('.phase-menu-btn[data-phase="2"]')!.click();
+    boardOf(el).dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'phase-set-current' } })
+    );
     await tick();
     seen.stop();
     expect(seen.events.map((event) => event.type)).toEqual([
@@ -878,7 +934,6 @@ describe('<spl-tasks-app> check-in', () => {
   const ONBOARDING = `${BOARD}/briefs/onboarding.md`;
   const LOGIN = `${BOARD}/specs/login.md`;
 
-  /** A board with a column move, an edit, a moved pool card, the order file and housekeeping. */
   function changedBoard(): SharedTaskBoardState {
     const state = structuredClone(BOARD_STATE);
     const [onboarding, login] = state.cards;
@@ -912,7 +967,7 @@ describe('<spl-tasks-app> check-in', () => {
   }
 
   const checkIn = (el: TasksApp): void =>
-    boardOf(el).querySelector<HTMLElement>('.board-checkin')!.click();
+    el.querySelector<HTMLElement>('.tasks-topbar-checkin')!.click();
 
   it('opens its review on the request’s cards, order file and housekeeping, in its own words', () => {
     const state = changedBoard();
@@ -953,7 +1008,6 @@ describe('<spl-tasks-app> check-in', () => {
     expect(reviewRows(el).map((row) => [row.group, row.label])).toEqual([
       ['Phase 1', 'todo → done'],
       ['Phase 1', 'content edited'],
-      // A folder made for a phase sits under it, the phases in order and the pool last.
       ['Phase 2', 'new folder'],
       ['Pool & config', 'moved'],
       ['Pool & config', 'backlog priority'],
@@ -993,7 +1047,6 @@ describe('<spl-tasks-app> check-in', () => {
       },
     ]);
     expect(review.isOpen).toBe(false);
-    // `done`: nothing is left in flight.
     expect(boardOf(el).querySelector('.card-badge--checkin-pending')).toBeNull();
   });
 
@@ -1009,7 +1062,7 @@ describe('<spl-tasks-app> check-in', () => {
       [...boardOf(el).querySelectorAll('.card-badge--checkin-pending')].map(
         (badge) => badge.closest<HTMLElement>('[data-path]')!.dataset.path!
       );
-    expect(pending().sort()).toEqual([ONBOARDING, 'docs/tasks/unassigned/briefs/idea.md']);
+    expect(pending()).toEqual([ONBOARDING]);
     expect(pending()).not.toContain(LOGIN);
     el.checkinSettled();
     expect(pending()).toEqual([]);

@@ -10,10 +10,6 @@ import type { SharedTaskBoardState, SharedTaskStageState, SharedTasksManifest } 
 import type { TaskBoard, TaskBoardOps } from './task-board.js';
 import type { AppOp, Result } from '@stillpointlab/common-format/app';
 
-// The board's dialogs (spec board-dialogs). The settings cases moved from
-// Context Manager's boardSettings.test.ts, answering ops where they mocked
-// apiFetch; new card, title and tags are tested here for the first time.
-
 const host = vi.fn<(op: AppOp<TaskBoardOps>) => Promise<Result<object>>>();
 const reported = vi.fn();
 const notified = vi.fn();
@@ -52,7 +48,24 @@ const STATE: SharedTaskBoardState = {
   ],
 };
 
-/** A manifest as an edit's reply carries it, from the state with `overrides`. */
+const NAV_CONTEXT = {
+  stages: [
+    {
+      stage: 1,
+      phases: [
+        { phase: 1, path: 'docs/tasks/stage1/phase1', label: 'Phase 1' },
+        { phase: 2, path: 'docs/tasks/stage1/phase2', label: 'Phase 2' },
+      ],
+    },
+    {
+      stage: 2,
+      phases: [{ phase: 1, path: 'docs/tasks/stage2/phase1', label: 'Phase 1' }],
+    },
+  ],
+  currentPointer: { stage: 2, phase: 1 },
+  doneColumn: 'doing',
+};
+
 const manifest = (overrides: Partial<SharedTasksManifest> = {}): SharedTasksManifest => ({
   version: 1,
   frontmatterKey: 'column',
@@ -70,6 +83,7 @@ const mount = (variant: 'board' | 'stage' = 'board'): TaskBoard => {
   if (variant === 'stage') el.setAttribute('variant', 'stage');
   document.body.appendChild(el);
   el.addEventListener('notification', (event) => notified((event as CustomEvent).detail));
+  el.navContext = NAV_CONTEXT;
   if (variant === 'board') el.setState(structuredClone(STATE));
   return el;
 };
@@ -79,7 +93,6 @@ const $ = <T extends HTMLElement>(el: TaskBoard, selector: string): T =>
   el.querySelector<T>(selector)!;
 const isOpen = (el: TaskBoard, id: string): boolean => $(el, `#${id}`).hasAttribute('is-open');
 
-/** Answer the next op with `result`. */
 const answerNext = (result: Result<object>): void => {
   host.mockImplementationOnce(() => Promise.resolve(result));
 };
@@ -134,6 +147,34 @@ describe('board settings', () => {
     ).toBe(true);
     expect($<HTMLSelectElement>(el, '#board-settings-default').value).toBe('todo');
     expect($<HTMLSelectElement>(el, '#board-settings-done').value).toBe('doing');
+  });
+
+  it('opens on the stage view as well', () => {
+    const el = mount('stage');
+    el.setStageState({
+      stage: 1,
+      columns: STATE.columns,
+      kinds: STATE.kinds,
+      phases: [],
+      pool: STATE.pool,
+      housekeeping: [],
+      tags: [],
+      defaultColumn: 'todo',
+      doneColumn: 'doing',
+    });
+
+    expect(el.openSettings()).toBe(true);
+    expect(isOpen(el, 'board-settings-dialog')).toBe(true);
+    expect($<HTMLSelectElement>(el, '#board-settings-default').value).toBe('todo');
+    expect($<HTMLSelectElement>(el, '#board-settings-done').value).toBe('doing');
+  });
+
+  it('without any loaded state it opens nothing and reports', () => {
+    const el = mount('stage');
+
+    expect(el.openSettings()).toBe(false);
+    expect(isOpen(el, 'board-settings-dialog')).toBe(false);
+    expect(reported).toHaveBeenCalledWith('Board settings opened without a manifest snapshot');
   });
 
   it('a changed label asks one edit-manifest op and re-renders from the reply', async () => {
@@ -217,7 +258,6 @@ describe('board settings', () => {
     expect(status(el).classList.contains('error')).toBe(true);
     expect(status(el).textContent).toContain('2 cards still carry');
     expect(columnRow(el, 'doing')).toBeTruthy();
-    // A refusal is the user's to act on, not an incident.
     expect(reported).not.toHaveBeenCalled();
   });
 
@@ -295,23 +335,6 @@ describe('board settings', () => {
       type: 'edit-manifest',
       edit: { op: 'set-done-column', id: 'todo' },
     });
-  });
-
-  it('without a board state it opens nothing and reports, leaving the host’s button to the host', () => {
-    const el = mount('stage');
-    el.setStageState({
-      stage: 1,
-      columns: STATE.columns,
-      kinds: STATE.kinds,
-      phases: [],
-      pool: STATE.pool,
-      housekeeping: [],
-      tags: [],
-    } as SharedTaskStageState);
-
-    expect(el.openSettings()).toBe(false);
-    expect(isOpen(el, 'board-settings-dialog')).toBe(false);
-    expect(reported).toHaveBeenCalledWith('Board settings opened without a manifest snapshot');
   });
 
   it('stays open, its typing kept, while the board repaints behind it', () => {
@@ -523,7 +546,6 @@ describe('card tags', () => {
     expect(host.mock.calls[0]![0]).toEqual({ type: 'add-tag', tag: 'Perf' });
     expect(checked(el)).toEqual(['infra', 'Perf']);
     expect($<HTMLInputElement>(el, '#new-tag-input').value).toBe('');
-    // A board repaint behind the dialog keeps the new tag and the checks.
     el.setState(structuredClone(STATE));
     expect(checked(el)).toEqual(['infra', 'Perf']);
   });
@@ -559,29 +581,95 @@ describe('card tags', () => {
   });
 });
 
-describe('the stage view', () => {
-  const stage = (): SharedTaskStageState =>
-    ({
-      stage: 1,
-      columns: STATE.columns,
-      kinds: STATE.kinds,
-      phases: [{ phase: 1, path: BOARD, label: 'Phase 1', cards: structuredClone(STATE.cards) }],
-      pool: STATE.pool,
-      housekeeping: [],
-      tags: STATE.tags,
-    }) as SharedTaskStageState;
+describe('move to stage…', () => {
+  const openMove = (el: TaskBoard): void => {
+    $(el, `.card-menu-btn[data-path="${CARD}"]`).click();
+    el.dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'move-to-stage' } })
+    );
+  };
 
-  it('offers no new card, and Set title / Tags open nothing', () => {
+  it('defaults to the current pointer stage/phase and updates phases when stage changes', async () => {
+    const el = mount();
+    openMove(el);
+
+    expect(isOpen(el, 'move-stage-dialog')).toBe(true);
+    const stageSelect = $<HTMLSelectElement>(el, '#move-stage-select');
+    const phaseSelect = $<HTMLSelectElement>(el, '#move-phase-select');
+    const colSelect = $<HTMLSelectElement>(el, '#move-column-select');
+
+    expect(stageSelect.value).toBe('2');
+    expect(phaseSelect.value).toBe('docs/tasks/stage2/phase1');
+    expect(colSelect.value).toBe('todo');
+
+    stageSelect.value = '1';
+    stageSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    expect([...phaseSelect.options].map((o) => o.value)).toEqual([
+      'docs/tasks/stage1/phase1',
+      'docs/tasks/stage1/phase2',
+    ]);
+    phaseSelect.value = 'docs/tasks/stage1/phase2';
+    colSelect.value = 'doing';
+
+    answerNext(
+      ok({ card: { ...STATE.cards[0], path: 'docs/tasks/stage1/phase2/specs/login.md' } })
+    );
+    answerNext(ok({ references: [] }));
+
+    $(el, '#confirm-move-stage').click();
+    expect(isOpen(el, 'move-stage-dialog')).toBe(false);
+    await flush();
+
+    expect(host.mock.calls[0]![0]).toEqual({
+      type: 'move-file',
+      path: CARD,
+      target: { boardPath: 'docs/tasks/stage1/phase2', column: 'doing' },
+    });
+  });
+
+  it('Cancel closes the dialog without sending an op', async () => {
+    const el = mount();
+    openMove(el);
+    $(el, '#cancel-move-stage').click();
+    await flush();
+    expect(isOpen(el, 'move-stage-dialog')).toBe(false);
+    expect(host).not.toHaveBeenCalled();
+  });
+});
+
+describe('the stage view dialogs', () => {
+  const stage = (): SharedTaskStageState => ({
+    stage: 1,
+    columns: STATE.columns,
+    kinds: STATE.kinds,
+    phases: [{ phase: 1, path: BOARD, label: 'Phase 1', cards: structuredClone(STATE.cards) }],
+    pool: STATE.pool,
+    housekeeping: [],
+    tags: STATE.tags,
+    defaultColumn: 'todo',
+    doneColumn: 'doing',
+  });
+
+  it('supports Edit title…, Edit tags…, and phase ⋯ + New <kind> on Stage view', () => {
     const el = mount('stage');
     el.setStageState(stage());
 
-    expect(el.querySelector('.board-new-card')).toBeNull();
-    for (const itemId of ['set-title', 'set-tags']) {
-      $(el, `.card-menu-btn[data-path="${CARD}"]`).click();
-      el.dispatchEvent(new CustomEvent('options-menu-select', { detail: { itemId } }));
-    }
-    expect(isOpen(el, 'set-title-dialog')).toBe(false);
-    expect(isOpen(el, 'set-tags-dialog')).toBe(false);
+    $(el, `.card-menu-btn[data-path="${CARD}"]`).click();
+    el.dispatchEvent(new CustomEvent('options-menu-select', { detail: { itemId: 'set-title' } }));
+    expect(isOpen(el, 'set-title-dialog')).toBe(true);
+    $(el, '#cancel-set-title').click();
+
+    $(el, `.card-menu-btn[data-path="${CARD}"]`).click();
+    el.dispatchEvent(new CustomEvent('options-menu-select', { detail: { itemId: 'set-tags' } }));
+    expect(isOpen(el, 'set-tags-dialog')).toBe(true);
+    $(el, '#cancel-set-tags').click();
+
+    $(el, '.phase-menu-btn[data-phase="1"]').click();
+    el.dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'phase-new:brief' } })
+    );
+    expect(isOpen(el, 'new-brief-dialog')).toBe(true);
+    expect($(el, '#new-brief-dialog').getAttribute('title')).toBe('New brief');
     expect(host).not.toHaveBeenCalled();
   });
 });

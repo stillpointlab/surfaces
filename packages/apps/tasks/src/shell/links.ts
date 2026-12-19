@@ -63,6 +63,12 @@ export function docsRootOf(extras: Record<string, unknown> | undefined): string 
   return typeof extras?.docsRoot === 'string' ? extras.docsRoot : '';
 }
 
+/** Optional phase filter seeded from `/stage/:stage?phase=<N>` (or `null` when absent). */
+export function phaseFilterOf(extras: Record<string, unknown> | undefined): number | null {
+  const value = extras?.phaseFilter;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
 /** A nav read through `project`, or `null` when it is not one. */
 export function asNavProjection(state: unknown): TasksNavProjection | null {
   return isNavProjection(state) ? state : null;
