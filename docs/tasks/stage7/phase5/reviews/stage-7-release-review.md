@@ -1,5 +1,7 @@
 ---
-column: todo
+column: done
+pr: 253
+completed: 2026-12-09
 created: 2026-12-08T12:45:00-07:00
 tags: [formats, local-host, host-contract, code]
 ---
