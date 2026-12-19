@@ -1,5 +1,6 @@
 ---
-column: todo
+column: in-progress
+pr: 278
 created: 2026-12-18T15:30:00-07:00
 tags: [apps, feature, code]
 ---
@@ -117,10 +118,10 @@ collapsed by default so no tags are dumped on screen unless the user opens or ac
 
 ## Acceptance / completion checklist
 
-- [ ] `tagFilter.ts` unit tests cover: empty filter, single tag, `NOT`, `AND`, `OR`, nested groups,
+- [x] `tagFilter.ts` unit tests cover: empty filter, single tag, `NOT`, `AND`, `OR`, nested groups,
       `untagged`, case insensitivity, mixed `AND`/`OR` rejection, malformed input errors, and
       parse/serialize round-trips.
-- [ ] `<spl-tasks-filter>` jsdom tests cover: collapsed default (no tags rendered), active summary
+- [x] `<spl-tasks-filter>` jsdom tests cover: collapsed default (no tags rendered), active summary
       pill + clear, visual add/edit/group/NOT syncing text input, text input Enter/Apply syncing
       visual builder, and inline error display without clobbering active AST.
-- [ ] `npm run check` passes (`lint`, `check-tokens`, `format`, `typecheck`, `test`, `build`).
+- [x] `npm run check` passes (`lint`, `check-tokens`, `format`, `typecheck`, `test`, `build`).

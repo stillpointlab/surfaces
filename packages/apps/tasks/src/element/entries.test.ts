@@ -19,4 +19,11 @@ describe('the element entries', () => {
   it("exports the strip's reload request, as inventory's entry exports its own", () => {
     expect(element.RELOAD_REQUEST_EVENT).toBe('reload-request');
   });
+
+  it('exports and registers `<spl-tasks-filter>` without pulling core/zod', () => {
+    expect(element.FILTER_CHANGE_EVENT).toBe('filter-change');
+    expect(customElements.get('spl-tasks-filter')).toBe(element.TasksFilter);
+    expect('tasksCore' in element).toBe(false);
+    expect('tasksBounds' in element).toBe(false);
+  });
 });

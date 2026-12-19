@@ -6,6 +6,7 @@
   "type": "module",
   "sideEffects": [
     "./src/element/index.ts",
+    "./src/element/tag-filter.ts",
     "./src/element/task-board.ts",
     "./src/element/tasks-nav.ts",
     "./src/shell/index.ts",
