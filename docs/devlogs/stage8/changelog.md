@@ -135,3 +135,74 @@ Phase 3 closeout and follow-up drain.
 - See [followups.md](followups.md#phase-3): `<spl-tasks-filter>` wiring into `<spl-task-board>` and
   `<spl-tasks-backlog>` carries to Phase 4 (alongside Phase 2's backlog placeholder and `phaseFilter`
   wiring), and cross-host light/dark theme polish carries to Phase 5.
+
+---
+
+## Phase 4: Unified Sheet Matrix, `/backlog` page, confirm modals, and feel-check polish (`stage8-phase4-complete`)
+
+Range: 2026-12-19 (`0e758bd`..`c7e6e95`, plus closeout PR). Six merges
+([#282](https://github.com/stillpointlab/surfaces/pull/282),
+[#283](https://github.com/stillpointlab/surfaces/pull/283),
+[#285](https://github.com/stillpointlab/surfaces/pull/285),
+[#287](https://github.com/stillpointlab/surfaces/pull/287),
+[#288](https://github.com/stillpointlab/surfaces/pull/288),
+[#289](https://github.com/stillpointlab/surfaces/pull/289)). Updated `docs/tasks/tasks.yaml`'s
+`current:` pointer to Stage 8 Phase 5 (Stage 7 closed at `stage7-complete`).
+
+### Shipped
+
+- [Unified sheet matrix board, merged header, and `common-format/html` migration](../../tasks/stage8/phase4/specs/unified-sheet-matrix-and-nav.md)
+  ([#282](https://github.com/stillpointlab/surfaces/pull/282)):
+  - Rewrote `<spl-task-board>` onto a unified Sheet Matrix `<table>` (single `<thead>` with live
+    column counts, full-width `colspan` `Phase N` divider rows with tucked `⋯` phase menu,
+    collapsed empty phase drop targets, compact 1-line cards with tags/paths in hover tooltips,
+    minimal card `⋯` menu with `Edit title…`, `Edit tags…`, `"Move to stage…"` `<modal-dialog>`,
+    and `Move to Backlog`), retiring the sticky Unassigned sidebar and old `hiddenTags` filter bar.
+  - Completed `common-format/html` migration in `task-board.ts` and removed its file-level
+    `innerHTML` `eslint-disable` exception.
+  - Wired `<spl-tasks-nav>`, `<spl-tasks-app>`, top-bar Settings & Check in, client-side phase
+    filtering seeded from `extras.phaseFilter`, and live `<spl-tasks-filter>` integration.
+- [Separate `/backlog` page (`<spl-tasks-backlog>`)](../../tasks/stage8/phase4/specs/separate-backlog-page.md)
+  ([#283](https://github.com/stillpointlab/surfaces/pull/283)):
+  - Built `<spl-tasks-backlog>` (`tasks-backlog.ts`, `backlog.scss`, exported from `./element`
+    without pulling core/zod/yaml) with priority ranks, dense 1-line rows, drag + `↑`/`↓`
+    reordering (safely disabled with tooltip while tag filter is active), `+ New seed`, minimal
+    card menu with shared `"Move to stage…"` modal, read-only tracked preview, Settings, and
+    `"Tasks check-in: Backlog"` check-in wiring in `<spl-tasks-app>`.
+- [Replace `window.confirm` with `<modal-dialog>`](../../tasks/stage8/phase4/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md)
+  ([#285](https://github.com/stillpointlab/surfaces/pull/285)):
+  - Added reusable `confirm(request)`, `confirmMovedLinks(paths)`, and `confirmDiscardChanges()`
+    helpers on `BoardDialogs` (`dialogs.ts`) using `<modal-dialog id="confirm-dialog">`, replacing
+    all 4 `window.confirm` calls across `task-board.ts` and `tasks-backlog.ts` (zero native
+    browser confirm/prompt/alert calls remain in `@stillpointlab/tasks-app`).
+- [Phase 4 mid-stage feel check](../../tasks/stage8/phase4/reviews/stage-8-phase-4-feel-check.md)
+  ([#287](https://github.com/stillpointlab/surfaces/pull/287)) and feel-check polish merges:
+  - **Backlog drop-line indicator & drag edge auto-scroll**
+    ([#288](https://github.com/stillpointlab/surfaces/pull/288)): fixed kind-stripe `box-shadow`
+    overwriting `.backlog-row.drag-over`, added full-width `3px` `$primary-color` before/after
+    midpoint insertion bar (`data-drop-position`), added `requestAnimationFrame` edge auto-scroll
+    to `enablePointerDrag` (`packages/common/src/pointer-drag.ts`) for both `/backlog` and Stage
+    Sheet Matrix, and logged the `local-host` card Edit/Back UX seed
+    (`docs/tasks/unassigned/seeds/local-host-card-edit-and-back-nav.md`).
+  - **Single-row unified `Filter ▾` drawer & tag autocomplete**
+    ([#289](https://github.com/stillpointlab/surfaces/pull/289)): collapsed the header to a single
+    compact row when unfiltered, lifted `+ Phase` right next to `+ Stage` on Row 1, moved Phase
+    filter pills alongside Tags inside `<spl-tasks-filter>`'s unified `Filter ▾` drawer with
+    collapsed summary pills & active count badge, added infix tag/operator autocomplete with live
+    card counts, added non-blocking unknown-tag warnings with one-click typo replacement
+    (`collectTagFilterTags`, `findUnknownTags`, `suggestClosestTag`), and replaced the visual
+    builder's `<select>` with a bounded searchable tag combobox.
+
+### Testing & review
+
+- Verified `npm run lint` (`eslint`, `check-tokens`, `check:tasks`), `npm run format`,
+  `npm run typecheck`, `npm run build`, all `@stillpointlab/tasks-app` and `pointer-drag` unit
+  tests (including `entries.test.ts` verifying `./element` stays free of core/zod/yaml), GitHub
+  Actions CI across PRs #282–#289, and Jamie's manual feel check in the local host (#287).
+
+### Deferred
+
+- See [followups.md](followups.md#phase-4): cross-host light/dark theme polish and release-walk /
+  validation updates carry to Phase 5 (`light-dark-theme-and-local-validation`), and `local-host`
+  card Edit/Back navigation is tracked as an unassigned seed
+  (`local-host-card-edit-and-back-nav.md`).

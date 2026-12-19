@@ -1,5 +1,6 @@
 ---
-column: todo
+column: done
+pr: 287
 created: 2026-12-18T15:40:00-07:00
 tags: [apps, polish]
 ---
