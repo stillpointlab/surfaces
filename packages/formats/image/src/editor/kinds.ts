@@ -79,6 +79,7 @@ export type RowId =
   | 'webp-lossy'
   | 'png-16'
   | 'copied'
+  | 'unwritten'
   | 'moving'
   | 'too-large'
   | 'svg'
@@ -145,6 +146,16 @@ export const KINDS: readonly KindRow[] = [
     writes: PNG,
     written: 'PNG, no side over 65,535',
     why: 'the browsers cannot write it (Chromium writes no GIF, AVIF or BMP, and a save must not depend on the browser)',
+  },
+  {
+    // Not a row a header gives: the editor puts a JPEG or a WebP here once the browser
+    // it runs in has shown that it writes none (`canWrite`, in `picture.ts`).
+    id: 'unwritten',
+    file: 'a JPEG or a WebP, in a browser that cannot write it',
+    saves: 'copy',
+    writes: PNG,
+    written: 'PNG, no side over 65,535',
+    why: 'the browser it is open in cannot write it (Safari writes no WebP, and answers a PNG where one is asked for), which the editor asks once it has read the file, so the save is not refused after the edits are made',
   },
   {
     id: 'moving',
@@ -235,14 +246,18 @@ export function firstBytesVerdict(bytes: Uint8Array, enough: boolean): Verdict {
   return overBound(header.width, header.height) ? 'refuse' : 'read';
 }
 
-/** Whether `ImageDecoder` is asked if a file of this kind moves: a GIF, a PNG and a WebP. */
+/**
+ * Whether a file of this kind may move, and so has its frames counted: a GIF,
+ * a PNG and a WebP. Counted from its bytes (`framesIn`), and asked of
+ * `ImageDecoder` where they say it is still.
+ */
 export function mayMove(header: Header): boolean {
   return header.kind === 'gif' || header.kind === 'png' || header.kind === 'webp';
 }
 
 /**
  * The row a file's header puts it in: its kind, then its size against the
- * bound, then whether it moves (`moving`, asked of `ImageDecoder` after the size
+ * bound, then whether it moves (`moving`, counted from its bytes after the size
  * check), then what its kind's row needs (a PNG's bit depth, a WebP's chunk).
  */
 export function rowOf(header: Header | null, moving = false): KindRow {

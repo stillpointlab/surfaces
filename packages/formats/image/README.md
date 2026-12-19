@@ -129,8 +129,9 @@ since the browsers decode a frame larger than the screen at more than the screen
 depth and a WebP's `VP8L` chunk. The size is checked against the bound before the picture is
 decoded, and the decoded picture's size after, so a header that says less than a browser decodes
 is refused all the same, the decoded picture let go at once. Whether a GIF, a PNG or a WebP moves
-is asked of the browser's `ImageDecoder` after the first check; where a browser has none, such a
-file is taken as still. The table is `src/editor/kinds.ts`, which the editor reads;
+is counted from its bytes after the first check (a GIF's image descriptors, a PNG's `acTL` chunk,
+a WebP's `ANMF` chunks), so a browser with no `ImageDecoder` (Safari) is told too; where the bytes
+say it is still, `ImageDecoder` is asked as well. The table is `src/editor/kinds.ts`, which the editor reads;
 `src/readme.test.ts` holds this one to it.
 
 | The file is                                                 | `getSaves()`                         | Written as                                                                                             |
@@ -141,6 +142,7 @@ file is taken as still. The table is `src/editor/kinds.ts`, which the editor rea
 | a WebP, lossy                                               | over, and a copy with its own ending | WebP at 0.92, no side over 16,383                                                                      |
 | a PNG of 16 bits a channel                                  | a copy alone, `.png`                 | PNG of 8 bits, no side over 65,535                                                                     |
 | a GIF, an AVIF, a BMP                                       | a copy alone, `.png`                 | PNG, no side over 65,535                                                                               |
+| a JPEG or a WebP, in a browser that cannot write it         | a copy alone, `.png`                 | PNG, no side over 65,535                                                                               |
 | moving (more than one frame), any kind                      | nothing                              | not edited: the editor says why                                                                        |
 | over 512 MiB, or over 100 megapixels, or a side over 65,535 | nothing                              | not opened: the editor says why                                                                        |
 | an SVG                                                      | nothing                              | not edited here: see below                                                                             |
@@ -160,6 +162,9 @@ file is taken as still. The table is `src/editor/kinds.ts`, which the editor rea
   drop half of each sample.
 - **a GIF, an AVIF, a BMP**: the browsers cannot write it (Chromium writes no GIF, AVIF or BMP, and
   a save must not depend on the browser).
+- **a JPEG or a WebP, in a browser that cannot write it**: the browser it is open in cannot write
+  it (Safari writes no WebP, and answers a PNG where one is asked for), which the editor asks once
+  it has read the file, so the save is not refused after the edits are made.
 
 ### Nothing
 

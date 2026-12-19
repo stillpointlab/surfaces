@@ -18,6 +18,7 @@ import {
 } from '@stillpointlab/common-format';
 import { html, render } from '@stillpointlab/common-format/html';
 
+import { framesIn } from '../shared/frames';
 import { type Header, readHeader, type Signature } from '../shared/headers';
 import { readSource, type SourceRead } from '../shared/read';
 
@@ -33,12 +34,21 @@ import {
   mayMove,
   overBound,
   overWriting,
+  rowById,
   rowOf,
   savesOf,
   type Writing,
 } from './kinds';
 import { isOrientationAlone } from './orientation-tag';
-import { decode, drawShown, encode, frameCount, render as renderFull, shownCopy } from './picture';
+import {
+  canWrite,
+  decode,
+  drawShown,
+  encode,
+  frameCount,
+  render as renderFull,
+  shownCopy,
+} from './picture';
 import { fetchSource } from './source';
 import {
   crop,
@@ -322,10 +332,20 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
     }
     // Asked after the size check, so a picture over the bound is never read further.
     if (mayMove(header)) {
-      const frames = await frameCount(bytes, TYPES[header.kind]);
+      // Counted from the file's own bytes, so a browser with no `ImageDecoder`
+      // is told too; the decoder is asked where the bytes say it is still.
+      let frames = framesIn(bytes, header.kind);
+      if (frames <= 1) frames = await frameCount(bytes, TYPES[header.kind]);
       if (!current()) return;
       row = rowOf(header, frames > 1);
       if (row.saves === 'none') return this.refuse('refused', words.moving(header.kind, frames));
+    }
+    // A kind the table saves over, in a browser that writes none of it: a copy
+    // as a PNG, said now and not by a save refused after the edits are made.
+    if (row.saves === 'over' && row.writes && row.writes.type !== 'image/png') {
+      const written = await canWrite(row.writes);
+      if (!current()) return;
+      if (!written) row = rowById('unwritten');
     }
     const blob = new Blob([bytes], { type: TYPES[header.kind] });
     let shown: ImageBitmap;
@@ -356,7 +376,9 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
         ? words.sixteenBits
         : row.id === 'copied'
           ? words.notWritten(header.kind)
-          : '';
+          : row.id === 'unwritten'
+            ? words.notWrittenHere(header.kind)
+            : '';
     this.setSaves(savesOf(row, this.name));
   }
 

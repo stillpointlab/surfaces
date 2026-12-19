@@ -68,6 +68,9 @@ export const words = {
     'of each sample. It is saved as a copy, a PNG of 8 bits.',
   notWritten: (kind: Signature) =>
     `The browsers cannot write ${KIND_NAMES[kind]}, so this picture is saved as a copy, a PNG.`,
+  /** A kind the table saves over, in a browser that cannot write it: Safari writes no WebP. */
+  notWrittenHere: (kind: Signature) =>
+    `This browser cannot write ${KIND_NAMES[kind]}, so this picture is saved as a copy, a PNG.`,
   /** A resize field that holds no whole number of 1 or more: empty, 0, or a fraction. */
   notWhole: 'Width and height are whole numbers of pixels, 1 or more.',
   /** A resize past the bound, or past the longest side the picture's type is written with. */

@@ -358,6 +358,76 @@ describe('a copy alone', () => {
   });
 });
 
+describe('a browser that cannot write the file’s kind', () => {
+  /** Safari's answer where a WebP is asked for: a PNG, with no error. */
+  function writesNoWebp() {
+    const write = OffscreenCanvas.prototype.convertToBlob;
+    return vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockImplementation(function (
+      this: OffscreenCanvas,
+      options?: ImageEncodeOptions
+    ) {
+      const type = options?.type === 'image/webp' ? 'image/png' : options?.type;
+      return write.call(this, { ...options, type });
+    });
+  }
+
+  it.each(['quarters.webp', 'quarters-lossless.webp'])(
+    '%s offers a copy alone, says why when it opens, and writes a PNG',
+    async (file) => {
+      const spy = writesNoWebp();
+      try {
+        const el = await opened(media(file));
+        expect(el.getSaves()).toEqual({ over: false, copy: '.png' });
+        expect($(el, '.image-editor__note').textContent).toBe(words.notWrittenHere('webp'));
+        await expect(el.getBytes('over')).rejects.toThrow(words.noSaveOver);
+        tool(el, 'flip-down').click();
+        const { bytes } = await el.getBytes('copy');
+        expect(bytes.type).toBe('image/png');
+        expect((await pixelsOf(bytes)).width).toBe(120);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  );
+
+  it('a JPEG and a PNG are saved over as before', async () => {
+    const spy = writesNoWebp();
+    try {
+      for (const file of ['quarters.jpg', 'quarters.png']) {
+        const el = await opened(media(file));
+        expect(el.getSaves().over, file).toBe(true);
+        expect($(el, '.image-editor__note').hidden, file).toBe(true);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a WebP is saved over where the browser writes one', async () => {
+    const el = await opened(media('quarters.webp'));
+    expect(el.getSaves()).toEqual({ over: true, copy: '.webp' });
+    expect($(el, '.image-editor__note').hidden).toBe(true);
+  });
+});
+
+describe('a picture that moves, in a browser with no ImageDecoder', () => {
+  it.each([
+    ['moving.gif', words.moving('gif', 3)],
+    ['moving.png', words.moving('png', 3)],
+    ['moving.webp', words.moving('webp', 3)],
+  ])('%s offers nothing and no tool, its frames counted from its bytes', async (file, message) => {
+    vi.stubGlobal('ImageDecoder', undefined);
+    try {
+      const el = await opened(media(file));
+      expect(el.getSaves()).toEqual({ over: false, copy: null });
+      expect(statusOf(el)).toBe(message);
+      expect($(el, '.image-editor__toolbar').hidden).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('nothing to save', () => {
   it.each([
     ['moving.gif', words.moving('gif', 3)],
