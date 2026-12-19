@@ -3,6 +3,7 @@
 // the shell, which opens its review on it. No DOM.
 
 import type {
+  SharedTaskBacklogState,
   SharedTaskBoardState,
   SharedTaskCard,
   SharedTaskHousekeepingFile,
@@ -38,8 +39,8 @@ export function hasUncommittedChange(card: SharedTaskCard): boolean {
  * changed, and the housekeeping files.
  */
 export function checkinRequestOf(
-  state: SharedTaskBoardState | SharedTaskStageState,
-  view: 'board' | 'stage'
+  state: SharedTaskBoardState | SharedTaskStageState | SharedTaskBacklogState,
+  view: 'board' | 'stage' | 'pool'
 ): TaskBoardCheckinRequest {
   const stage = view === 'stage' ? (state as SharedTaskStageState) : null;
   const board = view === 'board' ? (state as SharedTaskBoardState) : null;
@@ -49,8 +50,8 @@ export function checkinRequestOf(
     ...(pool?.cards ?? []),
   ].filter(hasUncommittedChange);
   return {
-    boardPath: board?.board.path ?? '',
-    boardLabel: board?.board.label ?? `Stage ${stage?.stage}`,
+    boardPath: view === 'pool' ? (pool?.path ?? '') : (board?.board.path ?? ''),
+    boardLabel: view === 'pool' ? 'Backlog' : (board?.board.label ?? `Stage ${stage?.stage}`),
     stage: stage?.stage ?? null,
     cards,
     orderFile: pool?.order?.changed === true ? { path: pool.orderPath } : null,

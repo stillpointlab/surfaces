@@ -251,6 +251,8 @@ export interface SharedTaskBacklogState {
   columns: SharedTasksManifestColumn[];
   /** Column id newly created cards land in (and default target when promoting from backlog). */
   defaultColumn: string;
+  /** Column id meaning "completed" (drives Settings). */
+  doneColumn?: string;
   /** The manifest's resolved kind registry (badges, labels, display order). */
   kinds: SharedTaskKindDescriptor[];
   /** The manifest's declared tag registry. */

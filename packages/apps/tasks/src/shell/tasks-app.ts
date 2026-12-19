@@ -26,6 +26,7 @@ import '@stillpointlab/checkin-review-component';
 import '@stillpointlab/spl-icon-component';
 import '../element/tag-filter.js';
 import '../element/task-board.js';
+import '../element/tasks-backlog.js';
 import '../element/tasks-nav.js';
 
 import { CHECKIN_ACCEPTED_EVENT } from '@stillpointlab/checkin-review-component';
@@ -43,6 +44,7 @@ import { html, render } from '@stillpointlab/common-format/html';
 import { checkinCountOf, checkinRequestOf } from '../checkinRequest.js';
 import { FILTER_CHANGE_EVENT } from '../element/tag-filter.js';
 import { BOARD_SUMMARY_EVENT, CLOSE_REQUEST_EVENT } from '../element/task-board.js';
+import { BACKLOG_SUMMARY_EVENT } from '../element/tasks-backlog.js';
 import { TASKS_SHELL_OPS } from '../elementOps.js';
 import { emptyTagFilter } from '../tagFilter.js';
 
@@ -70,6 +72,7 @@ import type {
   TaskBoardCheckinRequest,
   TaskBoardSummary,
 } from '../element/task-board.js';
+import type { TaskBacklogSummary, TasksBacklog } from '../element/tasks-backlog.js';
 import type { TasksNav } from '../element/tasks-nav.js';
 import type { TagFilterGroup } from '../tagFilter.js';
 import type {
@@ -185,7 +188,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   private shown: string | null = null;
   private bar: HTMLElement | null = null;
   private board: TaskBoard | null = null;
-  private poolSection: HTMLElement | null = null;
+  private backlog: TasksBacklog | null = null;
   private strip: TasksNav | null = null;
   private phaseBar: HTMLElement | null = null;
   private filterEl: TasksFilter | null = null;
@@ -217,6 +220,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   /** A check-in the host answered `started` has settled: the board's in-flight marks go. */
   checkinSettled(): void {
     this.board?.clearCheckinInFlight();
+    this.backlog?.clearCheckinInFlight();
   }
 
   /**
@@ -228,7 +232,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     if (op.type === 'edit-manifest') void this.readNavAgain();
     if (!READS_THE_BOARD_AGAIN.has(op.type)) return;
     const viewType = this.view()?.type;
-    if (viewType !== 'board' && viewType !== 'stage') return;
+    if (viewType !== 'board' && viewType !== 'stage' && viewType !== 'pool') return;
     void this.readViewAgain();
   }
 
@@ -247,6 +251,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.addEventListener(CLOSE_REQUEST_EVENT, this.handleCloseRequest, true);
     this.addEventListener(FILTER_CHANGE_EVENT, this.handleFilterChange);
     this.addEventListener(BOARD_SUMMARY_EVENT, this.handleBoardSummary);
+    this.addEventListener(BACKLOG_SUMMARY_EVENT, this.handleBacklogSummary);
     this.addEventListener(CHECKIN_ACCEPTED_EVENT, this.checkinAccepted);
     this.refresh();
   }
@@ -258,6 +263,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.removeEventListener(CLOSE_REQUEST_EVENT, this.handleCloseRequest, true);
     this.removeEventListener(FILTER_CHANGE_EVENT, this.handleFilterChange);
     this.removeEventListener(BOARD_SUMMARY_EVENT, this.handleBoardSummary);
+    this.removeEventListener(BACKLOG_SUMMARY_EVENT, this.handleBacklogSummary);
     this.removeEventListener(CHECKIN_ACCEPTED_EVENT, this.checkinAccepted);
     this.ready.begin();
   }
@@ -289,7 +295,8 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       input.state === null,
       body === 'empty' ? docsRootOf(input.extras) : '',
     ]);
-    const hasRow2 = (body === 'stage' || body === 'board') && input.state !== null;
+    const hasRow2 =
+      (body === 'stage' || body === 'board' || body === 'pool') && input.state !== null;
 
     if (shown !== this.shown || !this.bar) {
       this.activePhaseFilter = extrasPhase;
@@ -328,9 +335,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       this.append(this.review);
       this.bar = this.querySelector<HTMLElement>(':scope > .tasks-topbar');
       this.board = this.querySelector<TaskBoard>(':scope > .board-layout > spl-task-board');
-      this.poolSection = this.querySelector<HTMLElement>(
-        ':scope > .board-layout > .tasks-backlog-placeholder'
-      );
+      this.backlog = this.querySelector<TasksBacklog>(':scope > .board-layout > spl-tasks-backlog');
       this.strip = this.querySelector<TasksNav>(':scope > .board-layout spl-tasks-nav');
       this.phaseBar = this.querySelector<HTMLElement>(':scope > .board-layout .tasks-phase-pills');
       this.filterEl = this.querySelector<TasksFilter>(':scope > .board-layout spl-tasks-filter');
@@ -349,16 +354,17 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     strip.backlogCount = poolCount;
     if (navState) strip.setState(navState);
 
-    if (body === 'pool') {
-      const backlog = input.state as SharedTaskBacklogState | null;
-      const count = Array.isArray(backlog?.pool?.cards) ? backlog.pool.cards.length : 0;
-      strip.cardCounter = backlog
-        ? formatCardCounter(count, count, 'backlog item', 'backlog items')
-        : '';
-      this.topBarCheckin = null;
-      this.topBarChangedCount = 0;
-      this.paintPool(backlog);
-      this.paintBar();
+    if (body === 'pool' && this.backlog && input.state !== null) {
+      this.backlog.navContext = navState
+        ? {
+            stages: navState.nav.stages,
+            currentPointer: navState.currentPointer,
+            doneColumn: navState.doneColumn,
+          }
+        : null;
+      this.backlog.tagFilter = this.activeTagFilter;
+      this.backlog.setState(input.state as SharedTaskBacklogState);
+      this.syncBacklogSummary(this.backlog.getSummary());
     } else if (this.board && input.state !== null) {
       this.board.navContext = navState
         ? {
@@ -386,8 +392,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       return html`<spl-task-board variant="${body}" storage-key="${input.base}" hide-checkin></spl-task-board>`;
     }
     if (body === 'pool') {
-      // Minimal pass-through placeholder until spec 2 introduces `<spl-tasks-backlog>`.
-      return html`<section class="tasks-backlog-placeholder"></section>`;
+      return html`<spl-tasks-backlog hide-checkin></spl-tasks-backlog>`;
     }
     if (body === 'empty') {
       const docsRoot = docsRootOf(input.extras);
@@ -413,34 +418,16 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       </div>`;
   }
 
-  /** Minimal backlog view render until spec 2 replaces it with `<spl-tasks-backlog>`. */
-  private paintPool(state: SharedTaskBacklogState | null): void {
-    if (!this.poolSection) return;
-    if (state === null) {
-      render(this.poolSection, html`<h2>Backlog</h2><p>Could not load the backlog.</p>`);
-      return;
-    }
-    const cards = Array.isArray(state.pool?.cards) ? state.pool.cards : [];
-    render(
-      this.poolSection,
-      html`
-        <h2>Backlog</h2>
-        ${
-          typeof state.pool?.orderWarning === 'string' && state.pool.orderWarning !== ''
-            ? html`<p class="tasks-backlog-warning">${state.pool.orderWarning}</p>`
-            : ''
-        }
-        ${
-          cards.length === 0
-            ? html`<p>No unassigned items.</p>`
-            : html`<ul>${cards.map((card) => html`<li>${card.frontmatterTitle ?? card.title}</li>`)}</ul>`
-        }`
-    );
-  }
-
   private paintPhasePills(phaseCounts?: Readonly<Record<number, number>>): void {
     if (!this.phaseBar || !this.input) return;
     const view = viewOf(this.input);
+    if (view?.type === 'pool') {
+      render(
+        this.phaseBar,
+        html`<span class="tasks-pool-description">Unassigned pool · ordered priority list (<code>unassigned/order.yaml</code>)</span>`
+      );
+      return;
+    }
     if (view?.type !== 'stage' || !this.input.state) {
       render(this.phaseBar, html``);
       return;
@@ -496,12 +483,31 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.paintBar();
   }
 
+  private syncBacklogSummary(summary: TaskBacklogSummary): void {
+    if (this.strip) {
+      this.strip.backlogCount = summary.totalCount;
+      this.strip.cardCounter = formatCardCounter(
+        summary.visibleCount,
+        summary.totalCount,
+        'backlog item',
+        'backlog items'
+      );
+    }
+    if (this.filterEl) {
+      this.filterEl.tags = summary.availableTags;
+    }
+    this.paintPhasePills();
+    this.topBarCheckin = summary.checkinRequest;
+    this.topBarChangedCount = summary.changedCount;
+    this.paintBar();
+  }
+
   private paintBar(): void {
     const input = this.input;
     if (!this.bar || !input) return;
     const { back, location } = input;
     const body = bodyOf(viewOf(input));
-    const canSettings = body === 'board' || body === 'stage';
+    const canSettings = body === 'board' || body === 'stage' || body === 'pool';
     const changed = this.topBarChangedCount;
 
     render(
@@ -602,13 +608,10 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     if (res.state === null || !this.input) return;
     this.input = { ...this.input, state: res.state };
     if (view.type === 'pool') {
-      const backlog = res.state as SharedTaskBacklogState;
-      const count = Array.isArray(backlog.pool?.cards) ? backlog.pool.cards.length : 0;
-      if (this.strip) {
-        this.strip.backlogCount = count;
-        this.strip.cardCounter = formatCardCounter(count, count, 'backlog item', 'backlog items');
-      }
-      this.paintPool(backlog);
+      if (!this.backlog) return;
+      this.backlog.setState(res.state as SharedTaskBacklogState);
+      this.syncBacklogSummary(this.backlog.getSummary());
+      this.reviewFollows();
       return;
     }
     if (!this.board) return;
@@ -651,6 +654,13 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.strip?.setState({ ...nav, current });
     if (this.board) {
       this.board.navContext = {
+        stages: nav.nav.stages,
+        currentPointer: nav.currentPointer,
+        doneColumn: nav.doneColumn,
+      };
+    }
+    if (this.backlog) {
+      this.backlog.navContext = {
         stages: nav.nav.stages,
         currentPointer: nav.currentPointer,
         doneColumn: nav.doneColumn,
@@ -730,7 +740,10 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   private readonly checkinAccepted = (event: Event): void => {
     if (event.target !== this.review) return;
     const { op, reply } = (event as CustomEvent<CheckinAccepted>).detail;
-    if (reply.status === 'started') this.board?.markCheckinInFlight(op.paths);
+    if (reply.status === 'started') {
+      this.board?.markCheckinInFlight(op.paths);
+      this.backlog?.markCheckinInFlight(op.paths);
+    }
   };
 
   /** The rows of an open review follow the state the board was given. */
@@ -739,8 +752,11 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     const state = this.input?.state;
     if (!review?.isOpen || !state) return;
     const body = bodyOf(this.view());
-    if (body !== 'board' && body !== 'stage') return;
-    const request = checkinRequestOf(state as SharedTaskBoardState | SharedTaskStageState, body);
+    if (body !== 'board' && body !== 'stage' && body !== 'pool') return;
+    const request = checkinRequestOf(
+      state as SharedTaskBoardState | SharedTaskStageState | SharedTaskBacklogState,
+      body
+    );
     this.topBarCheckin = request;
     this.topBarChangedCount = checkinCountOf(request);
     review.setFiles(tasksCheckinFiles(request));
@@ -764,6 +780,9 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     if (this.board) {
       this.board.tagFilter = detail.ast;
       this.syncSummary(this.board.getSummary());
+    } else if (this.backlog) {
+      this.backlog.tagFilter = detail.ast;
+      this.syncBacklogSummary(this.backlog.getSummary());
     }
   };
 
@@ -772,6 +791,13 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     const summary = (event as CustomEvent<TaskBoardSummary>).detail;
     if (!summary) return;
     this.syncSummary(summary);
+  };
+
+  private readonly handleBacklogSummary = (event: Event): void => {
+    if (event.target !== this.backlog) return;
+    const summary = (event as CustomEvent<TaskBacklogSummary>).detail;
+    if (!summary) return;
+    this.syncBacklogSummary(summary);
   };
 
   // ---- Requests --------------------------------------------------------------------
@@ -828,9 +854,9 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     if (this.navigate(link.getAttribute('href')!)) event.preventDefault();
   };
 
-  /** Settings is the board's dialog; with no board state to edit, the button says so. */
+  /** Settings is the board's dialog; with no state to edit, the button says so. */
   private openSettings(): void {
-    if (this.board?.openSettings()) return;
+    if (this.board?.openSettings() || this.backlog?.openSettings()) return;
     this.settingsUnavailable = true;
     const button = this.bar?.querySelector<HTMLButtonElement>('.tasks-board-settings');
     if (!button) return;

@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-18T15:30:00-07:00
 tags: [apps, feature, polish, code]
 ---
@@ -96,11 +96,11 @@ support — replacing the removed Backlog sidebar from Stage view.
 
 ## Acceptance / completion checklist
 
-- [ ] Navigating to `/backlog` in the local host and harness renders the ordered `unassigned/` pool
+- [x] Navigating to `/backlog` in the local host and harness renders the ordered `unassigned/` pool
       with `<spl-tasks-filter>` working live.
-- [ ] Reordering via drag and `↑`/`↓` updates `unassigned/order.yaml` cleanly (and disables safely
+- [x] Reordering via drag and `↑`/`↓` updates `unassigned/order.yaml` cleanly (and disables safely
       while a tag filter is active).
-- [ ] Creating a new seed, editing title/tags, promoting a card via `"Move to stage…"` (with
+- [x] Creating a new seed, editing title/tags, promoting a card via `"Move to stage…"` (with
       inbound-reference scan), and checking in pool changes all work from `/backlog`.
-- [ ] Unit tests (`tasks-backlog.test.ts`, `tasks-app.test.ts`, `dialogs.test.ts`) and
+- [x] Unit tests (`tasks-backlog.test.ts`, `tasks-app.test.ts`, `dialogs.test.ts`) and
       `npm run check` pass.
