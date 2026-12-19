@@ -1,5 +1,6 @@
 ---
 column: in-progress
+pr: 291
 created: 2026-12-19T16:10:00-07:00
 tags: [apps, polish, quick-win]
 ---
