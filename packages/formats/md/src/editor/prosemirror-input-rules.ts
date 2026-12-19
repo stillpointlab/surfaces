@@ -1,11 +1,16 @@
 import { reportError } from '@stillpointlab/common-format';
-import { InputRule } from 'prosemirror-inputrules';
+import { InputRule, textblockTypeInputRule } from 'prosemirror-inputrules';
 
 import type { Schema } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 
 /**
- * Input rules for automatic formatting in ProseMirror editor
+ * Input rules for automatic formatting in ProseMirror editor: what is typed as
+ * markdown becomes the thing it spells. `* ` and `1. ` start a list, `# ` to
+ * `###### ` make a heading, and a pair of backticks makes a code span. A code
+ * fence is the keymap's, since it ends with Enter and Enter is not text (see
+ * `fencedCodeOnEnter` in `prosemirror-keymap.ts`). Backspace straight after a
+ * rule has run puts the typed text back.
  */
 
 // Helper to create a bullet list at the start of a line
@@ -70,7 +75,30 @@ function createOrderedList(
   }
 }
 
-// Create input rules for auto-list creation
+// The text of a code span being closed: a backtick, text with no backtick in it
+// and something other than spaces, then the closing backtick (the character
+// being typed). The character before the opening backtick is matched so that a
+// run of backticks (``` for a fence, `` for a span that holds a backtick) is
+// left alone. U+FFFC stands for a node that is not text (an image), which a
+// code span cannot hold.
+const CODE_SPAN = /(^|[^`])`([^`\ufffc]*[^`\s\ufffc][^`\ufffc]*)`$/;
+
+// Rule for a code span: typing the closing backtick of `text` drops both
+// backticks and marks the text as code. What is typed next is not code.
+function codeSpanRule(schema: Schema): InputRule {
+  const code = schema.marks.code;
+  return new InputRule(CODE_SPAN, (state, match, start, end) => {
+    const open = start + match[1].length;
+    // Already code: the backticks are text there, as in the file.
+    if (state.doc.rangeHasMark(open, end, code)) return null;
+    const tr = state.tr.delete(open, open + 1);
+    tr.addMark(open, end - 1, code.create());
+    tr.removeStoredMark(code);
+    return tr;
+  });
+}
+
+// Create input rules for lists, headings and code spans
 export function createInputRules(schema: Schema) {
   const rules: InputRule[] = [];
 
@@ -112,8 +140,16 @@ export function createInputRules(schema: Schema) {
     return createOrderedList(schema, state, match, start, end);
   });
 
+  // Rule for headings triggered by "# " to "###### " at start of line: one "#"
+  // for each level. It leaves the text alone where a heading cannot stand.
+  const headingRule = textblockTypeInputRule(/^(#{1,6})\s$/, schema.nodes.heading, (match) => ({
+    level: match[1].length,
+  }));
+
   rules.push(bulletListRule);
   rules.push(orderedListRule);
+  rules.push(headingRule);
+  rules.push(codeSpanRule(schema));
 
   return rules;
 }

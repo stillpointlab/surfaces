@@ -1,3 +1,5 @@
+import { undoInputRule } from 'prosemirror-inputrules';
+
 import type { Schema } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
 
@@ -63,6 +65,39 @@ export function cycleHeading(direction: 'up' | 'down', schema: Schema, setBlockT
   };
 }
 
+// A code fence's opening line, alone in its paragraph: three backticks and,
+// perhaps, the name of a language (`ts`, `c++`, `objective-c`).
+const FENCE = /^```([\w+#.-]*)$/;
+
+/**
+ * Enter at the end of a paragraph that holds only a fence's opening line
+ * (```` ``` ```` or ```` ```ts ````) turns the paragraph into an empty code
+ * block in that language. Enter and not an input rule, so that the language can
+ * be typed first. It does nothing where a code block cannot stand.
+ */
+export function fencedCodeOnEnter(schema: Schema): Command {
+  const { paragraph, code_block } = schema.nodes;
+  return (state, dispatch) => {
+    const { $from, empty } = state.selection;
+    if (!empty || $from.parent.type !== paragraph) return false;
+    if ($from.parentOffset !== $from.parent.content.size) return false;
+    // Text alone: a paragraph that holds an image or a break is not a fence.
+    if ($from.parent.childCount !== 1 || !$from.parent.firstChild!.isText) return false;
+    const match = FENCE.exec($from.parent.textContent);
+    if (!match) return false;
+    const container = $from.node(-1);
+    const index = $from.index(-1);
+    if (!container.canReplaceWith(index, index + 1, code_block)) return false;
+    if (dispatch) {
+      const start = $from.start();
+      const tr = state.tr.delete(start, $from.end());
+      tr.setBlockType(start, start, code_block, { language: match[1] });
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
+
 // Create extended keymap
 export function createExtendedKeymap(
   schema: Schema,
@@ -87,6 +122,12 @@ export function createExtendedKeymap(
       }
       return false;
     },
+
+    // What an input rule just made goes back to the text that was typed
+    Backspace: undoInputRule,
+
+    // ``` and Enter opens a code block
+    Enter: fencedCodeOnEnter(schema),
 
     // Text formatting shortcuts
     'Mod-b': toggleMark(schema.marks.strong),
