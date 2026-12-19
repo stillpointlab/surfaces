@@ -169,8 +169,13 @@ spl-tasks-app {
     font-size: 0.75rem;
   }
 
-  .tasks-phase-label {
+  .tasks-phase-label,
+  .tasks-pool-description {
     color: $text-muted;
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
   }
 
   .tasks-phase-pill {

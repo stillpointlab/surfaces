@@ -14,6 +14,10 @@ Opened 2026-12-18 during Stage 8, Phase 2.
   `extras.phaseFilter` through without yet filtering stage phase rows in `<spl-task-board>`. Both
   are intentionally deferred to Phase 4 (`separate-backlog-page` and `unified-sheet-matrix-and-nav`).
   - **Carried** to Phase 4 (2026-12-19, Jamie).
+  - **Resolved** 2026-12-19 (Phase 4): `<spl-tasks-nav>` now renders the `Backlog` tab with live
+    pool count, `<spl-tasks-app>` seeds `extras.phaseFilter` into Row 2 phase pills and
+    `<spl-task-board>`, and `/backlog` renders `<spl-tasks-backlog>` with priority reordering,
+    `<spl-tasks-filter>`, `"Move to stage…"`, and `"Tasks check-in: Backlog"` check-in wiring.
 - 2026-12-18 (noticed in passing during local test run on macOS / Node v24.21.0):
   `packages/hosts/local/src/server/journal/host.test.ts` (`a renamed link is still a link after the
 rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8; CI runs on
@@ -32,3 +36,6 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   (URL / `localStorage`) remains intentionally out of scope per spec, and light/dark visual tuning
   across hosts rides Phase 5 (`light-dark-theme-and-local-validation`).
   - **Carried** to Phases 4–5 (2026-12-19, Jamie).
+  - **Partially resolved** 2026-12-19 (Phase 4): `<spl-tasks-filter>` is now wired into both the
+    Stage view (`<spl-task-board>`) and `/backlog` (`<spl-tasks-backlog>`). Light/dark cross-host
+    visual tuning remains carried to Phase 5 (`light-dark-theme-and-local-validation`).

@@ -382,19 +382,34 @@ describe('<spl-tasks-app> views and merged header', () => {
     ]);
   });
 
-  it('renders the backlog pool placeholder cleanly for { type: "pool" }', async () => {
+  it('renders <spl-tasks-backlog> with Row 2 description, <spl-tasks-filter>, Settings, and check-in for { type: "pool" }', async () => {
     const el = mountShell(poolInput());
     await el.whenReady();
     expect(el.querySelector('spl-task-board')).toBeNull();
-    const section = el.querySelector('.board-layout > .tasks-backlog-placeholder')!;
-    expect(section.querySelector('h2')?.textContent).toBe('Backlog');
-    expect(section.textContent).toContain('An idea');
+    const backlog = el.querySelector('.board-layout > spl-tasks-backlog')!;
+    expect(backlog.textContent).toContain('An idea');
     expect(stripOf(el).querySelector('.tasks-tab--backlog')?.classList.contains('is-active')).toBe(
       true
     );
+    expect(stripOf(el).querySelector('.tasks-card-counter')?.textContent).toBe('1 backlog item');
+    expect(el.querySelector('.tasks-pool-description')?.textContent).toContain(
+      'unassigned/order.yaml'
+    );
+    expect(el.querySelector('spl-tasks-filter')).not.toBeNull();
+    expect(el.querySelector('.tasks-board-settings')).not.toBeNull();
+
+    // Filter backlog live via <spl-tasks-filter>.
+    const filter = filterOf(el);
+    filter.querySelector<HTMLButtonElement>('.tasks-filter-toggle')!.click();
+    const input = filter.querySelector<HTMLInputElement>('.tasks-filter-input')!;
+    input.value = 'apps';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    filter.querySelector<HTMLButtonElement>('[data-action="apply"]')!.click();
+    expect(stripOf(el).querySelector('.tasks-card-counter')?.textContent).toBe('Showing 0 of 1');
+    expect(backlog.textContent).toContain('No backlog items match');
 
     el.setState(poolInput({ state: null }));
-    expect(el.querySelector('.tasks-backlog-placeholder')?.textContent).toContain('Could not load');
+    expect(el.querySelector('spl-tasks-backlog')?.textContent).toContain('Could not load');
   });
 
   it('shows the empty state in the board’s place, naming the folder, with the strip', () => {
@@ -481,7 +496,7 @@ describe('<spl-tasks-app> views and merged header', () => {
       state: tasksCore.project(SNAPSHOT, backlogResolved.view as never, {}) as object,
       extras: backlogResolved.extras,
     });
-    expect(el.querySelector('.tasks-backlog-placeholder')?.textContent).toContain('An idea');
+    expect(el.querySelector('spl-tasks-backlog')?.textContent).toContain('An idea');
   });
 });
 
@@ -825,13 +840,13 @@ describe('<spl-tasks-app> Refresh', () => {
       { type: 'project', view: { type: 'nav' } },
       { type: 'project', view: { type: 'pool' } },
     ]);
-    expect(el.querySelector('.tasks-backlog-placeholder')?.textContent).toContain('Fresh idea');
+    expect(el.querySelector('spl-tasks-backlog')?.textContent).toContain('Fresh idea');
   });
 });
 
 describe('<spl-tasks-app> Settings', () => {
-  it('opens the settings dialog on both board and stage views', () => {
-    for (const input of [boardInput(), stageInput()]) {
+  it('opens the settings dialog on board, stage, and backlog views', () => {
+    for (const input of [boardInput(), stageInput(), poolInput()]) {
       const el = mountShell(input);
       el.querySelector<HTMLButtonElement>('.tasks-board-settings')!.click();
       expect(el.querySelector('#board-settings-dialog')?.hasAttribute('is-open')).toBe(true);
@@ -1016,6 +1031,25 @@ describe('<spl-tasks-app> check-in', () => {
     expect(reviewOf(el).querySelector<HTMLInputElement>('.checkin-review-title')!.value).toBe(
       'Tasks check-in: Stage 1'
     );
+  });
+
+  it('opens check-in from /backlog titled "Tasks check-in: Backlog"', () => {
+    const state = structuredClone(POOL_STATE);
+    state.pool.cards = state.pool.cards.map((c) => ({ ...c, changed: true }));
+    state.pool.order = { changed: true };
+    state.housekeeping = [{ path: MANIFEST, kind: 'manifest' }];
+    const el = mountShell(poolInput({ state }));
+
+    checkIn(el);
+    expect(reviewOf(el).isOpen).toBe(true);
+    expect(reviewOf(el).querySelector<HTMLInputElement>('.checkin-review-title')!.value).toBe(
+      'Tasks check-in: Backlog'
+    );
+    expect(reviewRows(el).map((r) => [r.path, r.label])).toEqual([
+      ['docs/tasks/unassigned/briefs/idea.md', 'content edited'],
+      [state.pool.orderPath, 'backlog priority'],
+      [MANIFEST, 'pointer / tags'],
+    ]);
   });
 
   it('asks `checkin` by path, a moved card’s old path too, with the board and stage as context', async () => {

@@ -25,7 +25,13 @@ vi.mock('@stillpointlab/spl-icon-component', async (load) => {
   return load();
 });
 
-const TAGS = ['spl-tasks-app', 'spl-task-board', 'spl-tasks-nav', 'spl-tasks-filter'];
+const TAGS = [
+  'spl-tasks-app',
+  'spl-task-board',
+  'spl-tasks-backlog',
+  'spl-tasks-nav',
+  'spl-tasks-filter',
+];
 
 // One sequence, in order: the module registry is shared by the file.
 describe('the root and ./shell entries', () => {
@@ -42,6 +48,7 @@ describe('the root and ./shell entries', () => {
 
     expect(customElements.get('spl-tasks-app')).toBe(shell.TasksApp);
     expect(customElements.get('spl-task-board')).toBeDefined();
+    expect(customElements.get('spl-tasks-backlog')).toBeDefined();
     expect(customElements.get('spl-tasks-nav')).toBeDefined();
     expect(customElements.get('spl-tasks-filter')).toBeDefined();
     expect(customElements.get('spl-tasks-create')).toBeUndefined();

@@ -396,6 +396,7 @@ export function projectResolvedBacklog(
     pool: projectTasksPool(snapshot, tasks, facts),
     columns: manifest.columns,
     defaultColumn: manifest.defaultColumn,
+    doneColumn: manifest.doneColumn,
     kinds: manifest.kinds,
     tags: manifest.tags,
     housekeeping: [...(facts.housekeeping ?? [])],
