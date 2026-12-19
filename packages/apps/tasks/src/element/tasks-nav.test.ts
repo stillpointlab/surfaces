@@ -21,7 +21,8 @@ const reported = vi.fn();
 const BASE = '/tasks/view_1';
 const LINKS: TasksNavLinks = {
   stage: (stage) => `${BASE}/stage/${stage}`,
-  phase: (stage, phase) => `${BASE}/stage/${stage}/phase/${phase}`,
+  phase: (stage, phase) => `${BASE}/stage/${stage}?phase=${phase}`,
+  backlog: () => `${BASE}/backlog`,
   board: (path) => `${BASE}?path=${encodeURIComponent(path)}`,
 };
 
@@ -178,7 +179,7 @@ describe('navigation', () => {
     const select = el.querySelector<HTMLSelectElement>('.tasks-tab-filter')!;
     change(select, '7');
     change(el.querySelector<HTMLSelectElement>('.tasks-tab-filter')!, '');
-    expect(navigated.mock.calls).toEqual([[`${BASE}/stage/3/phase/7`], [`${BASE}/stage/3`]]);
+    expect(navigated.mock.calls).toEqual([[`${BASE}/stage/3?phase=7`], [`${BASE}/stage/3`]]);
     expect(host).not.toHaveBeenCalled();
   });
 
@@ -216,7 +217,7 @@ describe('creating a stage or phase', () => {
       message: 'Created stage 4 / phase 1 — local until check-in.',
       type: 'success',
     });
-    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/4/phase/1`);
+    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/4?phase=1`);
   });
 
   it('+ New phase snaps the select back and asks for the stage’s next phase', async () => {
@@ -228,7 +229,7 @@ describe('creating a stage or phase', () => {
     expect(select.value).toBe('6');
     await flush();
     expect(host.mock.calls[0]![0]).toEqual({ type: 'create-stage-phase', kind: 'phase', stage: 3 });
-    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/3/phase/8`);
+    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/3?phase=8`);
   });
 
   it('a refusal is reported and notified, and goes nowhere', async () => {
@@ -370,7 +371,7 @@ describe('closing a phase or stage', () => {
         'Closed — pointer now at stage 3 / phase 7 (created), 1 card(s) moved. Local until check-in.',
       type: 'success',
     });
-    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/3/phase/7`);
+    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/3?phase=7`);
   });
 
   it('a close refusal notifies and goes nowhere; Cancel asks nothing', async () => {

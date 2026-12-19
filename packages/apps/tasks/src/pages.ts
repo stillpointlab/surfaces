@@ -1,18 +1,20 @@
 /**
  * The tasks app's pages (the app contract's `AppPage`), under the app's base:
  *
- *   ''                     the landing: the `current:` pointer's phase, else the
- *                          highest; `?path=` is an old link to a board
- *   /stage/:stage          one stage's phases as rows
- *   /stage/:stage/phase/:phase   one phase's board
+ *   ''                           the landing: the `current:` pointer's stage, else the
+ *                                highest; `?path=` is a link to a board outside the
+ *                                stage/phase convention (old `?path=` phase links
+ *                                redirect permanently to `/stage/:stage?phase=:phase`)
+ *   /stage/:stage                one stage's phases as rows (optional `?phase=<N>` filter)
+ *   /stage/:stage/phase/:phase   permanent redirect to `/stage/:stage?phase=:phase`
+ *   /backlog                     the global unassigned backlog pool (`{ type: 'pool' }`)
  *
  * Each page projects the nav first: the tab strip renders from it beside the
  * board (as `extras.nav`, with the page's selection), and the landing chooses
- * from it. The URLs, titles and rules are Context Manager's at 8fa439ba. Where
- * it threw a not-found error (no nav to project) or answered 400 (a parameter
- * its schema refused), a page here answers `{ notFound: true }`. A redirect is
- * joined as text, `base` then a sub-path then a query, so a base that is a
- * fragment keeps it.
+ * from it. Where a host threw a not-found error (no nav to project) or answered
+ * 400 (a parameter its schema refused), a page here answers `{ notFound: true }`.
+ * A redirect is joined as text, `base` then a sub-path then a query, so a base
+ * that is a fragment keeps it.
  */
 import { resolveDefaultBoard } from './nav.js';
 
@@ -23,19 +25,22 @@ import type { AppPage, AppPageInput, AppPageResolution } from '@stillpointlab/co
 /** The longest board path a landing's `?path=` takes. */
 export const TASKS_PAGE_PATH_MAX_LENGTH = 1024;
 
-/** The strip's selection: the tab and phase a page shows, or the board outside the convention. */
+/** The strip's selection: the tab and phase a page shows, the backlog, or a board outside the convention. */
 export interface TasksNavCurrent {
   stage: number | null;
   phase: number | null;
   other: boolean;
+  backlog?: boolean;
   boardPath: string;
 }
 
-/** What a page embeds beside the state: the strip's state, and the folder boards go in. */
+/** What a page embeds beside the state: the strip's state, the folder boards go in, and any stage phase filter. */
 export type TasksPageExtras = {
   nav: TasksNavProjection & { current: TasksNavCurrent };
   /** The manifest's folder (`''` at the root), which the empty state names. */
   docsRoot: string;
+  /** Optional phase filter from `?phase=<N>` on `/stage/:stage` (`null` when absent or invalid). */
+  phaseFilter?: number | null;
 };
 
 /** A positive whole number as a URL writes it: digits alone, with no leading zero. */
@@ -71,11 +76,13 @@ function extrasOf(
   return { nav: { ...nav, current }, docsRoot: docsRootOf(input.manifestPath) };
 }
 
-/** The document title: a board's label, a stage's number, or the app's name for the empty state. */
+/** The document title: a board's label, a stage's number, Backlog, or the app's name for the empty state. */
 function title(state: object | null): string {
   if (!state) return 'Tasks';
   if ('phases' in state) return `Stage ${(state as SharedTaskStageState).stage} — Tasks`;
-  return `${(state as SharedTaskBoardState).board.label} — Tasks`;
+  if ('board' in state) return `${(state as SharedTaskBoardState).board.label} — Tasks`;
+  if ('pool' in state) return 'Backlog — Tasks';
+  return 'Tasks';
 }
 
 async function resolveLanding(input: AppPageInput): Promise<AppPageResolution> {
@@ -84,14 +91,14 @@ async function resolveLanding(input: AppPageInput): Promise<AppPageResolution> {
   const nav = await navOf(input);
   if (!nav) return NOT_FOUND;
   if (legacyPath !== undefined) {
-    // An old link to a phase's board goes to the phase's page, for good; a
-    // board outside the stage/phase convention has no page of its own, and
-    // shows here under the strip's "Boards".
+    // An old link to a phase's board goes to the stage filtered to that phase,
+    // for good; a board outside the stage/phase convention has no page of its
+    // own, and shows here under the strip's "Boards".
     for (const stage of nav.nav.stages) {
       const phase = stage.phases.find((candidate) => candidate.path === legacyPath);
       if (phase) {
         return {
-          redirect: `${input.base}/stage/${stage.stage}/phase/${phase.phase}`,
+          redirect: `${input.base}/stage/${stage.stage}?phase=${phase.phase}`,
           permanent: true,
         };
       }
@@ -121,7 +128,7 @@ async function resolveLanding(input: AppPageInput): Promise<AppPageResolution> {
     };
   }
   return landing.kind === 'phase'
-    ? { redirect: `${input.base}/stage/${landing.stage}/phase/${landing.phase}` }
+    ? { redirect: `${input.base}/stage/${landing.stage}` }
     : { redirect: `${input.base}?path=${encodeURIComponent(landing.path)}` };
 }
 
@@ -141,9 +148,13 @@ export const tasksPages: readonly AppPage[] = [
       if (stage === null) return NOT_FOUND;
       const nav = await navOf(input);
       if (!nav) return NOT_FOUND;
+      const phaseFilter = tasksPageNumber(input.query.phase);
       return {
         view: { type: 'stage', stage },
-        extras: extrasOf(input, nav, { stage, phase: null, other: false, boardPath: '' }),
+        extras: {
+          ...extrasOf(input, nav, { stage, phase: phaseFilter, other: false, boardPath: '' }),
+          phaseFilter,
+        },
       };
     },
     title,
@@ -157,17 +168,28 @@ export const tasksPages: readonly AppPage[] = [
       if (stage === null || phase === null) return NOT_FOUND;
       const nav = await navOf(input);
       if (!nav) return NOT_FOUND;
-      // A phase the nav does not have still shows, as an empty board at the
-      // path the convention gives it: a gap between phases stays reachable.
-      const docsRoot = docsRootOf(input.manifestPath);
-      const conventional = `${docsRoot === '' ? '' : `${docsRoot}/`}stage${stage}/phase${phase}`;
-      const path =
-        nav.nav.stages
-          .find((candidate) => candidate.stage === stage)
-          ?.phases.find((candidate) => candidate.phase === phase)?.path ?? conventional;
       return {
-        view: { type: 'board', path },
-        extras: extrasOf(input, nav, { stage, phase, other: false, boardPath: path }),
+        redirect: `${input.base}/stage/${stage}?phase=${phase}`,
+        permanent: true,
+      };
+    },
+    title,
+    emptyWhenMissing: false,
+  },
+  {
+    path: '/backlog',
+    resolve: async (input) => {
+      const nav = await navOf(input);
+      if (!nav) return NOT_FOUND;
+      return {
+        view: { type: 'pool' },
+        extras: extrasOf(input, nav, {
+          stage: null,
+          phase: null,
+          other: false,
+          backlog: true,
+          boardPath: '',
+        }),
       };
     },
     title,

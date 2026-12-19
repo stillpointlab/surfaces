@@ -181,10 +181,11 @@ export const tasksOpSchema = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
-/** The three views: one board by path, one stage's phases, and the nav. */
+/** The four views: one board by path, one stage's phases, the backlog pool, and the nav. */
 export const tasksViewSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('board'), path: z.string().max(1024) }).strict(),
   z.object({ type: z.literal('stage'), stage: z.number().int().positive() }).strict(),
+  z.object({ type: z.literal('pool') }).strict(),
   z.object({ type: z.literal('nav') }).strict(),
 ]);
 
