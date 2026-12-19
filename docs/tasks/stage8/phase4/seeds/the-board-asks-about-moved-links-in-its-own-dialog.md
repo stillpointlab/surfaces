@@ -1,5 +1,6 @@
 ---
 column: in-progress
+pr: 285
 created: 2026-12-02T14:30:00-07:00
 tags: [apps, tasks]
 ---
