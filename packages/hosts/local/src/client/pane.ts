@@ -54,6 +54,7 @@ import {
 } from './diff-whitespace';
 import { pathProblem } from './file-ops/paths';
 import { resolveNoteImages } from './note-images';
+import { resolveNoteLinks } from './note-links';
 import { cannotOpen, words } from './words';
 
 import type { View } from './address';
@@ -248,11 +249,14 @@ export class FilePane {
       const known = VIEWS.find((v) => v === view);
       if (known && known !== this.session?.view) this.options.onViewRequest?.(known);
     });
-    // A note's pictures: once `<md-preview>` has rendered, an address beside the
-    // note is pointed at the file (`note-images.ts`).
+    // A note's pictures and its links to other files: once `<md-preview>` has
+    // rendered, an address beside the note is pointed at the file
+    // (`note-images.ts`, `note-links.ts`).
     this.body.addEventListener('md-preview-rendered', (event) => {
       const root = (event as CustomEvent<{ root?: ParentNode }>).detail?.root;
-      if (root && this.session) resolveNoteImages(root, this.session.path);
+      if (!root || !this.session) return;
+      resolveNoteImages(root, this.session.path);
+      resolveNoteLinks(root, this.session.path);
     });
     this.saveButton.addEventListener('click', () => void this.save());
     this.copyButton.addEventListener('click', () => void this.saveCopy());
@@ -720,11 +724,13 @@ export class FilePane {
       if (!s.dirty && !editsBytes(s))
         this.apply(s.format, s.element, to, s.view, s.text, s.validator);
       else s.format.applyPath?.(s.element, to);
-      // A note that moved reads its pictures' addresses from where it is now: in
-      // its preview alone, the one whose pictures the pane points at the file
-      // (another element's own address is the file's already).
+      // A note that moved reads its pictures' and its links' addresses from
+      // where it is now: in its preview alone, the one whose pictures and links
+      // the pane points at the file (another element's own address is the
+      // file's already).
       if (s.format.id === 'md' && s.view === 'preview' && s.element.shadowRoot) {
         resolveNoteImages(s.element.shadowRoot, to);
+        resolveNoteLinks(s.element.shadowRoot, to);
       }
     } else if (!s.dirty) {
       // Another format, or a message: open the file again where it is now.

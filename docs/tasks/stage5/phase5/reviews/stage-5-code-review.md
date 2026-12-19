@@ -140,7 +140,7 @@ Seen by hand; opinions and rulings, so nothing was changed.
   create dialog's "repository", and "Create an inventory here…".
 
 Known and already a seed: an image a markdown file names by a relative path is asked of `/`
-([markdown-relative-links](../../../unassigned/seeds/markdown-relative-links.md)).
+([markdown-relative-links](../../../stage8/phase7/seeds/markdown-relative-links.md)).
 
 ---
 

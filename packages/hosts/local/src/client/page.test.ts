@@ -127,6 +127,22 @@ describe('opening', () => {
     ]);
   });
 
+  it('points a note’s link at the file it names, once the preview has rendered', async () => {
+    start('#/file/docs/b.md');
+    await page.ready;
+    const root = document.createElement('div');
+    root.innerHTML =
+      '<a href="c.txt" target="_blank">beside</a><a href="https://example.com/" target="_blank">out</a>';
+    shown().dispatchEvent(
+      new CustomEvent('md-preview-rendered', { detail: { root }, bubbles: true, composed: true })
+    );
+    const [inside, outside] = root.querySelectorAll('a');
+    expect(inside.getAttribute('href')).toBe('#/file/docs/c.txt');
+    expect(inside.hasAttribute('target')).toBe(false);
+    expect(outside.getAttribute('href')).toBe('https://example.com/');
+    expect(outside.getAttribute('target')).toBe('_blank');
+  });
+
   it('opens on tree-select in the preview and on tree-activate in the editor', async () => {
     start();
     await page.ready;
