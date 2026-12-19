@@ -5,8 +5,13 @@
 // tab strip, and `<spl-tasks-filter>`, the collapsible boolean tag filter (see
 // the README's Element section). The create form is its own entry,
 // `./create-element`, so a page that only shows a board does not load it.
-export { TaskBoard } from './task-board.js';
-export type { TaskBoardCheckinRequest, TaskBoardOps } from './task-board.js';
+export { BOARD_SUMMARY_EVENT, CLOSE_REQUEST_EVENT, TaskBoard } from './task-board.js';
+export type {
+  BoardNavContext,
+  TaskBoardCheckinRequest,
+  TaskBoardOps,
+  TaskBoardSummary,
+} from './task-board.js';
 export { FILTER_CHANGE_EVENT, TasksFilter } from './tag-filter.js';
 export type { TasksFilterChangeDetail } from './tag-filter.js';
 export type { TagFilterGroup, TagFilterNode, TagFilterTerm } from '../tagFilter.js';

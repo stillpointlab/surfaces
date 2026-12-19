@@ -1,12 +1,13 @@
 /// <reference lib="dom" />
 /**
- * `<spl-tasks-nav>`: the stage/phase tab strip (ADR-0020, phase 7 spec
- * tasks-nav-element), moved from Context Manager's server-rendered strip with
- * its markup, classes and rules. It renders from the nav state the tasks core
- * builds (`buildTasksNav`) plus the page's selection, and asks its host to
- * create a phase or stage, set the current phase, and close a phase or stage.
- * The close dialog comes with it. Where a phase lives is the host's: the strip
- * renders the host's links and asks it to `navigate`.
+ * `<spl-tasks-nav>`: Row 1 of the merged Tasks header — stage tabs (`Stage N`
+ * with `★` on the stage containing `current:`), a subtle separator, the
+ * `Backlog` tab with its live pool count badge, `+ Stage`, optional `Boards…`
+ * selector for non-stage boards, and an optional live card count readout.
+ *
+ * It also owns the shared `#close-dialog` and stage/phase lifecycle ops
+ * (`create-stage-phase`, `set-current`, `close-candidates`, `close`) so phase
+ * row menus and the `+ Phase` button invoke them without duplicating dialogs.
  */
 import '@stillpointlab/modal-dialog-component';
 
@@ -22,7 +23,7 @@ import type { AppElement } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 
-/** The page's selection: a stage (and phase), the backlog, or a board outside the stages. */
+/** The page's selection: a stage (and optional phase filter), the backlog, or a board outside the stages. */
 export interface TasksNavCurrent {
   stage: number | null;
   phase: number | null;
@@ -43,6 +44,8 @@ export interface TasksNavState {
   currentPointerPath: string | null;
   /** The column that means finished: its cards are not offered for a close. */
   doneColumn: string;
+  /** Optional live count of items in the global backlog pool for the Backlog tab badge. */
+  backlogCount?: number | null;
 }
 
 /** The URLs the strip renders and navigates to. They belong to the host. */
@@ -84,15 +87,18 @@ const closeDialogHtml = (): SafeHtml => html`
   </div>`;
 
 /**
- * The tab strip. Light DOM, so a host lays it out and the options menu finds
- * its anchor; the element itself is the strip's flex row. State arrives through
- * `setState`, links through `links`; it settles once it has rendered a state.
+ * Row 1 of the merged Tasks header. Light DOM, so a host lays it out and the
+ * options menu finds its anchor. State arrives through `setState`, links through
+ * `links`; it settles once it has rendered a state.
  */
 export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
-  /** The URLs the strip renders; without them, stage names render as text. */
+  /** The URLs the strip renders; without them, tab names render as text. */
   links: TasksNavLinks | null = null;
 
   private state: TasksNavState | null = null;
+  private liveBacklogCount: number | null = null;
+  private liveCardCounter = '';
+  private styleElement: HTMLStyleElement | null = null;
   private readonly ready = createReadyGate(this);
   private dialogs: HTMLElement | null = null;
   private closeDialog: ModalDialog | null = null;
@@ -121,9 +127,59 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
     return this.state;
   }
 
+  /** Live backlog count badge shown on the Backlog tab (overrides `state.backlogCount`). */
+  get backlogCount(): number | null {
+    return this.liveBacklogCount ?? this.state?.backlogCount ?? null;
+  }
+
+  set backlogCount(count: number | null) {
+    this.liveBacklogCount = count;
+    if (this.isConnected && this.state) {
+      const badge = this.querySelector<HTMLElement>('.tasks-tab--backlog .tasks-count-badge');
+      if (count !== null && badge) {
+        badge.textContent = String(count);
+      } else {
+        this.refresh();
+      }
+    }
+  }
+
+  /** Live card count readout shown at the right edge of Row 1 (`N cards` or `Showing X of Y`). */
+  get cardCounter(): string {
+    return this.liveCardCounter;
+  }
+
+  set cardCounter(text: string) {
+    this.liveCardCounter = text;
+    if (this.isConnected && this.state) {
+      const counter = this.querySelector<HTMLElement>('.tasks-card-counter');
+      if (counter) {
+        counter.textContent = text;
+        counter.hidden = text === '';
+      } else if (text !== '') {
+        this.refresh();
+      }
+    }
+  }
+
   setState(state: TasksNavState): void {
     this.state = state;
     this.refresh();
+  }
+
+  /** Create the next phase inside `stage` (used by Row 2's `+ Phase` button). */
+  createPhase(stage: number): Promise<void> {
+    return this.createStagePhase('phase', stage);
+  }
+
+  /** Move `tasks.yaml`'s `current:` pointer to `stage` / `phase`. */
+  setCurrentPhase(stage: number, phase: number): Promise<void> {
+    return this.setCurrent(stage, phase);
+  }
+
+  /** Open the close phase/stage dialog targeting the manifest's `current:` pointer. */
+  openClose(kind: 'phase' | 'stage'): Promise<void> {
+    return this.openCloseDialog(kind);
   }
 
   private refresh(): void {
@@ -135,13 +191,20 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
   /** Replace the strip, keeping the dialogs' container last and attached. */
   private paint(content: SafeHtml): void {
     const keep = this.dialogContainer();
-    for (const node of [...this.childNodes]) if (node !== keep) node.remove();
+    for (const node of [...this.childNodes]) {
+      if (node !== keep && node !== this.styleElement) node.remove();
+    }
+    if (!this.styleElement) {
+      this.styleElement = document.createElement('style');
+      this.styleElement.textContent = navStyles;
+    }
     const template = document.createElement('template');
     render(template, content);
-    const style = document.createElement('style');
-    style.textContent = navStyles;
-    this.insertBefore(style, keep.parentNode === this ? keep : null);
-    this.insertBefore(template.content, keep.parentNode === this ? keep : null);
+    const anchor = keep.parentNode === this ? keep : null;
+    if (this.styleElement.parentNode !== this) {
+      this.insertBefore(this.styleElement, anchor);
+    }
+    this.insertBefore(template.content, anchor);
     if (keep.parentNode !== this) this.append(keep);
   }
 
@@ -167,22 +230,24 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
   private stripHtml(state: TasksNavState): SafeHtml {
     const { nav, current, currentPointer } = state;
     const links = this.links;
-    const isPointer = (stage: number, phase: number): boolean =>
-      currentPointer !== null && currentPointer.stage === stage && currentPointer.phase === phase;
+    const backlogCount = this.liveBacklogCount ?? state.backlogCount ?? null;
 
     const stageTabs = nav.stages.map((s) => {
-      const active = current.stage === s.stage;
-      const phaseSelect = active
-        ? html`<select class="tasks-tab-filter" aria-label="Phase filter for stage ${s.stage}" data-stage="${s.stage}"><option value=""${current.phase === null ? html` selected` : html``}>All</option>${s.phases.map(
-            (p) =>
-              html`<option value="${p.phase}"${current.phase === p.phase ? html` selected` : html``}>Phase ${p.phase}${isPointer(s.stage, p.phase) ? ' ★' : ''}</option>`
-          )}<option value="__new__">+ New phase</option></select>`
-        : html``;
-      const name = links
-        ? html`<a class="tasks-tab-link" href="${links.stage(s.stage)}">Stage ${s.stage}</a>`
-        : html`<span class="tasks-tab-link">Stage ${s.stage}</span>`;
-      return html`<span class="tasks-tab ${active ? 'is-active' : ''}">${name}${phaseSelect}</span>`;
+      const active = current.stage === s.stage && !current.backlog && !current.other;
+      const hasPointer = currentPointer !== null && currentPointer.stage === s.stage;
+      const label = `Stage ${s.stage}${hasPointer ? ' ★' : ''}`;
+      const tab = links
+        ? html`<a class="tasks-tab-link" href="${links.stage(s.stage)}">${label}</a>`
+        : html`<span class="tasks-tab-link">${label}</span>`;
+      return html`<span class="tasks-tab ${active ? 'is-active' : ''}">${tab}</span>`;
     });
+
+    const backlogActive = current.backlog === true;
+    const backlogBadge =
+      backlogCount !== null ? html`<span class="tasks-count-badge">${backlogCount}</span>` : html``;
+    const backlogTab = links
+      ? html`<a class="tasks-tab-link" href="${links.backlog()}"><span>Backlog</span>${backlogBadge}</a>`
+      : html`<span class="tasks-tab-link"><span>Backlog</span>${backlogBadge}</span>`;
 
     const otherSelect =
       nav.other.length > 0
@@ -192,23 +257,17 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
           )}</select></span>`
         : html``;
 
-    const closeButton = currentPointer
-      ? html`<button type="button" class="tasks-nav-button tasks-close" aria-haspopup="true" title="Close the current phase or stage — the pointer advances, optionally sweeping unfinished cards along (local until check-in)">Close…</button>`
-      : html``;
+    const counter = html`<span class="tasks-card-counter"${this.liveCardCounter === '' ? html` hidden` : html``}>${this.liveCardCounter}</span>`;
 
-    // Only nav-listed phases get Set current: a gap phase still renders by URL
-    // (ADR-0027) but the pointer refuses it.
-    const phaseListed = nav.stages.some(
-      (s) => s.stage === current.stage && s.phases.some((p) => p.phase === current.phase)
-    );
-    const pointerControl =
-      current.stage !== null && current.phase !== null && isPointer(current.stage, current.phase)
-        ? html`<span class="tasks-current-marker" title="This is the current phase (tasks.yaml current:)">★ current</span>`
-        : current.phase !== null && phaseListed
-          ? html`<button type="button" class="tasks-nav-button tasks-set-current" data-stage="${current.stage}" data-phase="${current.phase}" title="Make this the current phase (writes current: into tasks.yaml — local until check-in)">Set current</button>`
-          : html``;
-
-    return html`${stageTabs}<button type="button" class="tasks-nav-button tasks-new-stage" title="Create the next stage">+ stage</button>${otherSelect}${closeButton}${pointerControl}`;
+    return html`
+      <div class="tasks-nav-tabs">
+        ${stageTabs}
+        ${nav.stages.length > 0 ? html`<span class="tasks-nav-sep" aria-hidden="true">|</span>` : html``}
+        <span class="tasks-tab tasks-tab--backlog ${backlogActive ? 'is-active' : ''}">${backlogTab}</span>
+        <button type="button" class="tasks-nav-button tasks-new-stage" title="Create the next stage">+ Stage</button>
+        ${otherSelect}
+      </div>
+      ${counter}`;
   }
 
   // ---- Controls ----------------------------------------------------------------
@@ -219,26 +278,6 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
     if (!button || !this.state || button.closest('.tasks-nav-dialogs')) return;
     if (button.classList.contains('tasks-new-stage')) {
       void this.createStagePhase('stage');
-    } else if (button.classList.contains('tasks-set-current')) {
-      const stage = Number(button.dataset.stage ?? '0');
-      const phase = Number(button.dataset.phase ?? '0');
-      if (stage && phase) void this.setCurrent(stage, phase);
-    } else if (button.classList.contains('tasks-close')) {
-      // One Close… button: the host's options menu picks phase or stage and
-      // answers on this element.
-      this.dispatchEvent(
-        new CustomEvent('open-options-menu', {
-          detail: {
-            items: [
-              { id: 'close-phase', label: 'Close phase' },
-              { id: 'close-stage', label: 'Close stage' },
-            ],
-            anchor: button,
-          },
-          bubbles: true,
-          composed: true,
-        })
-      );
     }
   };
 
@@ -246,22 +285,7 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
     const select = event.target as HTMLSelectElement;
     const state = this.state;
     if (!state || !(select instanceof HTMLSelectElement)) return;
-    if (select.classList.contains('tasks-tab-filter')) {
-      const stage = Number(select.dataset.stage ?? '0');
-      if (select.value === '__new__') {
-        // "+ New phase" is an action, not a selection: the select snaps back
-        // to the phase the page shows while the create runs.
-        select.value = state.current.phase === null ? '' : String(state.current.phase);
-        if (stage > 0) void this.createStagePhase('phase', stage);
-        return;
-      }
-      if (!this.links || stage <= 0) return;
-      this.navigate(
-        select.value === ''
-          ? this.links.stage(stage)
-          : this.links.phase(stage, Number(select.value))
-      );
-    } else if (select.classList.contains('tasks-other-select')) {
+    if (select.classList.contains('tasks-other-select')) {
       if (select.value === '' || !this.links) return;
       this.navigate(this.links.board(select.value));
     }
@@ -269,8 +293,8 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
 
   private handleMenuSelect = (event: Event): void => {
     const { itemId } = (event as CustomEvent<{ itemId: string }>).detail;
-    if (itemId === 'close-phase') void this.openClose('phase');
-    else if (itemId === 'close-stage') void this.openClose('stage');
+    if (itemId === 'close-phase') void this.openCloseDialog('phase');
+    else if (itemId === 'close-stage') void this.openCloseDialog('stage');
   };
 
   private notify(message: string, type: NotificationType): void {
@@ -334,7 +358,7 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
    * any column but the done one, needs-attention included, so nothing is left
    * behind silently.
    */
-  private async openClose(kind: 'phase' | 'stage'): Promise<void> {
+  private async openCloseDialog(kind: 'phase' | 'stage'): Promise<void> {
     const state = this.state;
     const dialog = this.closeDialog;
     const pointer = state?.currentPointer;

@@ -236,6 +236,10 @@ export interface SharedTaskStageState {
   housekeeping: SharedTaskHousekeepingFile[];
   /** The manifest's declared tag registry (drives the filter bar). */
   tags: string[];
+  /** Column id newly created cards land in (drives Settings and empty-phase drops). */
+  defaultColumn?: string;
+  /** Column id meaning "completed" (drives Settings and close sweeps). */
+  doneColumn?: string;
   /** Non-fatal tasks.yaml parse warnings (unknown keys). */
   manifestWarnings?: string[];
 }

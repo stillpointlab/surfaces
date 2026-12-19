@@ -1,56 +1,112 @@
 @use 'common/src/styles/tokens' as *;
 
-// The stage/phase tab strip (ADR-0020): the element is the strip's row, with
-// the verb cluster inline after the tabs. A host places it; the row is its own.
+// Row 1 of the merged Tasks header: Stage tabs + Backlog tab + `+ Stage` +
+// optional `Boards…` select on the left, live card count readout on the right.
 spl-tasks-nav {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: $spacing-sm;
+  gap: 6px $spacing-sm;
+  font-size: 0.75rem;
+
+  .tasks-nav-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tasks-nav-sep {
+    color: $border-dark;
+    margin: 0 2px;
+    user-select: none;
+  }
 
   .tasks-tab {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    border: 1px solid $border-color;
-    border-radius: $border-radius-sm;
-    padding: 3px 10px;
-    font-size: 0.85rem;
+    border: 1px solid $border-dark;
+    border-radius: $border-radius-md;
+    background-color: $background-muted;
+    color: $text-primary;
+    font-size: 0.75rem;
+
+    &:hover {
+      background-color: $background-hover;
+    }
 
     &.is-active {
-      background-color: $background-hover;
-      font-weight: 600;
+      background-color: $button-bg;
+      border-color: $button-bg;
+      color: $button-text;
+      font-weight: 500;
+
+      .tasks-count-badge {
+        background-color: $surface-overlay;
+        color: $text-primary;
+      }
     }
 
     .tasks-tab-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
       color: inherit;
       text-decoration: none;
+      white-space: nowrap;
+
+      &:focus-visible {
+        outline: 2px solid $focus-ring;
+        outline-offset: 1px;
+        border-radius: $border-radius-md;
+      }
     }
 
-    .tasks-tab-filter,
     .tasks-other-select {
-      font-size: 0.8rem;
+      font: inherit;
+      padding: 3px 6px;
       background: transparent;
       color: inherit;
       border: none;
       cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid $focus-ring;
+        outline-offset: 1px;
+      }
     }
   }
 
-  // The strip's verbs (+ stage, Close…, Set current): one treatment, matching
-  // the board toolbar's buttons. A host may give its own buttons the class too.
-  .tasks-nav-button {
-    font-size: 0.8rem;
-    border: 1px solid $border-color;
+  .tasks-count-badge {
+    padding: 0 5px;
     border-radius: $border-radius-sm;
-    background: none;
+    background-color: $background-secondary;
+    color: $text-muted;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+
+  .tasks-nav-button {
+    font: inherit;
+    border: 1px solid $border-dark;
+    border-radius: $border-radius-md;
+    background-color: $background-muted;
     color: $text-secondary;
-    padding: 3px 10px;
+    padding: 3px 8px;
     cursor: pointer;
     white-space: nowrap;
 
     &:hover {
       background-color: $background-hover;
+      color: $text-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
     }
 
     &:disabled {
@@ -59,15 +115,26 @@ spl-tasks-nav {
     }
   }
 
-  .tasks-current-marker {
+  .tasks-new-stage {
+    border-style: dashed;
+    background-color: transparent;
+    color: $text-muted;
+
+    &:hover {
+      color: $text-primary;
+    }
+  }
+
+  .tasks-card-counter {
+    color: $text-muted;
     font-size: 0.75rem;
-    opacity: 0.8;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 }
 
 // The close dialog: a container that takes no box; the <modal-dialog> overlays
-// the page. Its card list uses the check-in list's classes, as it did on the
-// host page; the form and button classes are the host's.
+// the page.
 .tasks-nav-dialogs {
   display: contents;
 

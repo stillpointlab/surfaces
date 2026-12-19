@@ -43,6 +43,7 @@ describe('the root and ./shell entries', () => {
     expect(customElements.get('spl-tasks-app')).toBe(shell.TasksApp);
     expect(customElements.get('spl-task-board')).toBeDefined();
     expect(customElements.get('spl-tasks-nav')).toBeDefined();
+    expect(customElements.get('spl-tasks-filter')).toBeDefined();
     expect(customElements.get('spl-tasks-create')).toBeUndefined();
     expect([...evaluated].sort()).toEqual(['board', 'nav', 'shell', 'spl-icon']);
   });
