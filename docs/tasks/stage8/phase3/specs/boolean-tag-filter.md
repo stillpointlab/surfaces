@@ -1,6 +1,7 @@
 ---
-column: in-progress
+column: done
 pr: 278
+completed: 2026-12-19
 created: 2026-12-18T15:30:00-07:00
 tags: [apps, feature, code]
 ---

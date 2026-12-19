@@ -90,3 +90,48 @@ tracked separately.
   `{ type: 'pool' }` and `/stage/:stage?phase=<N>` does not yet filter rendered rows (both
   intentionally deferred to Phase 4); plus a pre-existing macOS-only symlink test failure noted in
   passing (`packages/hosts/local/src/server/journal/host.test.ts`).
+
+---
+
+## Phase 3: Boolean tag filter engine and `<spl-tasks-filter>` (`stage8-phase3-complete`)
+
+Range: 2026-12-19 (`2f8faed`..`6034140`, plus closeout PR). One feature merge
+([#278](https://github.com/stillpointlab/surfaces/pull/278): 13 files changed, +1,621/−10) plus
+Phase 3 closeout and follow-up drain.
+
+### Shipped
+
+- [Boolean tag filter (infix parser and visual group builder)](../../tasks/stage8/phase3/specs/boolean-tag-filter.md)
+  ([#278](https://github.com/stillpointlab/surfaces/pull/278)):
+  - Added pure, DOM-free boolean tag filter engine (`packages/apps/tasks/src/tagFilter.ts`, exported
+    from `.`, tested in `tagFilter.test.ts`): `UNTAGGED_TAG = '(untagged)'`, AST types,
+    `emptyTagFilter()`, `isTagFilterEmpty()`, `parseTagFilter()` returning `Result<TagFilterGroup>`
+    (infix-only `AND`/`OR`/`NOT`, parentheses, case normalization, `TASKS_FILTER_MIXED_OPERATORS`,
+    `TASKS_FILTER_SYNTAX_ERROR`), canonical `serializeTagFilter()`, and inclusion-based
+    `matchesTagFilter()`.
+  - Added `<spl-tasks-filter>` light-DOM element (`packages/apps/tasks/src/element/tag-filter.ts`,
+    `tag-filter.scss`, exported from `./element`, tested in `tag-filter.test.ts`) built on
+    `common-format/html` and `--spl-*` tokens: collapsed default with active summary pill + clear,
+    expanded infix input (`Apply` / `Enter` / `Clear`, inline `role="alert"` error preserving user
+    text and active AST) synced bidirectionally with the recursive visual group builder, emitting
+    bubbling, composed `filter-change` events, without pulling core/zod into `./element`.
+  - Updated `tooling/gen-styles.ts` to camelCase hyphenated SCSS filenames (`tag-filter.scss` →
+    `tagFilterStyles`).
+- **Follow-up drain (Phase 3 closeout):**
+  - Fixed macOS/BSD symlink rename behavior in `packages/hosts/local/src/server/port.ts` (`moveSymlink`
+    using `readlink` + atomic `symlink` + `unlink` instead of `link(2)`, which follows symlinks on
+    macOS), resolving the pre-existing macOS failure in `packages/hosts/local/src/server/journal/host.test.ts`
+    and adding a direct unit test in `port.test.ts`.
+
+### Testing & review
+
+- Verified `npm run lint` (`eslint`, `check-tokens`, `check:tasks`), `npm run format`,
+  `npm run typecheck`, `npm run build`, all 33 test files (879 tests) in `@stillpointlab/tasks-app`,
+  `journal/host.test.ts` (30 tests) and `port.test.ts` (86 tests) in `@stillpointlab/local-host` on
+  macOS, and GitHub Actions CI.
+
+### Deferred
+
+- See [followups.md](followups.md#phase-3): `<spl-tasks-filter>` wiring into `<spl-task-board>` and
+  `<spl-tasks-backlog>` carries to Phase 4 (alongside Phase 2's backlog placeholder and `phaseFilter`
+  wiring), and cross-host light/dark theme polish carries to Phase 5.

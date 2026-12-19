@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   rmSync,
   statSync,
@@ -473,6 +474,18 @@ describe('put', () => {
     expect(both.map((answer) => answer.ok)).toEqual([true, false]);
     expect(both[1]).toMatchObject({ code: 'HOST_PATH_EXISTS' });
     expect(read(folder.path, 'n.md')).toBe('1');
+  });
+
+  it('moving a symbolic link without content preserves the link and its target', async () => {
+    writeFiles(folder.path, { 'target.md': 't' });
+    symlinkSync('target.md', join(folder.path, 'link.md'));
+    const moved = await port(folder.path).put([
+      { kind: 'move', from: 'link.md', path: 'other.md' },
+    ]);
+    expect(moved.ok).toBe(true);
+    expect(existsSync(join(folder.path, 'link.md'))).toBe(false);
+    expect(lstatSync(join(folder.path, 'other.md')).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(join(folder.path, 'other.md'))).toBe('target.md');
   });
 
   it('answers an empty call with no versions', async () => {
