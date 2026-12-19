@@ -30,6 +30,10 @@
 # ending and an MPEG-TS segment's.
 - unassigned/seeds/a-format-told-by-a-files-bytes.md
 
+# From Jamie's stage 8 phase 4 feel check (2026-12-19, PR #287): double-clicking
+# a card in local-host opens a read-only preview with no Edit or Back to App.
+- unassigned/seeds/local-host-card-edit-and-back-nav.md
+
 # From the stage 7 release review's L15 (Jamie, 2026-12-08): a file git ignores has no
 # row in the tree.
 - unassigned/seeds/files-the-tree-hides-shown.md

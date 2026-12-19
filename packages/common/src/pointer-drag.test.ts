@@ -272,4 +272,90 @@ describe('enablePointerDrag', () => {
     document.dispatchEvent(after);
     expect(after.defaultPrevented).toBe(false);
   });
+
+  it('tracks data-drop-position before/after and passes it to onDrop when dropPosition is supplied', () => {
+    const { container, card, column } = buildBoard();
+    const onDrop = vi.fn();
+    enablePointerDrag(container, {
+      itemSelector: '.card',
+      targetSelector: '.col',
+      onDrop,
+      dropPosition: (_item, _target, point) => (point.y >= 50 ? 'after' : 'before'),
+      elementFromPoint: (x) => (x > 100 ? column : card),
+    });
+
+    card.dispatchEvent(pointer('pointerdown', 10, 10));
+    document.dispatchEvent(pointer('pointermove', 150, 20));
+    expect(column.classList.contains('drag-over')).toBe(true);
+    expect(column.getAttribute('data-drop-position')).toBe('before');
+
+    document.dispatchEvent(pointer('pointermove', 150, 80));
+    expect(column.getAttribute('data-drop-position')).toBe('after');
+
+    document.dispatchEvent(pointer('pointerup', 150, 80));
+    expect(onDrop).toHaveBeenCalledWith(card, column, 'after');
+    expect(column.hasAttribute('data-drop-position')).toBe(false);
+    expect(column.classList.contains('drag-over')).toBe(false);
+  });
+
+  it('auto-scrolls a scrollable ancestor near its top and bottom edges during a drag', () => {
+    const scroller = document.createElement('div');
+    scroller.style.overflowY = 'auto';
+    Object.defineProperty(scroller, 'clientHeight', { value: 400, configurable: true });
+    Object.defineProperty(scroller, 'scrollHeight', { value: 1200, configurable: true });
+    scroller.scrollTop = 300;
+    scroller.getBoundingClientRect = () =>
+      ({
+        top: 0,
+        bottom: 400,
+        left: 0,
+        right: 300,
+        width: 300,
+        height: 400,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    const { container, card, column } = buildBoard();
+    scroller.appendChild(container);
+    document.body.appendChild(scroller);
+
+    const queued: FrameRequestCallback[] = [];
+    const rafSpy = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+      queued.push(cb);
+      return queued.length;
+    });
+    const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {});
+
+    try {
+      const hitTest = vi.fn(() => column);
+      enablePointerDrag(container, {
+        itemSelector: '.card',
+        targetSelector: '.col',
+        onDrop: vi.fn(),
+        elementFromPoint: hitTest,
+      });
+
+      card.dispatchEvent(pointer('pointerdown', 20, 200));
+      // Drag near top edge → scrolls up.
+      document.dispatchEvent(pointer('pointermove', 20, 10));
+      expect(queued.length).toBe(1);
+      queued.shift()!(16);
+      expect(scroller.scrollTop).toBeLessThan(300);
+      const afterUp = scroller.scrollTop;
+
+      // Drag near bottom edge → scrolls down.
+      document.dispatchEvent(pointer('pointermove', 20, 395));
+      queued.shift()!(32);
+      expect(scroller.scrollTop).toBeGreaterThan(afterUp);
+
+      // Releasing stops scheduled frames cleanly.
+      document.dispatchEvent(pointer('pointerup', 20, 395));
+      expect(cancelSpy).toHaveBeenCalled();
+    } finally {
+      rafSpy.mockRestore();
+      cancelSpy.mockRestore();
+    }
+  });
 });
