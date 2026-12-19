@@ -74,15 +74,27 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     this.disposeDrag = enablePointerDrag(this, {
       itemSelector: '.backlog-row',
       targetSelector: '.backlog-row, .backlog-list',
-      canDrop: () => isTagFilterEmpty(this.activeTagFilter),
-      onDrop: (item, target) => {
+      canDrop: (item, target) => isTagFilterEmpty(this.activeTagFilter) && target !== item,
+      dropPosition: (_item, target, point) => {
+        if (!target.classList.contains('backlog-row')) return null;
+        const rect = target.getBoundingClientRect();
+        if (rect.height <= 0) return 'before';
+        return point.y >= rect.top + rect.height / 2 ? 'after' : 'before';
+      },
+      onDrop: (item, target, position) => {
         if (!this.state || !isTagFilterEmpty(this.activeTagFilter)) return;
         const path = item.getAttribute('data-path');
         if (path === null) return;
         if (target.classList.contains('backlog-row')) {
-          const beforePath = target.getAttribute('data-path');
-          if (beforePath !== null && beforePath !== path) {
-            void this.reorderPool(path, beforePath);
+          const targetPath = target.getAttribute('data-path');
+          if (targetPath === null || targetPath === path) return;
+          if (position === 'after') {
+            const cards = this.poolCards();
+            const targetIndex = cards.findIndex((c) => c.path === targetPath);
+            const nextPath = targetIndex >= 0 ? (cards[targetIndex + 1]?.path ?? null) : null;
+            void this.reorderPool(path, nextPath);
+          } else {
+            void this.reorderPool(path, targetPath);
           }
           return;
         }

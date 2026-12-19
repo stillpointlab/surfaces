@@ -240,6 +240,78 @@ describe('<spl-tasks-backlog>', () => {
     ).toEqual([P3, P2, P1]);
   });
 
+  it('sets data-drop-position before/after by midpoint and inserts after when dropped on bottom half', async () => {
+    const el = mount();
+    const row1 = el.querySelector<HTMLElement>(`[data-path="${P1}"]`)!;
+    const row2 = el.querySelector<HTMLElement>(`[data-path="${P2}"]`)!;
+    const row3 = el.querySelector<HTMLElement>(`[data-path="${P3}"]`)!;
+
+    row2.getBoundingClientRect = () =>
+      ({
+        top: 100,
+        bottom: 130,
+        left: 0,
+        right: 300,
+        width: 300,
+        height: 30,
+        x: 0,
+        y: 100,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    row3.getBoundingClientRect = () =>
+      ({
+        top: 130,
+        bottom: 160,
+        left: 0,
+        right: 300,
+        width: 300,
+        height: 30,
+        x: 0,
+        y: 130,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    const orig = document.elementFromPoint;
+    document.elementFromPoint = (_x: number, y: number) => (y >= 130 ? row3 : row2);
+    try {
+      // Hover top half of row2 → before; hover bottom half of row2 → after.
+      row1.dispatchEvent(
+        new MouseEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true, button: 0 })
+      );
+      document.dispatchEvent(
+        new MouseEvent('pointermove', { clientX: 10, clientY: 108, bubbles: true, button: 0 })
+      );
+      expect(row2.classList.contains('drag-over')).toBe(true);
+      expect(row2.getAttribute('data-drop-position')).toBe('before');
+
+      document.dispatchEvent(
+        new MouseEvent('pointermove', { clientX: 10, clientY: 124, bubbles: true, button: 0 })
+      );
+      expect(row2.getAttribute('data-drop-position')).toBe('after');
+
+      host.mockResolvedValueOnce(
+        ok({
+          pool: {
+            ...STATE.pool,
+            cards: [STATE.pool.cards[1], STATE.pool.cards[0], STATE.pool.cards[2]],
+          },
+        })
+      );
+      document.dispatchEvent(
+        new MouseEvent('pointerup', { clientX: 10, clientY: 124, bubbles: true, button: 0 })
+      );
+      await flush();
+
+      expect(host).toHaveBeenCalledWith({
+        type: 'reorder-pool',
+        paths: [P2, P1, P3],
+      });
+      expect(row2.hasAttribute('data-drop-position')).toBe(false);
+    } finally {
+      document.elementFromPoint = orig;
+    }
+  });
+
   it('filters rows with tagFilter and safely disables ↑/↓ and drag-reorder with a clear tooltip while filtered', async () => {
     const el = mount();
     const parsed = parseTagFilter('apps');
