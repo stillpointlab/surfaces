@@ -1,7 +1,9 @@
 @use 'common/src/styles/tokens' as *;
 
-// `<spl-tasks-filter>`: collapsible infix boolean tag filter and recursive visual
-// group builder. Light DOM, scoped under the host tag; every colour comes from
+// `<spl-tasks-filter>`: collapsible unified filter panel housing optional Phase
+// filter pills alongside the infix boolean tag filter (with autocomplete &
+// unknown-tag feedback) and recursive visual group builder (with searchable tag
+// comboboxes). Light DOM, scoped under the host tag; every colour comes from
 // `--spl-*` tokens so light and dark host themes apply automatically.
 spl-tasks-filter {
   display: flex;
@@ -26,8 +28,19 @@ spl-tasks-filter {
     border-radius: $border-radius-md;
     border: 1px solid $button-bg;
     background-color: $background-muted;
-    max-width: 360px;
+    max-width: 320px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .tasks-filter-pill--phase {
+    font-family: inherit;
+    max-width: 180px;
+  }
+
+  .tasks-filter-pill--warning {
+    border-color: $warning-color;
+    background-color: $warning-bg;
+    color: $warning-color;
   }
 
   .tasks-filter-pill-expr {
@@ -57,6 +70,10 @@ spl-tasks-filter {
       outline: 2px solid $focus-ring;
       outline-offset: 1px;
     }
+  }
+
+  .tasks-filter-toggle.has-active {
+    border-color: $button-bg;
   }
 
   .tasks-filter-btn--primary {
@@ -104,6 +121,64 @@ spl-tasks-filter {
     gap: $spacing-sm;
   }
 
+  .tasks-filter-section-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: $text-muted;
+    min-width: 44px;
+    flex-shrink: 0;
+  }
+
+  .tasks-filter-phase-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tasks-filter-phase-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tasks-phase-pill {
+    padding: 2px 8px;
+    border-radius: $border-radius-md;
+    border: 1px solid $border-light;
+    background-color: $background-muted;
+    color: $text-muted;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+      color: $text-primary;
+      background-color: $background-hover;
+    }
+
+    &.is-active {
+      border-color: $button-bg;
+      background-color: $background-hover;
+      color: $text-primary;
+      font-weight: 600;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  .tasks-filter-divider {
+    border: none;
+    border-top: 1px solid $border-color;
+    margin: 0;
+  }
+
   .tasks-filter-input-row {
     display: flex;
     flex-wrap: wrap;
@@ -111,9 +186,15 @@ spl-tasks-filter {
     gap: 6px;
   }
 
-  .tasks-filter-input {
+  .tasks-filter-input-wrap {
+    position: relative;
     flex: 1;
     min-width: 200px;
+    display: flex;
+  }
+
+  .tasks-filter-input {
+    width: 100%;
     padding: 5px 8px;
     border-radius: $border-radius-md;
     border: 1px solid $border-dark;
@@ -130,6 +211,83 @@ spl-tasks-filter {
     &[aria-invalid='true'] {
       border-color: $error-color;
     }
+
+    &.has-warning {
+      border-color: $warning-color;
+    }
+  }
+
+  .tasks-filter-ac-slot {
+    display: contents;
+  }
+
+  .tasks-filter-ac-popover {
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 0;
+    min-width: 230px;
+    max-width: 360px;
+    max-height: 210px;
+    overflow-y: auto;
+    background-color: $surface-overlay;
+    border: 1px solid $border-dark;
+    border-radius: $border-radius-md;
+    box-shadow: $popover-shadow;
+    z-index: 50;
+    padding: 3px;
+  }
+
+  .tasks-filter-ac-hint {
+    padding: 3px 7px;
+    font-size: 0.7rem;
+    color: $text-muted;
+    border-bottom: 1px solid $border-color;
+    margin-bottom: 2px;
+  }
+
+  .tasks-filter-ac-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: $text-primary;
+    font: inherit;
+    text-align: left;
+    padding: 4px 7px;
+    border-radius: $border-radius-sm;
+    cursor: pointer;
+
+    &:hover,
+    &.is-selected {
+      background-color: $background-hover;
+    }
+
+    &.is-current .tasks-filter-ac-tag {
+      font-weight: 600;
+    }
+  }
+
+  .tasks-filter-ac-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tasks-filter-ac-op {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: $primary-blue;
+    font-weight: 600;
+  }
+
+  .tasks-filter-ac-meta {
+    font-size: 0.7rem;
+    color: $text-muted;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
   }
 
   .tasks-filter-error {
@@ -139,6 +297,42 @@ spl-tasks-filter {
     border-radius: $border-radius-md;
     padding: 4px 8px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .tasks-filter-warning {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: $warning-color;
+    background-color: $warning-bg;
+    border: 1px solid $warning-border;
+    border-radius: $border-radius-md;
+    padding: 4px 8px;
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  }
+
+  .tasks-filter-suggest-btn {
+    padding: 1px 6px;
+    border-radius: $border-radius-sm;
+    border: 1px solid $warning-border;
+    background-color: $background-primary;
+    color: $text-primary;
+    font: inherit;
+    font-size: 0.7rem;
+    cursor: pointer;
+
+    &:hover {
+      background-color: $background-hover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
   }
 
   .tasks-filter-builder {
@@ -179,6 +373,7 @@ spl-tasks-filter {
 
   .tasks-filter-term {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
   }
@@ -234,6 +429,97 @@ spl-tasks-filter {
       outline: 2px solid $focus-ring;
       outline-offset: 1px;
     }
+  }
+
+  .tasks-filter-combo {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .tasks-filter-combo-trigger {
+    min-width: 140px;
+    max-width: 240px;
+    padding: 2px 7px;
+    border-radius: $border-radius-md;
+    border: 1px solid $border-dark;
+    background-color: $background-primary;
+    color: $text-primary;
+    font: inherit;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    &:hover {
+      background-color: $background-hover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+
+    &.is-unknown {
+      border-color: $warning-color;
+      background-color: $warning-bg;
+      color: $warning-color;
+    }
+  }
+
+  .tasks-filter-combo-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tasks-filter-combo-menu {
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 0;
+    width: 220px;
+    background-color: $surface-overlay;
+    border: 1px solid $border-dark;
+    border-radius: $border-radius-md;
+    box-shadow: $popover-shadow;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .tasks-filter-combo-search {
+    border: none;
+    border-bottom: 1px solid $border-color;
+    padding: 6px 8px;
+    background-color: $background-muted;
+    color: $text-primary;
+    font: inherit;
+    outline: none;
+  }
+
+  .tasks-filter-combo-list {
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 3px;
+  }
+
+  .tasks-filter-combo-empty {
+    padding: 8px;
+    font-size: 0.7rem;
+    color: $text-muted;
+    text-align: center;
+  }
+
+  .tasks-filter-unknown-badge {
+    font-size: 0.7rem;
+    color: $warning-color;
+    background-color: $warning-bg;
+    border: 1px solid $warning-border;
+    border-radius: $border-radius-sm;
+    padding: 0 5px;
   }
 
   .tasks-filter-empty {

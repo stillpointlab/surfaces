@@ -115,7 +115,8 @@ spl-tasks-nav {
     }
   }
 
-  .tasks-new-stage {
+  .tasks-new-stage,
+  .tasks-new-phase {
     border-style: dashed;
     background-color: transparent;
     color: $text-muted;

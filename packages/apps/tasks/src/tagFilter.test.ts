@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  collectTagFilterTags,
   emptyTagFilter,
+  findUnknownTags,
   isTagFilterEmpty,
   matchesTagFilter,
   parseTagFilter,
   serializeTagFilter,
+  suggestClosestTag,
   TASKS_FILTER_MIXED_OPERATORS,
   TASKS_FILTER_SYNTAX_ERROR,
   UNTAGGED_TAG,
@@ -375,5 +378,22 @@ describe('matchesTagFilter', () => {
     };
     expect(matchesTagFilter(orWithEmptyChild, ['apps'])).toBe(true);
     expect(matchesTagFilter(orWithEmptyChild, ['formats'])).toBe(false);
+  });
+});
+
+describe('collectTagFilterTags, findUnknownTags, and suggestClosestTag', () => {
+  it('collects unique non-untagged tags in encounter order and identifies unknown tags', () => {
+    const ast = mustParse('(apps AND (polsh OR untagged OR apps) AND NOT formats)');
+    expect(collectTagFilterTags(ast)).toEqual(['apps', 'polsh', 'formats']);
+    expect(findUnknownTags(ast, ['Apps', 'polish', 'formats'])).toEqual(['polsh']);
+    expect(findUnknownTags(emptyTagFilter(), ['apps'])).toEqual([]);
+  });
+
+  it('suggests the closest known tag within edit distance or null when none is close', () => {
+    const known = ['apps', 'polish', 'quick-win', 'formats'];
+    expect(suggestClosestTag('polsh', known)).toBe('polish');
+    expect(suggestClosestTag('formts', known)).toBe('formats');
+    expect(suggestClosestTag('completely-unrelated', known)).toBeNull();
+    expect(suggestClosestTag(UNTAGGED_TAG, known)).toBeNull();
   });
 });

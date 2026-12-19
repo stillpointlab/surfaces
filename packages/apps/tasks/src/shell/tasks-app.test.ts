@@ -291,7 +291,7 @@ afterEach(() => {
 });
 
 describe('<spl-tasks-app> views and merged header', () => {
-  it('lays out Stage view with top-bar Settings, merged two-row header, unified table, and <spl-tasks-filter>', async () => {
+  it('lays out Stage view with top-bar Settings, single-row merged header (+ Phase next to + Stage), unified table, and collapsed unified <spl-tasks-filter>', async () => {
     const el = mountShell(stageInput());
     await el.whenReady();
 
@@ -302,24 +302,27 @@ describe('<spl-tasks-app> views and merged header', () => {
     expect(bar.querySelector('button.tasks-refresh')?.textContent).toBe('⟳ Refresh');
     expect(bar.querySelector('button.tasks-board-settings')).not.toBeNull();
 
-    // Merged two-row header inside one section.
+    // Compact single-row header inside one section (no always-visible Row 2).
     const header = el.querySelector(':scope > .board-layout > .tasks-header-section')!;
     expect(header.querySelector('spl-tasks-nav')).not.toBeNull();
-    expect(header.querySelector('.tasks-header-row2')).not.toBeNull();
+    expect(header.querySelector('.tasks-header-bar')).not.toBeNull();
+    expect(header.querySelector('.tasks-header-row2')).toBeNull();
     expect(header.querySelector('spl-tasks-filter')).not.toBeNull();
 
-    // Row 1: Stage tabs + Backlog badge + live counter.
+    // Row 1: Stage tabs + Backlog badge + + Stage + + Phase + live counter.
     const strip = stripOf(el);
     expect(strip.querySelector('.tasks-tab.is-active')?.textContent).toContain('Stage 1 ★');
     expect(strip.querySelector('.tasks-tab--backlog .tasks-count-badge')?.textContent).toBe('1');
+    expect(strip.querySelector('.tasks-new-phase')?.textContent?.trim()).toBe('+ Phase');
     expect(strip.querySelector('.tasks-card-counter')?.textContent).toBe('2 cards');
 
-    // Row 2: Phase filter pills + + Phase.
+    // Phase filter pills stay hidden until Filter is expanded.
+    expect(header.querySelector('.tasks-phase-pill')).toBeNull();
+    filterOf(el).querySelector<HTMLButtonElement>('.tasks-filter-toggle')!.click();
     const pills = [...header.querySelectorAll('.tasks-phase-pill')].map((p) =>
       p.textContent?.trim()
     );
-    expect(pills).toEqual(['All phases', 'P1 ★ (2)', 'P2 (0)']);
-    expect(header.querySelector('.tasks-new-phase')?.textContent?.trim()).toBe('+ Phase');
+    expect(pills).toEqual(['All phases', 'Phase 1 ★ (2)', 'Phase 2 (0)']);
 
     // Unified sheet matrix table.
     expect(boardOf(el).getAttribute('variant')).toBe('stage');
@@ -327,13 +330,17 @@ describe('<spl-tasks-app> views and merged header', () => {
     expect(cardTitles(el).sort()).toEqual(['Login', 'Onboarding']);
   });
 
-  it('seeds phase filter from extras.phaseFilter and switches phases client-side', () => {
+  it('seeds phase filter from extras.phaseFilter, shows summary pill collapsed, and switches phases inside Filter', () => {
     const el = mountShell(
       stageInput({
         extras: extrasFor({ stage: 1, phase: 1 }, 'docs/tasks', 1),
       })
     );
     expect(boardOf(el).querySelectorAll('tr.phase-header-row')).toHaveLength(1);
+    expect(el.querySelector('.tasks-filter-pill--phase')?.textContent).toContain('Phase 1');
+
+    // Expand Filter to switch phases client-side.
+    filterOf(el).querySelector<HTMLButtonElement>('.tasks-filter-toggle')!.click();
     expect(
       el.querySelector('.tasks-phase-pill[data-phase-filter="1"]')?.classList.contains('is-active')
     ).toBe(true);
@@ -368,11 +375,11 @@ describe('<spl-tasks-app> views and merged header', () => {
     ).toBe('0');
   });
 
-  it('wires Row 2 + Phase button to create-stage-phase', async () => {
+  it('wires Row 1 + Phase button next to + Stage to create-stage-phase', async () => {
     const el = mountShell(stageInput());
     const asked = attachHost(el, snapshotOf());
     const seen = collect(['navigate']);
-    el.querySelector<HTMLButtonElement>('.tasks-new-phase')!.click();
+    stripOf(el).querySelector<HTMLButtonElement>('.tasks-new-phase')!.click();
     await tick();
     seen.stop();
 
@@ -382,7 +389,7 @@ describe('<spl-tasks-app> views and merged header', () => {
     ]);
   });
 
-  it('renders <spl-tasks-backlog> with Row 2 description, <spl-tasks-filter>, Settings, and check-in for { type: "pool" }', async () => {
+  it('renders <spl-tasks-backlog> with single-row header, <spl-tasks-filter>, Settings, and check-in for { type: "pool" }', async () => {
     const el = mountShell(poolInput());
     await el.whenReady();
     expect(el.querySelector('spl-task-board')).toBeNull();
@@ -391,16 +398,15 @@ describe('<spl-tasks-app> views and merged header', () => {
     expect(stripOf(el).querySelector('.tasks-tab--backlog')?.classList.contains('is-active')).toBe(
       true
     );
+    expect(stripOf(el).querySelector('.tasks-new-phase')).toBeNull();
     expect(stripOf(el).querySelector('.tasks-card-counter')?.textContent).toBe('1 backlog item');
-    expect(el.querySelector('.tasks-pool-description')?.textContent).toContain(
-      'unassigned/order.yaml'
-    );
     expect(el.querySelector('spl-tasks-filter')).not.toBeNull();
     expect(el.querySelector('.tasks-board-settings')).not.toBeNull();
 
-    // Filter backlog live via <spl-tasks-filter>.
+    // Filter backlog live via <spl-tasks-filter> (and no Phase section on Backlog).
     const filter = filterOf(el);
     filter.querySelector<HTMLButtonElement>('.tasks-filter-toggle')!.click();
+    expect(filter.querySelector('.tasks-phase-pill')).toBeNull();
     const input = filter.querySelector<HTMLInputElement>('.tasks-filter-input')!;
     input.value = 'apps';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -776,6 +782,7 @@ describe('<spl-tasks-app> Refresh', () => {
       { type: 'project', view: { type: 'stage', stage: 1 } },
     ]);
     expect(cardTitles(el)).toContain('Arrived upstream');
+    filterOf(el).querySelector<HTMLButtonElement>('.tasks-filter-toggle')!.click();
     expect(el.querySelector('.tasks-phase-pill[data-phase-filter="3"]')).not.toBeNull();
     const idle = el.querySelector<HTMLButtonElement>('.tasks-refresh')!;
     expect(idle.disabled).toBe(false);

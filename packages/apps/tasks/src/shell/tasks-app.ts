@@ -42,11 +42,11 @@ import { defineElement } from '@stillpointlab/common-format/elements';
 import { html, render } from '@stillpointlab/common-format/html';
 
 import { checkinCountOf, checkinRequestOf } from '../checkinRequest.js';
-import { FILTER_CHANGE_EVENT } from '../element/tag-filter.js';
+import { FILTER_CHANGE_EVENT, PHASE_FILTER_CHANGE_EVENT } from '../element/tag-filter.js';
 import { BOARD_SUMMARY_EVENT, CLOSE_REQUEST_EVENT } from '../element/task-board.js';
 import { BACKLOG_SUMMARY_EVENT } from '../element/tasks-backlog.js';
 import { TASKS_SHELL_OPS } from '../elementOps.js';
-import { emptyTagFilter } from '../tagFilter.js';
+import { emptyTagFilter, UNTAGGED_TAG } from '../tagFilter.js';
 
 import {
   checkinContextOf,
@@ -66,7 +66,12 @@ import {
 } from './links.js';
 import { shellStyles } from './shell.styles';
 
-import type { TasksFilter, TasksFilterChangeDetail } from '../element/tag-filter.js';
+import type {
+  TasksFilter,
+  TasksFilterChangeDetail,
+  TasksFilterPhaseOption,
+  TasksPhaseFilterChangeDetail,
+} from '../element/tag-filter.js';
 import type {
   TaskBoard,
   TaskBoardCheckinRequest,
@@ -178,6 +183,38 @@ function formatCardCounter(
   return `Showing ${visible} of ${total}`;
 }
 
+function computeTagCounts(state: unknown, body: Body): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const addCards = (cards: readonly { tags?: readonly string[] }[] | undefined): void => {
+    if (!Array.isArray(cards)) return;
+    for (const card of cards) {
+      if (!card.tags || card.tags.length === 0) {
+        counts[UNTAGGED_TAG] = (counts[UNTAGGED_TAG] ?? 0) + 1;
+        continue;
+      }
+      const seen = new Set<string>();
+      for (const raw of card.tags) {
+        const lower = raw.trim().toLowerCase();
+        if (lower === '' || seen.has(lower)) continue;
+        seen.add(lower);
+        counts[lower] = (counts[lower] ?? 0) + 1;
+      }
+    }
+  };
+  if (!state || typeof state !== 'object') return counts;
+  if (body === 'stage') {
+    const stageState = state as Partial<SharedTaskStageState>;
+    if (Array.isArray(stageState.phases)) {
+      for (const phase of stageState.phases) addCards(phase.cards);
+    }
+  } else if (body === 'board') {
+    addCards((state as Partial<SharedTaskBoardState>).cards);
+  } else if (body === 'pool') {
+    addCards((state as Partial<SharedTaskBacklogState>).pool?.cards);
+  }
+  return counts;
+}
+
 export class TasksApp extends HTMLElement implements AppShellElement {
   private input: AppShellInput | null = null;
   /** The input changed since it was last painted. */
@@ -190,7 +227,6 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   private board: TaskBoard | null = null;
   private backlog: TasksBacklog | null = null;
   private strip: TasksNav | null = null;
-  private phaseBar: HTMLElement | null = null;
   private filterEl: TasksFilter | null = null;
   private review: CheckinReview | null = null;
 
@@ -250,6 +286,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.addEventListener(CHECKIN_REQUEST_EVENT, this.openCheckin, true);
     this.addEventListener(CLOSE_REQUEST_EVENT, this.handleCloseRequest, true);
     this.addEventListener(FILTER_CHANGE_EVENT, this.handleFilterChange);
+    this.addEventListener(PHASE_FILTER_CHANGE_EVENT, this.handlePhaseFilterChange);
     this.addEventListener(BOARD_SUMMARY_EVENT, this.handleBoardSummary);
     this.addEventListener(BACKLOG_SUMMARY_EVENT, this.handleBacklogSummary);
     this.addEventListener(CHECKIN_ACCEPTED_EVENT, this.checkinAccepted);
@@ -262,6 +299,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.removeEventListener(CHECKIN_REQUEST_EVENT, this.openCheckin, true);
     this.removeEventListener(CLOSE_REQUEST_EVENT, this.handleCloseRequest, true);
     this.removeEventListener(FILTER_CHANGE_EVENT, this.handleFilterChange);
+    this.removeEventListener(PHASE_FILTER_CHANGE_EVENT, this.handlePhaseFilterChange);
     this.removeEventListener(BOARD_SUMMARY_EVENT, this.handleBoardSummary);
     this.removeEventListener(BACKLOG_SUMMARY_EVENT, this.handleBacklogSummary);
     this.removeEventListener(CHECKIN_ACCEPTED_EVENT, this.checkinAccepted);
@@ -295,7 +333,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       input.state === null,
       body === 'empty' ? docsRootOf(input.extras) : '',
     ]);
-    const hasRow2 =
+    const hasFilter =
       (body === 'stage' || body === 'board' || body === 'pool') && input.state !== null;
 
     if (shown !== this.shown || !this.bar) {
@@ -311,16 +349,10 @@ export class TasksApp extends HTMLElement implements AppShellElement {
           <div class="tasks-topbar"></div>
           <div class="board-layout">
             <section class="tasks-header-section">
-              <nav class="tasks-nav" aria-label="Stages and backlog"><spl-tasks-nav></spl-tasks-nav></nav>
-              ${
-                hasRow2
-                  ? html`
-                      <div class="tasks-header-row2">
-                        <div class="tasks-phase-pills"></div>
-                        <spl-tasks-filter></spl-tasks-filter>
-                      </div>`
-                  : html``
-              }
+              <div class="tasks-header-bar">
+                <nav class="tasks-nav" aria-label="Stages and backlog"><spl-tasks-nav></spl-tasks-nav></nav>
+                ${hasFilter ? html`<spl-tasks-filter></spl-tasks-filter>` : html``}
+              </div>
             </section>
             ${this.bodyHtml(body, input)}
           </div>`
@@ -337,7 +369,6 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       this.board = this.querySelector<TaskBoard>(':scope > .board-layout > spl-task-board');
       this.backlog = this.querySelector<TasksBacklog>(':scope > .board-layout > spl-tasks-backlog');
       this.strip = this.querySelector<TasksNav>(':scope > .board-layout spl-tasks-nav');
-      this.phaseBar = this.querySelector<HTMLElement>(':scope > .board-layout .tasks-phase-pills');
       this.filterEl = this.querySelector<TasksFilter>(':scope > .board-layout spl-tasks-filter');
       this.shown = shown;
       this.settingsUnavailable = false;
@@ -418,55 +449,34 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       </div>`;
   }
 
-  private paintPhasePills(phaseCounts?: Readonly<Record<number, number>>): void {
-    if (!this.phaseBar || !this.input) return;
+  private syncFilterOptions(
+    availableTags: readonly string[],
+    phaseCounts?: Readonly<Record<number, number>>
+  ): void {
+    if (!this.filterEl || !this.input) return;
     const view = viewOf(this.input);
-    if (view?.type === 'pool') {
-      render(
-        this.phaseBar,
-        html`<span class="tasks-pool-description">Unassigned pool · ordered priority list (<code>unassigned/order.yaml</code>)</span>`
-      );
-      return;
-    }
-    if (view?.type !== 'stage' || !this.input.state) {
-      render(this.phaseBar, html``);
-      return;
-    }
-    const stageState = this.input.state as SharedTaskStageState;
-    const phases = Array.isArray(stageState.phases) ? stageState.phases : [];
-    const navState = this.strip?.navState ?? navStateOf(this.input.extras);
-    const pointer = navState?.currentPointer ?? null;
+    const body = bodyOf(view);
+    this.filterEl.tags = availableTags;
+    this.filterEl.tagCounts = computeTagCounts(this.input.state, body);
 
-    render(
-      this.phaseBar,
-      html`
-        <span class="tasks-phase-label">Phase:</span>
-        <button
-          type="button"
-          class="tasks-phase-pill${this.activePhaseFilter === null ? ' is-active' : ''}"
-          data-phase-filter="all"
-          aria-pressed="${this.activePhaseFilter === null ? 'true' : 'false'}"
-        >All phases</button>
-        ${phases.map((p) => {
-          const active = this.activePhaseFilter === p.phase;
-          const isCurrent =
-            pointer !== null && pointer.stage === stageState.stage && pointer.phase === p.phase;
-          const count = phaseCounts?.[p.phase] ?? (Array.isArray(p.cards) ? p.cards.length : 0);
-          return html`
-            <button
-              type="button"
-              class="tasks-phase-pill${active ? ' is-active' : ''}"
-              data-phase-filter="${p.phase}"
-              aria-pressed="${active ? 'true' : 'false'}"
-            >P${p.phase}${isCurrent ? ' ★' : ''} (${count})</button>`;
-        })}
-        <button
-          type="button"
-          class="tasks-nav-button tasks-new-phase"
-          data-stage="${stageState.stage}"
-          title="Add the next phase to Stage ${stageState.stage}"
-        >+ Phase</button>`
-    );
+    if (view?.type === 'stage' && this.input.state) {
+      const stageState = this.input.state as SharedTaskStageState;
+      const phases = Array.isArray(stageState.phases) ? stageState.phases : [];
+      const navState = this.strip?.navState ?? navStateOf(this.input.extras);
+      const pointer = navState?.currentPointer ?? null;
+      const options: TasksFilterPhaseOption[] = phases.map((p) => ({
+        phase: p.phase,
+        label: `Phase ${p.phase}`,
+        count: phaseCounts?.[p.phase] ?? (Array.isArray(p.cards) ? p.cards.length : 0),
+        isCurrent:
+          pointer !== null && pointer.stage === stageState.stage && pointer.phase === p.phase,
+      }));
+      this.filterEl.phases = options;
+      this.filterEl.selectedPhase = this.activePhaseFilter;
+    } else {
+      this.filterEl.phases = [];
+      this.filterEl.selectedPhase = null;
+    }
   }
 
   private syncSummary(summary: TaskBoardSummary): void {
@@ -474,10 +484,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       this.strip.backlogCount = summary.poolCount;
       this.strip.cardCounter = formatCardCounter(summary.visibleCount, summary.totalCount);
     }
-    if (this.filterEl) {
-      this.filterEl.tags = summary.availableTags;
-    }
-    this.paintPhasePills(summary.phaseCounts);
+    this.syncFilterOptions(summary.availableTags, summary.phaseCounts);
     this.topBarCheckin = summary.checkinRequest;
     this.topBarChangedCount = summary.changedCount;
     this.paintBar();
@@ -493,10 +500,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
         'backlog items'
       );
     }
-    if (this.filterEl) {
-      this.filterEl.tags = summary.availableTags;
-    }
-    this.paintPhasePills();
+    this.syncFilterOptions(summary.availableTags);
     this.topBarCheckin = summary.checkinRequest;
     this.topBarChangedCount = summary.changedCount;
     this.paintBar();
@@ -666,7 +670,11 @@ export class TasksApp extends HTMLElement implements AppShellElement {
         doneColumn: nav.doneColumn,
       };
     }
-    this.paintPhasePills();
+    if (this.board) {
+      this.syncSummary(this.board.getSummary());
+    } else if (this.backlog) {
+      this.syncBacklogSummary(this.backlog.getSummary());
+    }
   }
 
   // ---- The two ops the shell answers ---------------------------------------------
@@ -786,6 +794,16 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     }
   };
 
+  private readonly handlePhaseFilterChange = (event: Event): void => {
+    const detail = (event as CustomEvent<TasksPhaseFilterChangeDetail>).detail;
+    if (!detail || (detail.phase !== null && typeof detail.phase !== 'number')) return;
+    this.activePhaseFilter = detail.phase;
+    if (this.board) {
+      this.board.phaseFilter = this.activePhaseFilter;
+      this.syncSummary(this.board.getSummary());
+    }
+  };
+
   private readonly handleBoardSummary = (event: Event): void => {
     if (event.target !== this.board) return;
     const summary = (event as CustomEvent<TaskBoardSummary>).detail;
@@ -831,22 +849,6 @@ export class TasksApp extends HTMLElement implements AppShellElement {
         this.openCheckinWith(this.topBarCheckin);
       }
       return;
-    }
-    if (button && this.phaseBar?.contains(button)) {
-      const phaseAttr = button.dataset.phaseFilter;
-      if (phaseAttr !== undefined) {
-        this.activePhaseFilter = phaseAttr === 'all' ? null : Number(phaseAttr);
-        if (this.board) {
-          this.board.phaseFilter = this.activePhaseFilter;
-          this.syncSummary(this.board.getSummary());
-        }
-        return;
-      }
-      if (button.classList.contains('tasks-new-phase')) {
-        const stage = Number(button.dataset.stage ?? '0');
-        if (stage > 0) void this.strip?.createPhase(stage);
-        return;
-      }
     }
     // A followed link is the host's to navigate: it claims `navigate`, or the browser follows it.
     const link = target.closest<HTMLAnchorElement>('a[href]');

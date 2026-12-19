@@ -14,8 +14,12 @@ export type {
   TaskBoardOps,
   TaskBoardSummary,
 } from './task-board.js';
-export { FILTER_CHANGE_EVENT, TasksFilter } from './tag-filter.js';
-export type { TasksFilterChangeDetail } from './tag-filter.js';
+export { FILTER_CHANGE_EVENT, PHASE_FILTER_CHANGE_EVENT, TasksFilter } from './tag-filter.js';
+export type {
+  TasksFilterChangeDetail,
+  TasksFilterPhaseOption,
+  TasksPhaseFilterChangeDetail,
+} from './tag-filter.js';
 export type { TagFilterGroup, TagFilterNode, TagFilterTerm } from '../tagFilter.js';
 export { NAVIGATE_EVENT, RELOAD_REQUEST_EVENT, TasksNav } from './tasks-nav.js';
 export type {

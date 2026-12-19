@@ -330,3 +330,83 @@ function evalNode(
       : active.some((child) => evalNode(child, normalizedTags, isUntagged));
   return node.not ? !matched : matched;
 }
+
+/**
+ * Collect unique normalized tag names referenced in `node` in encounter order,
+ * excluding `UNTAGGED_TAG` and blank terms.
+ */
+export function collectTagFilterTags(node: TagFilterNode): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const walk = (current: TagFilterNode): void => {
+    if (current.type === 'tag') {
+      const normalized = normalizeTag(current.tag);
+      if (normalized !== '' && normalized !== UNTAGGED_TAG && !seen.has(normalized)) {
+        seen.add(normalized);
+        out.push(normalized);
+      }
+      return;
+    }
+    for (const child of current.children) walk(child);
+  };
+  walk(node);
+  return out;
+}
+
+/**
+ * Return unique tag names referenced by `node` that are not present in
+ * `knownTags` (case-insensitive, excluding `UNTAGGED_TAG`).
+ */
+export function findUnknownTags(node: TagFilterNode, knownTags: readonly string[]): string[] {
+  const known = new Set<string>();
+  for (const tag of knownTags) {
+    const normalized = normalizeTag(tag);
+    if (normalized !== '' && normalized !== UNTAGGED_TAG) known.add(normalized);
+  }
+  return collectTagFilterTags(node).filter((tag) => !known.has(tag));
+}
+
+function editDistance(a: string, b: string): number {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const dp: number[] = new Array<number>(rows * cols).fill(0);
+  for (let i = 0; i < rows; i++) dp[i * cols] = i;
+  for (let j = 0; j < cols; j++) dp[j] = j;
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i * cols + j] = Math.min(
+        dp[(i - 1) * cols + j]! + 1,
+        dp[i * cols + (j - 1)]! + 1,
+        dp[(i - 1) * cols + (j - 1)]! + cost
+      );
+    }
+  }
+  return dp[rows * cols - 1]!;
+}
+
+/**
+ * Return the closest known tag within `maxDistance` edits of `unknownTag`, or
+ * `null` when no plausible match exists.
+ */
+export function suggestClosestTag(
+  unknownTag: string,
+  knownTags: readonly string[],
+  maxDistance = 3
+): string | null {
+  const target = normalizeTag(unknownTag);
+  if (target === '' || target === UNTAGGED_TAG) return null;
+  let bestTag: string | null = null;
+  let bestDistance = maxDistance + 1;
+  for (const raw of knownTags) {
+    const candidate = normalizeTag(raw);
+    if (candidate === '' || candidate === UNTAGGED_TAG) continue;
+    if (Math.abs(candidate.length - target.length) > maxDistance) continue;
+    const distance = editDistance(target, candidate);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestTag = candidate;
+    }
+  }
+  return bestTag;
+}
