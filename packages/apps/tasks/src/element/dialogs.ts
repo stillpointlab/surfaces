@@ -55,6 +55,20 @@ export interface MoveToStageRequest {
   onConfirm: (target: { boardPath: string; column: string }) => void;
 }
 
+/** Options for the board's reusable `<modal-dialog>` confirmation prompt. */
+export interface ConfirmDialogRequest {
+  title: string;
+  message: string;
+  /** Optional list of repo paths (e.g. files linking to a moved card). */
+  paths?: readonly string[];
+  /** Optional secondary help copy beneath the message or path list. */
+  help?: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  /** Which button receives initial focus (defaults to `'cancel'` for safety). */
+  defaultFocus?: 'confirm' | 'cancel';
+}
+
 type Notify = (message: string, type: 'info' | 'success' | 'warning' | 'error') => void;
 
 const settingsHtml = (): SafeHtml => html`
@@ -233,10 +247,12 @@ export class BoardDialogs {
   private readonly title: ModalDialog;
   private readonly tags: ModalDialog;
   private readonly moveStage: ModalDialog;
+  private readonly confirmDialog: ModalDialog;
 
   /** The settings dialog's manifest slice: from the board on open, then from each reply. */
   private current: BoardSettingsSnapshot | null = null;
   private busy = false;
+  private confirming = false;
 
   private pendingCard: NewCardRequest | null = null;
   private pendingTitlePath: string | null = null;
@@ -254,7 +270,16 @@ export class BoardDialogs {
     this.title = makeDialog('set-title-dialog', 'Set card title', titleHtml());
     this.tags = makeDialog('set-tags-dialog', 'Card tags', tagsHtml());
     this.moveStage = makeDialog('move-stage-dialog', 'Move to stage', moveToStageHtml());
-    this.container.append(this.settings, this.newCard, this.title, this.tags, this.moveStage);
+    this.confirmDialog = document.createElement('modal-dialog') as ModalDialog;
+    this.confirmDialog.id = 'confirm-dialog';
+    this.container.append(
+      this.settings,
+      this.newCard,
+      this.title,
+      this.tags,
+      this.moveStage,
+      this.confirmDialog
+    );
     this.wireSettings();
     this.wireNewCard();
     this.wireTitle();
@@ -700,6 +725,97 @@ export class BoardDialogs {
       this.moveStage.close();
       if (!request || boardPath === '' || column === '') return;
       request.onConfirm({ boardPath, column });
+    });
+  }
+
+  // ---- Confirmations (`<modal-dialog id="confirm-dialog">`) --------------------
+
+  /**
+   * Ask a confirmation question in the board's own `<modal-dialog>`. Resolves
+   * `true` only when the confirm button is chosen; Cancel, Escape, or the close
+   * button resolve `false`. A second prompt while one is open declines cleanly.
+   */
+  confirm(request: ConfirmDialogRequest): Promise<boolean> {
+    if (this.confirming) return Promise.resolve(false);
+    this.confirming = true;
+    const dialog = this.confirmDialog;
+    const focusConfirm = request.defaultFocus === 'confirm';
+    const paths = request.paths ?? [];
+
+    dialog.setAttribute('title', request.title);
+    render(
+      dialog,
+      html`
+        <div slot="body">
+          <p class="confirm-message">${request.message}</p>
+          ${
+            paths.length > 0
+              ? html`<ul class="confirm-paths">${paths.map((p) => html`<li><code>${p}</code></li>`)}</ul>`
+              : html``
+          }
+          ${request.help ? html`<p class="form-help">${request.help}</p>` : html``}
+        </div>
+        <div slot="footer">
+          <button
+            type="button"
+            class="button button-secondary"
+            id="cancel-confirm"
+            data-answer="cancel"
+            ${!focusConfirm ? html`data-autofocus` : html``}
+          >${request.cancelLabel ?? 'Cancel'}</button>
+          <button
+            type="button"
+            class="button button-primary"
+            id="accept-confirm"
+            data-answer="confirm"
+            ${focusConfirm ? html`data-autofocus` : html``}
+          >${request.confirmLabel}</button>
+        </div>`
+    );
+
+    return new Promise<boolean>((resolve) => {
+      let answer = false;
+      const onClick = (event: Event): void => {
+        const button = (event.target as Element).closest<HTMLElement>('[data-answer]');
+        if (!button) return;
+        answer = button.dataset.answer === 'confirm';
+        dialog.close();
+      };
+      const onClosed = (): void => {
+        dialog.removeEventListener('click', onClick);
+        dialog.removeEventListener('modal-closed', onClosed);
+        this.confirming = false;
+        resolve(answer);
+      };
+      dialog.addEventListener('click', onClick);
+      dialog.addEventListener('modal-closed', onClosed);
+      dialog.open();
+    });
+  }
+
+  /** Ask whether to rewrite inbound markdown links pointing at a moved card's old path. */
+  confirmMovedLinks(paths: readonly string[]): Promise<boolean> {
+    const noun = paths.length === 1 ? 'file links' : 'files link';
+    return this.confirm({
+      title: 'Update links to moved card?',
+      message: `${paths.length} ${noun} to this card’s old location:`,
+      paths,
+      help: 'Updated files stay local until you check them in.',
+      confirmLabel: 'Update links',
+      cancelLabel: 'Leave as is',
+      defaultFocus: 'confirm',
+    });
+  }
+
+  /** Ask before discarding local changes to a diverged card ("Take latest"). */
+  confirmDiscardChanges(): Promise<boolean> {
+    return this.confirm({
+      title: 'Discard local changes?',
+      message:
+        'Your local draft for this card will be discarded and replaced with the latest version.',
+      confirmLabel: 'Discard changes',
+      cancelLabel: 'Cancel',
+      defaultFocus: 'cancel',
     });
   }
 }

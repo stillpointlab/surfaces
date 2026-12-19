@@ -390,13 +390,7 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     });
     if (!scan.ok || scan.references.length === 0) return;
     const paths = scan.references;
-    const shown = paths.slice(0, 5).join('\n');
-    const suffix = paths.length > 5 ? `\n…and ${paths.length - 5} more` : '';
-    if (
-      !window.confirm(
-        `${paths.length} file(s) link to the card's old location:\n${shown}${suffix}\n\nUpdate those links (local drafts until check-in)?`
-      )
-    ) {
+    if (!(await this.dialogs().confirmMovedLinks(paths))) {
       return;
     }
     const fix = await requestOp<TaskBoardOps, 'fix-references'>(this, {
@@ -694,10 +688,10 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     }
     if (itemId === 'resolve-rebase' || itemId === 'resolve-take-latest') {
       const mode = itemId === 'resolve-rebase' ? 'rebase-metadata' : 'take-latest';
-      if (mode === 'take-latest' && !window.confirm('Discard your local changes to this card?')) {
-        return;
-      }
       void (async () => {
+        if (mode === 'take-latest' && !(await this.dialogs().confirmDiscardChanges())) {
+          return;
+        }
         const res = await requestOp<TaskBoardOps, 'resolve'>(this, { type: 'resolve', path, mode });
         if (!res.ok) {
           reportError('Failed to resolve the card', res);

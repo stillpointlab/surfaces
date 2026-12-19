@@ -709,4 +709,28 @@ spl-task-board.dragging .board-card {
   #board-settings-status.error {
     color: $error-color;
   }
+
+  .confirm-message {
+    margin: 0 0 $spacing-sm;
+  }
+
+  .confirm-paths {
+    list-style: none;
+    margin: 0 0 $spacing-sm;
+    padding: $spacing-xs $spacing-sm;
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-md;
+    background-color: $background-muted;
+    font-size: 0.8rem;
+
+    li + li {
+      margin-top: $spacing-xs;
+    }
+
+    code {
+      overflow-wrap: anywhere;
+    }
+  }
 }

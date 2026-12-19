@@ -363,7 +363,7 @@ turned up beside them:
 - 2026-11-28 (walk, 5.1 to 5.3): the tasks app asks whether to update links to a moved card
   with the browser's own confirm box. Older than this stage.
   - Jamie, 2026-12-02: "let's move into a seed if one doesn't exist". None did; it is
-    [the board asks about moved links in its own dialog](../../tasks/unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md).
+    [the board asks about moved links in its own dialog](../../tasks/stage8/phase4/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md).
 - 2026-11-28 (walk, 5.3): a new card's file is named with underscores, so a card whose file has
   hyphens cannot be made again at its old path from the board; and the check-in review called
   both rows "content edited", where the card expects a move and a new file.
