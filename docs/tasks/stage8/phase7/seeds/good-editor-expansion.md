@@ -1,5 +1,6 @@
 ---
 column: in-progress
+pr: 290
 title: 'Good editor: expansion'
 tags: [feature, formats, quick-win]
 created: 2026-08-11T22:06:12-07:00
