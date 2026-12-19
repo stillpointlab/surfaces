@@ -320,7 +320,7 @@ the pane (the check itself is tested, a canvas that large would take hundreds of
 a test). The package's browser run is Chromium alone, as every package's is; Firefox is by
 hand.
 
-**Changed after Jamie's validation in Safari, 2026-12-19 ([#FIXPR](https://github.com/stillpointlab/surfaces/pull/FIXPR)):**
+**Changed after Jamie's validation in Safari, 2026-12-19 ([#280](https://github.com/stillpointlab/surfaces/pull/280)):**
 Safari was the browser not tried, and two things in it were wrong. It writes no WebP: asked for
 one it answers a PNG with no error, so a save of a WebP was refused after the edits were made.
 The editor now asks the browser when it opens a JPEG or a WebP whether it writes that type, and

@@ -272,7 +272,7 @@ Chromium and Firefox). His notes are on the card. What they found:
 - 2026-12-19 (the image editor, in Safari): a save of an edited WebP was refused: "The browser
   wrote image/png where WebP was asked for, so nothing was saved." Safari writes no WebP, and
   answers a PNG with no error. The refusal was right, and came only after the edits were made.
-  - Built 2026-12-19 ([#FIXPR](https://github.com/stillpointlab/surfaces/pull/FIXPR)), for
+  - Built 2026-12-19 ([#280](https://github.com/stillpointlab/surfaces/pull/280)), for
     Jamie to rule on: the editor asks the browser, when it opens a JPEG or a WebP, whether it
     writes that type. Where it does not, the picture is saved as a copy, a PNG, and a line says
     so, as for a GIF. It makes what a WebP offers depend on the browser, which the table's own
@@ -286,12 +286,12 @@ Chromium and Firefox). His notes are on the card. What they found:
 - 2026-12-19 (the same): `moving.gif` opened with every tool and no line about its frames.
   Whether a picture moves was asked of `ImageDecoder` alone, which Safari does not have, so the
   file was taken as still. A moving PNG would have been saved over as its first frame.
-  - Built 2026-12-19 ([#FIXPR](https://github.com/stillpointlab/surfaces/pull/FIXPR)): a GIF's,
+  - Built 2026-12-19 ([#280](https://github.com/stillpointlab/surfaces/pull/280)): a GIF's,
     a PNG's and a WebP's frames are counted from the file's bytes first, in any browser.
 - 2026-12-19 (a file brought in): Cmd+Z after a drop did nothing. The file opened in its Edit
   view with the focus in its editor, where the key is the editor's, and the image editor had
   nothing of its own to undo. The page's Undo button did take the file away. In every browser.
-  - Built 2026-12-19 ([#FIXPR](https://github.com/stillpointlab/surfaces/pull/FIXPR)), for
+  - Built 2026-12-19 ([#280](https://github.com/stillpointlab/surfaces/pull/280)), for
     Jamie to rule on, since the spec he ruled said it opens "as New file opens what it made":
     one file brought in opens in its Preview with the focus on its row, where the key is the
     page's.
