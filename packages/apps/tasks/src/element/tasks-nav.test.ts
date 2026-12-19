@@ -107,6 +107,7 @@ describe('Row 1 strip', () => {
     expect(backlogTab.querySelector('.tasks-count-badge')!.textContent).toBe('5');
 
     expect(el.querySelector('.tasks-new-stage')!.textContent).toBe('+ Stage');
+    expect(el.querySelector('.tasks-new-phase')!.textContent).toBe('+ Phase');
 
     // Old per-tab phase <select> and top-strip Set current / Close… controls are retired.
     expect(el.querySelector('.tasks-tab-filter')).toBeNull();
@@ -120,6 +121,7 @@ describe('Row 1 strip', () => {
     );
     expect(el.querySelector('.tasks-tab--backlog')!.classList.contains('is-active')).toBe(true);
     expect(el.querySelector('.tasks-tab.is-active:not(.tasks-tab--backlog)')).toBeNull();
+    expect(el.querySelector('.tasks-new-phase')).toBeNull();
 
     el.backlogCount = 9;
     expect(el.querySelector('.tasks-tab--backlog .tasks-count-badge')!.textContent).toBe('9');
@@ -204,6 +206,16 @@ describe('creating a stage or phase', () => {
       type: 'success',
     });
     expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/4?phase=1`);
+  });
+
+  it('+ Phase button next to + Stage asks for the current stage’s next phase and navigates to it', async () => {
+    const el = mount();
+    answerNext(ok({ stage: 3, phase: 8 }));
+    el.querySelector<HTMLButtonElement>('.tasks-new-phase')!.click();
+    await flush();
+
+    expect(host.mock.calls[0]![0]).toEqual({ type: 'create-stage-phase', kind: 'phase', stage: 3 });
+    expect(navigated).toHaveBeenCalledWith(`${BASE}/stage/3?phase=8`);
   });
 
   it('createPhase asks for the stage’s next phase and navigates to it', async () => {

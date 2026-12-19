@@ -126,7 +126,8 @@ spl-tasks-app {
     gap: 10px;
   }
 
-  // Merged two-row Stage + Phase/Filter header (no separate boxes or hrule between rows).
+  // Compact single-row merged Stage/Backlog + unified Filter header (expands
+  // full-width inside the same box only when Filter is opened).
   .tasks-header-section {
     background-color: $background-primary;
     border: 1px solid $border-light;
@@ -137,15 +138,26 @@ spl-tasks-app {
     gap: 6px;
   }
 
-  .tasks-header-row2 {
+  .tasks-header-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 6px $spacing-sm;
 
-    // Place <spl-tasks-filter>'s trigger bar on Row 2's right edge while letting
-    // its expanded panel wrap cleanly full-width directly below inside the same box.
+    .tasks-nav {
+      display: flex;
+      align-items: center;
+      flex: 1 1 auto;
+      min-width: 0;
+
+      > spl-tasks-nav {
+        width: 100%;
+      }
+    }
+
+    // Place <spl-tasks-filter>'s trigger bar at Row 1's right edge while letting
+    // its expanded Phase + Tag panel wrap cleanly full-width below inside the box.
     > spl-tasks-filter {
       display: contents;
 
@@ -158,72 +170,6 @@ spl-tasks-app {
         width: 100%;
         box-sizing: border-box;
       }
-    }
-  }
-
-  .tasks-phase-pills {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.75rem;
-  }
-
-  .tasks-phase-label,
-  .tasks-pool-description {
-    color: $text-muted;
-
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-  }
-
-  .tasks-phase-pill {
-    padding: 2px 8px;
-    border-radius: $border-radius-md;
-    border: 1px solid $border-light;
-    background-color: $background-muted;
-    color: $text-muted;
-    font: inherit;
-    cursor: pointer;
-    white-space: nowrap;
-
-    &:hover {
-      color: $text-primary;
-      background-color: $background-hover;
-    }
-
-    &.is-active {
-      border-color: $button-bg;
-      background-color: $background-hover;
-      color: $text-primary;
-      font-weight: 600;
-    }
-
-    &:focus-visible {
-      outline: 2px solid $focus-ring;
-      outline-offset: 1px;
-    }
-  }
-
-  .tasks-new-phase {
-    font: inherit;
-    border: 1px dashed $border-dark;
-    border-radius: $border-radius-md;
-    background: transparent;
-    color: $text-muted;
-    padding: 2px 8px;
-    cursor: pointer;
-    white-space: nowrap;
-
-    &:hover {
-      background-color: $background-hover;
-      color: $text-primary;
-    }
-
-    &:focus-visible {
-      outline: 2px solid $focus-ring;
-      outline-offset: 1px;
     }
   }
 

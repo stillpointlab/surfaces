@@ -257,6 +257,11 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
           )}</select></span>`
         : html``;
 
+    const newPhaseBtn =
+      current.stage !== null && !current.backlog && !current.other
+        ? html`<button type="button" class="tasks-nav-button tasks-new-phase" data-stage="${current.stage}" title="Add the next phase to Stage ${current.stage}">+ Phase</button>`
+        : html``;
+
     const counter = html`<span class="tasks-card-counter"${this.liveCardCounter === '' ? html` hidden` : html``}>${this.liveCardCounter}</span>`;
 
     return html`
@@ -265,6 +270,7 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
         ${nav.stages.length > 0 ? html`<span class="tasks-nav-sep" aria-hidden="true">|</span>` : html``}
         <span class="tasks-tab tasks-tab--backlog ${backlogActive ? 'is-active' : ''}">${backlogTab}</span>
         <button type="button" class="tasks-nav-button tasks-new-stage" title="Create the next stage">+ Stage</button>
+        ${newPhaseBtn}
         ${otherSelect}
       </div>
       ${counter}`;
@@ -278,6 +284,9 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
     if (!button || !this.state || button.closest('.tasks-nav-dialogs')) return;
     if (button.classList.contains('tasks-new-stage')) {
       void this.createStagePhase('stage');
+    } else if (button.classList.contains('tasks-new-phase')) {
+      const stage = Number(button.dataset.stage ?? '0');
+      if (stage > 0) void this.createStagePhase('phase', stage);
     }
   };
 
