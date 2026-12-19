@@ -185,9 +185,10 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   reached only as it was put in place is there, as a step: the page looks for it at its path
   (`probe`, asked for its size) for about a second, and counts one of the size sent as added
   before Cancel took effect. A drop, paste or pick made meanwhile waits its
-  turn. After the last, the tree lists again: one file brought in opens, as New file's does
-  (asking first when edits elsewhere would be lost; declined, its row has the focus), and
-  several are shown, the first with the focus. The notice then says how many landed and are
+  turn. After the last, the tree lists again: one file brought in opens in its Preview, the
+  focus on its row, so Ctrl+Z (Cmd+Z on a Mac) there is the page's and takes it back (the page
+  asks first when edits elsewhere would be lost; declined, its row has the focus all the same),
+  and several are shown, the first with the focus. The notice then says how many landed and are
   still there (an Undo during the run may have taken one back), with a line for each file that
   did not and why, each file that is there and the tree does not show (git ignores it: the
   host is asked whether a file the listing left out is there), each name that was changed, and each file whose step the host could not keep

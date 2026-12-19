@@ -663,14 +663,37 @@ describe('the run', () => {
 });
 
 describe('after', () => {
-  it('opens one file brought in, as New file does', async () => {
+  it('opens one file brought in, in its Preview, with the focus on its row', async () => {
     await start();
     drop('docs', [png('new.png')]);
     await settle();
     expect($('.pane-path').textContent).toBe('docs/new.png');
     expect(location.hash).toBe('#/file/docs/new.png');
     expect(page.tree.selected).toBe('docs/new.png');
+    expect(focusedRow()).toBe('docs/new.png');
     expect(notice()).toEqual({ text: words.bringIn.added(1), lines: [], tone: 'success' });
+  });
+
+  it('opens a file that has an editor in its Preview all the same, so Ctrl+Z takes it back', async () => {
+    await start();
+    drop('docs', [new File(['# New\n'], 'new.md', { type: 'text/markdown' })]);
+    await settle();
+    // Not `#/edit/…`: in its editor the key would be the editor's.
+    expect(location.hash).toBe('#/file/docs/new.md');
+    expect(focusedRow()).toBe('docs/new.md');
+    expect(host.disk.has('docs/new.md')).toBe(true);
+    const key = new KeyboardEvent('keydown', {
+      key: 'z',
+      code: 'KeyZ',
+      ctrlKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    page.tree.shadowRoot!.activeElement!.dispatchEvent(key);
+    await settle();
+    expect(key.defaultPrevented).toBe(true);
+    expect(host.disk.has('docs/new.md')).toBe(false);
   });
 
   it('with unsaved edits elsewhere, asks first; declined, its row has the focus', async () => {
