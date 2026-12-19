@@ -89,21 +89,23 @@ title` and `Edit tags` work from Stage view.
 - **Simple separate `/backlog` page:**
   - Removes the `Unassigned` sidebar from Stage view and adds `/backlog` as its own route/tab.
   - Condensed ordered list of `unassigned/` (`order.yaml`) with reorder controls, `+ New seed`, the
-    shared boolean tag filter, and card `⋯` move targets into Stages/Phases (with 1-level `Move →`
-    grouping/submenus supported in both hosts).
+    shared boolean tag filter, and check-in support.
+  - **No cluttered `Move →` submenus** (Jamie, 2026-12-18): drag-and-drop handles column and phase
+    moves on the Stage board without menu clutter.
 - **Zero raw HTML templates:** Every rewritten and new tasks component renders via
   `common-format/html` (`html`/`render`), and `task-board.ts`'s `innerHTML` lint exception is
   removed.
 
-### Proposed phase shape
+### Phase plan (settled 2026-12-18)
 
-| Phase | Focus                                                                                                                                                                        |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | This brief, visual/token alignment on the [mockup spike](../spikes/tasks-app-redesign-mockup.md), and specs for phases 2–4                                                   |
-| 2     | Routing & data/view plumbing: stage-only landing + `/stage/:s/phase/:p` redirect, `/backlog` route & view projection, `HostMenu` 1-level submenu parity for `Move →`         |
-| 3     | Unified Sheet Matrix board + merged Stage/Phase nav + simple `/backlog` page, all built on `common-format/html` (removing `task-board.ts`'s `innerHTML` lint exception)      |
-| 4     | Shared infix boolean tag filter + visual group builder wired into Stage and `/backlog`                                                                                       |
-| 5     | Light/dark theme polish across local host + Context Manager pin adoption, release review, validation, and post-redesign re-review of remaining `unassigned/` tasks-app seeds |
+| Phase | Focus                                                                                                                                                                | Specs                                                                                                                                                                                                                              |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | This brief, [mockup spike](../spikes/tasks-app-redesign-mockup.md), specs for phases 2–6, and Phase 1 dev tooling (`.yaml` Prettier + `check:tasks`)                 | —                                                                                                                                                                                                                                  |
+| 2     | Core views & routing plumbing: `{ type: 'pool' }` projection, stage-only landing, `/stage/:s/phase/:p` redirect, `/backlog` route, `"Phase N"` row labels            | [stage-only-routing-and-pool-view](../../phase2/specs/stage-only-routing-and-pool-view.md)                                                                                                                                         |
+| 3     | Shared infix boolean tag filter engine (`tagFilter.ts`) + `<spl-tasks-filter>` visual group builder component                                                        | [boolean-tag-filter](../../phase3/specs/boolean-tag-filter.md)                                                                                                                                                                     |
+| 4     | Unified Sheet Matrix board + merged header (folding in `task-board-on-html`), simple `/backlog` page (`Move to stage…` modal), and Jamie's mid-stage feel-check gate | [unified-sheet-matrix-and-nav](../../phase4/specs/unified-sheet-matrix-and-nav.md), [separate-backlog-page](../../phase4/specs/separate-backlog-page.md), [phase 4 feel check](../../phase4/reviews/stage-8-phase-4-feel-check.md) |
+| 5     | Light/dark theme polish across the local host, release-walk update, and Stage 8 manual validation                                                                    | [light-dark-theme-and-local-validation](../../phase5/specs/light-dark-theme-and-local-validation.md)                                                                                                                               |
+| 6     | Context Manager adoption (pin bump, `{ type: 'pool' }` fact overlay, e2e verification) and post-redesign audit of remaining `tasks` pool seeds                       | [context-manager-adopts-tasks-redesign](../../phase6/specs/context-manager-adopts-tasks-redesign.md)                                                                                                                               |
 
 ## Constraints
 
@@ -121,16 +123,24 @@ title` and `Edit tags` work from Stage view.
 - **Token hygiene:** All new/updated SCSS uses `--spl-*` tokens from
   `packages/common/src/styles/_tokens.scss` (passing `tooling/check-tokens.ts`).
 
+## Decided (2026-12-18)
+
+- **Remove within-stage `Move` menus; use `"Move to stage…"` modal for `/backlog` & cross-stage:**
+  Rely on drag-and-drop for column/phase moves inside a stage, and provide a single flat `"Move to
+stage…"` menu item opening a compact `<modal-dialog>` (Stage/Phase/Column pickers) for promoting
+  `/backlog` cards (and cross-stage moves) without menu clutter or `HostMenu` submenu work.
+- **Context Manager adoption as Phase 6:** Keep CM adoption (`{ type: 'pool' }` overlay + pin bump)
+  as the final phase of Stage 8, matching Stage 6's pattern.
+- **Boolean tag filter before board rewrite:** Build `<spl-tasks-filter>` in Phase 3 so Phase 4's
+  rewritten Stage board and `/backlog` page plug straight into it.
+- **No default-CI Playwright browser tests for `tasks`:** Keep jsdom unit tests + manual walks,
+  gated by Jamie's [Phase 4 feel-check review](../../phase4/reviews/stage-8-phase-4-feel-check.md).
+- **Phase 1 dev tooling:** Add `.yaml` to Prettier and add a `check:tasks` script in `surfaces` (in
+  a separate Phase 1 PR from the specs).
+
 ## Open questions
 
 1. **Exact visual/color polish:** Tune the mockup's token mapping (phase divider contrast, kind
-   stripes, dark-mode surfaces) against Context Manager's live theme before Phase 3 specs lock.
-2. **`pointerDrag` over `<table>`:** Verify whether `pointerDrag` handles `<td>` drop targets and
-   empty `<tr>` phase rows cleanly in Chromium and Firefox (or if CSS Grid with `subgrid` / matching
-   column tracks gives the exact same unified table visual with simpler drag semantics).
-3. **Cross-stage moves from `/backlog`:** Confirm whether the Backlog card `⋯` menu lists only the
-   current/latest stage's phases or groups by stage (`Move to Stage 8 → Phase 1, Phase 2, …`).
-4. **Non-stage "Other boards":** Keep the existing `Boards…` fallback for non-`stage<N>/phase<M>`
+   stripes, dark-mode surfaces) against Context Manager's live theme in Phase 5.
+2. **Non-stage "Other boards":** Keep the existing `Boards…` fallback for non-`stage<N>/phase<M>`
    boards (if any) intact as a single-board table without breaking `tasksPages`'s `?path=` route.
-5. **Context Manager adoption timing:** Whether Context Manager updates its `/backlog` route and
-   `appView` view-type handling in Phase 5 of this stage or in a paired Context Manager PR.
