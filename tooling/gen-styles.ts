@@ -55,6 +55,7 @@ for (const pkg of targets) {
   if (usesPdfjs(pkg)) generateAndLog(pkg);
   for (const scssPath of scssFiles(join(pkg, 'src'))) {
     const name = basename(scssPath, '.scss');
+    const ident = name.replace(/-([a-z0-9])/gi, (_, ch: string) => ch.toUpperCase());
     const outPath = join(dirname(scssPath), `${name}.styles.ts`);
     // `packages/` on the load path lets any package `@use 'common/src/styles/tokens'`.
     // `charset: false`: for a stylesheet with a character outside ASCII, Sass's compressed
@@ -66,7 +67,7 @@ for (const pkg of targets) {
       charset: false,
     });
     const banner = `// AUTO-GENERATED from ${name}.scss by tooling/gen-styles.ts. Do not edit.\n`;
-    writeFileSync(outPath, `${banner}export const ${name}Styles = ${JSON.stringify(css)};\n`);
+    writeFileSync(outPath, `${banner}export const ${ident}Styles = ${JSON.stringify(css)};\n`);
     console.log(`gen-styles: wrote ${relative(root, outPath)} (${css.length} bytes)`);
   }
 }

@@ -1,0 +1,243 @@
+@use 'common/src/styles/tokens' as *;
+
+// `<spl-tasks-filter>`: collapsible infix boolean tag filter and recursive visual
+// group builder. Light DOM, scoped under the host tag; every colour comes from
+// `--spl-*` tokens so light and dark host themes apply automatically.
+spl-tasks-filter {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  font-size: 0.75rem;
+  color: $text-primary;
+
+  .tasks-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .tasks-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: $border-radius-md;
+    border: 1px solid $button-bg;
+    background-color: $background-muted;
+    max-width: 360px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .tasks-filter-pill-expr {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tasks-filter-btn {
+    padding: 3px 8px;
+    border-radius: $border-radius-md;
+    border: 1px solid $border-dark;
+    background-color: $background-muted;
+    color: $text-primary;
+    font: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+
+    &:hover {
+      background-color: $background-hover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  .tasks-filter-btn--primary {
+    background-color: $button-bg;
+    border-color: $button-bg;
+    color: $button-text;
+    font-weight: 500;
+
+    &:hover {
+      background-color: $button-bg;
+      filter: brightness(1.08);
+    }
+  }
+
+  .tasks-filter-chevron {
+    color: $text-muted;
+  }
+
+  .tasks-filter-icon-btn {
+    border: none;
+    background: transparent;
+    color: $text-muted;
+    font: inherit;
+    padding: 1px 5px;
+    border-radius: $border-radius-sm;
+    cursor: pointer;
+    line-height: 1.2;
+
+    &:hover {
+      background-color: $background-hover;
+      color: $text-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  .tasks-filter-panel {
+    padding-top: $spacing-sm;
+    border-top: 1px solid $border-color;
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+  }
+
+  .tasks-filter-input-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tasks-filter-input {
+    flex: 1;
+    min-width: 200px;
+    padding: 5px 8px;
+    border-radius: $border-radius-md;
+    border: 1px solid $border-dark;
+    background-color: $background-muted;
+    color: $text-primary;
+    font: inherit;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    &:focus {
+      outline: 1px solid $primary-blue;
+      border-color: $primary-blue;
+    }
+
+    &[aria-invalid='true'] {
+      border-color: $error-color;
+    }
+  }
+
+  .tasks-filter-error {
+    color: $error-color;
+    background-color: $error-bg-subtle;
+    border: 1px solid $error-border;
+    border-radius: $border-radius-md;
+    padding: 4px 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .tasks-filter-builder {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tasks-filter-group {
+    border: 1px solid $border-light;
+    border-radius: $border-radius-md;
+    background-color: $background-muted;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tasks-filter-group--nested {
+    margin-left: 14px;
+    border-left: 3px solid $button-bg;
+  }
+
+  .tasks-filter-group-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-sm;
+  }
+
+  .tasks-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tasks-filter-term {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tasks-filter-cond-op {
+    width: 28px;
+    text-align: right;
+    color: $text-muted;
+    flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .tasks-filter-not {
+    min-width: 44px;
+    text-align: center;
+    padding: 2px 6px;
+    border-radius: $border-radius-md;
+    border: 1px solid $border-dark;
+    background-color: $background-primary;
+    color: $text-muted;
+    font: inherit;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    cursor: pointer;
+
+    &:hover {
+      background-color: $background-hover;
+      color: $text-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+
+    &.is-not {
+      border-color: $error-color;
+      color: $error-color;
+      font-weight: 600;
+    }
+  }
+
+  .tasks-filter-select {
+    padding: 2px 6px;
+    border-radius: $border-radius-md;
+    border: 1px solid $border-dark;
+    background-color: $background-primary;
+    color: $text-primary;
+    font: inherit;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  .tasks-filter-empty {
+    color: $text-muted;
+    font-style: italic;
+  }
+}

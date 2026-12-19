@@ -25,7 +25,7 @@ vi.mock('@stillpointlab/spl-icon-component', async (load) => {
   return load();
 });
 
-const TAGS = ['spl-tasks-app', 'spl-task-board', 'spl-tasks-nav'];
+const TAGS = ['spl-tasks-app', 'spl-task-board', 'spl-tasks-nav', 'spl-tasks-filter'];
 
 // One sequence, in order: the module registry is shared by the file.
 describe('the root and ./shell entries', () => {

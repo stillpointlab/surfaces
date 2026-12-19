@@ -25,4 +25,5 @@ export * from './bounds.js';
 export * from './pages.js';
 export * from './meta.js';
 export * from './changes.js';
+export * from './tagFilter.js';
 export * from './module.js';
