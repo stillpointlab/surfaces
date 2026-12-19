@@ -1,5 +1,7 @@
 ---
-column: todo
+column: done
+pr: 277
+completed: 2026-12-19
 created: 2026-12-07T15:30:00-07:00
 tags: [local-host, formats]
 ---

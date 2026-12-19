@@ -225,6 +225,10 @@ their rulings are on its card, under "Decided". What follows is what the fixes l
 - 2026-12-09 (Context Manager's next pin): its `formatPreview.integration.test.ts` looks for the
   image preview's `<img>` right after mount. Since #264 the `<img>` comes after the check, so
   the test should wait for `whenReady()`.
+  - Done 2026-12-17, in Context Manager's pin
+    ([context-manager#1404](https://github.com/stillpointlab/context-manager/pull/1404)): the
+    test waits for the preview's check. The same pin keeps the image editor off Context
+    Manager's pages: only an editor that is given text is offered there.
 - 2026-12-09 (the release walk), older than the stage: a save the file system refuses for want
   of permission is answered with status 500, which the browser's console shows as an error. The
   words on the page are right ("Could not write … (permission denied, EACCES); nothing was

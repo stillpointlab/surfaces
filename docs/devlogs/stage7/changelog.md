@@ -1,7 +1,8 @@
 # Stage 7: Very Basic Media Editors Changelog
 
-- **Dates:** 2026-12-03 – (open)
-- **Stage Tag:** `stage7-complete`, at the stage's close
+- **Dates:** 2026-12-03 – 2026-12-19
+- **Stage Tag:** `stage7-complete`, on the merge of the stage's close, which follows Jamie's
+  validation and his reflections
 
 > Agent-drafted from evidence (merged PRs, git history, task cards). Appended per phase at phase
 > close. Regenerable at any time; see [devlogs](../README.md). Reflections do NOT belong here — they
@@ -397,3 +398,194 @@ The builds' own calls are in each spec's "As built". The ones a person would mee
 - For the pin: the image format's descriptor now names an editor. Context Manager's pages
   offer Edit where a descriptor names one, and it cannot save bytes yet, so its next pin must
   not offer an editor that is given a URL.
+
+---
+
+## Phase 5: The close: the release review and its fixes, the walk, and Jamie's validation in Safari (`stage7-phase5-complete`)
+
+Range: `stage7-phase4-complete..stage7-phase5-complete`, 2026-12-08 – 2026-12-19. The stage's own
+part of it is not one range between two tags, since stage 8 opened before this tag (see "At the
+phase's close"):
+
+- `df7b4bd..8bd8ae4`, 2026-12-08 – 2026-12-17: 72 commits in 15 merges, which carry 18 pull
+  requests. Under `packages/` and `tooling/`: 101 files, +6,485/−702.
+- The validation's two pull requests, on 2026-12-19
+  ([#277](https://github.com/stillpointlab/surfaces/pull/277), the card as Jamie filled it in,
+  and [#280](https://github.com/stillpointlab/surfaces/pull/280), its fixes: 12 files under
+  `packages/`, +383/−21), and this close.
+
+Context Manager has no code of the stage's theme. Its pin moved once, for the tasks paths below.
+
+### Shipped
+
+- The release review
+  ([card](../../tasks/stage7/phase5/reviews/stage-7-release-review.md),
+  [#253](https://github.com/stillpointlab/surfaces/pull/253),
+  [#265](https://github.com/stillpointlab/surfaces/pull/265)): everything the stage added, 12,878
+  lines under `packages/`. Nothing Critical, three High, nine Medium, 26 Low.
+- The review's Highs:
+  - an undo made while a save is on its way no longer leaves the edit in the file and the page
+    clean: `markSaved` says what the file holds, which changes the bytes editor contract ruled
+    in phase 3 (H1, [#255](https://github.com/stillpointlab/surfaces/pull/255));
+  - a save the browser's encoder cut to a smaller picture is refused, and a resize refuses a
+    side past what the picture's type is written with: 16,383 pixels for a WebP, 65,500 for a
+    JPEG (H2, #255);
+  - a save puts in place only the file the host made, and sets its bits through it, so a second
+    writer in the folder cannot turn a save into a change of permissions outside it (H3,
+    [#254](https://github.com/stillpointlab/surfaces/pull/254)).
+- The fix of H3 was itself flawed, and fixed
+  ([#269](https://github.com/stillpointlab/surfaces/pull/269)): the host knew the file it had
+  received by its inode number after closing it, and ext4 gives a removed file's number to the
+  next file made. It now holds each file it makes open until it is in place.
+- The review's Mediums, all nine:
+  - in the server ([#258](https://github.com/stillpointlab/surfaces/pull/258)): a host stopped
+    during an upload leaves no partial file (M1); kept files removed under a running host no
+    longer leave Undo stuck (M5); a save refused before its body is read is an answer in
+    Firefox, not a network error (M7); a file that shrinks while it is sent ends the run (M8);
+  - in the page ([#259](https://github.com/stillpointlab/surfaces/pull/259)): Reload is not to be
+    pressed while a save runs (M2); another notice during a run keeps the run's line and its
+    Cancel (M4); the contract says an editor reads its file once (M9);
+  - across the two: a Cancel pressed after a file is wholly sent leaves no file and no step
+    (M3);
+  - in the image editor ([#257](https://github.com/stillpointlab/surfaces/pull/257)): a GIF is
+    sized by its first frame, so one past 100 megapixels is refused (M6).
+- Eighteen of the review's Lows, in #254, #257, #258, #259 and two pull requests of their own:
+  a file dropped on a text editor does nothing
+  (L19, [#263](https://github.com/stillpointlab/surfaces/pull/263)); the image preview reads a
+  picture's size before it shows it, and refuses one past the bound
+  (L26, [#264](https://github.com/stillpointlab/surfaces/pull/264)); and the editor reads no
+  more of a file than it will open, 512 MiB (L20, #257).
+- The browser tests run with no sound from the machine
+  ([#266](https://github.com/stillpointlab/surfaces/pull/266)).
+- The release walk's card with stage 7's two sections (files brought in, the image editor), its
+  ticked copy, and Jamie's validation card
+  ([#267](https://github.com/stillpointlab/surfaces/pull/267),
+  [#268](https://github.com/stillpointlab/surfaces/pull/268),
+  [#270](https://github.com/stillpointlab/surfaces/pull/270)).
+- What the validation found in Safari, fixed
+  ([#280](https://github.com/stillpointlab/surfaces/pull/280)):
+  - a picture's frames are counted from the file's own bytes, so a browser with no
+    `ImageDecoder` is told that a GIF, a PNG or a WebP moves;
+  - a JPEG or a WebP opened in a browser that cannot write it is saved as a copy, a PNG, and
+    says so when it opens: Safari writes no WebP;
+  - one file brought in opens in its Preview with the focus on its row, so Ctrl+Z (Cmd+Z on a
+    Mac) takes it back. In every browser.
+- In the range, and not of the stage's theme:
+  - a tasks folder's template and pool order paths are relative to the folder that holds
+    `tasks.yaml` ([#260](https://github.com/stillpointlab/surfaces/pull/260)), so a tasks folder
+    reads the same wherever a host serves it from;
+  - a `.luau` file is recognised and highlighted in the code format
+    ([#271](https://github.com/stillpointlab/surfaces/pull/271), built by Codex).
+- In Context Manager: the pin moved to surfaces `348cc5a`, the merge of #260
+  ([context-manager#1404](https://github.com/stillpointlab/context-manager/pull/1404), merged
+  2026-12-17), with its own tasks files moved to the new paths. With it the image preview's test
+  waits for the preview's check, and only an editor that is given text is offered on Context
+  Manager's pages, so the image editor is not. Released to production the same day.
+
+### Decisions
+
+Jamie's, each in his words where the record has them:
+
+- **On the review's Highs and Mediums, 2026-12-08:** "I agree we should fix all nine Mediums, for
+  lows fix the cheap ones and bring the rest one at a time". H1's change to the contract: "H1
+  chagnes sound fine". Every Low has its ruling on the
+  [card](../../tasks/stage7/phase5/reviews/stage-7-release-review.md#decided).
+- **A file dropped on a text editor is ignored** (L19): "let's drop it", and then "yes, drop
+  meant to ignore the file".
+- **The editor's limit on a file's length stays 512 MiB** (L20), 2026-12-09: "lets keep 512 and
+  see if we hit it".
+- **A seed for the files the tree hides** (L15): "let's build, but also have a seed for "show
+  hidden files" feature so we can see things normally hidden". The stage's one new card in the
+  pool.
+- **The tasks paths** (#260) are relative to the manifest's folder, and an older repository-root
+  path is refused, not guessed.
+- **The validation's fixes** (#280) were built to the agent's reading and merged by Jamie on
+  2026-12-19. Two of them change what was ruled before, and the pull request says so: what a
+  WebP offers now depends on the browser, where the table had said a save must not; and a file
+  brought in opens in its Preview, where the spec said it opens as New file's does.
+
+### Testing & review
+
+- The review: five Opus 5.5 readers, one area each, with none of the build's context; then
+  every High and Medium but M9 run again by the orchestrating agent. The fixes of #254, #255,
+  #257, #258 and #259 were run together before they merged: the check with 5,050 tests, the
+  image package's browser run with 116.
+- The release walk of the built local host
+  ([ticked copy](../../tasks/stage7/phase5/tests/local-host-release-walk.test.md)), by an Opus
+  5.5 sub-agent's Playwright scripts at `b7e093f`, the code `main` held once the last two fixes
+  merged, in Chromium 159 and Firefox 159. Every step a script can drive passed but one: 13.7,
+  a scripted fast drag over a PDF's text, which is pdf.js's own way of selecting and was closed
+  so at stage 6.
+- Section 0, every package's browser tests in CI, started by hand on Jamie's word at `488cbb4`:
+  161 passed and 6 skipped
+  ([run](https://github.com/stillpointlab/surfaces/actions/runs/48404946592)). It was not
+  started again after #260, #271 and #280, which changed the tasks app, the code format, the
+  image format and the local host. Each of those ran the browser tests of the packages it
+  changed, in its own pull request.
+- The flaw in H3's fix was found by CI: a test failed twice in about twelve runs. On the machine
+  the fix was built on, btrfs and tmpfs do not reuse a file's number, and every run passed. On
+  an ext4 image mounted in user space the tests passed 0 runs of 220 without #269 and 220 of 220
+  with it.
+- Jamie's validation, on 2026-12-19, on a Mac in Safari: below.
+- The validation's fixes (#280): the check with 5,173 tests; the image package's browser run in
+  Chromium, 136 passed and 6 skipped. Five new cases imitate Safari's answers in Chromium and
+  fail without the fix. Not run in Safari by an agent.
+- Context Manager's pin: its pull request names the package build, lint, typecheck, the doc
+  links and the unit tests of what it touched. It names no run of the inventory or tasks walk
+  suites.
+- Not run in this phase: Safari before the validation, VoiceOver, an iPhone, a second screen,
+  Windows, and a network disk under the host.
+
+### Deferred
+
+Seventeen entries in the [log](followups.md#phase-5), eleven from the review's fixes and the
+walk, and six from the validation:
+
+- **Built, four:** the flaw in H3's fix (#269), and three from the validation (#280).
+- **Closed, eight,** each on Jamie's word, 2026-12-09: a picture in a note has no bound on its
+  size; a picture whose size comes after its first 64 KiB is shown as before; the code editor's
+  drop caret while files are dragged over it; a refused save's status 500 in the console; the
+  404s after a Cancel; an undone delete's bits set by name; a network disk not tried; a test
+  that leaves a file open.
+- **Done in Context Manager, one:** the image preview's test waits for its check (#1404).
+- **Moved to the validation card, one:** Firefox's pause of 0.2 s during a large save.
+- **With no ruling yet, three,** all from the validation: Escape during a drag on a Mac, which
+  is not built; the file that was a WebP under a JPEG's ending, which needs no change of its
+  own; and the steps not run, below.
+
+The review's 38 findings are not in the log: 30 fixed, one a log entry corrected, seven closed,
+each on its [card](../../tasks/stage7/phase5/reviews/stage-7-release-review.md#decided).
+
+### At the phase's close
+
+- **Jamie's validation** ([card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md),
+  [#277](https://github.com/stillpointlab/surfaces/pull/277)), on a Mac, in Safari, a browser no
+  build, review or walk of the stage had tried:
+  - sixteen of its boxes are ticked, the setup's four among them; six steps and the sign-off
+    are not;
+  - three found a fault, each fixed in #280: a WebP's save refused after the edits were made,
+    `moving.gif` given every tool, and Cmd+Z doing nothing after a drop;
+  - Escape during a drag from the Finder took the "+" from the pointer and the file was added on
+    release all the same. The page is sent no key while the system's drag runs; the step was
+    written from Linux, where the desktop ends the drag. Not changed, and not ruled;
+  - not run: a turned JPEG opened in the desktop's own viewer (the file he turned was a WebP
+    under a JPEG's ending, by the code), a save of a photo of 20 megapixels or more, and the
+    other theme (the page follows the system's setting and has no switch of its own). The first
+    two are entries carried to the card from phase 4. They are left unticked on the card, with
+    his notes;
+  - the fixes were not tried again in Safari before this close.
+- **His reflections** are in this close, beside the agent's observations.
+- **Stage 8 opened before this tag,** as stage 7 had before stage 6's. Its first three phases
+  ([#272](https://github.com/stillpointlab/surfaces/pull/272) to
+  [#276](https://github.com/stillpointlab/surfaces/pull/276),
+  [#278](https://github.com/stillpointlab/surfaces/pull/278),
+  [#279](https://github.com/stillpointlab/surfaces/pull/279)) are in this range by their dates
+  and are in [its own changelog](../stage8/changelog.md), which starts at `8bd8ae4`. The board's
+  pointer stayed on this phase meanwhile, and moves with this close to stage 8's phase 4.
+- **In the stage:** from `stage6-complete` to `8bd8ae4`, 163 commits in 23 merges; under
+  `packages/` and `tooling/`, 172 files, +18,606/−586, and #280's 12 files after it. The
+  follow-up log holds 44 entries over the five phases: 14 built, 21 closed, four moved to the
+  validation card, one carried a phase and done there, one done in Context Manager, and the
+  three above with no ruling. One new card in the pool.
+- Both tags, `stage7-phase5-complete` and `stage7-complete`, are on the merge of this close.
+- The transcript of phases 1 to 4 was backed up at their closes; this phase's follows the tags.
