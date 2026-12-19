@@ -10,6 +10,7 @@ import {
   reportError,
 } from '@stillpointlab/common-format';
 
+import { addCopyButtons, handleCopyClick } from './copy-code';
 import { previewStyles } from './preview.styles';
 import { getPreviewRenderer } from './render';
 
@@ -34,6 +35,10 @@ import type { PreviewElement } from '@stillpointlab/common-format';
  *
  * `view="raw"` shows the Markdown source instead, exactly as set (the raw view
  * convention in common). Markdown always renders, so there is no fallback.
+ *
+ * Each code block (`<pre><code>`) is wrapped in a `div.md-code-block` and given
+ * a button that copies its code (`copy-code.ts`). The element adds them after
+ * the renderer's markup is placed, so a host's sanitizer never sees a button.
  */
 export class MdPreview extends HTMLElement implements PreviewElement {
   private _content = '';
@@ -116,6 +121,8 @@ export class MdPreview extends HTMLElement implements PreviewElement {
       const html = await getPreviewRenderer()(this._content, { frontmatter });
       if (token !== this.renderToken || !this.isConnected) return; // superseded
       body.innerHTML = html;
+      // Each code block gets its copy button before a host is told of the render.
+      addCopyButtons(body);
       this.dispatchEvent(
         new CustomEvent('md-preview-rendered', {
           detail: { root: body },
@@ -132,7 +139,11 @@ export class MdPreview extends HTMLElement implements PreviewElement {
   }
 
   private renderShell(): void {
-    this._shadowRoot.innerHTML = `<style>${previewStyles}</style><div class="md-preview-body"></div><div class="md-preview-raw" hidden></div>`;
+    this._shadowRoot.innerHTML = `<style>${previewStyles}</style><div class="md-preview-body"></div><div class="md-preview-raw" hidden></div><span class="md-preview-status" role="status"></span>`;
+    const status = this._shadowRoot.querySelector<HTMLElement>('.md-preview-status');
+    this._shadowRoot
+      .querySelector('.md-preview-body')
+      ?.addEventListener('click', (event) => void handleCopyClick(event, status));
   }
 }
 
