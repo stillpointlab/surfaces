@@ -357,6 +357,55 @@ describe('<spl-tasks-backlog>', () => {
     expect(el.openSettings()).toBe(true);
     expect(el.querySelector('#board-settings-dialog')?.hasAttribute('is-open')).toBe(true);
   });
+
+  it('uses <modal-dialog id="confirm-dialog"> for moved-link fixes and Take latest (no window.confirm)', async () => {
+    const nativeConfirm = vi.spyOn(window, 'confirm');
+    const state = copy(STATE);
+    state.pool.cards[0]!.diverged = 'content';
+    const el = mount(state);
+
+    // 1. Take latest confirmation on a diverged backlog card.
+    host.mockResolvedValueOnce(ok({ card: { ...state.pool.cards[0], diverged: undefined } }));
+    el.querySelector<HTMLButtonElement>(`.card-menu-btn[data-path="${P1}"]`)!.click();
+    el.dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'resolve-take-latest' } })
+    );
+    await flush();
+    expect(nativeConfirm).not.toHaveBeenCalled();
+    expect(el.querySelector('#confirm-dialog')?.hasAttribute('is-open')).toBe(true);
+    el.querySelector<HTMLButtonElement>('#accept-confirm')!.click();
+    await flush();
+    expect(host).toHaveBeenCalledWith({ type: 'resolve', path: P1, mode: 'take-latest' });
+
+    // 2. Moved-links confirmation after promoting a backlog card.
+    host.mockClear();
+    const movedPath = 'docs/tasks/stage8/phase2/seeds/second_seed.md';
+    const refs = ['docs/tasks/stage8/phase1/briefs/tasks_app_redesign.md'];
+    host.mockResolvedValueOnce(
+      ok({ card: { ...state.pool.cards[1], path: movedPath, column: 'todo' } })
+    );
+    host.mockResolvedValueOnce(ok({ references: refs }));
+    host.mockResolvedValueOnce(ok({ fixed: 1 }));
+
+    el.querySelector<HTMLButtonElement>(`.card-menu-btn[data-path="${P2}"]`)!.click();
+    el.dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'move-to-stage' } })
+    );
+    el.querySelector<HTMLButtonElement>('#confirm-move-stage')!.click();
+    await flush();
+
+    expect(nativeConfirm).not.toHaveBeenCalled();
+    expect(el.querySelector('#confirm-dialog')?.hasAttribute('is-open')).toBe(true);
+    expect(el.querySelector('#confirm-dialog .confirm-paths code')?.textContent).toBe(refs[0]);
+    el.querySelector<HTMLButtonElement>('#accept-confirm')!.click();
+    await flush();
+    expect(host).toHaveBeenCalledWith({
+      type: 'fix-references',
+      path: movedPath,
+      referencingPaths: refs,
+    });
+    nativeConfirm.mockRestore();
+  });
 });
 
 describeAppElementContract<SharedTaskBacklogState, TasksBacklog>('spl-tasks-backlog', {

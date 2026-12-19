@@ -735,7 +735,7 @@ three from his validation, ruled on 2026-12-04:
   names its one page twice, so its second page is its first again, and the README and the cards
   said it holds one.
 - **Seeds, four:**
-  [the board asks about moved links in its own dialog](../../tasks/unassigned/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md);
+  [the board asks about moved links in its own dialog](../../tasks/stage8/phase4/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md);
   [how much of a PDF has arrived](../../tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md);
   [a picture beside a note, in the editor](../../tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md);
   and two more places a swapped link can steer, added to

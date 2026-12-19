@@ -673,3 +673,104 @@ describe('the stage view dialogs', () => {
     expect(host).not.toHaveBeenCalled();
   });
 });
+
+describe('confirmations (<modal-dialog id="confirm-dialog">)', () => {
+  it('asks about moved links in its own dialog with a path list, and fixes on confirm without window.confirm', async () => {
+    const nativeConfirm = vi.spyOn(window, 'confirm');
+    const el = mount();
+    const refs = ['docs/tasks/stage1/phase1/briefs/a.md', 'docs/tasks/stage1/phase1/specs/b.md'];
+    answerNext(ok({ card: { ...STATE.cards[0], path: 'docs/tasks/unassigned/specs/login.md' } }));
+    answerNext(ok({ references: refs }));
+    answerNext(ok({ fixed: 2 }));
+
+    $(el, `.card-menu-btn[data-path="${CARD}"]`).click();
+    el.dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'move-file:pool' } })
+    );
+    await flush();
+
+    expect(nativeConfirm).not.toHaveBeenCalled();
+    expect(isOpen(el, 'confirm-dialog')).toBe(true);
+    expect($(el, '#confirm-dialog').getAttribute('title')).toBe('Update links to moved card?');
+    expect(
+      [...el.querySelectorAll('#confirm-dialog .confirm-paths code')].map((c) => c.textContent)
+    ).toEqual(refs);
+    expect($(el, '#accept-confirm').hasAttribute('data-autofocus')).toBe(true);
+
+    $(el, '#accept-confirm').click();
+    expect(isOpen(el, 'confirm-dialog')).toBe(false);
+    await flush();
+
+    expect(opsOf('fix-references')).toEqual([
+      {
+        type: 'fix-references',
+        path: 'docs/tasks/unassigned/specs/login.md',
+        referencingPaths: refs,
+      },
+    ]);
+    expect(notified).toHaveBeenCalledWith({
+      message: 'Updated links in 2 file(s).',
+      type: 'success',
+    });
+    nativeConfirm.mockRestore();
+  });
+
+  it('declining the moved-links dialog sends no fix-references op', async () => {
+    const el = mount();
+    answerNext(ok({ card: { ...STATE.cards[0], path: 'docs/tasks/unassigned/specs/login.md' } }));
+    answerNext(ok({ references: ['docs/tasks/stage1/phase1/briefs/a.md'] }));
+
+    $(el, `.card-menu-btn[data-path="${CARD}"]`).click();
+    el.dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'move-file:pool' } })
+    );
+    await flush();
+
+    expect(isOpen(el, 'confirm-dialog')).toBe(true);
+    $(el, '#cancel-confirm').click();
+    await flush();
+
+    expect(isOpen(el, 'confirm-dialog')).toBe(false);
+    expect(opsOf('fix-references')).toEqual([]);
+  });
+
+  it('asks before Take latest with Cancel focused by default, and resolves only when confirmed', async () => {
+    const nativeConfirm = vi.spyOn(window, 'confirm');
+    const el = mount();
+    const diverged = structuredClone(STATE);
+    diverged.cards[0]!.diverged = 'metadata';
+    el.setState(diverged);
+
+    // First attempt: dismiss via Cancel -> no resolve op.
+    $(el, `.card-menu-btn[data-path="${CARD}"]`).click();
+    el.dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'resolve-take-latest' } })
+    );
+    await flush();
+
+    expect(nativeConfirm).not.toHaveBeenCalled();
+    expect(isOpen(el, 'confirm-dialog')).toBe(true);
+    expect($(el, '#confirm-dialog').getAttribute('title')).toBe('Discard local changes?');
+    expect($(el, '#cancel-confirm').hasAttribute('data-autofocus')).toBe(true);
+    $(el, '#cancel-confirm').click();
+    await flush();
+    expect(opsOf('resolve')).toEqual([]);
+
+    // Second attempt: confirm -> sends resolve op with take-latest.
+    answerNext(ok({ card: { ...STATE.cards[0], diverged: undefined } }));
+    $(el, `.card-menu-btn[data-path="${CARD}"]`).click();
+    el.dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'resolve-take-latest' } })
+    );
+    await flush();
+
+    $(el, '#accept-confirm').click();
+    await flush();
+    expect(opsOf('resolve')).toEqual([{ type: 'resolve', path: CARD, mode: 'take-latest' }]);
+    expect(notified).toHaveBeenCalledWith({
+      message: 'Draft discarded — showing latest.',
+      type: 'success',
+    });
+    nativeConfirm.mockRestore();
+  });
+});
