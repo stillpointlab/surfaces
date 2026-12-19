@@ -309,7 +309,8 @@ above for what each part once found.
 
 - [ ] A picture dropped on a folder's row → the row is marked while the file is over it; then
       "Adding …" and "Added 1 file."; the file is in that folder with the original's SHA-256,
-      and it opens, in its Edit view. The page's Undo takes it away and Redo brings it back.
+      and it opens, in its Preview, the focus on its row. Ctrl+Z (Cmd+Z on a Mac) takes it away,
+      as the page's Undo does, and Redo brings it back.
 - [ ] Three files picked from "Add files…" on a folder's menu, by the keyboard alone → each
       lands; three steps of undo, the newest first.
 - [ ] A file whose name is taken in that folder → added as `<name> 2.<ending>`, and the notice

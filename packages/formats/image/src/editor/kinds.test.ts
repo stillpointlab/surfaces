@@ -59,7 +59,7 @@ describe('each row of the table, from a file of that kind', () => {
     '%s is the moving row once it is known to move, whatever its kind',
     (file) => {
       expect(rowFor(media(file), true)).toBe('moving');
-      // Its header alone does not say: ImageDecoder is asked (the browser run).
+      // Its header alone does not say: its frames are counted (`framesIn`), then ImageDecoder asked.
       expect(rowFor(media(file))).not.toBe('moving');
     }
   );
@@ -89,6 +89,16 @@ describe('what each row offers', () => {
         over: false,
         copy: '.png',
       });
+    }
+  });
+
+  it('a copy alone, as a PNG, for a kind the browser it is open in cannot write', () => {
+    const row = KINDS.find((r) => r.id === 'unwritten')!;
+    expect(savesOf(row, 'photo.webp')).toEqual({ over: false, copy: '.png' });
+    expect(row.writes).toMatchObject({ type: 'image/png' });
+    // No header gives the row: the editor puts a file there once the browser has answered.
+    for (const file of ['quarters.jpg', 'quarters.webp', 'quarters-lossless.webp']) {
+      expect(rowOf(readHeader(media(file))).id, file).not.toBe('unwritten');
     }
   });
 

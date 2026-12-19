@@ -12,7 +12,8 @@
 // - `nameProblem` and `freeName`: a name the host would refuse, and a free name
 //   beside a taken one (`image.png`, then `image 2.png`);
 // - the run: the files on their way, the notice's line with Cancel, the next
-//   drop waiting its turn, and what landed listed, shown and, for one, opened;
+//   drop waiting its turn, and what landed listed, shown and, for one, opened in
+//   its Preview with the focus on its row;
 // - the page-wide guard: a drag of files that misses the tree is cancelled, so
 //   the browser does not leave the page to show the file.
 
@@ -381,14 +382,15 @@ export function createBringIn(
     for (const path of [...landed].reverse()) tree.reveal(path);
     const [first] = landed;
     if (count === 1 && !report.stopped) {
-      // As New file opens what it made; declined (unsaved edits elsewhere), its row has focus.
-      if (!(await context.navigate({ path: first, view: 'edit' }, 'push', true))) {
-        tree.reveal(first);
-        tree.focusRow(first);
-      }
-      return;
+      // It is shown, not edited: opened in its Preview, the focus on its row, so
+      // Ctrl+Z (Cmd+Z) is the page's and takes it back. In its editor the key
+      // would be the editor's, which has nothing of its own to undo yet. Declined
+      // (unsaved edits elsewhere), its row has the focus all the same.
+      await context.navigate({ path: first, view: 'preview' }, 'push', false);
+      tree.reveal(first);
     }
-    tree.focusRow(first);
+    // A file the tree does not show (git ignores it) has no row to take the focus.
+    if (!tree.focusRow(first) && lostFocus()) focusTree();
   }
 
   function lostFocus(): boolean {

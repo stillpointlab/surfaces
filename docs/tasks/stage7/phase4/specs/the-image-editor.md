@@ -319,3 +319,13 @@ Not tried: Safari; touch; Ctrl+Y on a Mac; a result too large for the browser's 
 the pane (the check itself is tested, a canvas that large would take hundreds of megabytes in
 a test). The package's browser run is Chromium alone, as every package's is; Firefox is by
 hand.
+
+**Changed after Jamie's validation in Safari, 2026-12-19 ([#280](https://github.com/stillpointlab/surfaces/pull/280)):**
+Safari was the browser not tried, and two things in it were wrong. It writes no WebP: asked for
+one it answers a PNG with no error, so a save of a WebP was refused after the edits were made.
+The editor now asks the browser when it opens a JPEG or a WebP whether it writes that type, and
+where it does not, offers a copy as a PNG and says why (a new row of the table, `unwritten`).
+And it has no `ImageDecoder`, so a moving GIF, PNG or WebP was taken as still and given every
+tool. A file's frames are now counted from its own bytes first (`src/shared/frames.ts`), and
+`ImageDecoder` is asked only where they say it is still. Both are tested in the browser run with
+Safari's answers imitated in Chromium; neither was run in Safari by an agent, which has none.

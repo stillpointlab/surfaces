@@ -223,3 +223,9 @@ Not shown here: that a browser stays on the page when a hand drops a file on the
 page cancels the drag, which is what stops it, but Playwright's browsers do not open a dropped
 file even on a page that cancels nothing, so there was no "before" to set it against. One for
 Jamie's validation.
+
+**Changed after Jamie's validation, 2026-12-19 ([#280](https://github.com/stillpointlab/surfaces/pull/280)):**
+one file brought in opens in its Preview with the focus on its row, where it opened in its Edit
+view with the focus in its editor, as New file's does. There Ctrl+Z (Cmd+Z) was the editor's,
+which had nothing of its own to undo, so the key did nothing after a drop. On the row it is the
+page's, and takes the file back.

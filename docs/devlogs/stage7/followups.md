@@ -262,3 +262,47 @@ their rulings are on its card, under "Decided". What follows is what the fixes l
   end, most likely an answer's body never read. On a disk mounted in user space that held up the
   removal of the test's folder; on an ordinary disk nothing shows.
   - Closed 2026-12-09 (Jamie: "close").
+
+### Jamie's validation
+
+Jamie ran [the validation card](../../tasks/stage7/phase5/tests/stage-7-validation.test.md) on
+2026-12-19, on a Mac, in Safari: a browser the stage did not try (the walk and every build ran
+Chromium and Firefox). His notes are on the card. What they found:
+
+- 2026-12-19 (the image editor, in Safari): a save of an edited WebP was refused: "The browser
+  wrote image/png where WebP was asked for, so nothing was saved." Safari writes no WebP, and
+  answers a PNG with no error. The refusal was right, and came only after the edits were made.
+  - Built 2026-12-19 ([#280](https://github.com/stillpointlab/surfaces/pull/280)), for
+    Jamie to rule on: the editor asks the browser, when it opens a JPEG or a WebP, whether it
+    writes that type. Where it does not, the picture is saved as a copy, a PNG, and a line says
+    so, as for a GIF. It makes what a WebP offers depend on the browser, which the table's own
+    words had ruled out for a GIF; the other way to keep that rule is a copy alone for every
+    WebP, in every browser.
+- 2026-12-19 (the same): the same words on a save of a file he had as a JPEG. The editor names
+  the type from the file's bytes and never from its ending, and asks for WebP only where the
+  bytes are a WebP's, so that file was a WebP under a JPEG's ending. Read from the code; the file
+  itself was not seen. A JPEG turned alone is not encoded at all, so the carried step (a turned
+  JPEG in the desktop's viewer) was not reached, and is still to run with a JPEG.
+- 2026-12-19 (the same): `moving.gif` opened with every tool and no line about its frames.
+  Whether a picture moves was asked of `ImageDecoder` alone, which Safari does not have, so the
+  file was taken as still. A moving PNG would have been saved over as its first frame.
+  - Built 2026-12-19 ([#280](https://github.com/stillpointlab/surfaces/pull/280)): a GIF's,
+    a PNG's and a WebP's frames are counted from the file's bytes first, in any browser.
+- 2026-12-19 (a file brought in): Cmd+Z after a drop did nothing. The file opened in its Edit
+  view with the focus in its editor, where the key is the editor's, and the image editor had
+  nothing of its own to undo. The page's Undo button did take the file away. In every browser.
+  - Built 2026-12-19 ([#280](https://github.com/stillpointlab/surfaces/pull/280)), for
+    Jamie to rule on, since the spec he ruled said it opens "as New file opens what it made":
+    one file brought in opens in its Preview with the focus on its row, where the key is the
+    page's.
+- 2026-12-19 (a file brought in, on a Mac): Escape pressed during a drag from the Finder took
+  the "+" from the pointer, the drag went on, and the file was added on release. The page has no
+  Escape of its own here and cannot have one: a browser sends a page no key while the system's
+  drag runs. The card's step was written from Linux, where the desktop ends the drag at Escape
+  and the browser tells the page the file has left. What Safari sends the page after an Escape
+  is not known, and no agent here has a Mac to see it. Not built: a drop refused where no
+  folder is marked was thought of and left, since Safari's order of events between rows is not
+  known either, and a guess there could drop a file a person meant to add.
+- 2026-12-19 (the card): two steps were not run. The large photo (20 megapixels or more) was
+  not tried. The other theme was not tried: the page follows the system's setting and has no
+  switch of its own, and he would not change the system's for the step.

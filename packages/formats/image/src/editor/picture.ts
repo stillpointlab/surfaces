@@ -29,7 +29,9 @@ type FrameDecoderClass = new (init: { data: BufferSource; type: string }) => Fra
 /**
  * How many frames the file has, asked of `ImageDecoder` once it has read the
  * whole file (`frameCount` is not final before). Where the browser has no
- * `ImageDecoder`, or it cannot read the type, the file is taken as still: 1.
+ * `ImageDecoder` (Safari), or it cannot read the type, it answers 1: the editor
+ * counts a file's frames from its bytes first (`framesIn`), and asks here only
+ * where they say it is still.
  */
 export async function frameCount(bytes: Uint8Array<ArrayBuffer>, type: string): Promise<number> {
   const Decoder = (globalThis as { ImageDecoder?: FrameDecoderClass }).ImageDecoder;
@@ -44,6 +46,23 @@ export async function frameCount(bytes: Uint8Array<ArrayBuffer>, type: string): 
     return 1;
   } finally {
     decoder?.close();
+  }
+}
+
+/**
+ * Whether this browser writes a picture as `writing` says, asked of a canvas of
+ * one pixel. A browser that cannot write a type answers a PNG with no error
+ * (Safari, asked for a WebP), which `encode` refuses at a save; asked when a
+ * file is opened, the editor offers a copy as a PNG instead and says why.
+ */
+export async function canWrite(writing: Writing): Promise<boolean> {
+  try {
+    const canvas = new OffscreenCanvas(1, 1);
+    if (!canvas.getContext('2d')) return false;
+    const blob = await canvas.convertToBlob({ type: writing.type, quality: writing.quality });
+    return blob.type === writing.type;
+  } catch {
+    return false;
   }
 }
 
