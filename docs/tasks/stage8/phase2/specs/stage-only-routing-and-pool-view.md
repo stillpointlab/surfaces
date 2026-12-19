@@ -1,5 +1,6 @@
 ---
 column: in-progress
+pr: 275
 created: 2026-12-18T15:30:00-07:00
 tags: [apps, host-contract, code]
 ---
