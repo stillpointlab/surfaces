@@ -17,7 +17,12 @@ import {
 import { tasksModule } from './module.js';
 import { parseOrderFileDetailed } from './pool.js';
 
-import type { SharedTaskBoardState, SharedTaskStageState, TreeNode } from './types.js';
+import type {
+  SharedTaskBacklogState,
+  SharedTaskBoardState,
+  SharedTaskStageState,
+  TreeNode,
+} from './types.js';
 import type { Result } from '@stillpointlab/common-format/app';
 import type {
   AppCoreRoundTrip,
@@ -272,7 +277,7 @@ const ROUND_TRIPS: AppCoreRoundTrip[] = [
       type: 'reorder-pool',
       paths: ['unassigned/specs/later.md', 'unassigned/seeds/idea.md'],
     },
-    view: { type: 'board', path: 'stage1/phase2' },
+    view: { type: 'pool' },
   },
   {
     name: 'move a pool card to a phase, pruning the order file',
@@ -345,9 +350,14 @@ function asRaised(op: AppCoreRoundTrip['op']): AppCoreRoundTrip['op'] {
   return op.type === 'create-card' ? raised : op;
 }
 
-/** A landing's redirect: the base, then a phase's page. */
-const phase = (stage: number, phaseNumber: number) => ({
-  redirect: `/stage/${stage}/phase/${phaseNumber}`,
+/** A landing's redirect: the base, then a stage's page. */
+const stageRedirect = (stage: number) => ({
+  redirect: `/stage/${stage}`,
+});
+
+/** A phase redirect: the base, then the stage filtered to that phase. */
+const phaseRedirect = (stage: number, phaseNumber: number) => ({
+  redirect: `/stage/${stage}?phase=${phaseNumber}`,
 });
 
 /** One card on a board's state, or on any row of a stage's. */
@@ -374,15 +384,20 @@ describeAppCore('tasks', {
     })),
     overLong: { type: 'set-title', path: card, title: 'x'.repeat(201) },
     pages: [
-      { name: 'the pointer’s phase', fixture: 'configured', path: '', answers: phase(1, 2) },
-      { name: 'the highest phase', fixture: 'minimal', path: '', answers: phase(1, 1) },
-      { name: 'the pointer, shaped', fixture: 'surfaces-shaped', path: '', answers: phase(2, 3) },
+      { name: 'the pointer’s stage', fixture: 'configured', path: '', answers: stageRedirect(1) },
+      { name: 'the highest stage', fixture: 'minimal', path: '', answers: stageRedirect(1) },
+      {
+        name: 'the pointer, shaped',
+        fixture: 'surfaces-shaped',
+        path: '',
+        answers: stageRedirect(2),
+      },
       {
         name: 'an old link to a phase',
         fixture: 'configured',
         path: '',
         query: { path: 'stage1/phase2' },
-        answers: phase(1, 2),
+        answers: phaseRedirect(1, 2),
       },
       {
         name: 'an old link to a board outside the convention',
@@ -390,11 +405,33 @@ describeAppCore('tasks', {
         path: '',
         query: { path: 'roadmap' },
       },
-      { name: 'a bare manifest’s first phase', fixture: 'flat', path: '', answers: phase(1, 1) },
+      {
+        name: 'a bare manifest’s first stage',
+        fixture: 'flat',
+        path: '',
+        answers: stageRedirect(1),
+      },
       { name: 'a stage', fixture: 'configured', path: '/stage/1' },
+      {
+        name: 'a stage filtered to a phase',
+        fixture: 'configured',
+        path: '/stage/1',
+        query: { phase: '2' },
+      },
       { name: 'a stage, shaped', fixture: 'surfaces-shaped', path: '/stage/2' },
-      { name: 'a phase', fixture: 'configured', path: '/stage/1/phase/2' },
-      { name: 'a phase with no folder yet', fixture: 'configured', path: '/stage/1/phase/9' },
+      { name: 'the backlog', fixture: 'configured', path: '/backlog' },
+      {
+        name: 'a legacy phase URL',
+        fixture: 'configured',
+        path: '/stage/1/phase/2',
+        answers: phaseRedirect(1, 2),
+      },
+      {
+        name: 'a legacy phase URL with no folder yet',
+        fixture: 'configured',
+        path: '/stage/1/phase/9',
+        answers: phaseRedirect(1, 9),
+      },
       {
         name: 'a stage that is no number',
         fixture: 'configured',
@@ -412,6 +449,13 @@ describeAppCore('tasks', {
         name: 'a manifest gone',
         fixture: 'configured',
         path: '/stage/1/phase/2',
+        snapshot: { paths: [] },
+        answers: 'not-found',
+      },
+      {
+        name: 'backlog with manifest gone',
+        fixture: 'configured',
+        path: '/backlog',
         snapshot: { paths: [] },
         answers: 'not-found',
       },
@@ -482,6 +526,22 @@ describeAppCore('tasks', {
           expect(cardOn(state, 'stage2/phase3/specs/tasks-core.md')).toMatchObject({
             movedFrom: 'stage2/phase1/specs/tasks-core.md',
           }),
+      },
+      {
+        name: 'a pool card and order file on the backlog view',
+        fixture: 'configured',
+        changes: [
+          { path: 'unassigned/seeds/idea.md', status: 'changed' },
+          { path: 'unassigned/order.yaml', status: 'changed' },
+        ],
+        view: { type: 'pool' },
+        shows: (state) => {
+          const backlog = state as SharedTaskBacklogState;
+          expect(
+            backlog.pool.cards.find((each) => each.path === 'unassigned/seeds/idea.md')
+          ).toMatchObject({ changed: true });
+          expect(backlog.pool.order).toEqual({ changed: true });
+        },
       },
     ],
   },

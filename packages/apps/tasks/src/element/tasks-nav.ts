@@ -22,12 +22,14 @@ import type { AppElement } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 
-/** The page's selection: a stage (and phase), or a board outside the stages. */
+/** The page's selection: a stage (and phase), the backlog, or a board outside the stages. */
 export interface TasksNavCurrent {
   stage: number | null;
   phase: number | null;
   /** The page shows a board from the "Boards…" bucket. */
   other: boolean;
+  /** The page shows the global backlog pool (`/backlog`). */
+  backlog?: boolean;
   boardPath: string;
 }
 
@@ -47,6 +49,8 @@ export interface TasksNavState {
 export interface TasksNavLinks {
   stage(stage: number): string;
   phase(stage: number, phase: number): string;
+  /** The global backlog pool page (`/backlog`). */
+  backlog(): string;
   /** A board from the "Boards…" bucket, by its folder path. */
   board(path: string): string;
 }

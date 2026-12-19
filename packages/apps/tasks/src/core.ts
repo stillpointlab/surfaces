@@ -24,12 +24,18 @@ import {
   editTasksManifest,
   setTasksCurrent,
 } from './manifestOps.js';
-import { projectTasksBoard, projectTasksNav, projectTasksStage } from './projection.js';
+import {
+  projectTasksBacklog,
+  projectTasksBoard,
+  projectTasksNav,
+  projectTasksStage,
+} from './projection.js';
 
 import type { CardMoveTarget } from './cardOps.js';
 import type { CreateTasksInput } from './create.js';
 import type { TasksHostFacts, TasksNavProjection, TasksSnapshot } from './projection.js';
 import type {
+  SharedTaskBacklogState,
   SharedTaskBoardState,
   SharedTaskManifestEditOp,
   SharedTasksManifest,
@@ -43,6 +49,8 @@ export type TasksViews = {
   board: { params: { path: string }; state: SharedTaskBoardState };
   /** One stage's phases as rows, for `<spl-task-board>`'s stage view. */
   stage: { params: { stage: number }; state: SharedTaskStageState };
+  /** The global backlog pool, for `/backlog`. */
+  pool: { params: object; state: SharedTaskBacklogState };
   /** The nav, for `<spl-tasks-nav>` (the page adds its selection). */
   nav: { params: object; state: TasksNavProjection };
 };
@@ -138,6 +146,8 @@ export const tasksCore: AppCore<
         return projectTasksBoard(snapshot, asked.path!, facts) as Projected;
       case 'stage':
         return projectTasksStage(snapshot, asked.stage!, facts) as Projected;
+      case 'pool':
+        return projectTasksBacklog(snapshot, facts) as Projected;
       default:
         return projectTasksNav(snapshot) as Projected;
     }

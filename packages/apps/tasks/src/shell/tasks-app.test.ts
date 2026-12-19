@@ -23,12 +23,17 @@ import { tasksModule } from '../module.js';
 import { tasksPages } from '../pages.js';
 
 import { TASKS_CHECKIN_WORDS } from './checkin.js';
+import { currentOf, leavesPage } from './links.js';
 
 import type { TaskBoard } from '../element/task-board.js';
 import type { TasksNav } from '../element/tasks-nav.js';
 import type { TasksElementOps } from '../module.js';
 import type { TasksNavProjection, TasksSnapshot } from '../projection.js';
-import type { SharedTaskBoardState, SharedTaskStageState } from '../types.js';
+import type {
+  SharedTaskBacklogState,
+  SharedTaskBoardState,
+  SharedTaskStageState,
+} from '../types.js';
 import type { TasksApp } from './tasks-app.js';
 import type { CheckinReview } from '@stillpointlab/checkin-review-component';
 import type {
@@ -111,9 +116,16 @@ const STAGE_STATE = tasksCore.project(
   { type: 'stage', stage: 1 },
   {}
 ) as SharedTaskStageState;
+const POOL_STATE = tasksCore.project(SNAPSHOT, { type: 'pool' }, {}) as SharedTaskBacklogState;
 
 const extrasFor = (
-  current: { stage: number | null; phase: number | null; other?: boolean; boardPath?: string },
+  current: {
+    stage: number | null;
+    phase: number | null;
+    other?: boolean;
+    backlog?: boolean;
+    boardPath?: string;
+  },
   docsRoot = 'docs/tasks'
 ): Record<string, unknown> => ({
   nav: {
@@ -142,6 +154,14 @@ const stageInput = (overrides: Partial<AppShellInput> = {}): AppShellInput =>
     view: { type: 'stage', stage: 1 },
     state: STAGE_STATE,
     extras: extrasFor({ stage: 1, phase: null }),
+    ...overrides,
+  });
+
+const poolInput = (overrides: Partial<AppShellInput> = {}): AppShellInput =>
+  boardInput({
+    view: { type: 'pool' },
+    state: POOL_STATE,
+    extras: extrasFor({ stage: null, phase: null, backlog: true }),
     ...overrides,
   });
 
@@ -299,6 +319,18 @@ describe('<spl-tasks-app> views', () => {
     expect(el.querySelector('.tasks-refresh')).not.toBeNull();
   });
 
+  it('renders the backlog pool placeholder cleanly for { type: "pool" }', async () => {
+    const el = mountShell(poolInput());
+    await el.whenReady();
+    expect(el.querySelector('spl-task-board')).toBeNull();
+    const section = el.querySelector('.board-layout > .tasks-backlog-placeholder')!;
+    expect(section.querySelector('h2')?.textContent).toBe('Backlog');
+    expect(section.textContent).toContain('An idea');
+
+    el.setState(poolInput({ state: null }));
+    expect(el.querySelector('.tasks-backlog-placeholder')?.textContent).toContain('Could not load');
+  });
+
   it('shows the empty state in the board’s place, naming the folder, with the strip', () => {
     const el = mountShell(emptyInput());
     expect(el.querySelector('spl-task-board')).toBeNull();
@@ -349,10 +381,10 @@ describe('<spl-tasks-app> views', () => {
   });
 
   it('renders what tasks’ pages resolve, under a fragment base', async () => {
-    const matched = matchAppPage(tasksPages, '/stage/1/phase/1')!;
+    const matched = matchAppPage(tasksPages, '/stage/1')!;
     const resolved = await matched.page.resolve({
       params: matched.params,
-      query: {},
+      query: { phase: '1' },
       base: FRAGMENT_BASE,
       manifestPath: MANIFEST,
       project: async (view) => tasksCore.project(SNAPSHOT, view as never, {}),
@@ -364,8 +396,25 @@ describe('<spl-tasks-app> views', () => {
       state: tasksCore.project(SNAPSHOT, resolved.view as never, {}) as object,
       extras: resolved.extras,
     });
-    expect(cardTitles(el).sort()).toEqual(['Login', 'Onboarding']);
+    expect(boardOf(el).getAttribute('variant')).toBe('stage');
     expect(stripOf(el).querySelector('.tasks-current-marker')).not.toBeNull();
+
+    const backlogMatch = matchAppPage(tasksPages, '/backlog')!;
+    const backlogResolved = await backlogMatch.page.resolve({
+      params: backlogMatch.params,
+      query: {},
+      base: FRAGMENT_BASE,
+      manifestPath: MANIFEST,
+      project: async (view) => tasksCore.project(SNAPSHOT, view as never, {}),
+    });
+    if (!('view' in backlogResolved) || backlogResolved.view === null) throw new Error('no view');
+    el.setState({
+      base: FRAGMENT_BASE,
+      view: backlogResolved.view,
+      state: tasksCore.project(SNAPSHOT, backlogResolved.view as never, {}) as object,
+      extras: backlogResolved.extras,
+    });
+    expect(el.querySelector('.tasks-backlog-placeholder')?.textContent).toContain('An idea');
   });
 });
 
@@ -379,6 +428,7 @@ describe('<spl-tasks-app> links', () => {
     expect(
       [...strip.querySelectorAll('a.tasks-tab-link')].map((a) => a.getAttribute('href'))
     ).toEqual([`${base}/stage/1`, `${base}/stage/2`]);
+    expect(strip.links!.backlog()).toBe(`${base}/backlog`);
 
     const seen = collect(['navigate']);
     change(strip.querySelector<HTMLSelectElement>('.tasks-tab-filter')!, '2');
@@ -386,7 +436,7 @@ describe('<spl-tasks-app> links', () => {
     seen.stop();
     expect(
       seen.events.map((event) => (event as CustomEvent<{ href: string }>).detail.href)
-    ).toEqual([`${base}/stage/1/phase/2`, `${base}?path=${encodeURIComponent(OTHER)}`]);
+    ).toEqual([`${base}/stage/1?phase=2`, `${base}?path=${encodeURIComponent(OTHER)}`]);
   });
 
   it('links pages the module’s pages read back', () => {
@@ -394,11 +444,29 @@ describe('<spl-tasks-app> links', () => {
     const { links } = stripOf(el);
     const subPath = (href: string): string => href.slice(FRAGMENT_BASE.length).split('?')[0]!;
     expect(matchAppPage(tasksPages, subPath(links!.stage(2)))?.params).toEqual({ stage: '2' });
-    expect(matchAppPage(tasksPages, subPath(links!.phase(1, 2)))?.params).toEqual({
-      stage: '1',
-      phase: '2',
-    });
+    const phaseHref = links!.phase(1, 2);
+    expect(matchAppPage(tasksPages, subPath(phaseHref))?.params).toEqual({ stage: '1' });
+    expect(phaseHref.split('?')[1]).toBe('phase=2');
+    expect(matchAppPage(tasksPages, subPath(links!.backlog()))?.page.path).toBe('/backlog');
     expect(matchAppPage(tasksPages, subPath(links!.board(OTHER)))?.page.path).toBe('');
+  });
+
+  it('currentOf and leavesPage handle pool views without leaving /backlog on refresh', () => {
+    expect(currentOf({ type: 'pool' }, NAV)).toEqual({
+      stage: null,
+      phase: null,
+      other: false,
+      backlog: true,
+      boardPath: '',
+    });
+    const emptyNav: TasksNavProjection = {
+      nav: { stages: [], other: [] },
+      currentPointer: null,
+      currentPointerPath: null,
+      doneColumn: 'done',
+    };
+    expect(leavesPage({ type: 'pool' }, NAV)).toBe(false);
+    expect(leavesPage({ type: 'pool' }, emptyNav)).toBe(false);
   });
 
   it('follows a new base on the next state', () => {
@@ -481,6 +549,8 @@ describe('<spl-tasks-app> learn and opView', () => {
     expect(board.opView({ type: 'reorder-pool' })).toEqual({ type: 'board', path: BOARD });
     const stage = mountShell(stageInput());
     expect(stage.opView({ type: 'reorder-pool' })).toEqual({ type: 'stage', stage: 1 });
+    const pool = mountShell(poolInput());
+    expect(pool.opView({ type: 'reorder-pool' })).toEqual({ type: 'pool' });
     expect(mountShell(emptyInput()).opView({ type: 'reorder-pool' })).toBeUndefined();
     for (const type of [...tasksModule.coreOps, ...tasksModule.hostOps, ...TASKS_SHELL_OPS]) {
       if (type !== 'reorder-pool') expect(board.opView({ type })).toBeUndefined();
@@ -666,6 +736,31 @@ describe('<spl-tasks-app> Refresh', () => {
     await tick();
     seen.stop();
     expect(seen.events.map((event) => (event as CustomEvent).detail.href)).toEqual([PATH_BASE]);
+  });
+
+  it('stays on /backlog after Refresh and reads the pool again', async () => {
+    const snapshot = snapshotOf();
+    const el = mountShell(poolInput());
+    const asked = attachHost(el, snapshot);
+    const seen = collect(['navigate']);
+    write(snapshot, [
+      {
+        kind: 'create',
+        path: 'docs/tasks/unassigned/briefs/fresh.md',
+        content: card(['title: Fresh idea'], '# Fresh'),
+      },
+    ]);
+    el.querySelector<HTMLButtonElement>('.tasks-refresh')!.click();
+    await tick();
+    await tick();
+    seen.stop();
+    expect(seen.events).toEqual([]);
+    expect(asked).toEqual([
+      { type: 'refresh' },
+      { type: 'project', view: { type: 'nav' } },
+      { type: 'project', view: { type: 'pool' } },
+    ]);
+    expect(el.querySelector('.tasks-backlog-placeholder')?.textContent).toContain('Fresh idea');
   });
 });
 
@@ -955,6 +1050,7 @@ describe('<spl-tasks-app> hostile input', () => {
   it.each([
     ['a board', boardInput()],
     ['a stage', stageInput()],
+    ['the backlog pool', poolInput()],
     ['the empty state', emptyInput()],
     ['a view it does not know', boardInput({ view: { type: 'calendar' }, state: null })],
   ])('escapes every string of %s', async (_name, input) => {
