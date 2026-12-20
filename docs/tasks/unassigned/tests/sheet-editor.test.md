@@ -15,7 +15,8 @@ tags: [formats]
 > place: a file in a folder, Save, the Changes view and the commit.
 >
 > This card is the plan. A walk of it is a copy under a stage's `tests/`, ticked, with a note
-> under any step that was not driven or did not pass.
+> under any step that was not driven or did not pass. It was first walked on 2026-12-20
+> (`stage8/phase7/tests`), and its words were corrected from what that walk saw.
 
 A hand and script pass over CSV and `.sheet` files: the preview, selection, editing, the clipboard
 and clear commands, the structure, text-formatting and value-formatting controls, and what the
@@ -38,7 +39,8 @@ Background: [`packages/formats/sheet/README.md`](../../../../packages/formats/sh
       rows); `broken.sheet` (the harness fixture ".sheet malformed formatting").
 - [ ] `manual-sheet.csv` made empty at the folder's root, by the explorer's "New file…".
 - [ ] The harness: `npm run dev`, open the address it prints, and choose the sheet format. Its
-      fixture picker, Read-only, Narrow panes and Dark are used below.
+      fixture picker, Read-only, Narrow panes and Dark are used below. Its Raw box stays ticked
+      after a fixture that cannot be read: untick it before the next.
 - [ ] The browser's developer tools at hand, for the focus, the console and the network.
 - [ ] A spreadsheet application at hand for the clipboard step marked **by hand**. Chromium,
       Firefox and Safari, each where there is one.
@@ -57,14 +59,16 @@ Background: [`packages/formats/sheet/README.md`](../../../../packages/formats/sh
       cells are spreadsheet-dense at the browser's normal zoom.
 - [ ] Edit → the same file in `<sheet-editor>`, A1 active, nothing unsaved. Preview and Edit
       again → the same file, and no second file in the folder.
-- [ ] `sheets/edge-cases.csv` → the columns run to `AB`; the quoted commas, the doubled quotes,
-      the line break inside a cell, the short rows and the `<script>` text each show as text in
-      their cells, and no script runs.
+- [ ] `sheets/edge-cases.csv` → the columns run to `AB` in the preview, and to `AC` in the
+      editor, whose last column is the virtual one; the quoted commas, the doubled quotes, the
+      line break inside a cell, the short rows and the `<script>` text are each text in their
+      cells, and no script runs.
 
 ### 1B. Selection and movement
 
-- [ ] `manual-sheet.csv` in Edit: A1 can be selected though the file is empty; arrow keys into
-      the virtual cells leave nothing unsaved.
+- [ ] `manual-sheet.csv` in Edit: A1 can be selected though the file is empty. It is the only
+      cell (the virtual row and column come with the first filled cell), and the arrow keys
+      leave nothing unsaved.
 - [ ] A 3×3 table typed in, then each arrow key → the active outline moves one cell, does not
       wrap, and stops at the top and left edges.
 - [ ] Shift held while moving right and down → one rectangle is highlighted; back the other way
@@ -106,13 +110,15 @@ Background: [`packages/formats/sheet/README.md`](../../../../packages/formats/sh
 
 - [ ] A change typed with the cell's draft still open → the page marks the file unsaved. Save
       with the draft open → the file on disk holds what was typed.
-- [ ] Save, Ctrl+S and Cmd+S each write the file once; the file on disk is the exact CSV, with
-      no formula escaping and no BOM that was not there.
+- [ ] Save, Ctrl+S and Cmd+S each write the file once; the file on disk is the editor's CSV,
+      with no formula escaping and no BOM that was not there. A row that was quoted without need
+      is written without those quotes, edited or not.
 - [ ] The page reloaded → the same file in the same view, with what was saved.
 - [ ] With unsaved edits, another file chosen in the tree → the page asks first; staying keeps
       the edits.
 - [ ] In a repository, a saved change → the tree marks the file changed, and Changes shows the
-      edit as a text diff, the file at `HEAD` on the left.
+      edit as a text diff, the file at `HEAD` on the left. A row whose quotes Save dropped is
+      marked too.
 - [ ] The file changed on disk by another program, with no unsaved edits → the editor shows the
       new content. With unsaved edits → a banner offers Reload, and the edits are kept.
 - [ ] Commit → the review lists the file; committed → the tree's mark is gone, Changes is no
@@ -146,8 +152,9 @@ Background: [`packages/formats/sheet/README.md`](../../../../packages/formats/sh
       the file on disk is what the editor shows, a `.csv` with no YAML and a `.sheet` with its
       envelope.
 - [ ] Tab into the toolbar and across it by keyboard → the focus is visible and each control
-      has a name. In the harness with Read-only on, every structure control is disabled; turned
-      on during an open edit, the edit is cancelled, not committed.
+      has a name. In the harness with Read-only on, every structure control is disabled and the
+      Raw Text switch is not. `readonly` set by script during an open edit cancels the edit. (The
+      harness's own box takes the focus first, and that commits it.)
 - [ ] Light and dark (the harness), and the local host's pane made narrow → the toolbar stays
       inside the editor while the grid scrolls under it both ways; the page gets no horizontal
       scrollbar and the toolbar does not scroll away.
@@ -161,24 +168,25 @@ Background: [`packages/formats/sheet/README.md`](../../../../packages/formats/sh
       preview show the same bold, italic, strikethrough, horizontal and vertical alignment, with
       the cells' text unchanged; the preview has no toolbar.
 - [ ] In the `.sheet` editor the toolbar's order is Bold, Italic, Strikethrough, horizontal
-      alignment, vertical alignment, the five value-format controls, then the six structure
-      controls. Rectangles of one state and of mixed states selected → the emphasis buttons and
+      alignment, vertical alignment, the five value-format controls, the six structure
+      controls, then the Raw Text switch. Rectangles of one state and of mixed states selected → the emphasis buttons and
       the two alignment icons follow the whole selection, and nothing becomes unsaved.
 - [ ] Both alignment menus opened by pointer and by keyboard: Up, Down, Home, End, Enter, Space,
       Escape, Tab and a click outside → one menu open at most, the checked entry right, focus
       back where it should be, and the grid's selection unchanged.
 - [ ] Emphasis and both alignments applied to ordinary, ragged and merged selections, then a row
-      and a column inserted and deleted through the styled ranges → the values and the short
-      rows are intact, a merged selection is formatted as one unit, and the saved A1 rules move,
-      grow and shrink with the structure.
+      and a column inserted and deleted through the styled ranges → the values are intact, a
+      merged selection is formatted as one unit, and the saved A1 rules move, grow and shrink
+      with the structure. A row command leaves a short row as it was; a column command pads it.
 - [ ] Save, reload, Back and Forward, Changes, then a commit → each shows the same whole `.sheet`
       text, with `presentation.formats` and `alignments` in their canonical form.
-- [ ] The harness's Read-only on a valid `.sheet` → all sixteen controls are there and disabled.
-      In light and dark and in narrow panes, the pressed, mixed and focus states are legible,
+- [ ] The harness's Read-only on a valid `.sheet` → all sixteen controls are there and disabled;
+      the Raw Text switch stays enabled. In light and dark and in narrow panes, the pressed, mixed and focus states are legible,
       the toolbar scrolls sideways inside the editor where it must, the grid scrolls under it,
       and the page does not overflow.
-- [ ] A `.csv` in the editor → the six structure controls alone. Selecting, every control, undo
-      and Save never add YAML, or any format, alignment or value format, to the file.
+- [ ] A `.csv` in the editor → the six structure controls and the Raw Text switch alone.
+      Selecting, every control, undo and Save never add YAML, or any format, alignment or value
+      format, to the file.
 
 ### 1I. The cell clipboard and clear
 
@@ -211,9 +219,10 @@ Background: [`packages/formats/sheet/README.md`](../../../../packages/formats/sh
       Number, Currency, Percent, Date, Time and Date time; the Automatic cell and the text that
       does not fit show their exact raw text, with no guessed type and no error markup.
 - [ ] Currency, Percent, Decrease decimal places, Increase decimal places and each entry of the
-      Value format menu, on one cell and on a rectangle → navigation shows the formatted text;
-      Enter and F2, and a copy from the grid, give the exact raw strings, leading zeroes, spaces
-      and formula-like text included; committing an edit formats it again.
+      Value format menu, on one cell and on a rectangle → navigation shows the formatted text
+      for a value that fits the format, and the raw text for one that does not (leading zeroes,
+      spaces around it, formula-like text); Enter and F2, and a copy from the grid, give the
+      exact raw strings; committing an edit formats it again.
 - [ ] Ranges of one kind and precision and of mixed ones selected, then the Value format menu
       worked by pointer and by keyboard (Up, Down, Home, End, Enter, Space, Escape, Tab, a click
       outside) → the current and mixed labels, the checked entry, where focus returns, one menu
@@ -222,7 +231,7 @@ Background: [`packages/formats/sheet/README.md`](../../../../packages/formats/sh
 - [ ] Formats applied across horizontal and rectangular merges and across missing fields in
       short rows, then rows and columns inserted and deleted through them → a merge-expanded
       selection is formatted without making the missing values, and the A1 rules move with the
-      structure while the other presentation and the rows' shapes are intact.
+      structure while the other presentation is intact. A column command pads a short row.
 - [ ] Raw edits and value-format commands undone and redone, each on its own; then Save, reload,
       Back and Forward, Changes and a commit → each holds the same whole `.sheet`, with
       `presentation.valueFormats` and the raw CSV body unchanged, and undo back to the start
@@ -232,31 +241,36 @@ Background: [`packages/formats/sheet/README.md`](../../../../packages/formats/sh
       checked and focus states, the toolbar's and the grid's own scrolling and the preview are
       legible, and the page does not overflow.
 - [ ] The same selecting, structure edits, undo, Save and reload on a `.csv` → the six structure
-      controls alone: no value-format control, menu or action, and the file stays CSV with no
-      YAML.
+      controls and the Raw Text switch alone: no value-format control, menu or action, and the
+      file stays CSV with no YAML.
 
 ## 2. Ordinary error paths
 
-- [ ] The harness's **Malformed CSV** and **Over 256 KiB** → an error a screen reader is told,
-      and no edit can start; **1,001 rows** → readable, with a notice that it is cut short, and
-      it cannot be changed or serialized as its first rows alone.
+- [ ] The harness's **Malformed CSV** and **Over 256 KiB** → the editor opens as raw text: the
+      whole source in a field, a notice in a live region saying what is wrong, and a toolbar of
+      the Raw Text switch alone, which refuses to leave ("The sheet still cannot be read."). No
+      grid edit can start. **1,001 rows** → raw text with its notice; the switch turned off gives
+      a grid of the first 1,000 rows that cannot be edited and says so. Nothing ever serializes
+      the first rows alone.
 - [ ] The harness's **Rejected merge fallback** → the whole table unmerged, with its diagnostic;
       the selection works and no covered value is gone.
 - [ ] The harness's Read-only → the selection and the content can be read; Enter, F2 and typing
       open no edit.
 - [ ] `sheets/malformed.csv`, `sheets/large.csv` and `sheets/long.csv` in the local host, in
-      Preview and in Edit → each says what is wrong in words, the file's text can still be
-      reached, and Save writes nothing that loses part of the file.
+      Preview and in Edit → each says what is wrong in words; in Edit the file's whole text can
+      be reached as raw text, and Save writes nothing that loses part of the file. The preview of
+      `long.csv` is its first 1,000 rows, with a notice.
 - [ ] `sheets/broken.sheet` → the whole source can still be reached, a diagnostic is shown, and
-      no structure or formatting control can write part of the table or drop the envelope.
+      the Raw Text switch is the only control: no structure or formatting control can write part
+      of the table or drop the envelope.
 - [ ] The editor's file blocked in the developer tools, then Edit on a `.csv` → the page says the
-      view could not be loaded, and the rest of the page still works.
+      format for the file could not be loaded, and the tree and the other files still work.
 
 ## 3. End-to-end sweep
 
 - [ ] `sheets/inventory.csv` in Edit → move to the Deluxe Widget row → quick-edit `on_hand` and
       commit to the right → F2 on `notes`, a line break by Alt/Option+Enter, commit down → Save
-      → Changes shows the two cells → Commit. The name with the comma, the accented word, the
+      → Changes shows the two rows, and any row whose quotes Save dropped → Commit. The name with the comma, the accented word, the
       formula-like text, the note of two lines and the rows not touched are all as text in the
       committed file, and the focus is on the cell expected after each edit.
 

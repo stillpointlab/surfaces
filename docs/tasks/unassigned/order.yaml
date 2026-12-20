@@ -149,8 +149,16 @@
 - unassigned/seeds/how-much-of-a-pdf-has-arrived.md
 - unassigned/seeds/a-picture-beside-a-note-in-the-editor.md
 
+# From the walk of the sheet editor's test plan (2026-12-20). Its three faults were fixed
+# in their own pull requests; these four are what is left.
+- unassigned/seeds/a-mended-sheet-keeps-its-error-notice.md
+- unassigned/seeds/the-sheet-grids-scroll-area-is-a-tab-stop-in-firefox.md
+- unassigned/seeds/a-sheet-cells-second-line-is-not-shown.md
+- unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md
+
 # Test plans moved from Context Manager (2026-11-14). Each is rewritten for the
-# local host or the harness before it is walked.
+# local host or the harness before it is walked. The sheet plan was rewritten and first
+# walked on 2026-12-20 (stage8/phase7/tests).
 - unassigned/tests/sheet-editor.test.md
 - unassigned/tests/config-driven-inventory-fields.test.md
 - unassigned/tests/task-board-refresh.test.md
