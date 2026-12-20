@@ -70,6 +70,96 @@
   }
 }
 
+// A code block and its copy button (copy-code.ts). The wrapper holds the button
+// so that it stays at the corner while a long line scrolls the block. The block
+// keeps its own margins: a wrapper with no border or padding lets them through.
+.md-code-block {
+  position: relative;
+
+  .md-code-copy {
+    position: absolute;
+    top: $spacing-xs;
+    right: $spacing-xs;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-sm;
+    background: $background-primary;
+    color: $text-muted;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+
+    &:hover {
+      background: $background-hover;
+      color: $text-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+
+    &[data-state='copied'] {
+      color: $success-color;
+    }
+
+    &[data-state='failed'] {
+      color: $error-color;
+    }
+  }
+
+  // Shown while the pointer is over the block, while the button has the focus,
+  // and while it says what happened.
+  &:hover .md-code-copy,
+  .md-code-copy:focus-visible,
+  .md-code-copy[data-state] {
+    opacity: 1;
+  }
+
+  .md-code-copy-icon {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+  }
+
+  .md-code-copy-icon--done,
+  .md-code-copy[data-state='copied'] .md-code-copy-icon--copy {
+    display: none;
+  }
+
+  .md-code-copy[data-state='copied'] .md-code-copy-icon--done {
+    display: block;
+  }
+}
+
+// No pointer to hover with (a touch screen): the button is always there.
+@media (hover: none) {
+  .md-code-block .md-code-copy {
+    opacity: 1;
+  }
+}
+
+@media print {
+  .md-code-block .md-code-copy {
+    display: none;
+  }
+}
+
+// What a screen reader hears after a copy: in the tree, and not on the page.
+.md-preview-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 // The raw view (view="raw"): the source, exactly as set.
 .md-preview-raw[hidden] {
   display: none;

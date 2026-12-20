@@ -96,6 +96,23 @@ If the kept text would read differently beside its new neighbours (two lists tha
 adjacent join into one), nothing is kept and the whole document is written by the serializer, as
 it was before this rule.
 
+### A code block's copy button, in the preview
+
+`<md-preview>` gives each code block (`<pre><code>`, fenced or indented) a button over its top
+right corner that copies the block's code: the text alone, without its fences and without the
+line break the renderer ends a block with. The button shows while the pointer is over the block
+or the focus is on it, always on a screen with no pointer to hover, and never in print. After a
+press it shows a tick and "Copied" for two seconds, or "Could not copy", and says the same in a
+live region for a screen reader.
+
+The element adds the buttons itself, after the renderer's markup is placed, so a host's sanitizer
+never sees one. Each block is wrapped in a `div.md-code-block`, which is there by the time
+`md-preview-rendered` is sent: a host that looks for `.md-preview-body > pre` finds the wrapper in
+its place. The copy uses the clipboard API, and where a page has none (it is not a secure context)
+the older `document.execCommand('copy')`.
+
+The editor's rich view has no such button yet.
+
 ### Rendering markdown (no DOM required)
 
 ```ts
