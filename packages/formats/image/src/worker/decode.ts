@@ -8,20 +8,26 @@
 //
 // - there is no `ImageDecoder` (Safari), it cannot read the type, or it fails;
 // - its picture is not the size the editor's own decode gave;
-// - its frame has an alpha channel, or is of a format not listed here. Chromium's
-//   `ImageDecoder` gives a lossy WebP with a clear part other colours than its
-//   `createImageBitmap` does (off by up to 4 in 255), and a save must not depend
-//   on where it was worked. So a picture with a clear part still stalls Firefox's
-//   page for its decode, as does a GIF there (Firefox's frame of a GIF has alpha).
+// - its frame is not RGB with no alpha channel (`BGRX`, `RGBX`). Two kinds of
+//   frame gave other pixels than `createImageBitmap` of the same file, and a
+//   save must not depend on where it was worked:
+//   - a frame with alpha: Chromium's, of a lossy WebP with a clear part, is
+//     off by up to 4 in 255;
+//   - a YUV frame (`I420` and its kin), which is turned to RGB by other code
+//     than the file's decoder: Chromium hands a JPEG over so on some machines
+//     (this repository's CI, not the machine it was written on), off by 1, and
+//     with its orientation tag not applied.
+//   So a picture with a clear part still stalls Firefox's page for its decode,
+//   as does a GIF there (Firefox's frame of a GIF has alpha).
 //
-// A frame with no alpha channel is the page's decode pixel for pixel, its
-// orientation tag applied and its colour converted, in Chromium 159 and Firefox
-// 159: `work.browser.test.ts` holds it to that for every test picture.
+// An RGB frame with no alpha is the page's decode pixel for pixel: the file's
+// own decoder made its colours, its orientation tag applied, and there is no
+// alpha to round. `work.browser.test.ts` holds every frame it is given to that.
 
 import type { Decode } from '../editor/picture';
 
-/** The frame formats with no alpha channel, as `VideoFrame.format` names them. */
-const OPAQUE = new Set(['BGRX', 'RGBX', 'I420', 'I422', 'I444', 'NV12']);
+/** The frame formats that are RGB with no alpha channel, as `VideoFrame.format` names them. */
+const TRUSTED = new Set(['BGRX', 'RGBX']);
 
 interface Frame {
   format: string | null;
@@ -55,7 +61,7 @@ export async function byDecoder(
     if (!(await Decoder.isTypeSupported(blob.type))) return null;
     decoder = new Decoder({ data: blob.stream(), type: blob.type });
     frame = (await decoder.decode({ frameIndex: 0, completeFramesOnly: true })).image;
-    if (!frame.format || !OPAQUE.has(frame.format)) return null;
+    if (!frame.format || !TRUSTED.has(frame.format)) return null;
     const bitmap = await createImageBitmap(frame as unknown as ImageBitmapSource);
     if (bitmap.width === size.width && bitmap.height === size.height) return bitmap;
     bitmap.close();

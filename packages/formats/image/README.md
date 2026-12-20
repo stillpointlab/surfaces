@@ -152,12 +152,16 @@ The save itself takes as long as it did (0.5 s and 2.1 to 2.4 s).
 - **The worker decodes with `ImageDecoder` where it can** (`src/worker/decode.ts`). Firefox
   decodes `createImageBitmap` on the page's main thread even when a worker asks, which left a
   stall of 0.15 s and 0.6 s in the table's two rows. The decoder is trusted no further than it
-  was checked: its frame must be the size the editor's own decode gave, and of a format with no
-  alpha channel. Such a frame is the page's decode pixel for pixel in both browsers, its
-  orientation tag applied and its colour converted (the browser tests hold it to that for every
-  test picture). Chromium's `ImageDecoder` gives a lossy WebP with a clear part other colours
-  than its `createImageBitmap` does, off by up to 4 in 255, so a picture with a clear part is
-  decoded as the page decodes it.
+  was checked: its frame must be the size the editor's own decode gave, and RGB with no alpha
+  channel (`BGRX`, `RGBX`). Such a frame is the page's decode pixel for pixel, its orientation
+  tag applied and its colour converted: the file's own decoder made its colours, and there is
+  no alpha to round. Two other kinds of frame are not, so a picture that gives one is decoded
+  as the page decodes it:
+  - a frame with alpha: Chromium's `ImageDecoder` gives a lossy WebP with a clear part other
+    colours than its `createImageBitmap` does, off by up to 4 in 255;
+  - a YUV frame, which other code turns to RGB: Chromium hands a JPEG over so on some machines
+    (this repository's CI, and not the machine the worker was written on), off by 1 and with
+    the orientation tag not applied.
 - **What still stalls the page:** in Firefox, the decode of a picture with a clear part, and of
   a GIF (Firefox's frame of a GIF has an alpha channel), at a save; and in Firefox the decode as
   a picture is opened, which is the page's own. Safari has no `ImageDecoder` for the worker to
