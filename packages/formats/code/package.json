@@ -38,6 +38,11 @@
       "import": "./dist/diff.js",
       "require": "./dist/diff.cjs"
     },
+    "./diff-options": {
+      "types": "./dist/diff-options.d.ts",
+      "import": "./dist/diff-options.js",
+      "require": "./dist/diff-options.cjs"
+    },
     "./editor": {
       "types": "./dist/editor.d.ts",
       "import": "./dist/editor.js",
@@ -53,6 +58,7 @@
     "dist",
     "preview.d.ts",
     "diff.d.ts",
+    "diff-options.d.ts",
     "editor.d.ts",
     "format.d.ts"
   ],

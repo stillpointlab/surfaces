@@ -87,9 +87,11 @@
 - unassigned/seeds/brackets-escaped-in-a-changed-block.md
 - unassigned/seeds/checkin-review-length-limits.md
 
-# From the drain's sixth batch (2026-11-21, Jamie): the local host's whitespace
-# handling for the Changes view, shared so Context Manager can move to it.
-- unassigned/seeds/diff-whitespace-in-one-place.md
+# From the drain's sixth batch (2026-11-21, Jamie). The shared whitespace handling was built
+# in stage 8's phase 8; his second idea of that day was left out and is kept here.
+- unassigned/seeds/the-diffs-two-counts.md
+# Found walking that change in Firefox (2026-12-20); it was there before it.
+- unassigned/seeds/a-second-changes-view-opened-at-once-lands-on-the-preview.md
 
 # From stage 5's follow-ups, the drain's eighth batch (2026-11-21): speed, for
 # a large folder. Nothing is wrong today.

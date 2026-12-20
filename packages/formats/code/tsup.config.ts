@@ -1,10 +1,12 @@
 import { splitPackage } from '../../../tooling/tsup';
 
-// Five entry points:
+// Six entry points:
 //  - index: the editor's type and the logging hooks (defines nothing)
 //  - editor: the <code-editor> element and the language lookup
 //  - preview: the read-only <code-preview> element (no basicSetup)
 //  - diff: the read-only side-by-side <code-diff> element (@codemirror/merge)
+//  - diff-options: what a host needs around <code-diff> before it is there (defines
+//    nothing, no DOM, no CodeMirror)
 //  - format: the format descriptor and `languageFromPath` (defines nothing; loads
 //    `preview` or `editor`)
 // codemirror and @codemirror/* are dependencies (external), resolved by the consumer.
@@ -21,6 +23,7 @@ export default splitPackage({
     editor: 'src/editor/index.ts',
     preview: 'src/preview/index.ts',
     diff: 'src/diff/index.ts',
+    'diff-options': 'src/diff-options.ts',
     format: 'src/format.ts',
   },
   external: ['codemirror', /^@codemirror\//, /^@replit\//],

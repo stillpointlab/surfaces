@@ -42,16 +42,16 @@
 // element is kept after a save: a new source would drop its own undo, the only
 // undo a saved picture has.
 
+import {
+  DIFF_WHITESPACE,
+  type DiffWhitespace,
+  diffAttributes,
+} from '@stillpointlab/code-format/diff-options';
 import { languageFromPath } from '@stillpointlab/code-format/format';
 import { extensionOf, fileNameOf, needsOf } from '@stillpointlab/common-format/format';
 import { html, render } from '@stillpointlab/common-format/html';
 
-import {
-  DIFF_WHITESPACE,
-  type DiffWhitespace,
-  whitespaceAttributes,
-  whitespaceNote,
-} from './diff-whitespace';
+import { changesNote } from './diff-whitespace';
 import { pathProblem } from './file-ops/paths';
 import { noteImageAddress, resolveNoteImages } from './note-images';
 import { noteLinkAddress, resolveNoteLinks } from './note-links';
@@ -902,7 +902,7 @@ export class FilePane {
       version: got.version,
       text: got.text,
       base: base.text,
-      note: whitespaceNote(base.text, got.text),
+      note: changesNote(base.text, got.text),
       dirty: false,
       banner: null,
       saveError: null,
@@ -920,7 +920,7 @@ export class FilePane {
   }
 
   private applyWhitespace(element: HTMLElement): void {
-    for (const [name, value] of Object.entries(whitespaceAttributes(this.whitespace))) {
+    for (const [name, value] of Object.entries(diffAttributes({ whitespace: this.whitespace }))) {
       if (element.getAttribute(name) !== value) element.setAttribute(name, value);
     }
   }
@@ -940,7 +940,7 @@ export class FilePane {
       version: got.version,
       text: got.text,
       base: base.text,
-      note: whitespaceNote(base.text, got.text),
+      note: changesNote(base.text, got.text),
     });
     this.applyDiff(s.element, s.path, base.text, got.text);
     this.renderChrome();

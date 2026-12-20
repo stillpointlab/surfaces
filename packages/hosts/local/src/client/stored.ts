@@ -4,7 +4,7 @@
 // Storage can be missing, full or refused, so every read and write is inside
 // `try`, and a failure only forgets.
 
-import { DIFF_WHITESPACE, type DiffWhitespace } from './diff-whitespace';
+import { DIFF_WHITESPACE, type DiffWhitespace } from '@stillpointlab/code-format/diff-options';
 
 const OPEN_FOLDERS = 'surfaces.open-folders.';
 
