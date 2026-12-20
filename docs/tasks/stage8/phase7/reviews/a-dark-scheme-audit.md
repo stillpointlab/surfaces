@@ -12,11 +12,11 @@ tags: [formats, apps, polish]
 > backlog tasks, second in the order Jamie agreed on 2026-12-19. It changes no code: this card is
 > the fix list, and each fix is its own task.
 
-Scope: the built local host at `main` `49ecd71` (no package has changed since), dark by `prefers-color-scheme`, in Chromium 159
-and Firefox 159. Every preview and editor (md, code, sheet, xmdl, image, pdf, audio, video), the
-Changes view, the host's own page with its menus and dialogs, and the inventory app. The tasks
-app is left out: it is stage 8's, and its own phase did its dark pass. Context Manager is left
-out: it has no dark scheme.
+Scope: the built local host at `main` `49ecd71` (no package has changed since), dark by
+`prefers-color-scheme`, in Chromium 159 and Firefox 159. Every preview and editor (md, code,
+sheet, xmdl, image, pdf, audio, video), the Changes view, the host's own page with its menus and
+dialogs, and the inventory app. The tasks app is left out: it is stage 8's, and its own phase did
+its dark pass. Context Manager is left out: it has no dark scheme.
 
 Overall: **the dark scheme holds.** The grounds, the text, the borders, the notices and the
 dialogs all come from the theme's tokens, and almost all of it reads. Of about 6,000 things
@@ -85,10 +85,10 @@ ground. Three places use it as a ground under white text:
 The completion row's white is written into `theme.ts`; the md editor's is `--spl-button-text`.
 A dark text on this blue would be 7.49.
 
-A neighbour, low in both schemes: **the chosen match of a search** is drawn on
-`--spl-focus-ring` as a solid ground, 2.14 in dark and 2.84 in light under plain text, and
-lower under some of the code's colours. The theme file's own fallback for it is a translucent blue; the local
-host's token is solid.
+A neighbour, low in both schemes: **the chosen match of a search** is drawn on `--spl-focus-ring`
+as a solid ground, 2.14 in dark and 2.84 in light under plain text, and lower under some of the
+code's colours. The theme file's own fallback for it is a translucent blue; the local host's
+token is solid.
 
 ### DK-3 — shared: the primary button (Medium)
 
