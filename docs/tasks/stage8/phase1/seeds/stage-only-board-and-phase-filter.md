@@ -35,7 +35,7 @@ isolation is rarely wanted, and when it is, an inline phase filter on the stage 
     each phase row's `⋯` menu (since agents drive phase management almost all the time) plus a subtle
     `+ Phase` button beside the phase filter pills.
 - **Clean phase row titles:** Render phase rows as `"Phase N"` rather than `"Stage X — Phase N"`
-  (absorbs [task-title-polish](../../../unassigned/seeds/task-title-polish.md)).
+  (absorbs [task-title-polish](../../phase6/seeds/task-title-polish.md)).
 - **Superseded edge case:** Largely supersedes
   [a-tasks-page-whose-phase-is-gone](../../../unassigned/seeds/a-tasks-page-whose-phase-is-gone.md)
   (only the vanished-stage undo case remains).

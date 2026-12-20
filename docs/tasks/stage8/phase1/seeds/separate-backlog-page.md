@@ -23,7 +23,7 @@ day-to-day stage review. Moving it to its own tab keeps both views focused.
     title, hover tooltip for filename and tags, `+ New seed`, and reorder controls).
   - Shares the new [boolean tag filter](boolean-tag-filter.md).
   - Card `⋯` menu supports moving backlog items into any Stage/Phase (pairs with
-    [card-context-menu](../../../unassigned/seeds/card-context-menu.md)) and Stage cards back to
+    [card-context-menu](../../phase6/seeds/card-context-menu.md)) and Stage cards back to
     Backlog.
 - **Later enhancement:** [backlog-view](../../../unassigned/seeds/backlog-view.md) (cross-stage
   vertical grooming list with inline expandable full editor) remains a separate future upgrade on
