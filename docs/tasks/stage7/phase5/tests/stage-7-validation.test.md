@@ -61,6 +61,9 @@ tags: [local-host, formats]
   - NOTE: dragging here over the folder has the + icon on MacOS and if I press Escape that plus icon
     disappears. However, the file still is dragging (probably an OS thing) and if I release drag
     with the + sign missing it still adds the file to the art folder
+  - Ruling (2026-12-20): closed as macOS/Safari OS-drag behavior (the page receives no Escape key
+    during an external Finder drag). Cancel by dragging off the tree onto the pane or outside the
+    window, or undo immediately with `Cmd+Z` / `Ctrl+Z` (fixed in #280).
 - [x] Drop the picture on `art` → it lands there, the tree shows it, and it opens.
 - [ ] Undo takes it away.
   - If I press Cmd-Z on MacOS after the successful drop the image remains in the art folder (nothing

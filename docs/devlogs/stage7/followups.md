@@ -307,6 +307,10 @@ Chromium and Firefox). His notes are on the card. What they found:
   is not known, and no agent here has a Mac to see it. Not built: a drop refused where no
   folder is marked was thought of and left, since Safari's order of events between rows is not
   known either, and a guess there could drop a file a person meant to add.
+  - Closed 2026-12-20 (Jamie: accepted as macOS/Safari OS-drag behavior; no JS workaround. Cancel
+    an unwanted drag by dragging off the tree onto the pane or outside the window, or undo an
+    accidental drop immediately with `Cmd+Z` / `Ctrl+Z`, fixed in
+    [#280](https://github.com/stillpointlab/surfaces/pull/280)).
 - 2026-12-19 (the card): two steps were not run. The large photo (20 megapixels or more) was
   not tried. The other theme was not tried: the page follows the system's setting and has no
   switch of its own, and he would not change the system's for the step.
