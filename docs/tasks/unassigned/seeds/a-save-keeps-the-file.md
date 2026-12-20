@@ -33,7 +33,7 @@ What is left:
 ## The test, and what it found (2026-12-19)
 
 Each editor of text has a `save-keeps-the-file.test.ts` on `common`'s `describeSaveKeepsFile`
-(PRNUMBER). With no edit every
+([#303](https://github.com/stillpointlab/surfaces/pull/303)). With no edit every
 editor gives back the file byte for byte. After one typed letter the md and sheet editors change
 more than the four items above say, and some of it is content lost: a picture in a table cell,
 a table's alignment, a comment in a `.sheet` envelope. The review card
