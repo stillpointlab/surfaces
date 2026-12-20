@@ -207,6 +207,8 @@ describe('the review', () => {
     // Not yet: a quick read shows no spinner.
     expect(button().dataset.reading).toBeUndefined();
     expect(button().querySelector('spl-icon')!.getAttribute('icon-name')).toBe('spinner');
+    // The spinner is a picture: with the button still enabled, it adds no tab stop.
+    expect(button().querySelector('spl-icon')!.hasAttribute('decorative')).toBe(true);
     // The button keeps the focus, and a second press reads nothing more.
     expect(button().disabled).toBe(false);
     expect(document.activeElement).toBe(button());

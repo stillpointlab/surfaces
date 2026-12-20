@@ -217,7 +217,7 @@ export function startPage(options: PageOptions): HostPage {
 
   render(
     host,
-    html`<div class="host-page"><nav class="explorer" aria-label="${words.explorer}"><header class="explorer-header"><span class="explorer-name"></span><button type="button" class="button explorer-undo" data-step="undo" disabled><spl-icon icon-name="undo" data-size="small" data-padding="none" aria-hidden="true"></spl-icon></button><button type="button" class="button explorer-redo" data-step="redo" disabled><spl-icon icon-name="redo" data-size="small" data-padding="none" aria-hidden="true"></spl-icon></button><button type="button" class="button explorer-commit" hidden>${words.commit.button}<span class="explorer-commit-count"></span><spl-icon class="explorer-commit-spinner" icon-name="spinner" data-size="small" data-padding="none" aria-hidden="true"></spl-icon></button></header><div class="page-notice" role="status"></div><p class="explorer-note" hidden></p><div class="app-roots" role="group" aria-label="${words.apps.rootRows}" hidden></div><host-file-tree></host-file-tree></nav><main class="pane"><div class="file-pane"></div><div class="app-pane" hidden></div></main></div>`
+    html`<div class="host-page"><nav class="explorer" aria-label="${words.explorer}"><header class="explorer-header"><span class="explorer-name"></span><button type="button" class="button explorer-undo" data-step="undo" disabled><spl-icon icon-name="undo" data-size="small" data-padding="none" decorative></spl-icon></button><button type="button" class="button explorer-redo" data-step="redo" disabled><spl-icon icon-name="redo" data-size="small" data-padding="none" decorative></spl-icon></button><button type="button" class="button explorer-commit" hidden>${words.commit.button}<span class="explorer-commit-count"></span><spl-icon class="explorer-commit-spinner" icon-name="spinner" data-size="small" data-padding="none" decorative></spl-icon></button></header><div class="page-notice" role="status"></div><p class="explorer-note" hidden></p><div class="app-roots" role="group" aria-label="${words.apps.rootRows}" hidden></div><host-file-tree></host-file-tree></nav><main class="pane"><div class="file-pane"></div><div class="app-pane" hidden></div></main></div>`
   );
   const tree = host.querySelector('host-file-tree') as HostFileTree;
   const rootName = host.querySelector<HTMLElement>('.explorer-name')!;
@@ -784,7 +784,7 @@ export function startPage(options: PageOptions): HostPage {
         (instance) =>
           html`<div class="app-root" data-manifest="${instance.manifestPath}"><button type="button" class="app-root-open" data-action="open" title="${instance.manifestPath}"${
             open === instance.manifestPath ? html` aria-current="page"` : ''
-          }><spl-icon class="app-icon" icon-name="${instance.icon}" data-size="small" data-padding="none" aria-hidden="true" inert></spl-icon><span class="app-root-label">${instance.label}</span>${
+          }><spl-icon class="app-icon" icon-name="${instance.icon}" data-size="small" data-padding="none" decorative></spl-icon><span class="app-root-label">${instance.label}</span>${
             instance.unlocked
               ? html`<span class="app-root-unlocked" title="${words.apps.unlockedTitle}">${words.apps.unlocked}</span>`
               : ''
