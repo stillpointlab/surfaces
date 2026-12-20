@@ -201,6 +201,14 @@ reusable })` whether they fit among a host's paths.
   view `describeRawViewContract` and `describeKeymapModeContract`, and for app elements
   `describeAppElementContract`: vitest suites a format or app runs for each element it ships, asserting what the contracts promise and nothing more.
   They import `vitest`, so they live in their own entry and never reach a runtime bundle.
+  - **A save keeps the file.** `describeSaveKeepsFile(tag, options)` is no contract's suite: it
+    reads what a host would save. Each of `files` comes back from `getContent()` as it was set,
+    with no edit. Each of `edits` is a file, one edit a person would make, and `kept`, the file
+    with that edit and nothing else. An edit the editor writes otherwise today is marked `known`
+    with the card that tracks it, and gives `written`, the text it writes: the case passes while
+    that is what is written and fails when anything else is, so a fix takes the mark off. `open`
+    gives the element a file's text when that is not `setContent`, and `kind` names the kind of
+    file when a tag runs the suite for more than one.
   - **Bytes editors.** `describeBytesEditorContract(tag, options)` runs `describeUrlPreviewContract`
     first, with the same options, and then the bytes editor's own cases: no `dirty-change` for
     `setSource`; `getSaves()` before the load and `saves-change` after it; one `dirty-change` for
