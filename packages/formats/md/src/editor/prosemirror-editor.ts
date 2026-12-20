@@ -26,6 +26,7 @@ import {
   type SurfaceView,
   type ViewChangeReason,
 } from '@stillpointlab/common-format';
+import { html, render } from '@stillpointlab/common-format/html';
 
 import { editorStyles } from './editor.styles';
 import { ProseMirrorToolbar } from './prosemirror-toolbar';
@@ -678,23 +679,31 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
 
   private render() {
     if (this.phase === 'loading') {
-      this._shadowRoot.innerHTML = `
-        <style>${this.getStyles()}</style>
+      render(
+        this._shadowRoot,
+        html`
+        <style></style>
         <div class="prosemirror-editor-container"></div>
-      `;
+      `
+      );
+      this._shadowRoot.querySelector('style')!.textContent = this.getStyles();
       this._shadowRoot.querySelector('.prosemirror-editor-container')?.append(this.status());
       return;
     }
 
-    this._shadowRoot.innerHTML = `
-      <style>${this.getStyles()}</style>
+    render(
+      this._shadowRoot,
+      html`
+      <style></style>
       <div class="prosemirror-editor-container">
         <div class="prosemirror-editor-toolbar-container"></div>
         <div class="prosemirror-editor-notice"></div>
         <div class="prosemirror-editor-content"></div>
         <div class="prosemirror-editor-raw" hidden></div>
       </div>
-    `;
+    `
+    );
+    this._shadowRoot.querySelector('style')!.textContent = this.getStyles();
     // Without an engine (it failed to load) only the raw view can show.
     if (this.phase === 'failed') this.syncView();
   }
@@ -1022,14 +1031,17 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
     this.toolbar?.destroy();
     this.toolbar = null;
 
-    toolbarContainer.innerHTML = `
+    render(
+      toolbarContainer,
+      html`
       <div class="prosemirror-editor-toolbar raw-mode" role="toolbar" aria-label="Markdown source">
         <div class="toolbar-spacer"></div>
         <div class="toolbar-group">
           <label class="toggle-label">${RAW_VIEW_LABEL}</label>
         </div>
       </div>
-    `;
+    `
+    );
 
     // On in raw. The switch follows the view, so it never flips itself.
     const toggle = createSwitch({

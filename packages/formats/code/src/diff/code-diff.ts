@@ -10,6 +10,7 @@ import {
   reportError,
   STATUS_MESSAGES,
 } from '@stillpointlab/common-format';
+import { html, render } from '@stillpointlab/common-format/html';
 
 import { codeHighlighting } from '../editor/highlight';
 import { loadLanguage } from '../editor/language';
@@ -330,11 +331,15 @@ export class CodeDiff extends HTMLElement implements DiffElement {
   }
 
   private render() {
-    const body = this.phase === 'loaded' ? '<div class="code-diff-content"></div>' : '';
-    this._shadowRoot.innerHTML = `
-      <style>${diffStyles}</style>
+    const body = this.phase === 'loaded' ? html`<div class="code-diff-content"></div>` : '';
+    render(
+      this._shadowRoot,
+      html`
+      <style></style>
       <div class="code-diff-container">${body}</div>
-    `;
+    `
+    );
+    this._shadowRoot.querySelector('style')!.textContent = diffStyles;
     if (this.phase !== 'loaded') {
       this._shadowRoot.querySelector('.code-diff-container')?.append(this.status());
     }

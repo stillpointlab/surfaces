@@ -8,6 +8,7 @@ import {
   reportError,
   STATUS_MESSAGES,
 } from '@stillpointlab/common-format';
+import { html, render } from '@stillpointlab/common-format/html';
 
 import { FIRST_BYTES, overBound } from '../shared/bound';
 import { readHeader } from '../shared/headers';
@@ -18,6 +19,7 @@ import { svgRootAttributes } from './svg-root';
 import { words } from './words';
 
 import type { ImagePreviewElement } from '@stillpointlab/common-format';
+import type { SafeHtml } from '@stillpointlab/common-format/html';
 
 /** `refused`: its first bytes give a size past the bound, so no image is made for it. */
 type ImageState = 'empty' | 'loading' | 'loaded' | 'error' | 'refused';
@@ -155,26 +157,30 @@ export class ImagePreview extends HTMLElement implements ImagePreviewElement {
     const alt = this.alt;
     if (src && this.state === 'loading' && !this.check) this.startCheck(src);
 
-    let body = '';
+    let body: SafeHtml | null = null;
     if (src) {
       const imageClass =
         this.svgSizing === 'scalable'
           ? 'image-preview__image image-preview__image--scalable'
           : 'image-preview__image';
-      body = `
+      body = html`
         <div class="image-preview__frame">
           ${
             this.state === 'error' || this.state === 'refused' || !this.check?.done
               ? ''
-              : `<img class="${imageClass}" src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" />`
+              : html`<img class="${imageClass}" src="${src}" alt="${alt}" />`
           }
         </div>`;
     }
 
-    this.root.innerHTML = `
-      <style>${previewStyles}</style>
+    render(
+      this.root,
+      html`
+      <style></style>
       <div class="image-preview" part="container">${body}</div>
-    `;
+    `
+    );
+    this.root.querySelector('style')!.textContent = previewStyles;
     this.renderStatus();
 
     // Each render makes a new <img>, which loads its source and says so itself.
@@ -285,14 +291,6 @@ function hasFixedSvgLength(value: string | null): boolean {
   const trimmed = value.trim();
   if (!trimmed || trimmed.endsWith('%')) return false;
   return /^\d*\.?\d+(?:px|pt|pc|mm|cm|in)?$/i.test(trimmed);
-}
-
-function escapeAttribute(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 }
 
 defineElement('image-preview', ImagePreview);

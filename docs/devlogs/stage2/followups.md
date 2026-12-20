@@ -92,7 +92,7 @@ during this stage's setup, each entry struck with where it went.
   preview and diff; xmdl's editor and preview; sheet's editor; image's preview), mostly static
   scaffolding around an engine. A pass over them, onto `html` and `render` with the rule widened to
   `packages/formats`, is its own step.
-  - Moved 2026-11-10 to the seed [the formats under the markup rule](../../tasks/unassigned/seeds/formats-under-the-markup-rule.md).
+  - Moved 2026-11-10 to the seed [the formats under the markup rule](../../tasks/stage8/phase7/seeds/formats-under-the-markup-rule.md).
 - 2026-11-08 (zone-vocabulary): two messages from the core still say room to users: a zone file
   that is not a mapping ("room file must be a YAML mapping") and a duplicate id's reason ("in this
   room"). The rename left them alone because it changes no behaviour, and each is commented. Saying

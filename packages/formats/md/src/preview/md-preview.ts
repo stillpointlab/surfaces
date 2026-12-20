@@ -9,6 +9,7 @@ import {
   type ReadyGate,
   reportError,
 } from '@stillpointlab/common-format';
+import { html, render } from '@stillpointlab/common-format/html';
 
 import { addCopyButtons, handleCopyClick } from './copy-code';
 import { previewStyles } from './preview.styles';
@@ -118,9 +119,14 @@ export class MdPreview extends HTMLElement implements PreviewElement {
     rawContainer.replaceChildren();
     try {
       const frontmatter = this.getAttribute('frontmatter') === 'panel' ? 'panel' : 'hidden';
-      const html = await getPreviewRenderer()(this._content, { frontmatter });
+      const markup = await getPreviewRenderer()(this._content, { frontmatter });
       if (token !== this.renderToken || !this.isConnected) return; // superseded
-      body.innerHTML = html;
+      // The one place a format sets markup it did not build: the renderer's
+      // answer. A host injects a renderer that sanitizes what it returns
+      // (`setPreviewRenderer`, `render.ts`); the default one does not, and is for
+      // the dev harness alone. Everything else in the formats goes through `render`.
+      // eslint-disable-next-line no-restricted-syntax
+      body.innerHTML = markup;
       // Each code block gets its copy button before a host is told of the render.
       addCopyButtons(body);
       this.dispatchEvent(
@@ -139,7 +145,11 @@ export class MdPreview extends HTMLElement implements PreviewElement {
   }
 
   private renderShell(): void {
-    this._shadowRoot.innerHTML = `<style>${previewStyles}</style><div class="md-preview-body"></div><div class="md-preview-raw" hidden></div><span class="md-preview-status" role="status"></span>`;
+    render(
+      this._shadowRoot,
+      html`<style></style><div class="md-preview-body"></div><div class="md-preview-raw" hidden></div><span class="md-preview-status" role="status"></span>`
+    );
+    this._shadowRoot.querySelector('style')!.textContent = previewStyles;
     const status = this._shadowRoot.querySelector<HTMLElement>('.md-preview-status');
     this._shadowRoot
       .querySelector('.md-preview-body')
