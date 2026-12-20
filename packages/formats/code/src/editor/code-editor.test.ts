@@ -141,7 +141,13 @@ describe('CodeEditor content buffering (pre-view)', () => {
   });
 
   it('exposes the expected observed attributes', () => {
-    expect(CodeEditor.observedAttributes).toEqual(['readonly', 'language', 'keymap-mode']);
+    expect(CodeEditor.observedAttributes).toEqual([
+      'readonly',
+      'language',
+      'keymap-mode',
+      'indent',
+      'indent-default',
+    ]);
   });
 
   it('defaults to normal keymap mode', () => {

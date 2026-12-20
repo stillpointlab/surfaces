@@ -17,12 +17,15 @@ import { html, render } from '@stillpointlab/common-format/html';
 
 import { editorStyles } from './editor.styles';
 import { codeHighlighting } from './highlight';
+import { DEFAULT_INDENT, indentText, resolveIndent } from './indent';
 import { loadVimKeymapExtension } from './keymap-loaders';
 import { loadLanguage } from './language';
-import { normalModeKeymap } from './normal-keymap';
+import { normalModeKeymap, tabBinding } from './normal-keymap';
 import { codeEditorTheme } from './theme';
 
-import type { indentWithTab } from '@codemirror/commands';
+import type { EditorIndent } from './indent';
+import type { indentLess, indentMore, insertTab } from '@codemirror/commands';
+import type { indentUnit } from '@codemirror/language';
 import type { Compartment, EditorSelection, EditorState, Extension, Prec } from '@codemirror/state';
 import type { EditorView, keymap } from '@codemirror/view';
 import type { EditorElement } from '@stillpointlab/common-format';
@@ -76,7 +79,10 @@ interface EditorModules {
   Compartment: typeof Compartment;
   Prec: typeof Prec;
   keymap: typeof keymap;
-  indentWithTab: typeof indentWithTab;
+  indentMore: typeof indentMore;
+  indentLess: typeof indentLess;
+  insertTab: typeof insertTab;
+  indentUnit: typeof indentUnit;
   basicSetup: typeof basicSetup;
   /** The code's colours, under the `--spl-code-*` properties (`highlight.ts`). */
   highlighting: Extension;
@@ -99,7 +105,10 @@ const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
     Compartment: stateModule.Compartment,
     Prec: stateModule.Prec,
     keymap: viewModule.keymap,
-    indentWithTab: commandModule.indentWithTab,
+    indentMore: commandModule.indentMore,
+    indentLess: commandModule.indentLess,
+    insertTab: commandModule.insertTab,
+    indentUnit: languageModule.indentUnit,
     basicSetup: codemirrorModule.basicSetup,
     highlighting: codeHighlighting(languageModule),
   };
@@ -132,12 +141,15 @@ export class CodeEditor extends HTMLElement implements EditorElement {
   private languageCompartment: Compartment | null = null;
   private readonlyCompartment: Compartment | null = null;
   private keymapModeCompartment: Compartment | null = null;
+  private indentCompartment: Compartment | null = null;
+  // The unit in force: read when content is set or an attribute changes, never at an edit.
+  private indent: EditorIndent = DEFAULT_INDENT;
   private activeKeymapMode: EditorKeymapMode = 'normal';
   private vimKeymapExtension: Extension | null = null;
   private vimKeymapLoad: Promise<Extension> | null = null;
 
   static get observedAttributes() {
-    return ['readonly', 'language', 'keymap-mode'];
+    return ['readonly', 'language', 'keymap-mode', 'indent', 'indent-default'];
   }
 
   constructor() {
@@ -186,6 +198,10 @@ export class CodeEditor extends HTMLElement implements EditorElement {
       });
       return;
     }
+    if (name === 'indent' || name === 'indent-default') {
+      this.readIndent();
+      return;
+    }
     if (!this.view) return;
     if (name === 'readonly') {
       this.updateReadOnlyState(newValue === 'true');
@@ -212,6 +228,12 @@ export class CodeEditor extends HTMLElement implements EditorElement {
     this.languageCompartment = new Compartment();
     this.readonlyCompartment = new Compartment();
     this.keymapModeCompartment = new Compartment();
+    this.indentCompartment = new Compartment();
+    this.indent = resolveIndent(
+      this._content,
+      this.getAttribute('indent'),
+      this.getAttribute('indent-default')
+    );
     // CodeMirror reflects the read-only state as aria-readonly on its content element.
     const readonly = isReadonly(this);
     if (readonly) {
@@ -228,6 +250,7 @@ export class CodeEditor extends HTMLElement implements EditorElement {
         codeEditorTheme(EditorView),
         this.languageCompartment.of([]),
         this.readonlyCompartment.of(this.readonlyExtensions(readonly)),
+        this.indentCompartment.of(this.modules.indentUnit.of(indentText(this.indent))),
         Prec.highest(
           this.keymapModeCompartment.of(this.keymapModeExtensions(this.activeKeymapMode))
         ),
@@ -280,8 +303,39 @@ export class CodeEditor extends HTMLElement implements EditorElement {
 
   private keymapModeExtensions(mode: EditorKeymapMode): Extension {
     if (mode === 'vim') return this.vimKeymapExtension ?? [];
-    const { EditorSelection, keymap, indentWithTab } = this.modules!;
-    return keymap.of(normalModeKeymap(EditorSelection, indentWithTab));
+    const { EditorSelection, keymap, indentMore, indentLess, insertTab, indentUnit } =
+      this.modules!;
+    const tab = tabBinding({
+      indentMore,
+      indentLess,
+      insertTab,
+      indentsWithTab: (view) => view.state.facet(indentUnit) === '\t',
+    });
+    return keymap.of(normalModeKeymap(EditorSelection, tab));
+  }
+
+  /**
+   * One step of indentation as the editor has it: `'tab'`, or 2, 4 or 8 spaces.
+   * It is the host's word (`indent`), else read from the text when content was
+   * last set, else the host's default for the file (`indent-default`), else 2.
+   */
+  getIndent(): EditorIndent {
+    return this.indent;
+  }
+
+  /** Read the unit again, from the attributes and the text as it stands, and give it to the view. */
+  private readIndent() {
+    const indent = resolveIndent(
+      this._content,
+      this.getAttribute('indent'),
+      this.getAttribute('indent-default')
+    );
+    if (indent === this.indent) return;
+    this.indent = indent;
+    if (!this.view || !this.indentCompartment || !this.modules) return;
+    this.view.dispatch({
+      effects: this.indentCompartment.reconfigure(this.modules.indentUnit.of(indentText(indent))),
+    });
   }
 
   private async loadKeymapModeExtension(mode: EditorKeymapMode): Promise<Extension> {
@@ -416,6 +470,7 @@ export class CodeEditor extends HTMLElement implements EditorElement {
   setContent(content: string) {
     this._content = content;
     this.lineBreak = lineBreakOf(content);
+    this.readIndent();
     if (this.view) {
       this.applyingContent = true;
       try {

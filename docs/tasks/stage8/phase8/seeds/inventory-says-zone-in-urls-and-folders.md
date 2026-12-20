@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 338
 created: 2026-11-10T12:47:26-07:00
 tags: [apps, host-contract]

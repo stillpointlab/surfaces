@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 339
 created: 2026-11-21T12:20:00-07:00
 tags: [formats, host-contract, polish]

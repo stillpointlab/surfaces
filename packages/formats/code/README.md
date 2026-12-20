@@ -56,6 +56,8 @@ The element matches `<md-editor>` so it drops into the same host machinery
   strings. Interpolated strings get one style throughout. Type checking and execution belong
   to the host.
 - `keymap-mode` attribute — keyboard mode selector. `normal` and `vim` are supported.
+- `indent` and `indent-default` attributes, and `getIndent()` — how the editor indents; see
+  "Indentation".
 
 A file dropped on the editor does nothing: its text is not read in, and the browser does not open
 the file. While files are dragged over it, the drag is told no drop can be made there (`dropEffect`
@@ -153,11 +155,43 @@ Vim bindings are loaded dynamically the first time Vim mode is requested. Unsupp
 non-fatal and leave the active mode unchanged. In read-only mode the toolbar is hidden and only
 `normal` is available; mode-specific command filtering is left to future package work.
 
-In Normal mode, `Tab` indents and `Shift-Tab` outdents using CodeMirror's language-aware indentation
-rules. To move keyboard focus out of the editor, press `Escape` and then `Tab` (or `Shift-Tab`) within
+In Normal mode, `Tab` indents and `Shift-Tab` outdents by the editor's unit (see "Indentation"),
+using CodeMirror's language-aware indentation rules. To move keyboard focus out of the editor, press `Escape` and then `Tab` (or `Shift-Tab`) within
 two seconds. CodeMirror's persistent tab-focus toggle is `Ctrl-m` on Windows/Linux and `Shift-Alt-m`
 on macOS. When text is selected, `ArrowUp` and `ArrowDown` move one visual line from the active end
 of the selection on the first key press instead of only collapsing the selection.
+
+## Indentation
+
+The editor indents a file the way the file is already indented. It has no control for it: the
+file decides, and a host may say otherwise.
+
+One step of indentation, the unit, is a tab or 2, 4 or 8 spaces. It is settled in this order:
+
+1. **The host's word**, the `indent` attribute: `tab`, `2`, `4` or `8`. `auto`, the default,
+   leaves it to the next three.
+2. **The text**, read when `setContent` is called and not at an edit. Where more indented lines
+   start with a tab than with spaces, the unit is a tab. Otherwise it is the widest of 8, 4 and 2
+   that divides the leading spaces of nine in ten of the lines indented with spaces. Blank lines,
+   a line that starts with one space and a block comment's continuation (` * …`) are passed over,
+   and the first 2,000 lines are read.
+3. **The host's default for the file**, the `indent-default` attribute (`tab`, `2`, `4` or `8`),
+   for a new file or one with no indented line. The format descriptor sets it from the path
+   (`indentDefaultFromPath` in `./format`): a tab for `.go`, `Makefile`, `GNUmakefile`, `.mk` and
+   `.tsv`, and four spaces for `.py` and `.rs`.
+4. **Two spaces.**
+
+`getIndent()` answers the unit in force: `'tab'`, `2`, `4` or `8`. It works before the view
+loads.
+
+`Tab`, `Shift-Tab` and `Enter` follow the unit. Where it is spaces, `Tab` indents the line
+wherever the caret is. Where it is a tab, `Tab` types a tab at the caret, so a Makefile's recipe
+line and a tab-separated line can be written, and indents the lines of a selection. A tab is drawn
+four columns wide, in the editor, the preview and the diff.
+
+Not here: converting a file from one style to the other, the tab's drawn width as a setting, and
+an `.editorconfig` (a host could read one and set `indent`). In Vim mode `>>` follows the unit;
+Vim's own `shiftwidth` and `expandtab` settings were not tried.
 
 ## Theming
 
