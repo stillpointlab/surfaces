@@ -273,6 +273,8 @@ export class SheetEditor extends HTMLElement implements EditorElement {
   connectedCallback(): void {
     this.keymap.connected();
     window.addEventListener('resize', this.handleOverlayGeometry);
+    this.ownerDocument.addEventListener('copy', this.handlePageClipboard);
+    this.ownerDocument.addEventListener('paste', this.handlePageClipboard);
     // A pointer outside the open flyout and its trigger closes it; Escape is
     // handled by the flyout itself, which also restores focus.
     this.disposeFlyoutDismiss = dismissOnOutside(() => this.openFlyoutElements(), {
@@ -286,6 +288,8 @@ export class SheetEditor extends HTMLElement implements EditorElement {
 
   disconnectedCallback(): void {
     window.removeEventListener('resize', this.handleOverlayGeometry);
+    this.ownerDocument.removeEventListener('copy', this.handlePageClipboard);
+    this.ownerDocument.removeEventListener('paste', this.handlePageClipboard);
     this.disposeFlyoutDismiss?.();
     this.disposeFlyoutDismiss = undefined;
     this.ready.begin();
@@ -1827,7 +1831,11 @@ export class SheetEditor extends HTMLElement implements EditorElement {
   }
 
   private readonly handleCopy = (event: Event): void => {
-    if (this.mode !== 'navigation' || !this.isInteractive() || !this.gridOwnsEvent(event)) {
+    if (
+      this.mode !== 'navigation' ||
+      !this.isInteractive() ||
+      !this.gridOwnsClipboardEvent(event)
+    ) {
       return;
     }
     const clipboardEvent = event as ClipboardEvent;
@@ -1857,7 +1865,7 @@ export class SheetEditor extends HTMLElement implements EditorElement {
       this.mode !== 'navigation' ||
       this.composing ||
       !this.canMutate() ||
-      !this.gridOwnsEvent(event)
+      !this.gridOwnsClipboardEvent(event)
     ) {
       return;
     }
@@ -1935,6 +1943,27 @@ export class SheetEditor extends HTMLElement implements EditorElement {
     const target = event.target;
     return target instanceof Element && target.closest('[role="grid"]') !== null;
   }
+
+  /**
+   * Whether a copy or a paste is the grid's. Chromium aims the event at the
+   * focused cell, and it passes the editor's root. Firefox aims it at the
+   * document's selection, and at `<body>` when there is none, so it never
+   * passes the root: it is then the grid's when the focus is in the grid and
+   * the page has no selection of its own to copy.
+   */
+  private gridOwnsClipboardEvent(event: Event): boolean {
+    if (event.composedPath().includes(this.root)) return this.gridOwnsEvent(event);
+    if (!this.gridHasFocus()) return false;
+    const selection = this.ownerDocument.getSelection();
+    return !selection || selection.isCollapsed;
+  }
+
+  /** A copy or a paste that did not pass the editor's root: see `gridOwnsClipboardEvent`. */
+  private readonly handlePageClipboard = (event: Event): void => {
+    if (event.composedPath().includes(this.root)) return;
+    if (event.type === 'copy') this.handleCopy(event);
+    else this.handlePaste(event);
+  };
 
   private gridHasFocus(): boolean {
     const active = this.root.activeElement;

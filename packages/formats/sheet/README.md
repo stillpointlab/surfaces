@@ -174,6 +174,12 @@ larger selection or carry formats, value formats, alignments, or merges. Literal
 values, quotes, leading zeroes, HTML-looking text, and formula-looking text round-trip without
 evaluation or coercion.
 
+Chromium aims a copy or a paste at the focused cell. Firefox aims it at the document's selection,
+and at `<body>` when there is none, so the event never passes the editor. The editor therefore
+also listens on its document while it is connected, and takes such an event when the focus is in
+its grid and the page has no selection of its own. A selection of the page's own is the page's to
+copy.
+
 Delete and Backspace clear only materialized values and retain ragged row lengths, explicit trailing
 fields, and document presentation. Paste and clear are each one undoable transaction and one
 complete-source event when they change content. A valid read-only grid still permits cell copy, but
