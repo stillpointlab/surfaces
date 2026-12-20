@@ -3,7 +3,7 @@
 // Importing it defines no element and loads no CodeMirror: each `load()` is the
 // package's `./preview` or `./editor` entry, which the build keeps as its own file
 // (splitting is on).
-import { extensionOf } from '@stillpointlab/common-format/format';
+import { extensionOf, fileNameOf } from '@stillpointlab/common-format/format';
 
 import type { PreviewElement } from '@stillpointlab/common-format';
 import type { FormatDescriptor } from '@stillpointlab/common-format/format';
@@ -64,11 +64,49 @@ export function languageFromPath(path: string): string | null {
   return LANGUAGES.get(extensionOf(path)) ?? null;
 }
 
-/** The `language` attribute a path implies; none for a path with no known language. */
+// What a new or unindented file of a kind is indented with, where that is not two
+// spaces: the editor's `indent-default`. A file that is indented already says so
+// itself, whatever is here. Tabs where the format's own rule is a tab (gofmt, a
+// Makefile's recipe line, a tab-separated file); four spaces where the language's
+// formatter writes four (PEP 8 and Black, rustfmt).
+const INDENT_DEFAULTS: ReadonlyMap<string, 'tab' | '4'> = new Map([
+  ['.go', 'tab'],
+  ['.mk', 'tab'],
+  ['.tsv', 'tab'],
+  ['.py', '4'],
+  ['.rs', '4'],
+]);
+/** Files known by their whole name, lower-cased. */
+const INDENT_DEFAULT_NAMES: ReadonlyMap<string, 'tab'> = new Map([
+  ['makefile', 'tab'],
+  ['gnumakefile', 'tab'],
+]);
+
+/**
+ * What a path's new or unindented file is indented with, as the editor's
+ * `indent-default` attribute spells it: `'tab'` or `'4'`, or `null` for the
+ * editor's own two spaces.
+ */
+export function indentDefaultFromPath(path: string): 'tab' | '4' | null {
+  return (
+    INDENT_DEFAULT_NAMES.get(fileNameOf(path).toLowerCase()) ??
+    INDENT_DEFAULTS.get(extensionOf(path)) ??
+    null
+  );
+}
+
+/**
+ * The attributes a path implies: `language`, none for a path with no known
+ * language, and on the editor `indent-default`.
+ */
 function applyLanguage(element: HTMLElement, path: string): void {
   const language = languageFromPath(path);
   if (language) element.setAttribute('language', language);
   else element.removeAttribute('language');
+  if (element.localName !== 'code-editor') return;
+  const indent = indentDefaultFromPath(path);
+  if (indent) element.setAttribute('indent-default', indent);
+  else element.removeAttribute('indent-default');
 }
 
 export const codeFormat: FormatDescriptor = {
