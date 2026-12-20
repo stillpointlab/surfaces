@@ -8,7 +8,7 @@ tags: [scaffold, formats, dev-tooling, code]
 
 # Spec: the scaffold makes a format a host can register
 
-_From the seed [one scaffold for formats and apps](../../phase1/seeds/one-scaffold-for-formats-and-apps.md)
+_From the seed [one scaffold for formats and apps](../../../unassigned/seeds/one-scaffold-for-formats-and-apps.md)
 and the [media previews brief](../../phase1/briefs/media_previews.md), phase 2. One PR here. It
 takes the part of the seed that three new formats need; the rest of the seed stays a seed._
 

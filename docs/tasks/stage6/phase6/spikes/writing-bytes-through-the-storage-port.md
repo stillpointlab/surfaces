@@ -13,7 +13,7 @@ tags: [common, hosts, host-contract, spike]
 ## Question
 
 The [media previews brief](../../phase1/briefs/media_previews.md) put this spike in the stage's
-close (ruling 7), "so [very basic media editors](../../../stage7/phase1/seeds/basic-media-editors.md)
+close (ruling 7), "so [very basic media editors](../../../unassigned/seeds/basic-media-editors.md)
 can start from an answer". The storage port (`packages/common/src/host/index.ts`) reads and writes
 text: `get` answers `{ text, version }` and refuses a file that is not UTF-8 or is over 2 MiB;
 `put` writes text, or moves and deletes a file whole. What would it take for an editor to read
@@ -532,7 +532,7 @@ Context Manager, end to end with bytes on images, as a stage of its own.
   `urlFor`, `put`) and `pane.ts` (`open`, `save`, `check`, `canDiff`); its README's routes, "Undo
   and redo" and the pane.
 - The root README's "What a host's URL owes such a format".
-- [Very basic media editors](../../../stage7/phase1/seeds/basic-media-editors.md), "What stands in
+- [Very basic media editors](../../../unassigned/seeds/basic-media-editors.md), "What stands in
   the way today";
   [a drawn signature on a PDF](../../../unassigned/seeds/a-drawn-signature-on-a-pdf.md);
   the [signing spike](../../phase4/spikes/signing-a-pdf.md), findings 4–6 and "Decided"; the

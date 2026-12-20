@@ -5,6 +5,10 @@
 # media editors, 2026-12-03; the media manager would sit on them.
 - unassigned/seeds/media-manager.md
 
+# Back from stage 7's board at its close (2026-12-19): the image editor is built. What is
+# left is Context Manager with bytes on images, then sound and film.
+- unassigned/seeds/basic-media-editors.md
+
 # From the media editors brief's fourth answer (Jamie, 2026-12-03): one JPEG profile
 # for now, and a spike later on export controls.
 - unassigned/seeds/export-as-with-its-settings.md
@@ -15,6 +19,8 @@
 # From the spike on signing a PDF (Jamie's rulings, 2026-11-27): the build, which
 # Jamie placed in a PDF editor, after the image editor and sound and film (2026-12-03).
 - unassigned/seeds/a-drawn-signature-on-a-pdf.md
+# The spike beside it, not run: back from stage 6's board (2026-12-19).
+- unassigned/spikes/a-pdf-signature-that-can-be-verified.md
 
 # From stage 6's streaming spike (Jamie's rulings, 2026-11-25): what the video
 # and audio previews leave for later.
@@ -25,6 +31,11 @@
 # From the PDF text layer's one question (Jamie, 2026-11-27): the browser's find
 # reaches only the pages near view.
 - unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md
+
+# Back from stage 6's board (2026-12-19), each built in part. Left: 3D objects, materials
+# and the containers; and one scaffold that makes an app as well as a format.
+- unassigned/seeds/media-formats-preview-first.md
+- unassigned/seeds/one-scaffold-for-formats-and-apps.md
 
 # From the drain of stage 6's phase 3 (Jamie, 2026-11-26): `.ts` is TypeScript's
 # ending and an MPEG-TS segment's.

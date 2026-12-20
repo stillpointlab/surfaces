@@ -34,9 +34,9 @@ scaffold whose output a host can register.
   - more of the git and GitHub work in surfaces is wanted in the long term and is paused, since it
     gains Context Manager little now.
 - The seeds this grows from are in [`../seeds/`](../seeds/):
-  - [media formats, preview first](../seeds/media-formats-preview-first.md);
+  - [media formats, preview first](../../../unassigned/seeds/media-formats-preview-first.md);
   - [PDF preview](../seeds/pdf-preview.md), with its survey of libraries;
-  - [one scaffold for formats and apps](../seeds/one-scaffold-for-formats-and-apps.md);
+  - [one scaffold for formats and apps](../../../unassigned/seeds/one-scaffold-for-formats-and-apps.md);
   - [browser tests in CI](../seeds/browser-tests.md);
   - [a token for the run](../seeds/a-token-for-the-run.md), which Jamie ruled into this stage's
     phase 1 on 2026-11-22.
@@ -111,7 +111,7 @@ None of these holds a phase up:
 - **A seed for the character creator,** in Jamie's words, and his words for the
   [media manager](../../../unassigned/seeds/media-manager.md).
 - **A spike on writing bytes** through the storage port, at the stage's close, so
-  [very basic media editors](../../../stage7/phase1/seeds/basic-media-editors.md) can start from an
+  [very basic media editors](../../../unassigned/seeds/basic-media-editors.md) can start from an
   answer.
 
 ## Constraints

@@ -554,7 +554,7 @@ from the table under "Recommendation".
 
 - The [brief](../briefs/basic_media_editors.md), and the seeds for the
   [basic image editor](../seeds/image-editor-basic.md) and
-  [very basic media editors](../seeds/basic-media-editors.md).
+  [very basic media editors](../../../unassigned/seeds/basic-media-editors.md).
 - The [spike on writing bytes](../../../stage6/phase6/spikes/writing-bytes-through-the-storage-port.md):
   the editor's contract for bytes and its "Decided".
 - `packages/formats/image/README.md`, `src/format.ts` (the endings it opens) and

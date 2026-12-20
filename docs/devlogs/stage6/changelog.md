@@ -373,7 +373,7 @@ close's own commits: 35 commits and 5 merges, 73 files, +7,024/−72.
   [spike](../../tasks/stage6/phase4/spikes/signing-a-pdf.md)): pdf.js's own save writes a drawn
   signature or a picture with none of its viewer, adds to the file's end, and leaves an earlier
   digital signature valid. A card for
-  [a signature a reader can verify](../../tasks/stage6/phase4/spikes/a-pdf-signature-that-can-be-verified.md)
+  [a signature a reader can verify](../../tasks/unassigned/spikes/a-pdf-signature-that-can-be-verified.md)
   stands beside it, not run.
 
 ### Decisions

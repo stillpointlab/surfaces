@@ -1,5 +1,7 @@
 ---
-column: todo
+column: done
+pr: 202
+completed: 2026-11-27
 title: 'PDF preview'
 tags: [feature, formats]
 created: 2026-09-08T15:58:42-07:00
@@ -38,3 +40,7 @@ created: 2026-09-08T15:58:42-07:00
 - Written when the editors were Context Manager submodules: here it is a format package beside
   image (`packages/formats/pdf`), and the CSP checks are still Context Manager's, as the host.
 - Moved from Context Manager's backlog pool, 2026-11-10.
+- Built in stage 6, phase 4, on pdf.js as recommended here: the
+  [PDF preview](../../phase4/specs/pdf-preview.md) and its
+  [text layer](../../phase4/specs/pdf-text-layer.md), after a
+  [spike](../../phase4/spikes/pdfjs-in-a-format-package.md) that ran the two open checks.
