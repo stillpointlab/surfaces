@@ -127,6 +127,10 @@
 - unassigned/seeds/feature-board.md
 - unassigned/seeds/roadmap-view.md
 - unassigned/seeds/inventory-view.md
+# From the walk of the config-driven inventory fields plan (2026-12-20): two things for
+# Jamie to rule.
+- unassigned/seeds/an-app-with-a-broken-manifest-in-the-local-host.md
+- unassigned/seeds/an-edit-from-a-stale-app-page-overwrites.md
 
 # The formats:
 - unassigned/seeds/copy-code-button.md
@@ -153,8 +157,8 @@
 - unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md
 
 # Test plans moved from Context Manager (2026-11-14). Each is rewritten for the
-# local host or the harness before it is walked. The sheet plan was rewritten and first
-# walked on 2026-12-20 (stage8/phase7/tests).
+# local host or the harness before it is walked. The sheet plan and the inventory plan
+# were rewritten and first walked on 2026-12-20 (stage8/phase7/tests).
 - unassigned/tests/sheet-editor.test.md
 - unassigned/tests/config-driven-inventory-fields.test.md
 - unassigned/tests/task-board-refresh.test.md

@@ -6,58 +6,50 @@ tags: [apps]
 
 # Config-driven Inventory fields v2 Test Plan (local)
 
-> **Moved from Context Manager, 2026-11-14 (Jamie's ruling of 2026-11-09).** This plan was written
-> for the inventory app (`packages/apps/inventory`) as mounted in Context Manager. It was not signed
-> off there: no box in it is ticked. Do not walk it as written: rewrite its setup and steps for the
-> local host (`npm run serve`) or the harness first. The GitHub connection, the check-in pull
-> requests and the feature flag are Context Manager's host behaviour, and the Playwright walk the
-> plan names (`e2e/inventory-walks/`) stays there. Links below point into the Context Manager
-> repository.
+> **Rewritten for this repository on 2026-12-20.** The plan came from Context Manager on
+> 2026-11-14, written for the inventory app as mounted there, and was never walked. Its steps now
+> run in the local host (`packages/hosts/local`). What was Context Manager's host behaviour has
+> gone with it: the GitHub connection, tracked files and linked drafts, Enable, the check-in pull
+> request, merge and Refresh, the feature flag, and the Playwright walk it was the source for. The
+> local host's own equivalents stand in their place: files in a folder, the app's row in the
+> tree, the app's check-in review answered by a commit, and a change made on disk by another
+> program.
+>
+> **The exports are not here.** The CSV and ZIP are built by the app's core
+> (`packages/apps/inventory/src/csv.ts`), but a host gives the download, and the local host
+> gives none: the app's download controls are not shown. The old plan's export steps are left
+> out, and what a CSV holds is the core's own tests'.
+>
+> This card is the plan. A walk of it is a copy under a stage's `tests/`, ticked, with a note
+> under any step that was not driven or did not pass. The
+> [first walk](../../stage8/phase7/tests/config-driven-inventory-fields.test.md), on 2026-12-20,
+> corrected the plan in the places its words were off for this host.
 
-Manual release test pass for the config-driven Inventory v2 surface, run against a local build with
-a real GitHub connection. This is the acceptance source for updating the serial Playwright walk in
-`e2e/inventory-walks/`: it describes the fixture, visible assertions, repository-byte checks, and
-state transitions the updated walk must automate.
+A pass over the config-driven inventory (version 2): columns owned by the manifest, the one
+optional total, raw against formatted numbers, Other data, a changed schema, an invalid manifest
+and its repair, creating an inventory, and version 1 beside it. Parser typo matrices, field and
+string limits, hostile YAML, BOM and line-ending variants are the core's own tests'.
 
-This plan covers the **99% flow** introduced by v2: manifest-owned columns, one optional total,
-raw-versus-formatted numbers, Other data, schema evolution, neutral invalid-config recovery, v2
-creation/export, and v1 compatibility. Exhaustive parser typo matrices, field-count/string limits,
-forged API bodies, hostile YAML syntax, BOM/EOL variants, and formatter package permutations remain
-in the automated unit/jsdom suite. The earlier
-[Inventory MVP test plan](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase8/tests/inventory-mvp.test.md) remains the lifecycle
-baseline; this plan supersedes its hard-coded field, Room-copy, Create, CSV, and wrong-typed-value
-expectations where v2 behaves differently.
+Background: [`packages/apps/inventory/README.md`](../../../../packages/apps/inventory/README.md)
+("Inventory repository format" and "Rules") and
+[`packages/hosts/local/README.md`](../../../../packages/hosts/local/README.md) ("Apps").
 
-Feature background:
-[config-driven Inventory fields v2 spec](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage4/phase4/specs/config_driven_inventory_fields.md),
-[Inventory format guide](https://github.com/stillpointlab/context-manager/blob/main/docs/guides/inventory-format.md), and
-[ADR-0022](https://github.com/stillpointlab/context-manager/blob/main/docs/adr/0022-inventory-view.md).
+## Setup and the fixture
 
-## Setup and fixture contract
+- [ ] `npm ci && npm run build`, then `node packages/hosts/local/bin/surfaces.js <folder>`: the
+      built page with its content security policy. Open the address it prints.
+- [ ] `<folder>` is a scratch git repository with one commit, holding `inventory/` and
+      `inventory-v1/` as they are in `stillpointlab/scratch` (described below), and nothing else
+      an app would claim.
+- [ ] The exact bytes of every fixture file kept beside the folder. A step that changes the
+      manifest puts it back before the next; sections 2 to 4 each start from the fixture.
+- [ ] The browser's developer tools at hand, for the console and the network. A terminal in the
+      folder, for `git status`, `git diff` and for changing a file "by another program".
 
-Follow [smoke-test.md](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage1/phase12/tests/smoke-test.md) steps 1–4 for a clean local
-build (migrate, reset, seed, build), log in, and then:
-
-- \[ ] Confirm `INVENTORY_VIEW` is enabled. Use a scratch GitHub repository that may be committed
-  to, branched, and opened as real pull requests; never point this walk at a repository containing
-  work that matters.
-- \[ ] Connect and fully Refresh the scratch repository before enabling either fixture. Remember
-  that tracked files render from GitHub, first in-app writes create linked drafts, check-in opens a
-  real PR, and merge + Refresh releases files back to tracked state.
-- \[ ] Update `e2e/inventory-walks/baseline.ts` to seed two disjoint fixtures and restore both in
-  cleanup:
-  - `inventory/` is the primary configured-v2 fixture below.
-  - `inventory-v1/` is a compact copy of the old v1 household fixture, retaining representative
-    Value, Quantity, Container, Tags, declared fields, comments, and an unknown scalar key.
-  - `inventory-walk-created/` remains reserved for §1H's two create-from-nothing cases.
-- \[ ] Keep exact original bytes for every upstream lever. Each schema/recovery test restores the
-  file it changed before moving on; the final cleanup restores only those three Inventory prefixes.
-- \[ ] Keep downloaded CSV/ZIP files and screenshots in the walk's gitignored `.walk-out/` evidence
-  directory.
-
-The primary fixture's `inventory/inventory.yaml` is:
+`inventory/inventory.yaml` is:
 
 ```yaml
+# Configured Inventory v2 fixture. Zone files keep the rooms/ compatibility path.
 version: 2
 label: Workshop assets
 fields:
@@ -95,164 +87,157 @@ total:
   multiplyBy: quantity
 ```
 
-Seed three files under the compatibility path `inventory/rooms/`: Workshop, Archive, and an empty
-Spares zone. The fixture deliberately mixes these cases:
+Three zone files under `inventory/rooms/`: Workshop, Archive, and an empty Spares.
 
-| Zone     | Item          | Configured values                                             | Other data                                                   |
-| -------- | ------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
-| Workshop | Lathe         | owner Jamie; value 1200; quantity 1; condition good           | `power-source: 240V`, `insured: true`, scalar-list `manuals` |
-| Workshop | Drill press   | owner Rowan; value 350.125; quantity 2; condition serviced    | structured `purchase` mapping                                |
-| Workshop | Safety signs  | owner Jamie; missing value; quantity 4                        | none                                                         |
-| Workshop | Vintage saw   | owner Morgan; raw text value `"$450"`; quantity 1             | legacy-like `value`, `container`, `tags`, and `description`  |
-| Archive  | Tool chest    | owner Jamie; value 50; missing quantity                       | `shelf: north`                                               |
-| Archive  | Surplus bolts | owner Rowan; value 2; quantity -3                             | none                                                         |
-| Archive  | Floor jack    | missing required owner; value 100; quantity 1                 | none                                                         |
-| Archive  | Old schematic | owner Jamie; structured replacement-value mapping; quantity 1 | structured `source` mapping and scalar `reviewed: false`     |
+| Zone     | Item          | Configured values                                                    | Other data                                                   |
+| -------- | ------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Workshop | Lathe         | owner Jamie; value 1200; quantity 1; condition good                  | `power-source: 240V`, `insured: true`, scalar-list `manuals` |
+| Workshop | Drill press   | owner Rowan; value 350.125; quantity 2; condition serviced           | structured `purchase` mapping                                |
+| Workshop | Safety signs  | owner Jamie; missing value; quantity 4; condition new                | none                                                         |
+| Workshop | Vintage saw   | owner Morgan; raw text value `"$450"`; quantity 1; condition restore | legacy-like `value`, `container`, `tags`, and `description`  |
+| Archive  | Tool chest    | owner Jamie; value 50; missing quantity                              | `shelf: north`                                               |
+| Archive  | Surplus bolts | owner Rowan; value 2; quantity -3                                    | none                                                         |
+| Archive  | Floor jack    | missing required owner; value 100; quantity 1                        | none                                                         |
+| Archive  | Old schematic | owner Jamie; structured replacement-value mapping; quantity 1        | structured `source` mapping and scalar `reviewed: false`     |
 
-Use the slug of each displayed item name as its explicit stable id (`lathe`, `drill-press`,
-`safety-signs`, and so on).
+Each item's id is the slug of its name (`lathe`, `drill-press`, …). Lathe has
+`private-note: classified`. There are hand-written comments before Workshop's item list and inside
+Lathe. The starting totals are Workshop `$1,900.25`, Archive `$144.00` and the inventory
+`$2,044.25` over eight items: a missing or invalid amount counts as zero, a missing quantity as
+one, and a negative quantity stays a number.
 
-Put `private-note: classified` on Lathe. Keep hand-written comments before the Workshop item list
-and inside Lathe so mutations can prove minimal diffs. The starting derived totals are Workshop
-`$1,900.25`, Archive `$144.00`, and inventory `$2,044.25` across eight rendered items: missing or
-invalid amounts contribute zero, missing quantity contributes one, and negative quantity remains a
-number.
+`inventory-v1/` is a small version 1 inventory (label "Legacy Home", zones Garage and Kitchen)
+with Value, Quantity, Container, Tags, a declared field, comments and an unknown scalar key.
 
 ---
 
-## 1. Configured-v2 happy paths
+## 1. Configured version 2, happy paths
 
-### 1A. Discover and enable
+### 1A. Found, locked and opened
 
-- \[ ] `inventory/inventory.yaml` is the only candidate in its folder: it has a hollow Inventory
-  badge and an **Enable Inventory** action in preview; files under `rooms/` have neither.
-- \[ ] Enable is instant, makes the badge solid, opens the instance URL, and imports nothing.
-  Workshop, Archive, and Spares remain tracked GitHub files until their first edit.
-- \[ ] User-facing copy says **Zone**, **Zones**, **Add zone**, **Download zone CSV**, and
-  **Download inventory (.zip)**. URLs and repository paths deliberately remain `/room/<slug>` and
-  `rooms/<slug>.yaml`.
+- [ ] The tree shows `inventory` as one row named by the inventory's own label (**Workshop
+      assets**), not as a folder; its files are not listed under it. `inventory-v1` likewise
+      (**Legacy Home**).
+- [ ] The row's menu offers Open and "Show files…". Open → the app's pane at
+      `#/app/inventory/inventory.yaml`, and no file is written (`git status` is clean).
+- [ ] The app says zone (**Add zone**, "This zone has no items yet.") and never room in its
+      text; the files stay `rooms/<slug>.yaml` and a zone's address stays `…/room/<slug>`. No
+      download control is shown.
 
-### 1B. Overview and the one configured total
+### 1B. The overview and the one configured total
 
-- \[ ] The overview shows the label **Workshop assets**, three Zone rows, the item counts above, and
-  the exact configured totals from Setup. The aggregate is labelled **Total Replacement value**;
-  there is no generic Subtotal, Unvalued, or guessed Value/Quantity language.
-- \[ ] Spares shows `0 items`; its empty contribution does not hide or corrupt the inventory total.
-- \[ ] Missing/invalid replacement values contribute `0`; missing quantity contributes `1`; the `-3`
-  quantity contributes `-6`. Items with field issues stay in the count and table.
-- \[ ] Zone links, back navigation, and project navigation retain the existing instance-scoped
-  behavior.
+- [ ] The overview shows the label **Workshop assets**, three zone rows, the item counts above
+      and the totals from the fixture. The sum is labelled **Total Replacement value**; there is
+      no Subtotal, no Unvalued, no guessed Value or Quantity.
+- [ ] Spares shows `0 items`, and the inventory's total is still right.
+- [ ] A missing or invalid replacement value counts `0`; a missing quantity counts `1`; the `-3`
+      quantity counts `-6`. Items with field issues are in the count and the table.
+- [ ] A zone's link opens the zone; the bar's back link returns to the overview; the browser's
+      Back and Forward follow; a reload opens the same page.
 
-### 1C. Schema-owned table, formatting, search, and issues
+### 1C. The table the schema owns: formatting, search and issues
 
-- \[ ] Workshop headers are exactly **Title**, **Owner**, **Replacement value**, **Quantity**,
-  **Condition**, conditional **Other data**, and row actions, in manifest order. **Private note** is
-  absent because it is table-hidden. No Description, Value, Serial, Acquired, Container, Tags, or
-  unknown-key column is invented.
-- \[ ] `350.125` displays as `$350.13` in the table while the configured total retains its own
-  correctly formatted result. Plain text and unformatted numeric cells use their raw value.
-- \[ ] The Vintage saw remains a normal row and shows its raw `"$450"` value with an accessible
-  expected-number warning. Old schematic says **Structured value** with a warning. Floor jack
-  remains a normal row with a missing-required Owner issue. None is demoted merely for a configured
-  field problem.
-- \[ ] Lathe's Other data button reports the right count and accessible name (for example, **Show 3
-  other values for Lathe**). Rows without extras have no inert button. The legacy-like keys on
-  Vintage saw neither group rows nor render special chips/columns.
-- \[ ] Search `350.125` finds Drill press even though the cell displays `$350.13`. Search `$350.13`,
-  `classified` (table-hidden field), `240V` (Other data), `drill-press` (id), and the structured
-  purchase value does not match. Search remains case-insensitive over Title and raw scalar values of
-  table-visible configured fields only.
-- \[ ] At a narrow viewport, the table scrolls horizontally without clipping row actions or changing
-  field order.
+- [ ] Workshop's headers are exactly **Title**, **Owner**, **Replacement value**, **Quantity**,
+      **Condition**, **Other data** (shown because an item has some) and the row's actions, in
+      the manifest's order. **Private note** is absent. No Description, Value, Serial, Acquired,
+      Container or Tags column, and none for an unknown key.
+- [ ] `350.125` shows as `$350.13` in the table, and the total is right to the cent. Text and
+      unformatted numbers show their raw value.
+- [ ] Vintage saw is an ordinary row showing its raw `"$450"` with a warning a screen reader is
+      told (a number was expected). Old schematic says **Structured value**, with a warning.
+      Floor jack is an ordinary row with a missing-required issue on Owner. None is set apart
+      for a field's problem.
+- [ ] Lathe's Other data button gives the right count and name (**Show 3 other values for
+      Lathe**). A row with none has no button. Vintage saw's legacy-like keys make no group, chip
+      or column.
+- [ ] Search `350.125` finds Drill press though the cell shows `$350.13`. `$350.13`,
+      `classified` (hidden in the table), `240V` (Other data), `drill-press` (the id) and the
+      purchase's values find nothing. Search ignores case, over Title and the raw values of the
+      table's configured fields alone.
+- [ ] In a narrow window the table scrolls sideways; the row's actions are not cut off and the
+      fields keep their order.
 
-### 1D. Add item from the resolved schema
+### 1D. Add an item from the schema
 
-- \[ ] The compact Add form contains required **Title**, required **Owner**, **Replacement value
-  (USD)**, **Quantity**, and **Condition**, in that order. Private note is add-hidden; no hard-coded
-  More fields, Value, Container, or Tags controls exist.
-- \[ ] Numeric controls use raw `type=number` / `step=any` values. Add **Planer**, owner Jamie,
-  replacement value `12.345`, quantity `-2`, and condition new. The row appears immediately with
-  `$12.35`; its negative contribution changes the totals without rounding the stored number.
-- \[ ] The first mutation links only `inventory/rooms/workshop.yaml`. Reload retains the draft,
-  GitHub remains unchanged, the appended item is last, and its keys are ordered `id`, `title`, then
-  configured fields in manifest order. The YAML contains `12.345` and `-2`, not formatted strings,
-  and contains no implicit legacy keys.
-- \[ ] Blank required Owner and a non-finite numeric input such as `1e999` produce visible
-  validation and no item. Browser request inspection shows v2 submits only `title` plus
-  `fieldValues`; server-side rejection of add-hidden/undeclared/legacy properties remains pinned by
-  service tests.
+- [ ] The add form holds required **Title**, required **Owner**, **Replacement value (USD)**,
+      **Quantity** and **Condition**, in that order. No Private note; no "More fields", Value,
+      Container or Tags.
+- [ ] The number fields are `type=number` with `step=any`. Add **Planer**, owner Jamie, value
+      `12.345`, quantity `-2`, condition new → the row is there at once showing `$12.35`, and
+      the totals change by the unrounded amount.
+- [ ] Only `inventory/rooms/workshop.yaml` changed (`git status`). The new item is last, its
+      keys in the order `id`, `title`, then the configured fields in the manifest's order. The
+      YAML holds `12.345` and `-2`, not formatted text, and no legacy key. A reload shows the
+      same.
+- [ ] A blank Owner, and a number such as `1e999`, each show a refusal and add nothing. The
+      request the page sends holds `title` and `fieldValues` alone.
 
-### 1E. Edit, repair, and visibility boundaries
+### 1E. Edit, repair, and what is hidden
 
-- \[ ] Opening Lathe focuses **Configured fields**. The modal shows immutable id, title, Owner,
-  Replacement value, Quantity, and table-hidden Private note in manifest order. Edit-hidden
-  Condition is absent and survives every unrelated save byte-for-byte.
-- \[ ] Change `1200` to `1199.5` and Private note to `restricted`; Save updates table/totals while
-  the editor draft changes exactly those two scalar spans and preserves surrounding comments.
-- \[ ] Vintage saw exposes the raw `"$450"` plus its type issue, leaves the number input empty, and
-  does not coerce/delete it on an unrelated action. Enter `450` explicitly and Save; only then is
-  the scalar repaired and the warning cleared.
-- \[ ] Old schematic keeps its structured configured value read-only until **Replace with number**
-  is chosen. Choosing it and entering `25` makes one deliberate replacement; cancel before Save
-  first to prove the source is not changed merely by opening the control.
-- \[ ] Floor jack cannot save any edit while required Owner is missing. Add Owner and Save in one
-  action; the item stays in place and its required issue clears.
+- [ ] Lathe opened → focus in **Configured fields**. The dialog shows the id (not editable), the
+      title, Owner, Replacement value, Quantity and Private note, in the manifest's order.
+      Condition is absent, and stays byte for byte in the file through every save.
+- [ ] `1200` changed to `1199.5` and Private note to `restricted`, Save → the table and totals
+      follow, and `git diff` shows those two values alone, the comments untouched.
+- [ ] Vintage saw shows the raw `"$450"` with its issue and an empty number field; a save of
+      something else leaves it as it is. `450` typed and saved → only then is the value a
+      number, and the warning is gone.
+- [ ] Old schematic's structured value cannot be edited until **Replace with number** is chosen.
+      Chosen, then cancelled → the file is unchanged. Chosen, `25`, Save → one replacement.
+- [ ] Floor jack saves nothing while Owner is missing. Owner added and saved in one go → the
+      item stays in its place and its issue is gone.
 
-### 1F. Other data without dynamic columns
+### 1F. Other data, with no new columns
 
-- \[ ] Open Lathe through its Other data affordance. The same item modal opens with **Other data**
-  expanded and focused rather than creating a second dialog.
-- \[ ] String, number, and Boolean extras use type-appropriate controls with immutable keys. Scalar
-  lists and mappings render an honest summary and **Read-only — edit in YAML**; they have no Remove
-  action. Other data still never becomes a table column.
-- \[ ] In one save, change `power-source`, remove `insured`, and add Boolean `calibrated: false`.
-  The draft changes only those spans; the scalar list and comments are byte-identical. Reload keeps
-  the values and the affordance count updates.
-- \[ ] Reject a new key colliding with `id`, `title`, or `owner`, an unsafe key, an empty numeric
-  value, and a duplicate extra key with visible errors and no write. **Add other data** is absent
-  from Add item by design.
+- [ ] Lathe opened by its Other data button → the same dialog, with **Other data** open and
+      focused; no second dialog.
+- [ ] Text, number and true/false extras have controls of their kind, their keys not editable. A
+      list and a mapping show a summary and **Read-only — edit in YAML**, with no Remove. Other
+      data is never a column.
+- [ ] In one save: `power-source` changed, `insured` removed, and `calibrated: false` added →
+      `git diff` shows those alone; the list and the comments are byte for byte. A reload keeps
+      them, and the button's count is right (3 still: one removed, one added).
+- [ ] A new key that is `id`, `title` or `owner`, an unsafe key, an empty number and a repeated
+      key each show an error and write nothing. The add form has no "Add other data".
 
-### 1G. Delete and the draft → PR → release loop
+### 1G. Delete, and the check-in
 
-- \[ ] Delete one configured item with the existing arm/confirm interaction. The item count and
-  configured total update, and the draft removes exactly its YAML block.
-- \[ ] With add/edit/Other-data/delete changes across Workshop and Archive, Check in lists exactly
-  two dirty room files. One commit and one PR contain minimal, reviewable diffs with untouched
-  comments and opaque YAML preserved.
-- \[ ] Merge + Refresh clears the check-in bar, releases the linked files to tracked state, and
-  leaves the same rows/totals visible. A later edit re-links without an adoption dialog. Unlink and
-  discard before check-in restores the exact upstream state.
-- \[ ] Immediately after the lifecycle assertion, reset the primary v2 manifest and Zone files to
-  the Setup bytes and Refresh. Create, export, classification, and recovery assertions must not
-  depend on §1D–§1G's mutations.
+- [ ] An item deleted by the arm-then-confirm buttons → the count and the total follow, and
+      `git diff` shows its block alone removed.
+- [ ] With adds, edits, Other data and a delete across Workshop and Archive, the app's check-in
+      lists exactly those two zone files. Checked in → one commit holding both, each a small
+      diff with its comments and its opaque YAML as they were.
+- [ ] After the check-in the app's marks are clear and the rows and totals are as before it. A
+      later edit marks its file again.
+- [ ] Changes thrown away by another program (`git checkout -- inventory`) → the app shows the
+      last check-in's rows and totals again without a reload.
 
-### 1H. Create canonical v2 inventories
+### 1H. Create an inventory
 
-Use two non-overlapping folders below `inventory-walk-created/`.
+Use two folders that are not there yet: `created/simple` and `created/configured`. A folder that
+holds nothing has no row in the tree, so each is typed into the dialog's Folder field.
 
-- \[ ] The repository-menu and folder-context entry points both still open Create inventory; the
-  former defaults the Inventory folder and the latter preselects the clicked folder.
-- \[ ] **Minimal register:** open Create inventory from the repo menu, use label `Simple Register`,
-  folder `inventory-walk-created/simple`, and leave the one Zone and Initial columns rows blank.
-  Currency code is hidden; Total is None. Create succeeds and `inventory.yaml` is exactly:
+- [ ] A folder's menu, and the space under the tree's rows, each offer "Create an inventory
+      here…"; the dialog's Folder starts at `inventory` inside that folder (`docs/inventory` from
+      `docs`; `inventory` from the space under the rows).
+- [ ] **A plain register:** label `Simple Register`, folder `created/simple`, the one zone row
+      and the initial columns left blank. No currency code is asked; Total is None. Created →
+      `inventory.yaml` is exactly:
 
   ```yaml
   version: 2
   label: Simple Register
   ```
 
-  There are no `fields`, `currency`, `containers`, `total`, or zone files. The overview is
-  count-only. Add a Zone, then an item: its table/form has Title only (plus immutable id in Edit),
-  with no monetary/unvalued defaults anywhere.
+  No `fields`, `currency`, `containers` or `total`, and no zone file. The overview shows counts
+  alone. A zone added, then an item → the table and the form hold Title alone (and the id, in
+  Edit), with no money and no "unvalued" anywhere.
 
-- \[ ] **Configured register:** use label `Configured Register`, folder
-  `inventory-walk-created/configured`, Zones Kitchen and Garage, then Initial columns Owner/Text,
-  Quantity/Number, and Replacement value/Currency. The UI shows stable generated ids, one shared
-  Currency code defaulting to USD; enter CAD. Select Replacement value as Total and Quantity as
-  Multiply by.
-- \[ ] The configured manifest bytes are canonical: `version`, `label`, fields in entered order, the
-  complete CAD/two-decimal format nested only under Replacement value, then `total`. It contains no
-  default `required`, `visibility`, or `export` keys:
+- [ ] **A configured register:** label `Configured Register`, folder `created/configured`, zones
+      Kitchen and Garage, then the columns Owner (Text), Quantity (Number) and Replacement value
+      (Currency). The form shows the ids it makes and one currency code, USD to start; enter
+      CAD. Total: Replacement value; Multiply by: Quantity.
+- [ ] Its manifest is exactly:
 
   ```yaml
   version: 2
@@ -276,165 +261,111 @@ Use two non-overlapping folders below `inventory-walk-created/`.
     multiplyBy: quantity
   ```
 
-  Zone files remain exactly `rooms/kitchen.yaml` and `rooms/garage.yaml`, each containing only its
-  label.
+  The zone files are `rooms/kitchen.yaml` and `rooms/garage.yaml`, each holding its label alone.
 
-- \[ ] Blank column rows are ignored. Duplicate labels/derived ids, reserved id results, duplicate
-  Zone slugs, bad currency codes, an empty folder, and a colliding path fail inline before partial
-  files appear. Text columns never appear in Total/Multiply by choices, and the selected Total is
-  absent from Multiply by so self-multiplication cannot be selected.
-- \[ ] Check in one created inventory with a newly added item: one PR creates manifest + Zone files
-  with exact bytes. Merge + Refresh releases them and keeps the view enabled.
+- [ ] Blank column rows are left out. Two columns of one label, a label that makes a reserved id,
+      two zones of one slug, a bad currency code, an empty folder and a folder that is taken each
+      show an error in the form, and no file is written. A Text column is not offered as Total or
+      Multiply by, and the Total chosen is not offered as its own multiplier.
+- [ ] A created inventory with one item added, checked in → one commit with the manifest and
+      the zone files, the manifest and the untouched zone file byte for byte as above; the app's
+      marks are clear after it.
 
-### 1I. Add Zone and view-instance isolation
+### 1I. Add a zone, and one inventory beside another
 
-- \[ ] The enabled v2 overview's **Add zone** row seeds `rooms/<slug>.yaml` with only `label:`,
-  marks one new file dirty, and the empty Zone is immediately writable. Invalid/duplicate slugs
-  retain the earlier inline errors, now using Zone wording.
-- \[ ] The configured v2 fixture, minimal register, and configured register have distinct instance
-  URLs and disjoint check-in sets; §3's v1 fixture later adds a fourth. Creating inside any existing
-  Inventory scope is refused; sibling Inventory/Tasks scopes remain legal.
-- \[ ] Deleting a sibling manifest upstream produces the existing dangling-instance Remove flow and
-  does not delete its retained `rooms/*.yaml` files.
-
-### 1J. Raw configured export
-
-- \[ ] **Download zone CSV** produces a UTF-8-BOM, CRLF, final-record-terminated file beginning
-  `id,title`. Export-enabled configured fields follow in manifest order even when table-hidden, so
-  Private note is present and export-disabled Condition is absent. Workshop's exact starting header
-  is
-  `id,title,Owner,Replacement value,Quantity,Private note,power-source,insured,manuals,value,container,tags,description`.
-- \[ ] Serializable Other-data columns follow configured fields in first-seen order. Strings, finite
-  numbers, Booleans, and scalar lists export raw; a structured-only key creates no column. A
-  configured id cannot appear again as an Other-data header.
-- \[ ] Currency `350.125` exports as numeric `350.125`, not `$350.13`; negative configured numbers
-  remain numeric `-3`, not apostrophe-prefixed text. Vintage saw's wrong-typed `"$450"` is retained
-  as raw text in its configured field cell rather than being coerced or omitted.
-- \[ ] **Download inventory (.zip)** contains `zones/workshop.csv`, `zones/archive.csv`,
-  `zones/spares.csv`, and `inventory.csv`; it contains no `rooms/` directory. The flat file begins
-  `zone,id,title`, uses Zone labels, and unions extra columns in first-seen order across Zones.
-- \[ ] `WARNINGS.txt` names Drill press's omitted `purchase`, Old schematic's omitted structured
-  configured value, and its structured `source`, while preserving both items and their remaining
-  scalar cells in CSV.
-- \[ ] Quick-add a temporary item titled `=SUM(A1) draft gauge` with valid required fields, do not
-  check it in, and download again. The item is present, its title opens as text in a spreadsheet,
-  and export reflects the resolved draft currently on screen. The exhaustive whitespace/header
-  formula variants remain in the CSV unit suite. Unlink and discard afterward.
-- \[ ] The empty Spares Zone download is disabled as nothing to export; `zones/spares.csv` still
-  exists inside the whole-inventory ZIP with its header row.
+- [ ] **Add zone** on the overview writes `rooms/<slug>.yaml` holding its label alone, marks one
+      new file, and the empty zone takes an item at once. A bad name and a name that is taken
+      each show an error and write nothing.
+- [ ] The fixture, the plain register and the configured register each have an address of their
+      own, and each one's check-in lists its own files alone. Version 1, in section 3, is a
+      fourth.
+- [ ] "Create an inventory here…" on a folder inside an inventory is refused, in words that name
+      the inventory there. A folder beside one is allowed.
+- [ ] A created inventory's `inventory.yaml` deleted by another program → its row is no longer
+      an app's, and its `rooms/*.yaml` are still on disk.
 
 ---
 
-## 2. Schema changes and recovery states
+## 2. A changed schema, and recovery
 
-### 2A. Schema evolution reclassifies; it does not migrate
+### 2A. A changed schema sorts the data again; it rewrites nothing
 
-Use upstream manifest commits followed by Refresh, and checksum every room file before and after.
+Change the manifest on disk by another program, and take a checksum of every zone file before
+and after each step.
 
-- \[ ] Add a declared text field `power-source`: Lathe's existing scalar is promoted from Other data
-  into the configured column/form on the next read. No room file links, rewrites, or becomes dirty.
-- \[ ] Change only its label, order, visibility, and export policy: table/form/CSV derivations move
-  immediately and independently while raw room bytes stay identical.
-- \[ ] Remove the field: `power-source` returns to Other data with the original value. Rename the id
-  instead: the old key remains Other data and the new field is missing; no key is renamed.
-- \[ ] Temporarily change Condition from text to number: incompatible source strings remain visible
-  with field issues and are not coerced, deleted, or demoted. Restore the original manifest.
+- [ ] A text field `power-source` declared → Lathe's value moves from Other data into the column
+      and the form, with no reload. No zone file changes.
+- [ ] Its label, order, visibility alone changed → the table and the form follow each change by
+      itself, and the zone files are byte for byte.
+- [ ] The field removed → `power-source` is Other data again with its value. Its id renamed
+      instead → the old key is Other data and the new field is empty; no key is renamed.
+- [ ] Condition changed from text to number → the values that are not numbers still show, with
+      field issues, and are not coerced, removed or set apart. Put the manifest back.
 
-### 2B. Invalid-v2 neutral recovery and repair
+### 2B. An invalid version 2 manifest: what the host says, and its repair
 
-- \[ ] Upstream-add strict typo `visiblity` under one v2 field and Refresh. The tree/preview and
-  dashboard surface the validation error with its YAML path and do not return a generic 500.
-- \[ ] The overview and Zone remain navigable, but the schema is neutral: table columns are Title +
-  conditional Other data only; every former configured/legacy key is read-only Other data. There is
-  no guessed USD, Value, Quantity, total, unvalued count, configured search, or partial field
-  rendering.
-- \[ ] Add item, Edit/Delete, Add zone, Zone CSV, and ZIP export are absent or disabled with a
-  repair reason. Opening an item shows immutable id/title and Other data but disabled Save/Delete.
-- \[ ] **Open inventory.yaml in editor** links the manifest on demand. Fix the typo in the editor;
-  the normal check-in path accepts the linked manifest repair rather than being blocked by the prior
-  invalid state. Check in, merge, and Refresh: configured rendering returns without any room-file
-  rewrite.
-- \[ ] Repeat the read-only assertions with `version: 99`; the message says the version is
-  unsupported. Restore v2 before continuing. A positively identified valid v1 never enters this
-  neutral mode.
+The local host does not mount an app whose manifest is invalid, so the app's own neutral view
+(its README, "Invalid manifests and version 1") is not reached here. Whether it should be is the
+seed [an app with a broken manifest](../seeds/an-app-with-a-broken-manifest-in-the-local-host.md).
 
-### 2C. Field issues, duplicate ids, and read-only boundaries
+- [ ] `visiblity` (a typo) written under one field → the pane says **Inventory cannot open**,
+      names the problem by its path in the YAML, and offers "Show files…". The page is not blank,
+      and no reload was needed.
+- [ ] The overview's address and a zone's both show that pane and no part of the app, so nothing
+      is guessed: no USD, Value, Quantity, total, or half-drawn field. The tree's row reads
+      "Inventory" while the manifest is broken.
+- [ ] With the app's files shown ("Show files…"), the manifest opens in its editor, the typo is
+      fixed and saved → the configured view is back, and no zone file changed. "Lock files" locks
+      them again.
+- [ ] `version: 99` → the same pane, in words that say the version is not supported. Put version
+      2 back. Version 1 still opens in its own view.
 
-- \[ ] Reconfirm the v2 distinction the old walk did not have: a raw wrong-typed configured scalar,
-  a missing required field, and a structured configured value remain rendered items with local field
-  warnings. Only duplicate ids are demoted to Needs attention, and both colliders are removed from
-  item counts/totals/CSV with explicit warnings.
-- \[ ] A structured Other-data mapping/list does not lock the whole v2 item; supported fields and
-  scalar extras remain editable while opaque data stays read-only and byte-preserved.
-- \[ ] A flow-style `items: [...]` Zone remains file-level read-only with editor recovery and does
-  not affect neighbouring Zones. Restore it and confirm mutation returns.
-- \[ ] With a valid manifest but an upstream-versus-draft conflict, check-in creates no partial PR
-  and preserves the draft. Resolve through the existing Refresh/discard/reapply path; a second
-  check-in after one's own merge remains conflict-free.
+### 2C. Field issues, repeated ids, and what cannot be edited
 
----
-
-## 3. Frozen-v1 compatibility lane
-
-Enable `inventory-v1/inventory.yaml` separately after the v2 assertions.
-
-- \[ ] V1 still renders its hard-coded Description, Value, Quantity, Serial, Acquired, Container,
-  and Tags behavior plus declared fields; grouping, unvalued counts, add/edit payloads, totals, and
-  minimal-diff writes match the earlier MVP plan. Merely viewing or mutating never rewrites its
-  manifest to v2.
-- \[ ] UI copy still says Zone and Download zone CSV, but the compatibility export retains the v1
-  schema: flat header `room`, legacy column order/serialization, and ZIP paths `rooms/<slug>.csv`.
-  V1 currency display uses the shared fixed-locale formatter without changing stored/CSV values.
-- \[ ] V1's historically tolerated malformed/free-form currency falls back to the plain display, and
-  a positively identified malformed v1 manifest retains legacy recovery rather than borrowing
-  partial v2 behavior.
-- \[ ] One v1 add/edit/delete/check-in/merge/Refresh cycle still passes and touches only the v1
-  fixture.
+- [ ] A wrong-typed configured value, a missing required field and a structured configured value
+      are ordinary rows with their own warnings. Two items of one id alone are set apart under
+      Needs attention: both are out of the counts and the totals, with a warning that says why.
+- [ ] A structured Other-data value does not lock its item: its fields and its scalar extras can
+      be edited, and the structured value stays read-only and byte for byte.
+- [ ] A zone written `items: [...]` on one line is read-only for the app, with **Open in
+      editor**: the file's preview while the app's files are locked, its editor once they are
+      shown. Its neighbours are not affected. Put back, it can be edited again.
+- [ ] A zone file changed by another program while its page is open → the page shows the new
+      content with no reload. A save to an item the other program removed is refused, and
+      nothing is written. (A save over a value the other program changed is not refused: the
+      seed [an edit from a stale page](../seeds/an-edit-from-a-stale-app-page-overwrites.md).)
 
 ---
 
-## 4. End-to-end insurance run
+## 3. Version 1 beside it
 
-- \[ ] Starting from the restored v2 fixture: add an item whose title begins
-  `=SUM(A1) do not execute`, edit a raw currency value, repair one invalid configured value, change
-  and add scalar Other data, delete another item, and add a new Zone. One check-in produces one
-  branch/commit/PR with only the expected Zone files and minimal diffs.
-- \[ ] Merge + Refresh returns every changed file to tracked state with the same rows, field issues,
-  counts, and totals. Download the ZIP: the formula title is text, configured numbers are raw,
-  headers/order and `zones/` paths are correct, warnings honestly name structured omissions, and a
-  second download after Refresh has byte-equivalent entry contents (archive metadata may differ).
+Open `inventory-v1` after the version 2 steps.
+
+- [ ] Version 1 keeps its fixed fields, with its declared ones: Value, Quantity (when some
+      quantity is not 1) and Container are columns, Tags are chips beside the title, and
+      Description, Serial and Acquired are in its forms. An unknown key is a column. Grouping,
+      the unvalued count, the add and edit forms, the totals and the small diffs are its own. Opening it or changing an item never rewrites its
+      manifest as version 2.
+- [ ] It says Zone too. Its currency shows through the same formatter, and the stored values
+      are unchanged.
+- [ ] A currency written loosely falls back to the plain number. A broken version 1 manifest
+      gets the host's "Inventory cannot open" pane, as version 2's does.
+- [ ] One add, edit, delete and check-in → one commit that touches `inventory-v1/` alone.
 
 ---
 
-## Automated walk update map
+## 4. One run, end to end
 
-Retain the current numbered, serial `.walk.ts` architecture and real-GitHub safeguards. Update each
-file's responsibility as follows; splitting a file is fine when it keeps state ownership clearer.
+- [ ] From the fixture: add an item titled `=SUM(A1) do not execute`, change a raw currency
+      value, repair one invalid configured value, change one extra and add another, delete an
+      item, and add a zone. One check-in → one commit with the expected zone files alone, each
+      a small diff.
+- [ ] After it: the rows, field issues, counts and totals are the same as before the check-in,
+      the title beginning `=` shows as text everywhere, and `git status` is clean.
 
-| Current walk file                            | V2 update                                                                  |
-| -------------------------------------------- | -------------------------------------------------------------------------- |
-| `00-baseline-setup`                          | Seed/reset the primary v2 fixture, compact v1 fixture, and create prefixes |
-| `01-enable-overview-1A-1B`                   | Enable v2; assert Zone copy, counts, and configured totals                 |
-| `02-room-rendering-1C`                       | Manifest columns, raw search, field issues, and Other-data affordance      |
-| `03-export-mutations-1D-1E-1F-1H`            | Dynamic add/edit/repair/extras/delete plus raw v2 CSV/ZIP                  |
-| `04-checkin-pr-1G` / `05-release-upstream-*` | Keep lifecycle assertions, now against v2 room bytes                       |
-| `06-create-inventory-1I`                     | Replace v1 creation with exact minimal and configured v2 creation          |
-| `07-add-room-1J`                             | Assert Add zone copy while retaining `rooms/*.yaml` paths                  |
-| `08-instances-drift-1K`                      | Cover v1 sibling isolation, dangling state, and invalid/unsupported v2     |
-| `09-readonly-attention-2A-2B-2C`             | Separate field issues/structured extras from true read-only and duplicates |
-| `10-conflicts-validation-2D-2E`              | Add required-field validation and schema-evolution byte checks             |
-| `11-insurance-run-3`                         | Use the compound v2 flow and verify raw, formula-safe export               |
-| `99-cleanup`                                 | Restore all v2/v1/create paths and upstream manifest/Zone bytes            |
-
-Do not make the browser walk duplicate the exhaustive unit matrix. It needs one representative of
-each resolved state and boundary above, direct byte assertions where the repository contract is the
-feature, accessible selectors for warnings/Other data, and deterministic cleanup even after a failed
-assertion.
+---
 
 ## Sign-off
 
-- \[ ] Every section above passes on the implementation branch, or each product deviation is filed
-  before the config-driven Inventory walk is called complete.
-- \[ ] The updated walk can start from a clean scratch repo, run serially without hand edits, retain
-  evidence, and restore only its owned paths.
-- \[ ] The frozen v1 lane and primary v2 lane both pass in the same run.
+- [ ] All sections pass, or every failure is a seed or a line in a stage's follow-up log before
+      the walk is called done.
