@@ -67,8 +67,8 @@ at the page's own address and answered 404. Safari not tried.
 
 Known and left:
 
-- **Context Manager** does not answer `image-resolve`. At its next pin its editor draws a picture
-  from the address as written, as it does today. Its answer is a task in that repository.
+- **Context Manager** answers `image-resolve` from its pin of this change
+  ([context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)), with the routes its preview draws a picture through.
 - **A picture that is not in the folder** (`../../out.png`) shows as a broken image, as in the
   preview.
 - **A picture pasted into a note being written** is not built. Stage 7's spec for a file

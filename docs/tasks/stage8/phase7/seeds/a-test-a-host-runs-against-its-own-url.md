@@ -77,9 +77,8 @@ that breaks the one rule it holds (19 faults).
 
 Known and left:
 
-- **Context Manager does not run it yet.** Its repository routes are the other route the contract
-  names, and the one whose compression once broke a range. Running the suite there is a task in
-  that repository, at or after its next pin of surfaces.
+- **Context Manager runs it** from its pin of this change ([context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)), against its repository bytes
+  route, over HTTP behind the app's compression.
 - **A validator of the weak kind** (`W/"…"`) is accepted, and such a route is not asked for a
   range under `If-Range` with it, since HTTP gives `If-Range` a strong validator alone.
 - **`Content-Length` is checked only when the answer sends one**, and a `416`'s `Content-Range`

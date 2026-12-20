@@ -86,3 +86,43 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   live on CM prod (alongside
   [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md) before
   tagging `stage8-complete`).
+
+## Phase 7
+
+- 2026-12-20 (backlog batch): eight specs are written and not built, each waiting on Jamie's answers
+  to its questions: [#304](https://github.com/stillpointlab/surfaces/pull/304),
+  [#315](https://github.com/stillpointlab/surfaces/pull/315),
+  [#316](https://github.com/stillpointlab/surfaces/pull/316),
+  [#329](https://github.com/stillpointlab/surfaces/pull/329),
+  [#330](https://github.com/stillpointlab/surfaces/pull/330),
+  [#331](https://github.com/stillpointlab/surfaces/pull/331),
+  [#332](https://github.com/stillpointlab/surfaces/pull/332),
+  [#333](https://github.com/stillpointlab/surfaces/pull/333). They sit in
+  `docs/tasks/stage8/phase7/specs/` as `column: todo`. No closed stage may hold a card that is not
+  `done`, so they need a home before `stage8-complete`.
+- 2026-12-20 (backlog batch): the rulings the reviews and spikes ask for are on their cards: the md
+  editor's remaining round-trip findings (MD-H3, MD-H5, MD-H6, MD-P1, MD-P2,
+  [a save without an edit](../../tasks/stage8/phase7/reviews/a-save-without-an-edit.md)), the dark
+  scheme fix list ([#305](https://github.com/stillpointlab/surfaces/pull/305)), the icons' licence
+  ([#317](https://github.com/stillpointlab/surfaces/pull/317)), the effects of deleting an app
+  ([#318](https://github.com/stillpointlab/surfaces/pull/318)), the listing's limits
+  ([#319](https://github.com/stillpointlab/surfaces/pull/319)), one look for buttons and fields
+  ([#322](https://github.com/stillpointlab/surfaces/pull/322)) and a PDF signature
+  ([#323](https://github.com/stillpointlab/surfaces/pull/323)).
+- 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
+  go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
+- 2026-12-20 (walks, [#321](https://github.com/stillpointlab/surfaces/pull/321),
+  [#328](https://github.com/stillpointlab/surfaces/pull/328)): 12 steps of the sheet plan and 3 of
+  the inventory plan are open on the walk copies, and the three sheet fixes
+  ([#325](https://github.com/stillpointlab/surfaces/pull/325)–[#327](https://github.com/stillpointlab/surfaces/pull/327))
+  were not walked again after they merged. Six seeds from the two walks are in the pool.
+- 2026-12-20 (backlog batch): nothing in this phase was tried in Safari, with a Mac's keys in a real
+  browser, in a Firefox window, or with a screen reader. The Ctrl-click and ⌘-click hint, the
+  editor's pictures and the sheet grid's clipboard keys are the ones to try by hand.
+  - **Carried** to Jamie's final walk before `stage8-complete`.
+- 2026-12-20 (Context Manager's pin,
+  [context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)): the e2e walks
+  were not run and the md editor's answers were not tried in a real page; both wait on Jamie's word
+  for the slot's reset. A followed link opens a tab of its own there, where the local host stays in
+  its pane: Jamie's to confirm. Its 48 `<spl-icon>` tags have not been looked at for `decorative` (a
+  seed in that repository's pool).
