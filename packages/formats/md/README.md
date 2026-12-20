@@ -63,6 +63,23 @@ file. While files are dragged over it, the drag is told no drop can be made ther
 `none`). The drag's events still bubble to the host, cancelled. A drag of text, from inside the
 editor or from elsewhere, still moves or puts in its text.
 
+### Markdown typed in the rich view
+
+Some markdown becomes what it spells as it is typed in the rich view:
+
+| Typed                                   | Becomes                                             |
+| --------------------------------------- | --------------------------------------------------- |
+| `* ` or `- ` at the start of a line     | a bullet list                                       |
+| `1. ` (any number) at the start         | a numbered list that starts at that number          |
+| `# ` to `###### ` at the start          | a heading of that level, keeping the line's text    |
+| `` `text` ``                            | `text` as a code span, at the closing backtick      |
+| ` ``` ` or ` ```ts `, alone, then Enter | an empty code block, in the language named (if any) |
+
+Backspace straight after one of the first four puts the typed characters back as text. A single
+backtick, an empty pair and a pair around spaces alone stay as typed. The fence waits for Enter so
+that a language can be typed first; where a code block cannot stand (the first line of a list
+item), Enter does what it did before.
+
 ### What a save keeps
 
 `getContent()` returns the text exactly as it was set until the user edits in the rich view. After
