@@ -254,6 +254,11 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   fragment is the file's address. A link with a scheme still opens in a tab of its own. One that
   climbs out of the folder is left as written, and so is a fragment alone (`#goals`): followed,
   it is an address the page does not know, and the pane closes.
+- **The same link followed from the note's editor.** The md editor asks with `link-follow` when a
+  link is Ctrl-clicked (⌘-click on a Mac). The pane reads the address the same way and goes to
+  `#/file/<path>`, so the file opens in its preview and Back returns to the editor. With unsaved
+  edits the page asks first, as for any other way out of the editor. An address that is not a
+  file in the folder is left to the editor.
 - **The workspace packages** resolve to their sources in the build and in development mode
   (`workspaceAliases`), so each module exists once and the client needs no other package built.
 

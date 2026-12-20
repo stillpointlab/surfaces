@@ -54,7 +54,7 @@ import {
 } from './diff-whitespace';
 import { pathProblem } from './file-ops/paths';
 import { resolveNoteImages } from './note-images';
-import { resolveNoteLinks } from './note-links';
+import { noteLinkAddress, resolveNoteLinks } from './note-links';
 import { cannotOpen, words } from './words';
 
 import type { View } from './address';
@@ -257,6 +257,17 @@ export class FilePane {
       if (!root || !this.session) return;
       resolveNoteImages(root, this.session.path);
       resolveNoteLinks(root, this.session.path);
+    });
+    // A link followed from the note's editor (Ctrl-click): a file in the folder
+    // opens in the page, as the same link does from the preview. Any other
+    // address is left to the editor, which opens what a browser can.
+    this.body.addEventListener('link-follow', (event) => {
+      const href = (event as CustomEvent<{ href?: unknown }>).detail?.href;
+      if (typeof href !== 'string' || !this.session) return;
+      const address = noteLinkAddress(this.session.path, href);
+      if (address === null) return;
+      event.preventDefault();
+      location.hash = address;
     });
     this.saveButton.addEventListener('click', () => void this.save());
     this.copyButton.addEventListener('click', () => void this.saveCopy());

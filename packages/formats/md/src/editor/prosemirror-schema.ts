@@ -1,5 +1,6 @@
 import { MarkSpec, NodeSpec, Schema } from 'prosemirror-model';
 
+import { ownTitle } from './link-follow';
 import { getEditorPlugins } from './registry';
 
 // Base editor schema nodes. Host-specific inline nodes (e.g. citations) are added
@@ -318,9 +319,11 @@ const marks: Record<string, MarkSpec> = {
     parseDOM: [
       {
         tag: 'a[href]',
+        // The rich view draws a link with a hint as its `title`; `ownTitle`
+        // gives the link's own (`link-follow.ts`).
         getAttrs: (node: HTMLElement) => ({
           href: node.getAttribute('href'),
-          title: node.getAttribute('title'),
+          title: ownTitle(node),
         }),
       },
     ],

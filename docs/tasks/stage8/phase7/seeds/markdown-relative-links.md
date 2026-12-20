@@ -44,4 +44,4 @@ Known and left:
 - A link that climbs out of the served folder is left as written and opens a tab at an address
   the host does not serve. Older than this task.
 - The md editor's own view of a link is not changed: Ctrl-click to follow one there is the seed
-  [good editor: Ctrl-click](../../../unassigned/seeds/good-editor-ctrl-click.md).
+  [good editor: Ctrl-click](good-editor-ctrl-click.md), built on 2026-12-20.

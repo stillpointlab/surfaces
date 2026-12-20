@@ -143,6 +143,30 @@ describe('opening', () => {
     expect(outside.getAttribute('target')).toBe('_blank');
   });
 
+  it('opens the file a link names when it is followed from the note’s editor', async () => {
+    start('#/edit/docs/b.md');
+    await page.ready;
+    const follow = (href: string): boolean =>
+      // False when the page took the link.
+      shown().dispatchEvent(
+        new CustomEvent('link-follow', {
+          detail: { href },
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        })
+      );
+
+    // An address the page does not serve is left to the editor.
+    expect(follow('https://example.com/')).toBe(true);
+    expect(follow('#goals')).toBe(true);
+    expect(follow('../../out.md')).toBe(true);
+    expect(location.hash).toBe('#/edit/docs/b.md');
+
+    expect(follow('c.txt')).toBe(false);
+    expect(location.hash).toBe('#/file/docs/c.txt');
+  });
+
   it('opens on tree-select in the preview and on tree-activate in the editor', async () => {
     start();
     await page.ready;
