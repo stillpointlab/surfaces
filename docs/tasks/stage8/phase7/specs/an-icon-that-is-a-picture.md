@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 311
 created: 2026-12-20T00:41:00-07:00
 tags: [components, accessibility, polish]
