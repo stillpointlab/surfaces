@@ -83,6 +83,26 @@ export interface SheetDocumentInput {
 
 export interface SerializeSheetDocumentOptions {
   lineEnding?: '\n' | '\r\n';
+  /** The body's line ending, where it is not the envelope's. Default: `lineEnding`. */
+  bodyLineEnding?: '\n' | '\r\n';
+  /** End the body's last row with a line ending. Default: false. */
+  terminateFinalRecord?: boolean;
+}
+
+/** A sheet document's text in two: the envelope through its closing line, and the body. */
+export interface SheetDocumentParts {
+  envelope: string;
+  body: string;
+}
+
+/**
+ * Split a sheet document's text at the end of its envelope, or null when it has
+ * no closed envelope. Nothing is parsed: `envelope + body` is the text as given.
+ */
+export function splitSheetDocument(source: string): SheetDocumentParts | null {
+  const split = splitEnvelope(source);
+  if (!split.ok) return null;
+  return { envelope: source.slice(0, source.length - split.body.length), body: split.body };
 }
 
 const SHEET_VERSION = 'stillpoint/v1';
@@ -191,6 +211,10 @@ export function serializeSheetDocument(
   if (lineEnding !== '\n' && lineEnding !== '\r\n') {
     throw new RangeError('lineEnding must be LF or CRLF.');
   }
+  const bodyLineEnding = options.bodyLineEnding ?? lineEnding;
+  if (bodyLineEnding !== '\n' && bodyLineEnding !== '\r\n') {
+    throw new RangeError('bodyLineEnding must be LF or CRLF.');
+  }
 
   const rows = snapshotStringRows(document.rows);
   const maxColumns = rows.reduce((maximum, row) => Math.max(maximum, row.length), 0);
@@ -254,7 +278,12 @@ export function serializeSheetDocument(
     throw new RangeError(`Sheet frontmatter exceeds ${DEFAULT_MAX_FRONTMATTER_BYTES} bytes.`);
   }
 
-  const body = serializeCsv(rows, { lineEnding, bom: false, escapeFormulas: false });
+  const body = serializeCsv(rows, {
+    lineEnding: bodyLineEnding,
+    terminateFinalRecord: options.terminateFinalRecord === true,
+    bom: false,
+    escapeFormulas: false,
+  });
   return `${envelope.join(lineEnding)}${lineEnding}${body}`;
 }
 

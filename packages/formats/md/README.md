@@ -57,11 +57,65 @@ Or in HTML:
 | `getContent(): string`          | The markdown; see "What a save keeps".            |
 | `readonly` attribute (`"true"`) | Render the editor read-only.                      |
 | `content-change` event          | Fired on edits; `detail.content` is the markdown. |
+| `link-follow` event             | A link was Ctrl-clicked; see "Following a link".  |
+| `image-resolve` event           | Where is this picture? See "A picture's address". |
+| `refreshImages()`               | Ask again for every picture in the rich view.     |
 
 A file dropped on the editor does nothing: no text is typed in, and the browser does not open the
 file. While files are dragged over it, the drag is told no drop can be made there (`dropEffect` is
 `none`). The drag's events still bubble to the host, cancelled. A drag of text, from inside the
 editor or from elsewhere, still moves or puts in its text.
+
+### Following a link
+
+In the rich view a click puts the caret in a link. **Ctrl-click follows it**, or ⌘-click on a Mac.
+Resting the pointer on a link shows its title if it has one, its address, and "Ctrl-click to
+follow". A read-only editor follows links the same way.
+
+The editor does not know where `plan.md` leads: that is the host's. So it asks first, with a
+`link-follow` event on the element. The event bubbles, crosses shadow roots and can be cancelled,
+and `detail.href` is the address as the Markdown writes it.
+
+```ts
+editor.addEventListener('link-follow', (event) => {
+  const page = myPageFor(event.detail.href); // the host's own reading of the address
+  if (page === null) return; // leave it to the editor
+  event.preventDefault();
+  location.assign(page);
+});
+```
+
+Left alone, the editor opens an `http:`, `https:` or `mailto:` address in a tab of its own, with
+no opener and no referrer. Any other address does nothing: one beside the note, a fragment alone,
+or another scheme (`javascript:`, `data:`, `file:`).
+
+Ctrl-click on anything but a link is ProseMirror's own, which selects the block. The raw view is
+plain text and follows nothing. There is no way to follow a link from the keyboard yet.
+
+### A picture's address
+
+Markdown names an image by an address, and one beside the note (`![](pic.png)`) means nothing to
+the page the editor is on: the browser would ask the page's own folder for it. The host knows
+where the note is. So before the rich view draws a picture it asks, with an `image-resolve` event
+on the element. The event bubbles and crosses shadow roots. `detail.src` is the address as the
+Markdown writes it, and `detail.use(address)` gives one the browser can load.
+
+```ts
+editor.addEventListener('image-resolve', (event) => {
+  const address = myAddressFor(event.detail.src); // the host's own reading of the address
+  if (address !== null) event.detail.use(address);
+});
+```
+
+Left alone, the picture is drawn from the address as written, as before. `use` counts while the
+event is being heard and not after, so the answer cannot wait on a request.
+
+The note never changes: its address is what `getContent()` returns and what is copied. The view
+keeps it on the `<img>` it draws, as `data-md-src`, beside the host's `src`.
+
+Call `refreshImages()` when the answer would be another one, as when the note has moved to
+another folder. It asks again for every picture and builds nothing. The raw view is plain text
+and shows no picture.
 
 ### Markdown typed in the rich view
 

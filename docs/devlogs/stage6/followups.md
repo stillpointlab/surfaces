@@ -297,7 +297,7 @@ Manager's own to mend are here so the drain sees them; a seed or a fix for one l
   against "what a host's URL owes such a format". Context Manager's route was held to it by its
   own tests and a script. Offered to Jamie as a shared test a host can run; not built.
   - Jamie, 2026-11-28: "seed is fine". The seed is
-    [a test a host runs against its own URL](../../tasks/unassigned/seeds/a-test-a-host-runs-against-its-own-url.md).
+    [a test a host runs against its own URL](../../tasks/stage8/phase7/seeds/a-test-a-host-runs-against-its-own-url.md).
 
 ## Phase 6
 
@@ -398,7 +398,7 @@ turned up beside them:
   as the note wrote it, so `/pic.png` is asked for and answered 404 (run, Chromium). An `https:`
   image is asked for there as in the preview.
   - Jamie, 2026-12-02: "yes, seed is right for this". It is
-    [a picture beside a note, in the editor](../../tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md).
+    [a picture beside a note, in the editor](../../tasks/stage8/phase7/seeds/a-picture-beside-a-note-in-the-editor.md).
 
 From Context Manager's hardening
 ([context-manager#1351](https://github.com/stillpointlab/context-manager/pull/1351)), which

@@ -8,7 +8,9 @@ import {
   setToolbarTabStop,
   type SwitchHandle,
 } from '@stillpointlab/common-format';
+import { html, render } from '@stillpointlab/common-format/html';
 
+import type { SafeHtml } from '@stillpointlab/common-format/html';
 import type { Schema } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 
@@ -23,8 +25,8 @@ const MAX_TABLE_COLS = 8;
 
 // Small helper for an inline icon glyph (md-icon renders inline SVG colored via
 // currentColor, so it works inside the editor's shadow root).
-function icon(name: string): string {
-  return `<md-icon icon-name="${name}" data-size="small" aria-hidden="true"></md-icon>`;
+function icon(name: string): SafeHtml {
+  return html`<md-icon icon-name="${name}" data-size="small" aria-hidden="true"></md-icon>`;
 }
 
 export class ProseMirrorToolbar {
@@ -57,7 +59,7 @@ export class ProseMirrorToolbar {
   }
 
   render(): void {
-    this.container.innerHTML = this.generateHTML();
+    render(this.container, this.generateHTML());
     this.labelControls();
     this.mountRawSwitch();
     this.setupEventListeners();
@@ -124,8 +126,8 @@ export class ProseMirrorToolbar {
     return false;
   }
 
-  private generateHTML(): string {
-    return `
+  private generateHTML(): SafeHtml {
+    return html`
       <div class="prosemirror-editor-toolbar" role="toolbar" aria-label="Formatting">
         ${this.generateFormattingGroup()}
         ${this.generateHeadingGroup()}
@@ -139,8 +141,8 @@ export class ProseMirrorToolbar {
     `;
   }
 
-  private generateFormattingGroup(): string {
-    return `
+  private generateFormattingGroup(): SafeHtml {
+    return html`
       <div class="toolbar-group">
         <button class="toolbar-button" data-command="toggleBold" title="Bold (Ctrl+B)">
           ${icon('bold')}
@@ -165,17 +167,15 @@ export class ProseMirrorToolbar {
     `;
   }
 
-  private generateHeadingGroup(): string {
-    const headingItems = [1, 2, 3, 4, 5, 6]
-      .map(
-        (level) => `
+  private generateHeadingGroup(): SafeHtml {
+    const headingItems = [1, 2, 3, 4, 5, 6].map(
+      (level) => html`
         <button class="toolbar-button menu-item" data-command="setHeading${level}">
           <span class="menu-item-label heading-opt h${level}">Heading ${level}</span>
         </button>`
-      )
-      .join('');
+    );
 
-    return `
+    return html`
       <div class="toolbar-group">
         <div class="toolbar-menu">
           <button class="toolbar-button toolbar-dropdown" data-popover="heading" title="Paragraph style">
@@ -193,8 +193,8 @@ export class ProseMirrorToolbar {
     `;
   }
 
-  private generateListGroup(): string {
-    return `
+  private generateListGroup(): SafeHtml {
+    return html`
       <div class="toolbar-group">
         <button class="toolbar-button" data-command="toggleBulletList" title="Bullet List (Tab/Shift-Tab to indent)">
           ${icon('list-bulleted')}
@@ -206,8 +206,8 @@ export class ProseMirrorToolbar {
     `;
   }
 
-  private generateBlockGroup(): string {
-    return `
+  private generateBlockGroup(): SafeHtml {
+    return html`
       <div class="toolbar-group" data-collapsible>
         <button class="toolbar-button" data-command="toggleCodeBlock" title="Code Block">
           ${icon('code-block')}
@@ -219,8 +219,8 @@ export class ProseMirrorToolbar {
     `;
   }
 
-  private generateInsertGroup(): string {
-    return `
+  private generateInsertGroup(): SafeHtml {
+    return html`
       <div class="toolbar-group">
         <div class="toolbar-menu" data-collapsible>
           <button class="toolbar-button" data-popover="table" title="Table">
@@ -268,11 +268,11 @@ export class ProseMirrorToolbar {
     `;
   }
 
-  private generateGridCells(): string {
-    let cells = '';
+  private generateGridCells(): SafeHtml[] {
+    const cells: SafeHtml[] = [];
     for (let r = 1; r <= MAX_TABLE_ROWS; r++) {
       for (let c = 1; c <= MAX_TABLE_COLS; c++) {
-        cells += `<span class="grid-cell" data-row="${r}" data-col="${c}"></span>`;
+        cells.push(html`<span class="grid-cell" data-row="${r}" data-col="${c}"></span>`);
       }
     }
     return cells;
@@ -280,8 +280,8 @@ export class ProseMirrorToolbar {
 
   // Shown only when the toolbar is too narrow to fit everything; holds the
   // lower-priority tools (blocks + table) that get hidden in compact mode.
-  private generateOverflowGroup(): string {
-    return `
+  private generateOverflowGroup(): SafeHtml {
+    return html`
       <div class="toolbar-menu toolbar-overflow">
         <button class="toolbar-button" data-popover="overflow" title="More tools">
           ${icon('dots-vertical')}
@@ -301,8 +301,8 @@ export class ProseMirrorToolbar {
     `;
   }
 
-  private generateViewGroup(): string {
-    return `
+  private generateViewGroup(): SafeHtml {
+    return html`
       <div class="toolbar-group">
         <label class="toggle-label">${RAW_VIEW_LABEL}</label>
         <span class="raw-switch-slot"></span>

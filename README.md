@@ -217,8 +217,10 @@ host's server's to give, and no method of the element's:
 - a validator (`ETag`, honoured in `If-Range` and `If-None-Match`), so a browser keeps what it
   has and a range of one version is never laid beside another's.
 
-The local host's raw route does all three ([its README](packages/hosts/local/README.md)). An image
-needs the first alone. An editor of text is given text, not a URL. An editor of bytes is given the
+The local host's raw route does all three ([its README](packages/hosts/local/README.md)). A host
+holds its own route to them with `describeUrlRoute`, from
+`@stillpointlab/common-format/testing/host` ([`common`'s README](packages/common/README.md)). An
+image needs the first alone. An editor of text is given text, not a URL. An editor of bytes is given the
 URL its preview is given, reads the file itself, and hands the host the bytes to save
 ([the contracts](packages/common/README.md)); the local host writes them by `PUT` to the raw
 route.
@@ -348,8 +350,9 @@ teardown in `disconnectedCallback`. There is deliberately no base class.
 
 ### Workers
 
-A format whose library works in a web worker (pdf.js) ships the worker as a file of its own, which
-each host loads from its own origin: neither host's policy lets a worker be a `blob:` URL, and
+A format whose library works in a web worker (pdf.js), or whose own work would freeze the page
+(the image editor's save), ships the worker as a file of its own, which each host loads from its
+own origin: neither host's policy lets a worker be a `blob:` URL, and
 neither needs a line of its own for a format's worker. Where it is named (its `name`, a log line),
 it is `<format>-worker`.
 

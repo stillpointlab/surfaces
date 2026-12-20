@@ -13,6 +13,7 @@ import {
   setToolbarTabStop,
   STATUS_MESSAGES,
 } from '@stillpointlab/common-format';
+import { html, render } from '@stillpointlab/common-format/html';
 
 import { editorStyles } from './editor.styles';
 import { codeHighlighting } from './highlight';
@@ -25,6 +26,7 @@ import type { indentWithTab } from '@codemirror/commands';
 import type { Compartment, EditorSelection, EditorState, Extension, Prec } from '@codemirror/state';
 import type { EditorView, keymap } from '@codemirror/view';
 import type { EditorElement } from '@stillpointlab/common-format';
+import type { SafeHtml } from '@stillpointlab/common-format/html';
 import type { basicSetup } from 'codemirror';
 
 export type EditorKeymapMode = 'normal' | 'vim';
@@ -438,17 +440,17 @@ export class CodeEditor extends HTMLElement implements EditorElement {
     this.view?.focus();
   }
 
-  private renderToolbar(): string {
-    if (this.phase !== 'loaded' || isReadonly(this)) return '';
+  private renderToolbar(): SafeHtml | null {
+    if (this.phase !== 'loaded' || isReadonly(this)) return null;
     const supportedModes = new Set(this.getSupportedKeymapModes());
 
-    return `
+    return html`
       <div class="code-editor-toolbar" role="toolbar" aria-label="Editor keyboard mode">
         <div class="code-editor-keymap-toggle" role="group" aria-label="Keyboard mode">
           ${KEYMAP_MODES.map((mode) => {
             const selected = this.activeKeymapMode === mode;
             const supported = supportedModes.has(mode);
-            return `<button
+            return html`<button
               type="button"
               class="code-editor-keymap-button${selected ? ' is-active' : ''}"
               data-keymap-mode="${mode}"
@@ -456,7 +458,7 @@ export class CodeEditor extends HTMLElement implements EditorElement {
               title="${supported ? `${keymapModeLabels[mode]} keyboard mode` : `${keymapModeLabels[mode]} keyboard mode is not supported yet`}"
               ${supported ? '' : 'disabled'}
             >${keymapModeLabels[mode]}</button>`;
-          }).join('')}
+          })}
         </div>
       </div>
     `;
@@ -470,7 +472,9 @@ export class CodeEditor extends HTMLElement implements EditorElement {
     if (!toolbar) return;
 
     const content = this._shadowRoot.querySelector('.code-editor-content, .spl-status');
-    content?.insertAdjacentHTML('beforebegin', toolbar);
+    const holder = document.createElement('div');
+    render(holder, toolbar);
+    content?.before(...holder.childNodes);
     this.bindToolbarEvents();
   }
 
@@ -488,11 +492,15 @@ export class CodeEditor extends HTMLElement implements EditorElement {
   }
 
   private render() {
-    const body = this.phase === 'loaded' ? '<div class="code-editor-content"></div>' : '';
-    this._shadowRoot.innerHTML = `
-      <style>${editorStyles}</style>
+    const body = this.phase === 'loaded' ? html`<div class="code-editor-content"></div>` : '';
+    render(
+      this._shadowRoot,
+      html`
+      <style></style>
       <div class="code-editor-container">${this.renderToolbar()}${body}</div>
-    `;
+    `
+    );
+    this._shadowRoot.querySelector('style')!.textContent = editorStyles;
     if (this.phase !== 'loaded') {
       this._shadowRoot.querySelector('.code-editor-container')?.append(this.status());
     }

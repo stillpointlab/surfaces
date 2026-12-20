@@ -53,8 +53,8 @@ import {
   whitespaceNote,
 } from './diff-whitespace';
 import { pathProblem } from './file-ops/paths';
-import { resolveNoteImages } from './note-images';
-import { resolveNoteLinks } from './note-links';
+import { noteImageAddress, resolveNoteImages } from './note-images';
+import { noteLinkAddress, resolveNoteLinks } from './note-links';
 import { cannotOpen, words } from './words';
 
 import type { View } from './address';
@@ -257,6 +257,28 @@ export class FilePane {
       if (!root || !this.session) return;
       resolveNoteImages(root, this.session.path);
       resolveNoteLinks(root, this.session.path);
+    });
+    // A link followed from the note's editor (Ctrl-click): a file in the folder
+    // opens in the page, as the same link does from the preview. Any other
+    // address is left to the editor, which opens what a browser can.
+    this.body.addEventListener('link-follow', (event) => {
+      const href = (event as CustomEvent<{ href?: unknown }>).detail?.href;
+      if (typeof href !== 'string' || !this.session) return;
+      const address = noteLinkAddress(this.session.path, href);
+      if (address === null) return;
+      event.preventDefault();
+      location.hash = address;
+    });
+    // The note's editor draws its own pictures and asks where each one is: a
+    // file in the folder is at the raw route, as in the preview. Any other
+    // address is left as the note wrote it.
+    this.body.addEventListener('image-resolve', (event) => {
+      const detail = (event as CustomEvent<{ src?: unknown; use?: unknown }>).detail;
+      if (!this.session || typeof detail?.src !== 'string' || typeof detail.use !== 'function') {
+        return;
+      }
+      const address = noteImageAddress(this.session.path, detail.src);
+      if (address !== null) (detail.use as (address: string) => void)(address);
     });
     this.saveButton.addEventListener('click', () => void this.save());
     this.copyButton.addEventListener('click', () => void this.saveCopy());
@@ -731,6 +753,11 @@ export class FilePane {
       if (s.format.id === 'md' && s.view === 'preview' && s.element.shadowRoot) {
         resolveNoteImages(s.element.shadowRoot, to);
         resolveNoteLinks(s.element.shadowRoot, to);
+      }
+      // Its editor is asked to ask again: the pictures it drew were found from
+      // where the note was.
+      if (s.format.id === 'md' && s.view === 'edit') {
+        (s.element as { refreshImages?(): void }).refreshImages?.();
       }
     } else if (!s.dirty) {
       // Another format, or a message: open the file again where it is now.

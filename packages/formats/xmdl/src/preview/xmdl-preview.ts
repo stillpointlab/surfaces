@@ -87,7 +87,7 @@ export class XmdlPreview extends HTMLElement implements PreviewElement {
 
     const result = parseXmdl(this.content);
 
-    this.shadowRoot.innerHTML = '';
+    this.shadowRoot.replaceChildren();
     const style = document.createElement('style');
     style.textContent = previewStyles;
 

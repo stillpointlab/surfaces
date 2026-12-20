@@ -231,7 +231,8 @@ describe('sheet-editor structure toolbar', () => {
   it.each(ACTION_CASES)(
     '$label changes a complete .sheet document through the same toolbar',
     (testCase) => {
-      const source = `---\n# canonicalized by a real change\nsheet: stillpoint/v1\n---\n${BASE_CSV}`;
+      const envelope = '---\n# kept by a change to the rows\nsheet: stillpoint/v1\n---\n';
+      const source = `${envelope}${BASE_CSV}`;
       const element = createDocument(source);
       const changed = vi.fn();
       element.addEventListener('content-change', changed);
@@ -240,8 +241,9 @@ describe('sheet-editor structure toolbar', () => {
       button(element, testCase.label).click();
 
       expect(documentRows(element)).toEqual(testCase.rows);
-      expect(element.getContent()).toContain('sheet: stillpoint/v1\nformat: csv');
-      expect(element.getContent()).not.toContain('# canonicalized by a real change');
+      // No presentation to move, so the envelope is written back as its own text.
+      expect(element.getContent().startsWith(envelope)).toBe(true);
+      expect(element.getContent()).not.toContain('format: csv');
       expect(changed).toHaveBeenCalledTimes(1);
       expect(changed).toHaveBeenLastCalledWith(
         expect.objectContaining({ detail: { content: element.getContent() } })

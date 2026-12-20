@@ -19,7 +19,7 @@ supporting signing pdfs". Asked which signing, 2026-11-27: "a signature drawn on
 add verifiable as a spike". So this spike is the first of two: a person puts their signature on a
 page of a PDF, as they would sign a form, and the PDF is saved with it. It proves nothing by
 itself. A signature a reader can verify is
-[its own spike](../../../unassigned/spikes/a-pdf-signature-that-can-be-verified.md).
+[its own spike](../../../stage8/phase7/spikes/a-pdf-signature-that-can-be-verified.md).
 
 To answer:
 
@@ -312,7 +312,7 @@ Read, not run. It does not register the PDF format yet. A signed copy is a new v
 binary one, and waits on the writing-bytes spike as finding 5 does. **Who signed** is the one thing
 Context Manager knows and the PDF does not: the person logged in when the version was saved. A drawn
 signature proves nothing of who drew it, so the record of who saved it is the stronger claim, and a
-signature a reader can verify is [the other spike](../../../unassigned/spikes/a-pdf-signature-that-can-be-verified.md). pdf.js
+signature a reader can verify is [the other spike](../../../stage8/phase7/spikes/a-pdf-signature-that-can-be-verified.md). pdf.js
 puts no name in the annotation unless given one (`/T`, read); the trial gives none. Its download
 needs nothing of its policy (finding 5); showing a chosen picture must not use an `img` with a
 `blob:` address, which its `img-src` refuses (read). The trial draws it on a canvas.

@@ -114,6 +114,8 @@ describe('<spl-inventory-app> views', () => {
   it('leads back where the host says on the overview, and has no back link without one', () => {
     const el = mountShell(spaceInput());
     const back = el.querySelector<HTMLAnchorElement>('a.back-button')!;
+    // Its arrow is a picture: the link is the one tab stop, and carries the name.
+    expect(back.querySelector('spl-icon')!.hasAttribute('decorative')).toBe(true);
     expect(back.getAttribute('href')).toBe('/project/p');
     expect(back.getAttribute('aria-label')).toBe('Back to project');
 

@@ -256,7 +256,7 @@ export class InventoryApp extends HTMLElement implements AppShellElement {
     if (!back) return html``;
     return html`
       <a class="back-button" href="${back.href}" aria-label="${back.label}" title="${back.label}">
-        <spl-icon icon-name="back-arrow" data-size="medium" data-padding="none" aria-hidden="true" inert></spl-icon>
+        <spl-icon icon-name="back-arrow" data-size="medium" data-padding="none" decorative></spl-icon>
       </a>`;
   }
 

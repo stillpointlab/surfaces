@@ -208,7 +208,7 @@ export class HostFileTree extends HTMLElement implements FileTreeElement {
     const status = mark?.status === undefined ? undefined : STATUS.get(mark.status);
     return html`<li role="treeitem" data-path="${path}" data-kind="${kind}" aria-level="${entry.depth}" aria-selected="false" tabindex="-1"${opens ? html` aria-expanded="${String(isOpen)}"` : ''}><div class="row" title="${path}"><span class="twisty" aria-hidden="true"></span>${
       app
-        ? html`<spl-icon class="app-icon" icon-name="${app.icon}" data-size="small" data-padding="none" aria-hidden="true" inert></spl-icon>`
+        ? html`<spl-icon class="app-icon" icon-name="${app.icon}" data-size="small" data-padding="none" decorative></spl-icon>`
         : ''
     }<span class="name" dir="auto">${app ? app.label : entry.name}${closedFolder ? html`<span class="slash" aria-hidden="true">/</span>` : ''}</span>${
       app?.unlocked

@@ -6,285 +6,277 @@ tags: [formats]
 
 # Sheet Editor Test Plan (local)
 
-> **Moved from Context Manager, 2026-11-14 (Jamie's ruling of 2026-11-09).** This plan was written
-> for the sheet format (`packages/formats/sheet`) as mounted in Context Manager. It was not signed
-> off there: no box in it is ticked. Do not walk it as written: rewrite its setup and steps for the
-> local host (`npm run serve`) or the harness first. Creating and linking a sheet, autosave and
-> publish are Context Manager's host behaviour: keep those sections only as far as the local host
-> has an equivalent. Links below point into the Context Manager repository.
+> **Rewritten for this repository on 2026-12-20.** The plan came from Context Manager on
+> 2026-11-14, written for the sheet format as mounted there, and was never walked. Its steps now
+> run in the local host (`packages/hosts/local`) and in the harness (`npm run dev`). What was
+> Context Manager's host behaviour has gone with it: creating and linking a digital good,
+> autosave, drafts and publishing, the project, public and library previews, Copy Contents and
+> download, and the check-in pull request. The local host's own equivalents stand in their
+> place: a file in a folder, Save, the Changes view and the commit.
+>
+> This card is the plan. A walk of it is a copy under a stage's `tests/`, ticked, with a note
+> under any step that was not driven or did not pass. It was first walked on 2026-12-20
+> (`stage8/phase7/tests`), and its words were corrected from what that walk saw.
 
-Manual test pass for CSV and `.sheet` preview, selection, editing, clipboard/clear commands,
-structural, text-formatting, and value-formatting controls, and host lifecycle behavior, run against
-a local build. This plan covers the **99% cases**: creating and linking sheets, moving and extending
-a selection, cell/structure/presentation editing, multiline cells, cross-application copy/paste,
-autosave/publish, and ordinary invalid/read-only states. It deliberately does not repeat codec
-boundary matrices, IME event permutations, or every merge/format partition; those are locked in by
-the package's automated suite.
+A hand and script pass over CSV and `.sheet` files: the preview, selection, editing, the clipboard
+and clear commands, the structure, text-formatting and value-formatting controls, and what the
+host does with the result. It covers the ordinary cases. Codec boundaries, IME events and every
+merge and format partition are the package's own tests'.
 
-Feature background: [ADR-0009](https://github.com/stillpointlab/context-manager/blob/main/docs/adr/0009-pluggable-editor-types.md), the
-[original sheet spike](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/spikes/sheet-editor.md),
-[merged-cell spike](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/spikes/sheet-merged-cells.md),
-[edit-readiness spike](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/spikes/sheet-edit-readiness.md), and the completed
-specs for [preview](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_editor_preview.md),
-[merge presentation](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_merge_presentation.md),
-[`.sheet` v1](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_document_v1.md),
-[interaction](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_editor_interaction.md),
-[CSV editing](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_editor_csv_edit.md),
-[caret editing](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_editor_caret_edit.md), and
-[host adoption](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_editor_host_adoption.md),
-[`.sheet` host adoption](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_document_host_adoption.md), and
-[structural-toolbar host adoption](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_structure_toolbar_host_adoption.md),
-[formatting toolbar](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_editor_formatting_toolbar.md),
-[value formatting](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_editor_value_formatting.md), and
-[cell clipboard and clear commands](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage3/phase7/specs/sheet_editor_clipboard_clear.md).
+Background: [`packages/formats/sheet/README.md`](../../../../packages/formats/sheet/README.md) and
+[`packages/hosts/local/README.md`](../../../../packages/hosts/local/README.md).
 
 ## Setup (once)
 
-Follow [smoke-test.md](https://github.com/stillpointlab/context-manager/blob/main/docs/tasks/stage1/phase12/tests/smoke-test.md) steps 1–4 for a clean local
-build, then start the app and sign in.
-
-- [ ] Connect a project to the `stillpointlab/scratch` repository. Confirm its
-      `fixtures/sheets/inventory.csv` and `fixtures/sheets/edge-cases.csv` files are visible after
-      repo Refresh.
-- [ ] Create one local digital good using **New Digital Good → Sheet (CSV)** and name it
-      `manual-sheet.csv`.
-- [ ] For package-only merge and failure fixtures, run
-      `npm run dev --workspace @stillpointlab/sheet-editor` and open the Vite URL it reports.
-- [ ] Keep browser DevTools available to check focus, the saved/dirty indicator, console errors, and
-      downloaded source when a result is ambiguous.
-- [ ] Keep one external spreadsheet application available for TSV interoperability checks; run the
-      focused clipboard pass in Firefox, Chromium, and Safari where those browsers are available.
+- [ ] `npm ci && npm run build`, then `node packages/hosts/local/bin/surfaces.js <folder>`: the
+      built page with its content security policy. Open the address it prints.
+- [ ] `<folder>` is a scratch git repository with one commit, holding in `sheets/`:
+      `inventory.csv`, `edge-cases.csv`, `edge-cases.sheet` and `merged-regions.sheet` (from
+      `fixtures/sheets/` in `stillpointlab/scratch`); `styled.sheet` and `values.sheet` (the
+      harness fixtures ".sheet overlapping/mixed formatting" and ".sheet value formatting", each
+      as the harness's source pane shows it); `ragged.csv` (the harness's "Ragged rows");
+      `malformed.csv` (`"Unclosed quoted field`); `large.csv` (over 256 KiB); `long.csv` (1,001
+      rows); `broken.sheet` (the harness fixture ".sheet malformed formatting").
+- [ ] `manual-sheet.csv` made empty at the folder's root, by the explorer's "New file…".
+- [ ] The harness: `npm run dev`, open the address it prints, and choose the sheet format. Its
+      fixture picker, Read-only, Narrow panes and Dark are used below. Its Raw box stays ticked
+      after a fixture that cannot be read: untick it before the next.
+- [ ] The browser's developer tools at hand, for the focus, the console and the network.
+- [ ] A spreadsheet application at hand for the clipboard step marked **by hand**. Chromium,
+      Firefox and Safari, each where there is one.
 
 ---
 
 ## 1. Happy paths
 
-### 1A. Repository CSV preview and link
+### 1A. A CSV's preview and its editor
 
-- [ ] Select `fixtures/sheets/inventory.csv` in the repo tree → the preview is an addressed sheet
-      with column letters and row numbers, not raw comma-delimited text.
-- [ ] The preview preserves `Widget, Deluxe` as one cell, renders `Café Mug` correctly, and displays
-      `=SUM(D2:D5)` as literal text without evaluating it.
-- [ ] Row gutters are compact (roughly four small digits wide, not a 160 px data column), row height
-      is about 20 px, and cell padding/type remain spreadsheet-dense at normal browser zoom.
-- [ ] Link/Edit the file → one stable `text/csv` digital good opens in `<sheet-editor>` with A1
-      active; returning to the repo and choosing Edit reopens the same good rather than duplicating
-      it.
-- [ ] Select `fixtures/sheets/edge-cases.csv` → columns continue through `AB`; quoted commas,
-      doubled quotes, the embedded newline, ragged final rows, and literal `<script>` text render
-      safely in their expected cells.
+- [ ] `sheets/inventory.csv` chosen in the tree → the preview is an addressed sheet with column
+      letters and row numbers, not comma-delimited text.
+- [ ] The preview keeps `Widget, Deluxe` as one cell, shows `Café Mug`, and shows `=SUM(D2:D5)`
+      as text.
+- [ ] Row gutters are narrow (about four small digits wide), a row is about 20 px high, and the
+      cells are spreadsheet-dense at the browser's normal zoom.
+- [ ] Edit → the same file in `<sheet-editor>`, A1 active, nothing unsaved. Preview and Edit
+      again → the same file, and no second file in the folder.
+- [ ] `sheets/edge-cases.csv` → the columns run to `AB` in the preview, and to `AC` in the
+      editor, whose last column is the virtual one; the quoted commas, the doubled quotes, the
+      line break inside a cell, the short rows and the `<script>` text are each text in their
+      cells, and no script runs.
 
 ### 1B. Selection and movement
 
-- [ ] In `manual-sheet.csv`, A1 is selectable even though the source is empty; arrow movement into
-      virtual cells does not mark the document dirty.
-- [ ] Enter a small 3×3 table, then use each arrow key → the active outline moves one cell without
-      wrapping and clamps at the top/left edge.
-- [ ] Hold Shift while moving right and down → one rectangular range is highlighted; reverse the
-      direction → the range shrinks while its original anchor remains fixed.
-- [ ] Click a cell, then drag across several cells and release just outside the last cell → the same
-      rectangular selection remains and keyboard movement continues from its active end.
-- [ ] Tab from the sheet → focus leaves the component normally rather than being trapped in every
-      cell.
+- [ ] `manual-sheet.csv` in Edit: A1 can be selected though the file is empty. It is the only
+      cell (the virtual row and column come with the first filled cell), and the arrow keys
+      leave nothing unsaved.
+- [ ] A 3×3 table typed in, then each arrow key → the active outline moves one cell, does not
+      wrap, and stops at the top and left edges.
+- [ ] Shift held while moving right and down → one rectangle is highlighted; back the other way
+      → it shrinks, its anchor where it was.
+- [ ] A click on a cell, then a drag across several, released just outside the last → the same
+      rectangle stays selected, and the keys carry on from its active end.
+- [ ] Tab from the sheet → focus leaves the element; it is not held in every cell.
 
 ### 1C. Quick edit
 
-- [ ] Select a populated cell and press Enter → an input opens with the exact existing value; change
-      it and press Escape → the prior value/source returns and focus returns to that cell.
-- [ ] Type a printable character while navigating → it replaces the active value and begins quick
-      edit; Enter commits and selects the next cell down; Shift+Enter commits and selects up.
-- [ ] In quick edit, change a value and press each unmodified arrow direction → the value commits
-      once and selection moves in that direction.
-- [ ] Change a value and click another cell → the edit commits before the destination becomes
-      active. Change another value and click outside the editor → it commits before focus leaves.
-- [ ] Enter `0012`, surrounding whitespace, and `=A1+1` in separate cells → values remain literal
-      strings with no trimming, coercion, or formula evaluation.
-- [ ] In navigation mode, Ctrl/Command+Z undoes the last committed cell transaction and redo
-      restores it; selection-only movement creates no undo entry.
+- [ ] Enter on a filled cell → an input opens with the cell's exact value; changed, then Escape
+      → the value and the source are as before, and focus is back on the cell.
+- [ ] A printable character typed while navigating → it replaces the value and starts a quick
+      edit; Enter commits and selects the cell below; Shift+Enter commits and selects the one
+      above.
+- [ ] In a quick edit, a value changed and each plain arrow pressed → the value commits once and
+      the selection moves that way.
+- [ ] A value changed, then a click on another cell → the edit commits before the other becomes
+      active. Another changed, then a click outside the editor → it commits before focus leaves.
+- [ ] `0012`, a value with spaces around it and `=A1+1`, in three cells → each stays the text
+      typed: nothing trimmed, nothing coerced, nothing evaluated.
+- [ ] In navigation, Ctrl/Cmd+Z undoes the last committed cell and redo restores it; a move of
+      the selection alone is no undo step.
 
-### 1D. Caret edit and multiline cells
+### 1D. Caret edit and cells of several lines
 
-- [ ] Select a populated cell and press F2 → caret edit opens at the end of the exact value.
-      Double-clicking another cell selects it and opens the same caret mode.
-- [ ] In caret mode, Left/Right/Up/Down, Home/End, Shift-selection, clipboard shortcuts, and native
-      textarea undo affect text/caret state and never move the grid selection.
-- [ ] Place the caret in the middle of a value and press Alt/Option+Enter → exactly one line break
-      is inserted, the caret stays after it, and the editor remains open.
-- [ ] Press Enter → the multiline value commits and selection moves down. Reopen the cell and verify
-      both lines remain; project preview and a downloaded CSV preserve them as one quoted field.
-- [ ] Start another multiline change and press Escape → the full pre-edit value is restored,
-      including removal of newly inserted line breaks.
+- [ ] F2 on a filled cell → a caret edit opens at the end of the exact value. A double click on
+      another cell selects it and opens the same.
+- [ ] In a caret edit, Left, Right, Up, Down, Home, End, Shift-selection, the clipboard keys and
+      the textarea's own undo act on the text and never move the grid's selection.
+- [ ] The caret in the middle of a value, then Alt/Option+Enter → one line break, the caret
+      after it, the editor still open.
+- [ ] Enter → the value commits with both lines and the selection moves down. Opened again, both
+      lines are there. Saved → the preview and the file on disk keep them as one quoted field.
+- [ ] Another change of several lines, then Escape → the whole value from before the edit is
+      back, the new line breaks gone.
 
-### 1E. Draft, publish, preview, and download lifecycle
+### 1E. Save, the file on disk, and leaving
 
-- [ ] While an in-cell draft is still open, type a change → the host dirty/saved indicator updates;
-      after autosave, refresh/reopen and verify the visible draft content was not lost.
-- [ ] Publish `manual-sheet.csv` → the new version contains the edited CSV; subsequent edits create
-      a draft without changing the published preview until published.
-- [ ] Project preview renders the published good as a sheet. If made public and pinned to a library,
-      those read-only surfaces also enhance to a sheet while retaining a safe text fallback if the
-      package load is blocked.
-- [ ] Copy/download uses the current exact CSV content, `text/csv`, and a `.csv` filename; it does
-      not add formula escaping or a BOM that was not already present.
-- [ ] Edit the linked scratch CSV, check it in, inspect the PR's text diff, merge it, and Refresh →
-      the normal repo lifecycle clears/releases the local state without losing the edited cell.
+- [ ] A change typed with the cell's draft still open → the page marks the file unsaved. Save
+      with the draft open → the file on disk holds what was typed.
+- [ ] Save, Ctrl+S and Cmd+S each write the file once; the file on disk is the editor's CSV,
+      with no formula escaping and no BOM that was not there. A row that was quoted without need
+      is written without those quotes, edited or not.
+- [ ] The page reloaded → the same file in the same view, with what was saved.
+- [ ] With unsaved edits, another file chosen in the tree → the page asks first; staying keeps
+      the edits.
+- [ ] In a repository, a saved change → the tree marks the file changed, and Changes shows the
+      edit as a text diff, the file at `HEAD` on the left. A row whose quotes Save dropped is
+      marked too.
+- [ ] The file changed on disk by another program, with no unsaved edits → the editor shows the
+      new content. With unsaved edits → a banner offers Reload, and the edits are kept.
+- [ ] Commit → the review lists the file; committed → the tree's mark is gone, Changes is no
+      longer offered, and the edited cell is as saved.
 
-### 1F. Merged movement in the package harness
+### 1F. Merged movement, in the harness
 
-- [ ] In the sheet-editor harness, select each **Horizontal merge**, **Vertical merge**, and
-      **Rectangle merge** fixture → preview, grid, and editor show one native spanned anchor and do
-      not hide a non-empty covered value.
-- [ ] From each merged anchor, arrows move beyond the merge's full edge; movement from a
-      neighbouring cell into the merge lands on its top-left anchor. Shift+Arrow and pointer drag
-      never leave only part of a merge selected.
-- [ ] Enter/F2 edits only the merge anchor; Enter or an arrow commits and moves beyond the merged
-      unit in the requested direction.
-- [ ] Toggle narrow width and dark theme → focus, selected range, cell text, gutters, and the edit
-      control remain legible and aligned while scrolling.
+- [ ] The fixtures **Horizontal merge**, **Vertical merge** and **Rectangle merge**, one after
+      another → the preview and the editor each show one spanned anchor, and no filled covered
+      value is hidden.
+- [ ] From each merged anchor, the arrows move past the merge's whole edge; a move from a
+      neighbour into the merge lands on its top-left anchor. Shift+Arrow and a drag never leave
+      part of a merge selected.
+- [ ] Enter and F2 edit the merge's anchor alone; Enter or an arrow commits and moves past the
+      merged unit that way.
+- [ ] Narrow panes and Dark → the focus, the selected range, the text, the gutters and the edit
+      control stay legible and in line while scrolling.
 
-### 1G. Structural toolbar and source lifecycle
+### 1G. The structure toolbar and what is saved
 
-- [ ] Open an empty `manual-sheet.csv`; invoke add row above/below, add column before/after, delete
-      row, and delete column. Undo and redo representative operations, reload, and confirm the
-      resulting structure survives.
-- [ ] Paste or open a ragged CSV, then insert and delete columns around its short rows → existing
-      values shift to the intended coordinates, blank fields remain present in copied/downloaded CSV
-      source, and reload/bfcache restoration shows the same grid.
-- [ ] Link a repository `.sheet` fixture containing horizontal, vertical, and rectangular merges.
-      Insert/delete rows and columns across and around the merges, then inspect the saved draft, raw
-      diff, and check-in source → complete envelope and data remain intact and every affected merge
-      has the expected adjusted A1 range.
-- [ ] For both `text/csv` and `application/vnd.stillpoint.sheet`, make a structural change and wait
-      for autosave; then publish, reload, use browser back/forward restore, copy, and download. The
-      copied/downloaded source exactly matches the current draft, with `.csv` + `text/csv` versus
-      `.sheet` + `application/vnd.stillpoint.sheet` metadata.
-- [ ] Tab into the toolbar and traverse it by keyboard; visible focus and accessible control names
-      are clear. On a dormant good every structural control is disabled and an open edit is
-      cancelled when read-only state takes effect.
-- [ ] In light and dark themes and a narrow resized split pane, the toolbar stays inside the editor
-      surface while the grid scrolls horizontally and vertically beneath it; no page-level
-      horizontal scrollbar appears and the toolbar itself does not scroll away.
-- [ ] Recheck project, repository-file, public-share, and pinned-library preview surfaces → each
-      renders `<sheet-preview>` only, with no toolbar or mutation controls and no eager editor load.
+- [ ] `manual-sheet.csv` emptied: add a row above and below, add a column before and after,
+      delete a row, delete a column. Undo and redo some of them, Save, reload → the structure
+      is as left.
+- [ ] `sheets/ragged.csv`, columns inserted and deleted around its short rows → the values move
+      to the cells meant, blank fields stay in the saved file, and a reload shows the same
+      grid.
+- [ ] `sheets/merged-regions.sheet`: rows and columns inserted and deleted across and around the
+      merges, then Save → in the file on disk and in Changes the envelope and the data are
+      whole, and each merge touched has the A1 range it should.
+- [ ] For a `.csv` and a `.sheet`: a structural change, Save, reload, then Back and Forward →
+      the file on disk is what the editor shows, a `.csv` with no YAML and a `.sheet` with its
+      envelope.
+- [ ] Tab into the toolbar and across it by keyboard → the focus is visible and each control
+      has a name. In the harness with Read-only on, every structure control is disabled and the
+      Raw Text switch is not. `readonly` set by script during an open edit cancels the edit. (The
+      harness's own box takes the focus first, and that commits it.)
+- [ ] Light and dark (the harness), and the local host's pane made narrow → the toolbar stays
+      inside the editor while the grid scrolls under it both ways; the page gets no horizontal
+      scrollbar and the toolbar does not scroll away.
+- [ ] The local host's Preview of a `.csv` and of a `.sheet` → `<sheet-preview>` alone: no
+      toolbar, nothing that changes the file, and the network shows the editor's file is not
+      fetched until Edit.
 
-### 1H. `.sheet` formatting and alignment lifecycle
+### 1H. `.sheet` text formatting and alignment
 
-- [ ] Link a repository `.sheet` containing a merged heading plus overlapping `formats` and
-      `alignments` rules. Editor and repository/project/public/library previews show the same bold,
-      italic, strikethrough, horizontal, and vertical presentation while preserving literal cell
-      text; preview surfaces contain no toolbar.
-- [ ] In the `.sheet` editor, verify the toolbar order is Bold, Italic, Strikethrough, horizontal
-      alignment, vertical alignment, the five value-format controls, then the six structural
-      controls. Select homogeneous and mixed rectangles and confirm the emphasis state and the two
-      current/mixed alignment icons follow the complete selection without marking source dirty.
-- [ ] Open both alignment flyouts by pointer and keyboard. Exercise Up/Down, Home/End, Enter/Space,
-      Escape, Tab, and outside click; only one menu remains open, checked state is accurate, focus
-      returns predictably, and the logical grid selection is unchanged.
-- [ ] Apply emphasis and both alignment axes to ordinary, ragged, and merged selections, then insert
-      and delete a row/column through the styled ranges. Values and ragged row shapes remain intact,
-      the merged selection formats as one expanded unit, and the saved A1 rules move/expand/contract
-      with the structure.
-- [ ] Wait for autosave, reload and exercise a browser back/forward restore, publish, inspect the
-      raw diff, copy, download, and check in the repository good. Every surface carries the same
-      complete `.sheet` string, including canonical `presentation.formats`/`alignments`, and the
-      check-in PR contains that exact YAML plus CSV body.
-- [ ] Open the same valid document as a dormant/read-only good → all sixteen controls remain visible
-      and disabled. In light/dark themes and a narrow split pane, pressed/mixed/focus states remain
-      legible, the toolbar scrolls horizontally within the editor when needed, the grid scrolls
-      independently below it, and no page-level horizontal overflow appears.
-- [ ] Open an ordinary CSV editor → only the six structural controls exist. Selecting cells, using
-      every visible control, undoing, autosaving, copying, and downloading never adds YAML or any
-      formatting, alignment, or value-format source channel.
+- [ ] `sheets/styled.sheet` and the harness's **.sheet merged alignment** → the editor and the
+      preview show the same bold, italic, strikethrough, horizontal and vertical alignment, with
+      the cells' text unchanged; the preview has no toolbar.
+- [ ] In the `.sheet` editor the toolbar's order is Bold, Italic, Strikethrough, horizontal
+      alignment, vertical alignment, the five value-format controls, the six structure
+      controls, then the Raw Text switch. Rectangles of one state and of mixed states selected → the emphasis buttons and
+      the two alignment icons follow the whole selection, and nothing becomes unsaved.
+- [ ] Both alignment menus opened by pointer and by keyboard: Up, Down, Home, End, Enter, Space,
+      Escape, Tab and a click outside → one menu open at most, the checked entry right, focus
+      back where it should be, and the grid's selection unchanged.
+- [ ] Emphasis and both alignments applied to ordinary, ragged and merged selections, then a row
+      and a column inserted and deleted through the styled ranges → the values are intact, a
+      merged selection is formatted as one unit, and the saved A1 rules move, grow and shrink
+      with the structure. A row command leaves a short row as it was; a column command pads it.
+- [ ] Save, reload, Back and Forward, Changes, then a commit → each shows the same whole `.sheet`
+      text, with `presentation.formats` and `alignments` in their canonical form.
+- [ ] The harness's Read-only on a valid `.sheet` → all sixteen controls are there and disabled;
+      the Raw Text switch stays enabled. In light and dark and in narrow panes, the pressed, mixed and focus states are legible,
+      the toolbar scrolls sideways inside the editor where it must, the grid scrolls under it,
+      and the page does not overflow.
+- [ ] A `.csv` in the editor → the six structure controls and the Raw Text switch alone.
+      Selecting, every control, undo and Save never add YAML, or any format, alignment or value
+      format, to the file.
 
-### 1I. Cell clipboard and clear lifecycle
+### 1I. The cell clipboard and clear
 
-- [ ] In both CSV and `.sheet` editors, copy forward- and reverse-selected rectangles into an
-      external spreadsheet and paste them back at another selection. Tabs, multiline/quoted cells,
-      leading zeroes, surrounding whitespace, literal HTML, and formula-looking text remain literal;
-      paste starts at the selection's top-left and does not tile to fill a larger selection.
-- [ ] Cross-copy between CSV and `.sheet`, including ragged and virtual edges. Non-empty missing
-      destinations materialize with only necessary padding, blank clipboard cells clear existing
-      values without creating empty trailing structure, and `.sheet` formats, alignments, and value
-      formats never travel with copied values or change at the destination.
-- [ ] Copy and paste a complete merged selection, then try a non-empty value over a covered merge
-      coordinate. The anchor-plus-empty-covered matrix succeeds, the invalid matrix is refused
-      atomically, and the merge, emphasis, alignment, value format, selection, focus, and scroll
-      position remain intact.
-- [ ] Press Delete and Backspace on single, rectangular, ragged, virtual, formatted, and merged
-      selections. Only cell values clear; explicit trailing fields and row lengths remain, while the
-      toolbar's Delete row/column controls retain their structural behavior.
-- [ ] Undo and redo representative paste and clear operations, then autosave, reload, use
-      back/forward restoration, publish, inspect the raw diff, download, and check in each content
-      type. Every host path receives one complete current CSV or `.sheet` string and undo to the
-      baseline restores the exact originally loaded bytes.
-- [ ] Compare focused grid Ctrl/Command+C with **Copy Contents** in the editor settings: grid copy
-      contains only the selected TSV values, while Copy Contents and download contain the complete
-      current file, including `.sheet` YAML. In a dormant/read-only editor grid copy still works but
-      paste, Delete, and Backspace do not mutate; inside quick/caret textareas all clipboard and
-      deletion behavior remains native.
+- [ ] **By hand.** In a `.csv` and a `.sheet`: rectangles selected forwards and backwards, copied
+      into a spreadsheet application and pasted back at another selection → tabs, cells of
+      several lines, quoted cells, leading zeroes, spaces, HTML and formula-like text all stay
+      text; the paste starts at the selection's top left and does not tile.
+- [ ] The same within the browser, from one cell range to another, by Ctrl/Cmd+C and
+      Ctrl/Cmd+V → the same.
+- [ ] Copy from a `.csv` to a `.sheet` and back, ragged and virtual edges included → filled
+      cells past the edge are made with only the padding needed, blank clipboard cells clear
+      values without making empty trailing structure, and a `.sheet`'s formats, alignments and
+      value formats neither travel with the values nor change where they land.
+- [ ] A whole merged selection copied and pasted; then a filled value pasted over a covered cell
+      of a merge → the first succeeds; the second is refused whole, and the merge, emphasis,
+      alignment, value format, selection, focus and scroll are as they were.
+- [ ] Delete and Backspace on single, rectangular, ragged, virtual, formatted and merged
+      selections → the values alone clear; trailing fields and row lengths stay; the toolbar's
+      Delete row and Delete column still act on structure.
+- [ ] Paste and clear each undone and redone, then Save, reload and Changes, for each kind →
+      the file is one whole CSV or `.sheet`, and undo back to the start gives the bytes first
+      loaded.
+- [ ] In the harness with Read-only on, a copy from the grid still works; paste, Delete and
+      Backspace change nothing. Inside a quick or caret edit the clipboard and the deletion
+      keys are the textarea's own.
 
-### 1J. `.sheet` value-formatting lifecycle
+### 1J. `.sheet` value formatting
 
-- [ ] Link a repository `.sheet` whose overlapping `valueFormats` cover Number, Currency, Percent,
-      Date, Time, and Date time. Editor and repository/project/public/library previews render the
-      same fixed `en-US` values; an Automatic cell and incompatible text show their exact raw text,
-      safely, with no inferred type or error markup.
-- [ ] Exercise Currency, Percent, Decrease decimal places, Increase decimal places, and every Value
-      format flyout choice on single and rectangular selections. Navigation shows formatted text;
-      Enter/F2 editing and focused grid copy expose the exact raw strings, including leading zeroes,
-      whitespace, and formula-looking text, and committing an edit reapplies its display format.
-- [ ] Select homogeneous and mixed kind/precision ranges, then operate the Value format flyout by
-      pointer and keyboard using Up/Down, Home/End, Enter/Space, Escape, Tab, and outside click.
-      Current/mixed labels, checked state, focus return, one-open-menu behavior, logical selection,
-      and disabled decimal bounds remain correct without a selection-only source change.
-- [ ] Apply formats across horizontal/rectangular merges and missing fields in ragged rows, then
-      insert and delete rows/columns through those ranges. Complete merge-expanded selections are
-      formatted without materializing missing values, and canonical A1 rules transform with the
-      structure while unrelated presentation and raw row shapes remain intact.
-- [ ] Undo and redo raw edits and value-format commands independently; then autosave, reload, use
-      browser back/forward restoration, publish, inspect the raw diff, use Copy Contents, download,
-      and check in. Each host path carries the same complete `.sheet` bytes, including
-      `presentation.valueFormats` and the unchanged raw CSV body, and undo to baseline restores the
-      originally loaded source exactly.
-- [ ] Open the document dormant/read-only, in light and dark themes, and in a narrow split pane. All
-      five value-format controls remain visible and disabled when read-only; display text, flyout
-      labels, mixed/checked/focus states, independent toolbar/grid scrolling, and preview parity
-      stay legible without page-level overflow or eager editor loading on preview-only surfaces.
-- [ ] Repeat selection, structural edits, undo, autosave, copy, download, preview, and reload in an
-      ordinary CSV good. Only the six structural controls exist—there is no value-format trigger,
-      flyout, or action—and the source remains exact CSV with no YAML, metadata, or side channel.
+- [ ] `sheets/values.sheet` → the editor and the preview show the same fixed `en-US` values for
+      Number, Currency, Percent, Date, Time and Date time; the Automatic cell and the text that
+      does not fit show their exact raw text, with no guessed type and no error markup.
+- [ ] Currency, Percent, Decrease decimal places, Increase decimal places and each entry of the
+      Value format menu, on one cell and on a rectangle → navigation shows the formatted text
+      for a value that fits the format, and the raw text for one that does not (leading zeroes,
+      spaces around it, formula-like text); Enter and F2, and a copy from the grid, give the
+      exact raw strings; committing an edit formats it again.
+- [ ] Ranges of one kind and precision and of mixed ones selected, then the Value format menu
+      worked by pointer and by keyboard (Up, Down, Home, End, Enter, Space, Escape, Tab, a click
+      outside) → the current and mixed labels, the checked entry, where focus returns, one menu
+      open at most, the selection and the disabled decimal bounds are right, and a selection
+      alone changes nothing in the source.
+- [ ] Formats applied across horizontal and rectangular merges and across missing fields in
+      short rows, then rows and columns inserted and deleted through them → a merge-expanded
+      selection is formatted without making the missing values, and the A1 rules move with the
+      structure while the other presentation is intact. A column command pads a short row.
+- [ ] Raw edits and value-format commands undone and redone, each on its own; then Save, reload,
+      Back and Forward, Changes and a commit → each holds the same whole `.sheet`, with
+      `presentation.valueFormats` and the raw CSV body unchanged, and undo back to the start
+      gives the bytes first loaded.
+- [ ] The harness's Read-only, light and dark, and narrow panes → the five value-format controls
+      are there and disabled when read-only; the shown text, the menu's labels, the mixed,
+      checked and focus states, the toolbar's and the grid's own scrolling and the preview are
+      legible, and the page does not overflow.
+- [ ] The same selecting, structure edits, undo, Save and reload on a `.csv` → the six structure
+      controls and the Raw Text switch alone: no value-format control, menu or action, and the
+      file stays CSV with no YAML.
 
 ## 2. Ordinary error paths
 
-- [ ] Harness **Malformed CSV** and **Over 256 KiB** fixtures show an accessible error and cannot
-      enter edit; **1,001 rows** remains readable with a truncation notice but cannot mutate or
-      serialize only the visible prefix.
-- [ ] Harness **Rejected merge fallback** shows the complete unmerged table plus its diagnostic;
-      selection remains usable and no covered value disappears.
-- [ ] Set a sheet editor/read-only host state where available → selection/content remain readable,
-      Enter/F2/typing do not open an edit, and changing to read-only during a draft cancels rather
-      than committing an accidental value.
-- [ ] Block the lazy sheet-editor module in DevTools and load project/public/library CSV preview →
-      escaped source remains readable, literal HTML does not execute, and the failure follows the
-      existing client error path rather than blanking the page.
-- [ ] A repo CSV that is malformed or exceeds current edit limits may still preview safely, but Link
-      is rejected with the sheet-not-editable error and creates no partial DigitalGood.
-- [ ] Open malformed or unsupported `.sheet` source → the complete source remains recoverable and an
-      accessible diagnostic is shown; no structural or formatting control can serialize a partial
-      table or silently discard the document envelope/presentation block.
+- [ ] The harness's **Malformed CSV** and **Over 256 KiB** → the editor opens as raw text: the
+      whole source in a field, a notice in a live region saying what is wrong, and a toolbar of
+      the Raw Text switch alone, which refuses to leave ("The sheet still cannot be read."). No
+      grid edit can start. **1,001 rows** → raw text with its notice; the switch turned off gives
+      a grid of the first 1,000 rows that cannot be edited and says so. Nothing ever serializes
+      the first rows alone.
+- [ ] The harness's **Rejected merge fallback** → the whole table unmerged, with its diagnostic;
+      the selection works and no covered value is gone.
+- [ ] The harness's Read-only → the selection and the content can be read; Enter, F2 and typing
+      open no edit.
+- [ ] `sheets/malformed.csv`, `sheets/large.csv` and `sheets/long.csv` in the local host, in
+      Preview and in Edit → each says what is wrong in words; in Edit the file's whole text can
+      be reached as raw text, and Save writes nothing that loses part of the file. The preview of
+      `long.csv` is its first 1,000 rows, with a notice.
+- [ ] `sheets/broken.sheet` → the whole source can still be reached, a diagnostic is shown, and
+      the Raw Text switch is the only control: no structure or formatting control can write part
+      of the table or drop the envelope.
+- [ ] The editor's file blocked in the developer tools, then Edit on a `.csv` → the page says the
+      format for the file could not be loaded, and the tree and the other files still work.
 
 ## 3. End-to-end sweep
 
-- [ ] Link `fixtures/sheets/inventory.csv` → move to the Deluxe Widget row → quick-edit `on_hand`
-      and commit right → F2-edit notes, insert an Alt/Option+Enter line break, and commit down →
-      verify autosave → check in → inspect the preview/download → merge and Refresh. The
-      comma-bearing name, Unicode, formula-like text, multiline note, and untouched rows all survive
-      as literal CSV values, and keyboard focus remains on the expected cell after every edit
-      transition.
+- [ ] `sheets/inventory.csv` in Edit → move to the Deluxe Widget row → quick-edit `on_hand` and
+      commit to the right → F2 on `notes`, a line break by Alt/Option+Enter, commit down → Save
+      → Changes shows the two rows, and any row whose quotes Save dropped → Commit. The name with the comma, the accented word, the
+      formula-like text, the note of two lines and the rows not touched are all as text in the
+      committed file, and the focus is on the cell expected after each edit.
 
 ---
 
 ## Sign-off
 
-- [ ] All sections above pass, or every failure is filed as an issue or follow-up WAL bullet before
-      sheet editing and presentation authoring are treated as complete.
+- [ ] All sections pass, or every failure is a seed or a line in a stage's follow-up log before
+      the walk is called done.

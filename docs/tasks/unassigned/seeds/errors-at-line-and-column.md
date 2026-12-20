@@ -33,6 +33,10 @@ Built 2026-12-19, as one of stage 8's small backlog tasks
 ([its spec](../../stage8/phase7/specs/a-zones-parse-error-links-to-its-editor.md)): the notice
 for a zone that could not be parsed has the "Open in editor" link. It carries no position.
 
+A spec was written on 2026-12-20, not built:
+[errors at their line and column](../../stage8/phase7/specs/errors-at-their-line-and-column.md).
+It answers the list below in three steps and puts five questions to Jamie.
+
 What a spec would have to settle (the claude agent's list, not Jamie's):
 
 - the link from the zone's parse error to the file's editor, and whether it carries the position

@@ -36,3 +36,10 @@ And on dependencies, from the brief's constraint: "ideally no dependencies, the 
 this slide is if it gains import/export options, although we might just defer that kind of support
 for later". So an encoder of our own for a format no browser writes is weighed here, not in the
 first editor.
+
+## Spiked (2026-12-20)
+
+The spike is [Export As and its settings](../../stage8/phase7/spikes/export-as-and-its-settings.md).
+It answers the four questions above, tried the two settings Jamie placed here, and ends with a
+build in three steps and five questions for him. This seed stays in the pool as the build's, until
+he rules on them.

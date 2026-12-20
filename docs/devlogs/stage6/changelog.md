@@ -373,7 +373,7 @@ close's own commits: 35 commits and 5 merges, 73 files, +7,024/−72.
   [spike](../../tasks/stage6/phase4/spikes/signing-a-pdf.md)): pdf.js's own save writes a drawn
   signature or a picture with none of its viewer, adds to the file's end, and leaves an earlier
   digital signature valid. A card for
-  [a signature a reader can verify](../../tasks/unassigned/spikes/a-pdf-signature-that-can-be-verified.md)
+  [a signature a reader can verify](../../tasks/stage8/phase7/spikes/a-pdf-signature-that-can-be-verified.md)
   stands beside it, not run.
 
 ### Decisions
@@ -573,7 +573,7 @@ at a time:
   new bytes route ("build it").
 - **Seeds, two:** a Git LFS file is served as its pointer
   ([context-manager#1326](https://github.com/stillpointlab/context-manager/pull/1326)); and
-  [a test a host runs against its own URL](../../tasks/unassigned/seeds/a-test-a-host-runs-against-its-own-url.md),
+  [a test a host runs against its own URL](../../tasks/stage8/phase7/seeds/a-test-a-host-runs-against-its-own-url.md),
   which nothing in surfaces offers today.
 - **Closed, five:** every range is a request to GitHub ("fair on the github request"); a stale
   size in the tree shows the player's words where the size sentence should be, as a known issue;
@@ -737,7 +737,7 @@ three from his validation, ruled on 2026-12-04:
 - **Seeds, four:**
   [the board asks about moved links in its own dialog](../../tasks/stage8/phase4/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md);
   [how much of a PDF has arrived](../../tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md);
-  [a picture beside a note, in the editor](../../tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md);
+  [a picture beside a note, in the editor](../../tasks/stage8/phase7/seeds/a-picture-beside-a-note-in-the-editor.md);
   and two more places a swapped link can steer, added to
   [a swapped link where there is no `/proc`](../../tasks/unassigned/seeds/a-swapped-link-where-there-is-no-proc.md).
 - **Closed, five:** a new card's file named with underscores ("underscore is fine, content

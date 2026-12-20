@@ -10,6 +10,12 @@ $icon-size-large: 32px;
   color: inherit;
 }
 
+// A picture and no more: a click, and the pointer's shape, are those of what
+// holds it.
+:host([decorative]) {
+  pointer-events: none;
+}
+
 .spl-icon {
   display: inline-flex;
   align-items: center;

@@ -24,3 +24,13 @@ What the spike already ran, in both browsers under the local host's page policy:
 `getBytes()` is asynchronous, so moving the work does not change the editor's contract. Sound and
 film are likely to need a worker of their own; what this one shows them is the build and the
 policy, not their decoding.
+
+**Built in part on 2026-12-20**, the card
+[the image editor saves off the main thread](../../stage8/phase7/specs/the-image-editor-saves-off-the-main-thread.md):
+a save's work on the full-size picture is done in a worker the package ships, which decodes with
+`ImageDecoder` where that is safe. The page's longest stall during a save went from 0.2 s and
+0.8 s to 5 ms in Chromium, and from 0.3 s and 1.4 s to 11 and 43 ms in Firefox (24 and 100
+megapixels). What is left of this seed: Firefox's decode as a picture is opened (0.1 s and
+0.5 s, in the page), and its decode at a save of a picture with a clear part or of a GIF, which
+the worker leaves to `createImageBitmap` because Chromium's `ImageDecoder` gives a lossy WebP
+with a clear part other colours.

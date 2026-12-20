@@ -125,6 +125,13 @@ wherever it lands.
   `extraValues` and, for version 1, its own fields. A failure's `message` shows inline (adding) or as
   a notification (saving); `INVENTORY_ITEM_NOT_FOUND` warns and asks for a reload.
 
+- **A number the browser cannot read.** A number input holding `1e999`, or letters where a
+  browser lets them be typed, has an empty `value` and says so in `validity.badInput` alone. The
+  add form and the item dialog ask that first and refuse with "… must be a finite number.", since
+  a form that read `value` alone would take the field for one the person cleared and delete the
+  stored number. jsdom never sets the flag, so the package's browser test holds this
+  (`npm run test:browser`, `src/element/inventory-zone.browser.test.ts`).
+
 - **Requests**, plain bubbling events a host answers with its own UI: `notification
 { message, type }`, `checkin-request` (the check-in bar's button) and `reload-request`.
 - **Host-styled classes.** The elements render the host's `button`, `button-primary`,

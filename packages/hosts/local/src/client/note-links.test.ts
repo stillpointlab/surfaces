@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { sanitizeMarkdownHtml } from './markdown';
-import { resolveNoteLinks } from './note-links';
+import { noteLinkAddress, resolveNoteLinks } from './note-links';
 
 describe('resolveNoteLinks', () => {
   const body = (markup: string): HTMLElement => {
@@ -77,5 +77,26 @@ describe('resolveNoteLinks', () => {
 
     resolveNoteLinks(root, 'elsewhere/a.md');
     expect(links(root)).toEqual(['#/file/elsewhere/plan.md', '#/file/top.md']);
+  });
+});
+
+describe('noteLinkAddress', () => {
+  it('gives the page’s address of a file in the folder, as a link followed from the editor asks', () => {
+    expect(noteLinkAddress('notes/a.md', 'plan.md')).toBe('#/file/notes/plan.md');
+    expect(noteLinkAddress('notes/a.md', '../README.md#install')).toBe('#/file/README.md');
+    expect(noteLinkAddress('a.md', '/docs/a%20b.md')).toBe('#/file/docs/a%20b.md');
+  });
+
+  it('gives none for an address that is not a file in the folder', () => {
+    for (const written of [
+      'https://example.com/',
+      'mailto:me@example.com',
+      '#goals',
+      '../../out.md',
+      '//host/x',
+      '',
+    ]) {
+      expect(noteLinkAddress('notes/a.md', written)).toBeNull();
+    }
   });
 });

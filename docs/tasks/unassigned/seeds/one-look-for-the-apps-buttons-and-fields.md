@@ -50,3 +50,12 @@ still a host's to restyle, which removes the three stand-ins without touching Co
   takes something from its host.
 - [Check-in review length limits](checkin-review-length-limits.md), which holds the pass over
   the review's display: the review is the heaviest user of these classes.
+
+**Looked into on 2026-12-20**, the investigation
+[what each host writes today](../../stage8/phase7/spikes/one-look-for-the-apps-buttons-and-fields.md):
+the apps borrow ten things, not eight (`.sr-only`, and `.error` beside a `.form-message`); the
+harness's three stand-ins compute the same to the pixel, and two leave `.sr-only` out; the hosts
+agree on shape and differ in size, in what a plain `.button` is, and in how an invalid field is
+marked. It recommends one home for the list, a check that a host has a rule for each, and one
+stand-in for the harness, and puts the seed's own question to Jamie with a recommendation.
+Nothing is built.

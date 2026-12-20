@@ -26,12 +26,15 @@ import {
   type SurfaceView,
   type ViewChangeReason,
 } from '@stillpointlab/common-format';
+import { html, render } from '@stillpointlab/common-format/html';
 
 import { editorStyles } from './editor.styles';
+import { linkFollowHandlers, linkMarkView } from './link-follow';
 import { ProseMirrorToolbar } from './prosemirror-toolbar';
 import { getEditorPlugins } from './registry';
 
 import type { frontmatterViewPlugin } from './frontmatter-view';
+import type { imageViewPlugin, refreshImages, resolveImage } from './image-view';
 import type {
   MarkdownDocParser,
   MarkdownDocSerializer,
@@ -104,6 +107,9 @@ interface EditorModules {
   createInputRules: any;
   inputRules: any;
   frontmatterViewPlugin: typeof frontmatterViewPlugin;
+  imageViewPlugin: typeof imageViewPlugin;
+  refreshImages: typeof refreshImages;
+  resolveImage: typeof resolveImage;
 }
 
 /**
@@ -139,6 +145,7 @@ const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
     import('./prosemirror-input-rules'),
     import('prosemirror-inputrules'),
     import('./frontmatter-view'),
+    import('./image-view'),
   ]);
   return {
     EditorView: modules[0].EditorView,
@@ -175,6 +182,9 @@ const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
     createInputRules: modules[11].createInputRules,
     inputRules: modules[12].inputRules,
     frontmatterViewPlugin: modules[13].frontmatterViewPlugin,
+    imageViewPlugin: modules[14].imageViewPlugin,
+    refreshImages: modules[14].refreshImages,
+    resolveImage: modules[14].resolveImage,
   } as EditorModules;
 });
 
@@ -344,6 +354,8 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
       createInputRules,
       inputRules,
       frontmatterViewPlugin,
+      imageViewPlugin,
+      resolveImage,
     } = this.editorModules;
 
     // Parse initial content
@@ -402,6 +414,8 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
         // First so its handleKeyDown (backspace guard at the body start) wins
         // over the keymaps' joinBackward.
         frontmatterViewPlugin(),
+        // A picture is drawn from where the host says it is (`image-view.ts`).
+        imageViewPlugin((src) => resolveImage(this, src)),
         inputRules({ rules }),
         history(),
         keymap(linkKeymap),
@@ -435,7 +449,10 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
         dragenter: refuseFiles,
         dragover: refuseFiles,
         drop: refuseFiles,
+        // Ctrl-click, or ⌘-click on a Mac, follows a link (`link-follow.ts`).
+        ...linkFollowHandlers(this),
       },
+      markViews: { link: linkMarkView() },
       handlePaste: (view: EditorView, event: ClipboardEvent) => {
         const text = event.clipboardData?.getData('text/plain');
         if (text && this.isMarkdown(text)) {
@@ -539,6 +556,17 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
 
   setKeymapMode(mode: EditorKeymapMode): Promise<EditorKeymapModeResult> {
     return this.keymap.set(mode, this.raw);
+  }
+
+  /**
+   * Asks the host again where each picture in the rich view is (`image-resolve`),
+   * for a host whose answer has changed: the note was moved. The note's text is
+   * not touched.
+   */
+  refreshImages(): void {
+    const modules = this.editorModules;
+    if (!modules || !this.view) return;
+    modules.refreshImages(this.view.dom, (src) => modules.resolveImage(this, src));
   }
 
   getContent(): string {
@@ -678,23 +706,31 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
 
   private render() {
     if (this.phase === 'loading') {
-      this._shadowRoot.innerHTML = `
-        <style>${this.getStyles()}</style>
+      render(
+        this._shadowRoot,
+        html`
+        <style></style>
         <div class="prosemirror-editor-container"></div>
-      `;
+      `
+      );
+      this._shadowRoot.querySelector('style')!.textContent = this.getStyles();
       this._shadowRoot.querySelector('.prosemirror-editor-container')?.append(this.status());
       return;
     }
 
-    this._shadowRoot.innerHTML = `
-      <style>${this.getStyles()}</style>
+    render(
+      this._shadowRoot,
+      html`
+      <style></style>
       <div class="prosemirror-editor-container">
         <div class="prosemirror-editor-toolbar-container"></div>
         <div class="prosemirror-editor-notice"></div>
         <div class="prosemirror-editor-content"></div>
         <div class="prosemirror-editor-raw" hidden></div>
       </div>
-    `;
+    `
+    );
+    this._shadowRoot.querySelector('style')!.textContent = this.getStyles();
     // Without an engine (it failed to load) only the raw view can show.
     if (this.phase === 'failed') this.syncView();
   }
@@ -1022,14 +1058,17 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
     this.toolbar?.destroy();
     this.toolbar = null;
 
-    toolbarContainer.innerHTML = `
+    render(
+      toolbarContainer,
+      html`
       <div class="prosemirror-editor-toolbar raw-mode" role="toolbar" aria-label="Markdown source">
         <div class="toolbar-spacer"></div>
         <div class="toolbar-group">
           <label class="toggle-label">${RAW_VIEW_LABEL}</label>
         </div>
       </div>
-    `;
+    `
+    );
 
     // On in raw. The switch follows the view, so it never flips itself.
     const toggle = createSwitch({

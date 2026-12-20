@@ -43,3 +43,8 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
   event or a method), which is a change to that element's contract. It fits here.
 - **Context Manager's side** is its own pull request after a pin: `diffView.ts` keeps its
   storage and toolbar and takes the modes and the note from the package.
+
+A spec was written on 2026-12-20, not built:
+[the diff's whitespace handling in one place](../../stage8/phase7/specs/the-diffs-whitespace-handling-in-one-place.md).
+It puts the modes, the attributes and what differs in a new entry with no DOM, leaves the two
+counts here as the next step, and puts four questions to Jamie.
