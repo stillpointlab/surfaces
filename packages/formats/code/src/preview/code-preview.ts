@@ -9,6 +9,7 @@ import {
   reportError,
   STATUS_MESSAGES,
 } from '@stillpointlab/common-format';
+import { html, render } from '@stillpointlab/common-format/html';
 
 import { codeHighlighting } from '../editor/highlight';
 import { loadLanguage } from '../editor/language';
@@ -177,11 +178,15 @@ export class CodePreview extends HTMLElement implements PreviewElement {
   }
 
   private render() {
-    const body = this.phase === 'loaded' ? '<div class="code-preview-content"></div>' : '';
-    this._shadowRoot.innerHTML = `
-      <style>${previewStyles}</style>
+    const body = this.phase === 'loaded' ? html`<div class="code-preview-content"></div>` : '';
+    render(
+      this._shadowRoot,
+      html`
+      <style></style>
       <div class="code-preview-container">${body}</div>
-    `;
+    `
+    );
+    this._shadowRoot.querySelector('style')!.textContent = previewStyles;
     if (this.phase !== 'loaded') {
       this._shadowRoot.querySelector('.code-preview-container')?.append(this.status());
     }

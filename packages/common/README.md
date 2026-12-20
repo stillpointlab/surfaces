@@ -184,13 +184,14 @@ reusable })` whether they fit among a host's paths.
   - It also re-exports `createReadyGate` and the logging functions, so an app element needs nothing
     else from `common`.
 - **Markup that escapes by default** (`@stillpointlab/common-format/html`), a light entry every
-  component and app element builds its markup with:
+  component, format and app element builds its markup with:
   - `html`, a tagged template returning a `SafeHtml`. A `SafeHtml` value goes in as it is, an array
     item by item, `null`/`undefined`/`false` add nothing, and anything else is converted with
     `String()` and escaped (`&`, `<`, `>`, `"`, `'`). Only `html` makes a `SafeHtml`: there is no way
     to mark a string as safe, so markup that must not be escaped is written in the literal parts.
   - `render(target, content)`, the one place markup is set; it refuses anything but a `SafeHtml`.
-    ESLint holds components and app elements to it.
+    ESLint holds components, formats, app elements and a host's page to it. One line is let
+    through by name: `<md-preview>` sets the markup its renderer returns, which is the host's.
   - `escapeHtml(text)` for a string outside a template (works in Node), and `isSafeHtml(value)`.
   - Escaping does not make data safe as an attribute name or an unquoted attribute value, inside
     `<script>` or `<style>` (set a stylesheet as `textContent`), or as a URL: it does not stop
