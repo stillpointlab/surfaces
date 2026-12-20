@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 295
 created: 2026-12-19T18:00:00-07:00
 tags: [formats, feature, quick-win]

@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 294
 created: 2026-12-19T17:20:00-07:00
 tags: [formats, polish, quick-win]
@@ -57,3 +57,9 @@ Preview, its Edit view and its Changes view. Light: the computed colours are Cod
 Dark: keyword 9.7 to 1, a definition 7.5, a type 9.1, a number 12.3, a comment 8.0, a template's
 backtick 9.8, a class 12.6, a property 8.8. The dark values are in the hosts' theme files and are
 a first choice: lighter colours of the default's own hues.
+
+## Context Manager
+
+Context Manager's dark theme sets the same fourteen values in stillpointlab/context-manager#1411.
+Nothing there reads them until its pin moves past this work, and that pin is stage 8 phase 6's:
+the range also carries the tasks redesign.

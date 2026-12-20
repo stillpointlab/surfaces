@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 290
 title: 'Good editor: expansion'
 tags: [feature, formats, quick-win]
