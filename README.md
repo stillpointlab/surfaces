@@ -348,8 +348,9 @@ teardown in `disconnectedCallback`. There is deliberately no base class.
 
 ### Workers
 
-A format whose library works in a web worker (pdf.js) ships the worker as a file of its own, which
-each host loads from its own origin: neither host's policy lets a worker be a `blob:` URL, and
+A format whose library works in a web worker (pdf.js), or whose own work would freeze the page
+(the image editor's save), ships the worker as a file of its own, which each host loads from its
+own origin: neither host's policy lets a worker be a `blob:` URL, and
 neither needs a line of its own for a format's worker. Where it is named (its `name`, a log line),
 it is `<format>-worker`.
 

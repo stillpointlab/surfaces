@@ -18,6 +18,13 @@ export function decode(blob: Blob): Promise<ImageBitmap> {
   return createImageBitmap(blob);
 }
 
+/**
+ * How a save's full-size work decodes its source: `decode` in the page. It is
+ * told the size the editor's own decode gave, for a decoder that checks itself
+ * against it (the worker's, `../worker/decode`).
+ */
+export type Decode = (blob: Blob, size: { width: number; height: number }) => Promise<ImageBitmap>;
+
 interface FrameDecoder {
   tracks: { ready: Promise<void>; selectedTrack: { frameCount: number } | null };
   completed: Promise<void>;
@@ -146,11 +153,15 @@ function canvasAnswers(context: OffscreenCanvasRenderingContext2D | null): boole
  * both browsers), then laid by its orientation in one exact move of pixels. The
  * canvas it is drawn on is checked before anything is drawn.
  */
-export async function render(blob: Blob, t: Transform): Promise<OffscreenCanvas> {
+export async function render(
+  blob: Blob,
+  t: Transform,
+  decodeWith: Decode = decode
+): Promise<OffscreenCanvas> {
   const canvas = new OffscreenCanvas(t.width, t.height);
   const context = canvas.getContext('2d');
   if (!context || !canvasAnswers(context)) throw new Error(words.tooLargeToWork(t.width, t.height));
-  const bitmap = await decode(blob);
+  const bitmap = await decodeWith(blob, t.source);
   let piece: ImageBitmap | null = null;
   try {
     if (bitmap.width !== t.source.width || bitmap.height !== t.source.height) {
@@ -186,6 +197,26 @@ export async function render(blob: Blob, t: Transform): Promise<OffscreenCanvas>
   } finally {
     bitmap.close();
     piece?.close();
+  }
+}
+
+/**
+ * The file a save writes of `source` under `t`: the full-size picture worked,
+ * written, and its canvas let go at once and not when the collector comes, since
+ * a full-size picture is large. The page and the format's worker both call it.
+ */
+export async function written(
+  source: Blob,
+  t: Transform,
+  writing: Writing,
+  decodeWith: Decode = decode
+): Promise<Blob> {
+  const canvas = await render(source, t, decodeWith);
+  try {
+    return await encode(canvas, writing);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
 }
 

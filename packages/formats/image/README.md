@@ -1,9 +1,9 @@
 # @stillpointlab/image-format
 
 A format given a URL, not text: a read-only `<image-preview>` (`./preview`) that shows a picture,
-an `<image-editor>` (`./editor`) that crops, turns, flips and resizes it and answers its bytes, and
-the descriptor (`./format`). No dependency but `common`: the browser's own decoders and encoders,
-through a canvas.
+an `<image-editor>` (`./editor`) that crops, turns, flips and resizes it and answers its bytes, the
+editor's worker (`./worker`), and the descriptor (`./format`). No dependency but `common`: the
+browser's own decoders and encoders, through a canvas.
 
 ```ts
 import '@stillpointlab/image-format/preview';
@@ -18,6 +18,9 @@ preview.setSource('/image.png', 'Screenshot');
   no element.
 - `./preview`: `<image-preview>`.
 - `./editor`: `<image-editor>`.
+- `./worker`: the editor's worker, `dist/worker.js` (see "Workers" in the root README and "A save
+  off the page's main thread" below). A host loads no line for it: its build follows the address
+  in `dist/editor.js`.
 - `./format`: `imageFormat`; see "The format descriptor".
 
 ## The preview
@@ -109,7 +112,8 @@ preview.setSource('/image.png', 'Screenshot');
   may cut a picture and say nothing) each reject with words a host may show, and change nothing.
 - **`readonly="true"`** disables every tool. A file that cannot be read or decoded, and one that
   offers nothing, say why in place of the picture, with no tool.
-- **There is no worker yet,** so a save of a large picture holds the page while it is worked.
+- **A save's work on the full-size picture is done in a worker,** so the page stays live while
+  it runs. See "A save off the page's main thread".
 
 ```ts
 import '@stillpointlab/image-format/editor';
@@ -119,6 +123,45 @@ editor.setSource('/api/raw/photo.jpg', 'photo.jpg');
 editor.addEventListener('dirty-change', (event) => console.log(event.detail.dirty));
 const { bytes, edit } = await editor.getBytes('over');
 ```
+
+## A save off the page's main thread
+
+A save that is not the file's own bytes decodes the full-size picture, cuts, resizes and turns
+it, and encodes it. In the page that froze it for as long as the work took. It is done in the
+format's worker (`src/worker/worker.ts`, started by `src/worker/start.ts` as the root README's
+"Workers" asks), by the same code as in the page (`written`, in `src/editor/picture.ts`).
+
+Through the built local host, a resize to nine tenths, the longest the page went without a turn
+(Chromium 159 and Firefox 159, headless, no real GPU):
+
+| Picture        | Chromium, in the page | Chromium, worker | Firefox, in the page | Firefox, worker |
+| -------------- | --------------------- | ---------------- | -------------------- | --------------- |
+| 24 megapixels  | 205 ms                | 4 ms             | 337 ms               | 11 ms           |
+| 100 megapixels | 829 ms                | 5 ms             | 1,377 ms             | 43 ms           |
+
+The save itself takes as long as it did (0.5 s and 2.1 to 2.4 s).
+
+- **One worker for each save,** started as the save begins and ended when it has answered, so the
+  full-size picture's memory goes with it. `getBytes` is the same contract: it answers the same
+  bytes and rejects in the same words, wherever the work was done.
+- **A page that cannot start the worker works in the page,** as every save did before: a browser
+  with no `Worker` (jsdom), a host that did not ship the file, a policy that refuses it. It is
+  found out once, by a worker that fails before its first word, and no worker is tried again on
+  that page. A worker that started and then failed at its work is another matter: that save is
+  worked again in the page, and the next save tries a worker.
+- **The worker decodes with `ImageDecoder` where it can** (`src/worker/decode.ts`). Firefox
+  decodes `createImageBitmap` on the page's main thread even when a worker asks, which left a
+  stall of 0.15 s and 0.6 s in the table's two rows. The decoder is trusted no further than it
+  was checked: its frame must be the size the editor's own decode gave, and of a format with no
+  alpha channel. Such a frame is the page's decode pixel for pixel in both browsers, its
+  orientation tag applied and its colour converted (the browser tests hold it to that for every
+  test picture). Chromium's `ImageDecoder` gives a lossy WebP with a clear part other colours
+  than its `createImageBitmap` does, off by up to 4 in 255, so a picture with a clear part is
+  decoded as the page decodes it.
+- **What still stalls the page:** in Firefox, the decode of a picture with a clear part, and of
+  a GIF (Firefox's frame of a GIF has an alpha channel), at a save; and in Firefox the decode as
+  a picture is opened, which is the page's own. Safari has no `ImageDecoder` for the worker to
+  ask and was not tried.
 
 ## What can be saved
 
@@ -229,8 +272,8 @@ picture, a JPEG turned by its tag, and the preview's size check with the browser
 decoders. CI runs the browser tests on a pull request that changes this
 package.
 
-The test pictures are in `dev/media/`, each under 2 kB. Made with ImageMagick 7 and ffmpeg
-(libaom), in that folder:
+The test pictures are in `dev/media/`, each under 2 kB but `profile.jpg` (22 kB, nearly all of it
+its colour profile). Made with ImageMagick 7 and ffmpeg (libaom), in that folder:
 
 ```sh
 # The four-quarter picture, 120×80: red, green / blue, white; no metadata chunks.
@@ -252,6 +295,13 @@ magick -delay 30 -size 120x80 xc:red xc:lime xc:blue -loop 0 moving.gif
 magick -delay 30 -size 120x80 xc:red xc:lime xc:blue -loop 0 APNG:moving.png
 magick -delay 30 -size 120x80 xc:red xc:lime xc:blue -loop 0 -define webp:lossless=true moving.webp
 printf '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="60" height="40" fill="red"/></svg>\n' > square.svg
+# The four quarters half clear, as a PNG with an alpha channel.
+magick $Q -alpha set -channel A -evaluate set 50% +channel $X PNG32:half-clear.png
+# Noise, 48×32, its colour sampled at half size each way; the same again, progressive; and the
+# first with a colour profile that is not sRGB. For a decoder held to another, pixel for pixel.
+magick -size 24x16 xc: +noise Random -resize 48x32 -strip -quality 85 -sampling-factor 4:2:0 noise.jpg
+magick -size 24x16 xc: +noise Random -resize 48x32 -strip -quality 85 -sampling-factor 4:2:0 -interlace JPEG noise-progressive.jpg
+magick noise.jpg -set profile /usr/share/color/icc/colord/AdobeRGB1998.icc -quality 85 -sampling-factor 4:4:4 profile.jpg
 ```
 
 The other JPEGs are `quarters.jpg` with segments written in by hand, byte by byte, by a short

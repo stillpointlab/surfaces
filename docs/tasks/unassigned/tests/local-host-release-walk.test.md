@@ -388,6 +388,10 @@ above for what each part once found.
       → the editor's own steps, and the page's Undo button and the journal are untouched. An
       edit and its undo → nothing unsaved, and leaving asks nothing. Four turns right → nothing
       unsaved.
+- [ ] `big.jpg` resized to nine tenths, then Save, with the tree being scrolled or a row's menu
+      opened while it saves → the page answers all the while; the developer tools list a
+      worker named `image-worker` for the save, gone once it lands; the file on disk has the
+      size asked.
 - [ ] A JPEG edited, saved, edited again and saved, in one sitting → the second file is, byte
       for byte, what one save of both edits gives in a new sitting from the first file.
 - [ ] The camera's photo, Turn right alone, Save → the file is the same length to the byte;
