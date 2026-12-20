@@ -428,7 +428,8 @@ Second batch, written and not built:
   ([#323](https://github.com/stillpointlab/surfaces/pull/323)).
 - **Specs, each with a recommended answer to each of its questions, and not built.** On 2026-12-20
   Jamie put five of them in phase 8, to build before the stage closes, and sent three back to the
-  pool (the revert, the errors and the PDF's find):
+  pool (the revert, the errors and the PDF's find). A fourth, the files git ignores, went back
+  the same day, when his answers opened two larger questions:
   [revert a changed file](../../tasks/unassigned/specs/revert-a-changed-file.md)
   ([#304](https://github.com/stillpointlab/surfaces/pull/304)),
   [errors at their line and column](../../tasks/unassigned/specs/errors-at-their-line-and-column.md)
@@ -437,7 +438,7 @@ Second batch, written and not built:
   ([#316](https://github.com/stillpointlab/surfaces/pull/316)),
   [tabs or spaces in the code editor](../../tasks/stage8/phase8/specs/tabs-or-spaces-in-the-code-editor.md)
   ([#329](https://github.com/stillpointlab/surfaces/pull/329)),
-  [the files git ignores shown in the tree](../../tasks/stage8/phase8/specs/the-files-git-ignores-shown-in-the-tree.md)
+  [the files git ignores shown in the tree](../../tasks/unassigned/specs/the-files-git-ignores-shown-in-the-tree.md)
   ([#330](https://github.com/stillpointlab/surfaces/pull/330)),
   [the diff's whitespace handling in one place](../../tasks/stage8/phase8/specs/the-diffs-whitespace-handling-in-one-place.md)
   ([#331](https://github.com/stillpointlab/surfaces/pull/331)),

@@ -1,18 +1,82 @@
 ---
 column: todo
+blocked: Jamie's ruling on the two decisions under "Where this stands"
 created: 2026-12-20T02:59:00-07:00
 tags: [local-host, feature]
 ---
 
 # Spec: the files git ignores, shown in the tree
 
-_One of stage 8's small backlog tasks, on the list Jamie agreed on 2026-12-19, where it waits on
-two answers of his: which kinds, and where the switch lives. From the seed
-[files the tree hides, shown](../../../unassigned/seeds/files-the-tree-hides-shown.md). Not
-built. It asks Jamie four things, each with the answer it recommends._
+_From the seed [files the tree hides, shown](../seeds/files-the-tree-hides-shown.md). Written in
+stage 8's backlog batch, and for a day in stage 8's phase 8. Not built._
 
-_Stage 8, phase 8 (Jamie, 2026-12-20): to be built before the stage closes, once its questions are
-answered._
+_Back in the pool on 2026-12-20 (Jamie): his answers to its four questions opened two larger
+ones, `.git` and a served folder that holds several repositories, and he wants time to think.
+"Where this stands" has what was said and found. The text below it is as first written, and
+parts of it will change with his ruling._
+
+## Where this stands (2026-12-20)
+
+### Jamie's answers
+
+1. **Which kinds the switch shows:** "I think we should show all? not sure why to hide, there
+   are valid cases I want to edit files in .git".
+2. **Where the switch lives:** "recommendation fine". The served folder's menu, kept for that
+   folder.
+3. **A folder ignored whole:** he asked whether the question was about a live update when a
+   file or folder is added to `.gitignore`. It was not: it is whether `node_modules/` or `dist/`,
+   shown as one row, can be opened to see what is inside.
+4. **A folder with no repository:** "do we hide dotfiles by default or just .gitignore? If the
+   latter then we don't have to show the toggle for non git directories." It is the latter:
+   only what git ignores is left out, and `.git` itself. `.gitignore`, `.github/` and a `.env`
+   git does not ignore all have rows.
+
+And one thing of his own: "Just want to confirm we are considering the nested case, e.g. where
+I open in ~/Projects/stillpointlab/jamie and there are separate context menus for each repo
+contained within".
+
+### What was found, answering him
+
+- **`.git` is behind a guard, on purpose.** The port refuses every path with a segment that is
+  git's own folder (`isGitName` and `pathProblem` in `packages/hosts/local/src/server/paths.ts`),
+  for a read and for a write, and a symbolic link that leads there too. A write to `.git/hooks`
+  or `.git/config` runs code at the next git command, and an app writes through the same port a
+  person does. Editing in `.git` means lifting the guard for the person and not for an app.
+  Whether the port can tell the two apart was not checked.
+- **A `.git` row that cannot be opened is no use for editing**, so `.git` also needs the folder
+  that is read when it is opened (question 3's second task).
+- **The nested case is not handled, and there are no menus for each repository.** The host knows
+  one served folder and at most one repository, the one the served folder is in (`createGit` in
+  `git/repository.ts`, `list` in `port.ts`). A served folder that is not in a repository is
+  walked (`walkPaths`): every file but `.git` and `node_modules`, no ignore rules, no Changes, no
+  marks, no commit. Counted on 2026-12-20 for a folder of five repositories: the walk lists
+  10,410 files where git would list 3,971 across the five, so 6,439 rows are files git ignores.
+  The other way round, a repository inside a served repository is one row with nothing under it.
+- **A live update when `.gitignore` changes** should happen, by the code's account: `.gitignore`
+  is a listed file and the watcher follows listed files. Not tried. It belongs on the checklist.
+
+### What was suggested, and not ruled on
+
+Three pull requests, in this order:
+
+1. A served folder that holds repositories lists each one by its own git rules, so ignored files
+   are left out there too and the switch has something to do.
+2. The switch as written below, showing everything git ignores. One switch on the served
+   folder, for every repository in it.
+3. Folders that are read when they are opened, so `node_modules/`, `dist/` and a repository
+   inside a repository can be opened.
+
+And two things kept out: `.git` shown and editable, as a spec of its own after the third; and git
+for each repository in a served folder (Changes, marks, commit and a menu each), which is nearer
+a phase than a task. Both are in the seed
+[a served folder that holds several repositories](../seeds/a-served-folder-that-holds-several-repositories.md)
+or named there.
+
+### The two decisions, Jamie's
+
+1. Is `.git` a spec of its own after the three above, or part of this one?
+2. For the nested case, is listing each repository by its own rules enough for now, with git for
+   each repository kept as a seed?
 
 ## High-level goal
 

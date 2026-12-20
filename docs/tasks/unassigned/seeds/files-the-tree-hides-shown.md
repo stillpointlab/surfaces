@@ -40,6 +40,11 @@ again, rename it or delete it from the page.
 - A folder with no repository lists every file already: what the switch means there.
 
 A spec was written on 2026-12-20, not built:
-[the files git ignores, shown in the tree](../../stage8/phase8/specs/the-files-git-ignores-shown-in-the-tree.md).
-It answers the questions above with ignored files and whole ignored folders as one row each, a
-switch in the served folder's menu, and four questions for Jamie.
+[the files git ignores, shown in the tree](../specs/the-files-git-ignores-shown-in-the-tree.md).
+It answers the questions above with ignored files and whole ignored folders as one row each and a
+switch in the served folder's menu. Jamie's answers the same day opened two larger questions:
+he would show `.git` too, to edit in it, and the port refuses that folder on purpose; and a served
+folder that holds several repositories has no git at all today. He wants time to think, so the
+spec is in the pool beside this seed, with what was said and found at its top. The second
+question has a seed of its own:
+[a served folder that holds several repositories](a-served-folder-that-holds-several-repositories.md).
