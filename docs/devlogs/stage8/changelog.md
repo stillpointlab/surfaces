@@ -206,3 +206,51 @@ Range: 2026-12-19 (`0e758bd`..`c7e6e95`, plus closeout PR). Six merges
   validation updates carry to Phase 5 (`light-dark-theme-and-local-validation`), and `local-host`
   card Edit/Back navigation is tracked as an unassigned seed
   (`local-host-card-edit-and-back-nav.md`).
+
+---
+
+## Phase 5: Light/dark theme polish, responsive layout, release walk, and Stage 8 validation (`stage8-phase5-complete`)
+
+Range: 2026-12-19 (`a4eb45b`..`50a6791`, plus closeout PR). One Tasks polish & validation merge
+([#297](https://github.com/stillpointlab/surfaces/pull/297)). Updated `docs/tasks/tasks.yaml`'s
+`current:` pointer to Stage 8 Phase 6.
+
+### Shipped
+
+- [Light/dark theme polish and local host validation](../../tasks/stage8/phase5/specs/light-dark-theme-and-local-validation.md)
+  ([#297](https://github.com/stillpointlab/surfaces/pull/297)):
+  - **Light & dark visual pass (`--spl-*` tokens only):** upgraded the 6-kind accent stripe palette
+    in `board.scss` and `backlog.scss` so every kind is legible in both themes (including `$primary-blue`
+    for `brief` instead of `$border-dark`), improved `★ current` badge contrast (`$success-bg` +
+    `$success-color`), replaced opacity-dimmed empty phase rows with muted surface/title tokens,
+    raised resting opacity of tucked `⋯` and `↑`/`↓` row actions to `0.55`, highlighted drop
+    targets and the backlog `3px` insertion bar with `$focus-ring`, added dark-mode modal border
+    and `--spl-overlay-scrim` / `--spl-overlay-shadow` tokens (`modal.scss`, `theme.css`,
+    `harness.css`), standardized `2px solid $focus-ring` focus rings, styled `<select> option`
+    surfaces for Firefox dark mode, and fixed `.tag-add-row` horizontal alignment in `Card tags`.
+  - **Responsive layout (`1280px`, `768px`, `360px`):** flattened `.tasks-nav` via
+    `display: contents` inside `.tasks-header-bar` (`shell.scss`) so the card counter and
+    `Filter ▾` bar wrap cleanly, set `min-width: 640px` on `table.sheet-matrix` for clean
+    horizontal table scroll at `768px` and `360px`, stacked `.explorer` above `.pane` at `<= 640px`
+    in `page.scss`, clamped filter pills/inputs/popovers to viewport bounds, and made Board settings
+    rows/add-lines/pickers wrap cleanly without clipping at `360px`.
+  - **Release walk & validation docs:** updated Section 5 (`Tasks`) of
+    [local-host-release-walk.test.md](../../tasks/unassigned/tests/local-host-release-walk.test.md)
+    and created [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md)
+    for Jamie's manual feel check.
+
+### Testing & review
+
+- Verified 36/36 Chromium light & dark visual and DOM geometry checks against the built local host
+  at `1280px`, `768px`, and `360px` (zero viewport, popover, or modal overflows).
+- Verified `npm run lint` (`eslint`, `check-tokens`, `check:tasks`), `npm run format`,
+  `npm run typecheck`, `npm test` (5,171 tests across 279 files), `npm run build`, and
+  `@stillpointlab/tasks-app/element` external import boundary (zero `core`/`zod`/`yaml`), plus
+  GitHub Actions CI on PR #297.
+
+### Deferred
+
+- See [followups.md](followups.md#phase-5): manual Firefox light/dark eyeball check is carried to
+  [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md) (Section
+  5), and Context Manager adoption & theming verification rides Phase 6
+  (`context-manager-adopts-tasks-redesign`).
