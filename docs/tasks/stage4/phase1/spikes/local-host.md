@@ -305,4 +305,4 @@ what is still open.
   [`packages/apps/README.md`](../../../../../packages/apps/README.md).
 - Seeds this touches: [check-in shared core](../../../unassigned/seeds/checkin-shared-core.md),
   [one scaffold for formats and apps](../../../unassigned/seeds/one-scaffold-for-formats-and-apps.md),
-  [typed inventory element ops](../../../unassigned/seeds/inventory-element-op-types.md).
+  [typed inventory element ops](../../../stage3/phase2/seeds/inventory-element-op-types.md).
