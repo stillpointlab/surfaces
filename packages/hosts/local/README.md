@@ -42,6 +42,7 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 | `registry.ts`    | md, xmdl, sheet, the SVG, image, audio, video, pdf and code; code the fallback           |
 | `markdown.ts`    | The renderer `<md-preview>` is given: markdown-it, then DOMPurify                        |
 | `note-images.ts` | A picture beside a note: its address read against the note's folder, at the raw route    |
+| `note-links.ts`  | A link from a note to a file in the folder: pointed at the file's `#/file/<path>`        |
 | `confirm.ts`     | One confirmation helper over `<modal-dialog>`                                            |
 | `address.ts`     | `#/file/<path>`, `#/edit/<path>`, `#/diff/<path>` and `#/app/<manifestPath>…`            |
 | `stored.ts`      | The open folders in `localStorage`, by the root's id                                     |
@@ -246,6 +247,13 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   image's address against the note's folder and points it at the raw route (`note-images.ts`).
   An address that climbs out of the folder is left as written and shows as a broken image. The
   editor's own view of a picture is not resolved this way.
+- **A link from a note to a file in the folder** (`[plan](plan.md)`, `[spec](../specs/a.md)`, or
+  `/docs/a.md` from the served folder) opens that file in the page: the pane reads each link's
+  address as it reads a picture's and points it at `#/file/<path>` (`note-links.ts`), so Back
+  returns to the note. A fragment after the path (`plan.md#goals`) is dropped, since the page's
+  fragment is the file's address. A link with a scheme still opens in a tab of its own. One that
+  climbs out of the folder is left as written, and so is a fragment alone (`#goals`): followed,
+  it is an address the page does not know, and the pane closes.
 - **The workspace packages** resolve to their sources in the build and in development mode
   (`workspaceAliases`), so each module exists once and the client needs no other package built.
 

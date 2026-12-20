@@ -75,7 +75,7 @@ changes.
   [streams from beyond the folder](../../../unassigned/seeds/streams-from-beyond-the-folder.md)).
 - Markdown's relative links and images. This gives them an address to resolve against; the
   rewrite is the seed
-  [relative links in a markdown file](../../../unassigned/seeds/markdown-relative-links.md).
+  [relative links in a markdown file](../../../stage8/phase7/seeds/markdown-relative-links.md).
 - Context Manager's routes: its adoption, in phase 5.
 
 ## Acceptance / completion checklist

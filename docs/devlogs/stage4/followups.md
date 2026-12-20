@@ -42,7 +42,7 @@ says where it went. Nothing was dropped.
   are not found. Context Manager rewrites them; the local host could, to `#/file/` and
   `urlFor`. Remote images are blocked by the page's content security policy.
   - Moved 2026-11-14 to the seed [relative links in a markdown
-    file](../../tasks/unassigned/seeds/markdown-relative-links.md).
+    file](../../tasks/stage8/phase7/seeds/markdown-relative-links.md).
 - 2026-11-14 (host-page): xmdl's validator (zod 4) probes `Function('')`, which the page's
   policy blocks. It falls back, and two policy reports show in the console.
   - Carried 2026-11-14 to the [stage 5 log](../stage5/followups.md).

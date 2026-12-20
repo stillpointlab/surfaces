@@ -88,6 +88,10 @@ above for what each part once found.
       three show in the preview, each asked for at `/api/raw/…`; the last shows as a broken
       image and nothing outside the folder is asked for. Move the note to another folder → its
       pictures are asked for from there.
+- [ ] A note with a link to a note beside it (`[plan](plan.md)`), one to a file in the folder
+      above (`../src/x.ts`) and one to another site → the first two open the file in the pane,
+      in its own format, and Back returns to the note; the third opens in a tab of its own and
+      the note stays.
 - [ ] A file whose name is markup (`<img src=x onerror=alert(1)>.png`) dropped on a folder in
       the tree → it is added under that name; the notice, its row, the row's menu, the rename
       and delete dialogs and the image editor show the name as text, and no script runs.

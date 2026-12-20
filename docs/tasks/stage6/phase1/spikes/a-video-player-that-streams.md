@@ -72,7 +72,7 @@ Each row is a case that failed and the change that made it play.
   `application/octet-stream` with `nosniff` as it did with its own type. Safari is stricter by
   repute, so the types are worth sending.
 - The relative address fault is the one the
-  [markdown relative links](../../../unassigned/seeds/markdown-relative-links.md) seed describes,
+  [markdown relative links](../../../stage8/phase7/seeds/markdown-relative-links.md) seed describes,
   from another side.
 - The agent's own try at mending the addresses inside hls.js (its `xhrSetup`) failed, and was
   not chased.
