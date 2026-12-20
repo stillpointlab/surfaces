@@ -11,6 +11,9 @@ two answers of his: which kinds, and where the switch lives. From the seed
 [files the tree hides, shown](../../../unassigned/seeds/files-the-tree-hides-shown.md). Not
 built. It asks Jamie four things, each with the answer it recommends._
 
+_Stage 8, phase 8 (Jamie, 2026-12-20): to be built before the stage closes, once its questions are
+answered._
+
 ## High-level goal
 
 A person turns on "Show ignored files" for the folder they are serving. The files git ignores

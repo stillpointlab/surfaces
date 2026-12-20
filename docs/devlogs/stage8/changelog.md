@@ -426,22 +426,24 @@ Second batch, written and not built:
   ([#322](https://github.com/stillpointlab/surfaces/pull/322)) and
   [a PDF signature that can be verified](../../tasks/stage8/phase7/spikes/a-pdf-signature-that-can-be-verified.md)
   ([#323](https://github.com/stillpointlab/surfaces/pull/323)).
-- **Specs, each with a recommended answer to each of its questions and `column: todo`:**
-  [revert a changed file](../../tasks/stage8/phase7/specs/revert-a-changed-file.md)
+- **Specs, each with a recommended answer to each of its questions, and not built.** On 2026-12-20
+  Jamie put five of them in phase 8, to build before the stage closes, and sent three back to the
+  pool (the revert, the errors and the PDF's find):
+  [revert a changed file](../../tasks/unassigned/specs/revert-a-changed-file.md)
   ([#304](https://github.com/stillpointlab/surfaces/pull/304)),
-  [errors at their line and column](../../tasks/stage8/phase7/specs/errors-at-their-line-and-column.md)
+  [errors at their line and column](../../tasks/unassigned/specs/errors-at-their-line-and-column.md)
   ([#315](https://github.com/stillpointlab/surfaces/pull/315)),
-  [a format told by a file's bytes](../../tasks/stage8/phase7/specs/a-format-told-by-a-files-bytes.md)
+  [a format told by a file's bytes](../../tasks/stage8/phase8/specs/a-format-told-by-a-files-bytes.md)
   ([#316](https://github.com/stillpointlab/surfaces/pull/316)),
-  [tabs or spaces in the code editor](../../tasks/stage8/phase7/specs/tabs-or-spaces-in-the-code-editor.md)
+  [tabs or spaces in the code editor](../../tasks/stage8/phase8/specs/tabs-or-spaces-in-the-code-editor.md)
   ([#329](https://github.com/stillpointlab/surfaces/pull/329)),
-  [the files git ignores shown in the tree](../../tasks/stage8/phase7/specs/the-files-git-ignores-shown-in-the-tree.md)
+  [the files git ignores shown in the tree](../../tasks/stage8/phase8/specs/the-files-git-ignores-shown-in-the-tree.md)
   ([#330](https://github.com/stillpointlab/surfaces/pull/330)),
-  [the diff's whitespace handling in one place](../../tasks/stage8/phase7/specs/the-diffs-whitespace-handling-in-one-place.md)
+  [the diff's whitespace handling in one place](../../tasks/stage8/phase8/specs/the-diffs-whitespace-handling-in-one-place.md)
   ([#331](https://github.com/stillpointlab/surfaces/pull/331)),
-  [a zone's page says zone in its URL](../../tasks/stage8/phase7/specs/a-zones-page-says-zone-in-its-url.md)
+  [the inventory says zone in its URL and its folder](../../tasks/stage8/phase8/specs/the-inventory-says-zone-in-its-url-and-its-folder.md)
   ([#332](https://github.com/stillpointlab/surfaces/pull/332)) and
-  [a find of its own in the PDF preview](../../tasks/stage8/phase7/specs/a-find-of-its-own-in-the-pdf-preview.md)
+  [a find of its own in the PDF preview](../../tasks/unassigned/specs/a-find-of-its-own-in-the-pdf-preview.md)
   ([#333](https://github.com/stillpointlab/surfaces/pull/333)).
 - **Two parked test plans rewritten for the local host and walked**:
   [the inventory fields plan](../../tasks/stage8/phase7/tests/config-driven-inventory-fields.test.md)
@@ -499,8 +501,10 @@ to `e30f7df`:
 - **Context Manager
   ([context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)):**
   `build:packages`, `typecheck`, `lint`, `format`, `check-doc-links` and `build:client` clean; 435
-  test files, 6,503 tests. No browser: the e2e walks and a try of the editor's answers in a real
-  page wait on Jamie's word for the slot's reset.
+  test files, 6,503 tests. In a browser, on the slot after its reset: the inventory walks pass, 38
+  of 38; the md editor's pictures and followed links were tried on a good's page in Chromium and
+  Firefox with popup blocking on, and hold. The tasks walks were not walked: their scripts drive
+  the board from before this stage's redesign and stop at step 02.
 - **Not tried anywhere in this phase:** Safari, a Mac's keys in a real browser, a Firefox window
   (headless only), a screen reader, and the sheet clipboard against a spreadsheet application. The
   three sheet fixes were not walked again through the plan after they merged.

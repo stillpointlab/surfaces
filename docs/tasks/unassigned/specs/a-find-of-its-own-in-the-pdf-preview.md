@@ -8,8 +8,10 @@ tags: [formats, feature, pdf]
 
 _One of stage 8's small backlog tasks, on the list Jamie agreed on 2026-12-19, where it waits on
 his answer: may the preview take Ctrl+F. From the seed
-[finding a word anywhere in a PDF](../../../unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md).
+[finding a word anywhere in a PDF](../seeds/finding-a-word-anywhere-in-a-pdf.md).
 Not built. It asks Jamie four things, each with the answer it recommends._
+
+_Back in the pool on 2026-12-20 (Jamie): not built in stage 8. Its questions are still open._
 
 ## High-level goal
 

@@ -89,17 +89,20 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
 
 ## Phase 7
 
-- 2026-12-20 (backlog batch): eight specs are written and not built, each waiting on Jamie's answers
-  to its questions: [#304](https://github.com/stillpointlab/surfaces/pull/304),
-  [#315](https://github.com/stillpointlab/surfaces/pull/315),
-  [#316](https://github.com/stillpointlab/surfaces/pull/316),
-  [#329](https://github.com/stillpointlab/surfaces/pull/329),
-  [#330](https://github.com/stillpointlab/surfaces/pull/330),
-  [#331](https://github.com/stillpointlab/surfaces/pull/331),
-  [#332](https://github.com/stillpointlab/surfaces/pull/332),
-  [#333](https://github.com/stillpointlab/surfaces/pull/333). They sit in
-  `docs/tasks/stage8/phase7/specs/` as `column: todo`. No closed stage may hold a card that is not
-  `done`, so they need a home before `stage8-complete`.
+- 2026-12-20 (backlog batch): eight specs were written and not built, each waiting on Jamie's
+  answers to its questions. **Jamie placed them the same day.** Five are in
+  `docs/tasks/stage8/phase8/specs/`, to build before the stage closes, then pin into Context
+  Manager and release: the inventory's zone URL and folder
+  ([#332](https://github.com/stillpointlab/surfaces/pull/332), answered), the diff's whitespace
+  handling ([#331](https://github.com/stillpointlab/surfaces/pull/331)), tabs or spaces
+  ([#329](https://github.com/stillpointlab/surfaces/pull/329)), the files git ignores
+  ([#330](https://github.com/stillpointlab/surfaces/pull/330)) and a format told by a file's bytes
+  ([#316](https://github.com/stillpointlab/surfaces/pull/316)). Three are back in the pool with
+  their seeds, in `docs/tasks/unassigned/specs/`: revert a changed file
+  ([#304](https://github.com/stillpointlab/surfaces/pull/304)), errors at their line and column
+  ([#315](https://github.com/stillpointlab/surfaces/pull/315)) and the PDF preview's find
+  ([#333](https://github.com/stillpointlab/surfaces/pull/333)). Phase 7 then holds no card that
+  is not `done`. **Open:** four of phase 8's five specs still wait on answers.
 - 2026-12-20 (backlog batch): the rulings the reviews and spikes ask for are on their cards: the md
   editor's remaining round-trip findings (MD-H3, MD-H5, MD-H6, MD-P1, MD-P2,
   [a save without an edit](../../tasks/stage8/phase7/reviews/a-save-without-an-edit.md)), the dark
@@ -121,8 +124,11 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   editor's pictures and the sheet grid's clipboard keys are the ones to try by hand.
   - **Carried** to Jamie's final walk before `stage8-complete`.
 - 2026-12-20 (Context Manager's pin,
-  [context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)): the e2e walks
-  were not run and the md editor's answers were not tried in a real page; both wait on Jamie's word
-  for the slot's reset. A followed link opens a tab of its own there, where the local host stays in
-  its pane: Jamie's to confirm. Its 48 `<spl-icon>` tags have not been looked at for `decorative` (a
-  seed in that repository's pool).
+  [context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)): Context
+  Manager's tasks walks (`e2e/walks`, 30 steps) were written for the board before this stage's
+  redesign and fail at step 02, which looks for an "Unassigned" column. The tasks app does not
+  differ between the two pins, so the pin is not held by it. **Open:** the walks rewritten for the
+  redesign, in Context Manager; Jamie has offered it to Gemini, which built the redesign.
+- 2026-12-20 (the same pin): a followed link opens a tab of its own there, where the local host
+  stays in its pane: Jamie's to confirm. Its 48 `<spl-icon>` tags have not been looked at for
+  `decorative` (a seed in that repository's pool).

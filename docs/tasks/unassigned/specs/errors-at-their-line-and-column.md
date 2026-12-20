@@ -8,8 +8,10 @@ tags: [formats, feature, code]
 
 _One of stage 8's small backlog tasks, on the list Jamie agreed on 2026-12-19: a spec first. From
 the seed
-[errors at their line and column](../../../unassigned/seeds/errors-at-line-and-column.md). Not
+[errors at their line and column](../seeds/errors-at-line-and-column.md). Not
 built. It asks Jamie five things, each with the answer it recommends._
+
+_Back in the pool on 2026-12-20 (Jamie): not built in stage 8. Its questions are still open._
 
 ## High-level goal
 
@@ -32,7 +34,7 @@ place.
   message.
 - `@codemirror/lang-json` exports `jsonParseLinter`.
 - The link from a zone's parse error to its editor is built
-  ([a zone's parse error links to its editor](a-zones-parse-error-links-to-its-editor.md)). It
+  ([a zone's parse error links to its editor](../../stage8/phase7/specs/a-zones-parse-error-links-to-its-editor.md)). It
   carries no position.
 - The local host's address for a file is `#/edit/<path>`, with no query
   (`packages/hosts/local/src/client/address.ts`).
@@ -112,7 +114,7 @@ Each step is one pull request and stands without the next.
 - **What an app thinks of a file that parses**: a zone that is YAML and is not a zone, a
   manifest's validation errors with their YAML paths. Those reach a file's view through the
   host, with the seed
-  [an app's errors in the explorer](../../../unassigned/seeds/app-errors-in-the-explorer.md),
+  [an app's errors in the explorer](../seeds/app-errors-in-the-explorer.md),
   and use `setProblems` when they do.
 - **Any language but JSON and YAML.** A syntax tree with an error node says where and not what;
   type checking is a host's.

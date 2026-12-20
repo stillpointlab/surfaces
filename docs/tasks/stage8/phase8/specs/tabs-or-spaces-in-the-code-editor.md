@@ -10,6 +10,9 @@ _One of stage 8's small backlog tasks, on the list Jamie agreed on 2026-12-19, w
 one call of his. From the seed [tab/space option](../../../unassigned/seeds/tab-space-option.md).
 Not built. It asks Jamie two things, each with the answer it recommends._
 
+_Stage 8, phase 8 (Jamie, 2026-12-20): to be built before the stage closes, once its questions are
+answered._
+
 ## High-level goal
 
 The seed, from August, asks that a person can "insert spaces instead of tabs as an option". The

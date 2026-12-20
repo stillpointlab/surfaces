@@ -11,6 +11,9 @@ it changes the registry's contract. From the seed
 [a format told by a file's bytes](../../../unassigned/seeds/a-format-told-by-a-files-bytes.md).
 Not built. It asks Jamie five things, each with the answer it recommends._
 
+_Stage 8, phase 8 (Jamie, 2026-12-20): to be built before the stage closes, once its questions are
+answered._
+
 ## High-level goal
 
 A format is chosen by a file's ending alone. Where an ending means two things, the first format

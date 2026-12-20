@@ -34,7 +34,7 @@ Built 2026-12-19, as one of stage 8's small backlog tasks
 for a zone that could not be parsed has the "Open in editor" link. It carries no position.
 
 A spec was written on 2026-12-20, not built:
-[errors at their line and column](../../stage8/phase7/specs/errors-at-their-line-and-column.md).
+[errors at their line and column](../specs/errors-at-their-line-and-column.md).
 It answers the list below in three steps and puts five questions to Jamie.
 
 What a spec would have to settle (the claude agent's list, not Jamie's):

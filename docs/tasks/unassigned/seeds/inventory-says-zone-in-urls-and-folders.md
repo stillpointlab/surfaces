@@ -34,6 +34,8 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
 - the file format's version: whether the folder's name is part of it (ADR-0022);
 - the export's `room` column, which other tools may read.
 
-A spec was written on 2026-12-20 for the URL alone, not built:
-[a zone's page says zone in its URL](../../stage8/phase7/specs/a-zones-page-says-zone-in-its-url.md).
-The contract's redirect already carries an old link, in both hosts. The folder stays here.
+A spec was written on 2026-12-20 for the URL alone. Jamie answered it the same day: the folder
+too, with no redirect and nothing reading the old names, since the inventory is behind a flag in
+production that he alone has on. The spec is rewritten to that and is in stage 8's phase 8, not
+built:
+[the inventory says zone in its URL and its folder](../../stage8/phase8/specs/the-inventory-says-zone-in-its-url-and-its-folder.md).

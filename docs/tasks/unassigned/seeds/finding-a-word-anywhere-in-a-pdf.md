@@ -48,6 +48,6 @@ What follows is the claude agent's reading, not a design Jamie has agreed.
   handles.
 
 A spec was written on 2026-12-20, not built:
-[a find of its own in the PDF preview](../../stage8/phase7/specs/a-find-of-its-own-in-the-pdf-preview.md).
+[a find of its own in the PDF preview](../specs/a-find-of-its-own-in-the-pdf-preview.md).
 It takes the second way, with a measure of what a whole PDF's text costs to read, and puts four
 questions to Jamie, the first being who owns Ctrl+F.
