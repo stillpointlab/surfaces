@@ -23,9 +23,9 @@ again.
 - The listing is git's: `git ls-files -z --cached --others --exclude-standard`
   (`gitPaths` in `packages/hosts/local/src/server/listing.ts`). Ignored files are never asked
   for.
-- The host already opens, saves and deletes a file the listing leaves out: the routes take any
-  path the port would answer. The drop notice already asks the host whether such a file is
-  there. So only the tree is missing them.
+- The host already opens a file the listing leaves out: the seed's `debug.log` "lands and
+  opens, and has no row", and the drop notice asks the host whether such a file is there. So
+  the tree is what is missing. Whether rename and delete take such a path was not tried.
 - A nested repository is one row with nothing under it. The tree has no folder that is read
   when it is opened: `GET /api/list` answers the whole tree at once, cut at 20,000 nodes.
 - The spike on [the listing on a large folder](https://github.com/stillpointlab/surfaces/pull/319)
