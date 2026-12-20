@@ -10,7 +10,10 @@ it, put it on a page, and save a copy of the PDF with it. The
 [spike](../../stage6/phase4/spikes/signing-a-pdf.md) ran a trial of all of it in both browsers and
 Jamie ruled on its eight questions, 2026-11-27: "later phase is fine but let's capture so we don't
 lose it". This is that capture. A signature a reader can verify is
-[another spike](../spikes/a-pdf-signature-that-can-be-verified.md), not run.
+[another spike](../../stage8/phase7/spikes/a-pdf-signature-that-can-be-verified.md), run on
+2026-12-20. It bears on the warning below: after pdf.js's save adds an annotation to a signed
+PDF, `pdfsig` still calls the earlier signature valid and pyHanko, a stricter reader, rejects
+it. The spike asks Jamie whether the warning's words should say so.
 
 ## What is decided
 
