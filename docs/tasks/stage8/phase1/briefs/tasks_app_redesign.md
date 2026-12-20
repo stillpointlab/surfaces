@@ -1,5 +1,5 @@
 ---
-column: todo
+column: done
 created: 2026-12-18T15:15:00-07:00
 tags: [apps, feature, polish, major-feature]
 ---

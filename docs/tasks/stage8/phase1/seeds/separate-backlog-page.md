@@ -1,5 +1,5 @@
 ---
-column: todo
+column: done
 created: 2026-12-18T14:45:00-07:00
 tags: [feature, apps]
 ---

@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 282
 created: 2026-12-18T15:30:00-07:00
 tags: [apps, feature, polish, code]

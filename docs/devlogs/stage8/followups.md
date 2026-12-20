@@ -15,9 +15,10 @@ Opened 2026-12-18 during Stage 8, Phase 2.
   are intentionally deferred to Phase 4 (`separate-backlog-page` and `unified-sheet-matrix-and-nav`).
   - **Carried** to Phase 4 (2026-12-19, Jamie).
   - **Resolved** 2026-12-19 (Phase 4): `<spl-tasks-nav>` now renders the `Backlog` tab with live
-    pool count, `<spl-tasks-app>` seeds `extras.phaseFilter` into Row 2 phase pills and
-    `<spl-task-board>`, and `/backlog` renders `<spl-tasks-backlog>` with priority reordering,
-    `<spl-tasks-filter>`, `"Move to stage…"`, and `"Tasks check-in: Backlog"` check-in wiring.
+    pool count and `+ Phase` beside `+ Stage`, `<spl-tasks-app>` seeds `extras.phaseFilter` into
+    the unified `Filter ▾` drawer and `<spl-task-board>`, and `/backlog` renders
+    `<spl-tasks-backlog>` with priority reordering, `<spl-tasks-filter>`, `"Move to stage…"`, and
+    `"Tasks check-in: Backlog"` check-in wiring.
 - 2026-12-18 (noticed in passing during local test run on macOS / Node v24.21.0):
   `packages/hosts/local/src/server/journal/host.test.ts` (`a renamed link is still a link after the
 rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8; CI runs on
@@ -39,3 +40,17 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   - **Partially resolved** 2026-12-19 (Phase 4): `<spl-tasks-filter>` is now wired into both the
     Stage view (`<spl-task-board>`) and `/backlog` (`<spl-tasks-backlog>`). Light/dark cross-host
     visual tuning remains carried to Phase 5 (`light-dark-theme-and-local-validation`).
+
+## Phase 4
+
+- 2026-12-19 (Phase 4 feel check, PR #287): double-clicking a card in the local host opens a
+  read-only Markdown preview with no Edit switch (because the app folder is locked by default) and
+  no `"← Back to Tasks"` return action in `FilePane`.
+  - **Seeded** 2026-12-19 (PR #288): tracked in
+    [local-host-card-edit-and-back-nav.md](../../tasks/unassigned/seeds/local-host-card-edit-and-back-nav.md)
+    and ranked in `docs/tasks/unassigned/order.yaml`.
+- 2026-12-19 (Phase 4 closeout): `local-host` release-walk scripts that previously interacted with
+  browser `window.confirm` boxes now target `<modal-dialog id="confirm-dialog">`, and the unified
+  single-row `Filter ▾` drawer (Phase + Tags + autocomplete + unknown-tag warnings + searchable
+  combobox) rides Phase 5's light/dark theme polish and local validation pass.
+  - **Carried** to Phase 5 (`light-dark-theme-and-local-validation`).
