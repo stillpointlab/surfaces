@@ -352,7 +352,10 @@ above for what each part once found.
       it, and no temporary file is left beside it.
 - [ ] A file dropped on the pane, on the header and on an open dialog → nothing is added and
       the page is as it was. (That the browser does not leave the page for the file is a
-      hand's to show: Jamie's validation.)
+      hand's to show: Jamie's validation.) Dragging a file off a marked tree row onto the pane
+      clears the row's drop mark and adds nothing on release; Escape during an external file drag
+      is OS/browser-owned (e.g., macOS Safari keeps the drag live), so cancelling on macOS is
+      dragging off the tree or pressing `Cmd+Z` immediately after an accidental drop.
 - [ ] A file dropped on the text of an open code file, of an SVG's source and of a markdown
       file → the text is as it was, and nothing is added. A selection of text dragged within
       each still moves.
