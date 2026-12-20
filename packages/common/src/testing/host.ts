@@ -21,6 +21,10 @@ import { describe, expect, it } from 'vitest';
 import type { FolderNode } from '../app';
 import type { PortChange, StoragePort } from '../host';
 
+// The entry holds the host's other suite too: what its URL route owes a format.
+export { describeUrlRoute } from './url-route';
+export type { MakeUrlRoute, UrlRoute } from './url-route';
+
 export interface StoragePortSuiteOptions {
   /**
    * Whether `make` commits the files, so `status()` says what a `put` changed.

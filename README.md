@@ -217,8 +217,10 @@ host's server's to give, and no method of the element's:
 - a validator (`ETag`, honoured in `If-Range` and `If-None-Match`), so a browser keeps what it
   has and a range of one version is never laid beside another's.
 
-The local host's raw route does all three ([its README](packages/hosts/local/README.md)). An image
-needs the first alone. An editor of text is given text, not a URL. An editor of bytes is given the
+The local host's raw route does all three ([its README](packages/hosts/local/README.md)). A host
+holds its own route to them with `describeUrlRoute`, from
+`@stillpointlab/common-format/testing/host` ([`common`'s README](packages/common/README.md)). An
+image needs the first alone. An editor of text is given text, not a URL. An editor of bytes is given the
 URL its preview is given, reads the file itself, and hands the host the bytes to save
 ([the contracts](packages/common/README.md)); the local host writes them by `PUT` to the raw
 route.
