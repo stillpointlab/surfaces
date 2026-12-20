@@ -51,8 +51,9 @@ the tree.
 - **The check-in dialog's spinner** (`checkin-review.ts`) keeps `aria-hidden="true"`, and so,
   by the same reading, its tab stop (not tried in a browser). Stage 8's specs name that
   component. The spinner shows only while a check-in runs.
-- **Context Manager's call sites**, about 36. Each needs a look: which are buttons, and which
-  are pictures. A task in that repository, after its next pin.
+- **Context Manager's call sites**, 48 tags in 20 files. Each needs a look: which are buttons,
+  and which are pictures. A seed in that repository's pool (`icons-that-are-pictures`), written
+  with its pin of this change ([context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)).
 
 ## Tried
 

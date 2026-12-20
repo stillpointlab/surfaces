@@ -325,3 +325,186 @@ Two merges: [context-manager#1412](https://github.com/stillpointlab/context-mana
   ([stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md)) and
   live-prod eyeball of broken inventory zone YAML `"Open in editor"` (#291, which requires S3
   writes unavailable in the unauthenticated local dev slot) precede the `stage8-complete` tag.
+
+---
+
+## Phase 7: Backlog items outside the tasks app (`stage8-phase7-complete`)
+
+Range: 2026-12-19 – 2026-12-20 (`bef3ddc`..`0016e34`, and Context Manager's pin,
+[context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)). Worked
+alongside Phases 4–6 by a second agent, on a list Jamie agreed: anything that fits inside a phase,
+one task per pull request, nothing in `packages/apps/tasks`. Thirty-nine merges in surfaces
+([#290](https://github.com/stillpointlab/surfaces/pull/290),
+[#291](https://github.com/stillpointlab/surfaces/pull/291),
+[#293](https://github.com/stillpointlab/surfaces/pull/293)–[#296](https://github.com/stillpointlab/surfaces/pull/296),
+[#299](https://github.com/stillpointlab/surfaces/pull/299),
+[#303](https://github.com/stillpointlab/surfaces/pull/303)–[#334](https://github.com/stillpointlab/surfaces/pull/334))
+and, in Context Manager,
+[context-manager#1411](https://github.com/stillpointlab/context-manager/pull/1411) and the pin.
+
+### Shipped
+
+First batch (2026-12-19), pinned by Context Manager in Phase 6:
+
+- [Headings, code spans and code fences typed as markdown](../../tasks/stage8/phase7/seeds/good-editor-expansion.md)
+  in the md editor's rich view ([#290](https://github.com/stillpointlab/surfaces/pull/290)).
+- [A zone's parse error links to its editor](../../tasks/stage8/phase7/specs/a-zones-parse-error-links-to-its-editor.md)
+  ([#291](https://github.com/stillpointlab/surfaces/pull/291)).
+- [A note's link to a file in the folder opens it in the page](../../tasks/stage8/phase7/seeds/markdown-relative-links.md),
+  in the local host ([#293](https://github.com/stillpointlab/surfaces/pull/293)).
+- [The code's colours read in a dark scheme](../../tasks/stage8/phase7/specs/code-colours-in-a-dark-scheme.md)
+  ([#294](https://github.com/stillpointlab/surfaces/pull/294), with Context Manager's theme in
+  [context-manager#1411](https://github.com/stillpointlab/context-manager/pull/1411)).
+- [A copy button on the preview's code blocks](../../tasks/stage8/phase7/specs/a-copy-button-on-a-previews-code-blocks.md)
+  ([#295](https://github.com/stillpointlab/surfaces/pull/295)).
+- The closed stages' boards hold only finished cards: four stage 6 and stage 7 cards were marked
+  done, and a spike and three seeds went back to the pool with a note of what each still holds
+  ([#299](https://github.com/stillpointlab/surfaces/pull/299)).
+
+Second batch (2026-12-20), built:
+
+- **md editor.**
+  [Ctrl-click follows a link](../../tasks/stage8/phase7/seeds/good-editor-ctrl-click.md), with a
+  `link-follow` event a host may take and a hint on the link
+  ([#309](https://github.com/stillpointlab/surfaces/pull/309)).
+  [A picture beside a note shows](../../tasks/stage8/phase7/seeds/a-picture-beside-a-note-in-the-editor.md),
+  with an `image-resolve` event and `refreshImages()`
+  ([#312](https://github.com/stillpointlab/surfaces/pull/312)).
+  [A save keeps what its block holds](../../tasks/stage8/phase7/specs/an-md-save-keeps-what-its-block-holds.md):
+  seven cases where a save lost content, and a `table-align` plugin
+  ([#324](https://github.com/stillpointlab/surfaces/pull/324)).
+- **sheet editor.**
+  [A save keeps the file](../../tasks/stage8/phase7/specs/a-sheet-save-keeps-the-file.md): the
+  envelope's text and the body's own style
+  ([#307](https://github.com/stillpointlab/surfaces/pull/307)). Three faults the walk found:
+  [a toolbar button that disables itself keeps the focus in the editor](../../tasks/stage8/phase7/specs/a-sheet-button-that-disables-itself-keeps-the-focus.md)
+  ([#325](https://github.com/stillpointlab/surfaces/pull/325)),
+  [a drag past the grid's edge keeps its rectangle](../../tasks/stage8/phase7/specs/a-sheet-drag-past-the-grids-edge-keeps-its-rectangle.md)
+  ([#326](https://github.com/stillpointlab/surfaces/pull/326)) and
+  [the grid's copy and paste keys work in Firefox](../../tasks/stage8/phase7/specs/the-sheet-grids-copy-and-paste-in-firefox.md)
+  ([#327](https://github.com/stillpointlab/surfaces/pull/327)).
+- **image editor.**
+  [A save's full-size work is done in a worker](../../tasks/stage8/phase7/specs/the-image-editor-saves-off-the-main-thread.md),
+  by the root README's "Workers" convention
+  ([#314](https://github.com/stillpointlab/surfaces/pull/314)).
+- **inventory app.**
+  [A number the browser could not read is refused](../../tasks/stage8/phase7/specs/an-inventory-number-the-browser-cannot-read.md),
+  found by the walk of the inventory plan
+  ([#320](https://github.com/stillpointlab/surfaces/pull/320)).
+- **`<spl-icon>`.**
+  [A `decorative` attribute](../../tasks/stage8/phase7/specs/an-icon-that-is-a-picture.md) for an
+  icon that is a picture, on six tags; the default stays a button
+  ([#311](https://github.com/stillpointlab/surfaces/pull/311)).
+- **Formats under the markup lint rule**:
+  [every format sets markup through `render`](../../tasks/stage8/phase7/seeds/formats-under-the-markup-rule.md)
+  ([#313](https://github.com/stillpointlab/surfaces/pull/313)).
+- **Shared tests.** `describeSaveKeepsFile`, one "a save without an edit keeps the file" test for
+  each editor, with the cases each editor is known to fail
+  ([#303](https://github.com/stillpointlab/surfaces/pull/303)), and
+  [`describeUrlRoute`](../../tasks/stage8/phase7/seeds/a-test-a-host-runs-against-its-own-url.md),
+  what a host's URL route owes a format, run by the local host at its handler and over HTTP
+  ([#310](https://github.com/stillpointlab/surfaces/pull/310)).
+
+Second batch, written and not built:
+
+- **Reviews.**
+  [A save without an edit](../../tasks/stage8/phase7/reviews/a-save-without-an-edit.md), every
+  editor's round trip with its findings ranked
+  ([#303](https://github.com/stillpointlab/surfaces/pull/303)), and
+  [a dark scheme audit of every format](../../tasks/stage8/phase7/reviews/a-dark-scheme-audit.md),
+  as a fix list ([#305](https://github.com/stillpointlab/surfaces/pull/305)).
+- **Spikes.**
+  [Export As and its settings](../../tasks/stage8/phase7/spikes/export-as-and-its-settings.md)
+  ([#306](https://github.com/stillpointlab/surfaces/pull/306)),
+  [how the icons are made](../../tasks/stage8/phase7/spikes/how-the-icons-are-made.md)
+  ([#317](https://github.com/stillpointlab/surfaces/pull/317)),
+  [what deleting an app does](../../tasks/stage8/phase7/spikes/what-deleting-an-app-does.md)
+  ([#318](https://github.com/stillpointlab/surfaces/pull/318)),
+  [the local host's listing on a large folder](../../tasks/stage8/phase7/spikes/the-local-hosts-listing-on-a-large-folder.md)
+  ([#319](https://github.com/stillpointlab/surfaces/pull/319)),
+  [one look for the apps' buttons and fields](../../tasks/stage8/phase7/spikes/one-look-for-the-apps-buttons-and-fields.md)
+  ([#322](https://github.com/stillpointlab/surfaces/pull/322)) and
+  [a PDF signature that can be verified](../../tasks/stage8/phase7/spikes/a-pdf-signature-that-can-be-verified.md)
+  ([#323](https://github.com/stillpointlab/surfaces/pull/323)).
+- **Specs, each with a recommended answer to each of its questions and `column: todo`:**
+  [revert a changed file](../../tasks/stage8/phase7/specs/revert-a-changed-file.md)
+  ([#304](https://github.com/stillpointlab/surfaces/pull/304)),
+  [errors at their line and column](../../tasks/stage8/phase7/specs/errors-at-their-line-and-column.md)
+  ([#315](https://github.com/stillpointlab/surfaces/pull/315)),
+  [a format told by a file's bytes](../../tasks/stage8/phase7/specs/a-format-told-by-a-files-bytes.md)
+  ([#316](https://github.com/stillpointlab/surfaces/pull/316)),
+  [tabs or spaces in the code editor](../../tasks/stage8/phase7/specs/tabs-or-spaces-in-the-code-editor.md)
+  ([#329](https://github.com/stillpointlab/surfaces/pull/329)),
+  [the files git ignores shown in the tree](../../tasks/stage8/phase7/specs/the-files-git-ignores-shown-in-the-tree.md)
+  ([#330](https://github.com/stillpointlab/surfaces/pull/330)),
+  [the diff's whitespace handling in one place](../../tasks/stage8/phase7/specs/the-diffs-whitespace-handling-in-one-place.md)
+  ([#331](https://github.com/stillpointlab/surfaces/pull/331)),
+  [a zone's page says zone in its URL](../../tasks/stage8/phase7/specs/a-zones-page-says-zone-in-its-url.md)
+  ([#332](https://github.com/stillpointlab/surfaces/pull/332)) and
+  [a find of its own in the PDF preview](../../tasks/stage8/phase7/specs/a-find-of-its-own-in-the-pdf-preview.md)
+  ([#333](https://github.com/stillpointlab/surfaces/pull/333)).
+- **Two parked test plans rewritten for the local host and walked**:
+  [the inventory fields plan](../../tasks/stage8/phase7/tests/config-driven-inventory-fields.test.md)
+  ([#321](https://github.com/stillpointlab/surfaces/pull/321)) and
+  [the sheet editor plan](../../tasks/stage8/phase7/tests/sheet-editor.test.md)
+  ([#328](https://github.com/stillpointlab/surfaces/pull/328)).
+- **Eleven seeds** from the walks and spikes, in the pool: the four the sheet walk left, two from
+  the inventory walk,
+  [a picture pasted into a note](../../tasks/unassigned/seeds/a-picture-pasted-into-a-note.md),
+  [a PDF's digital signatures shown and checked](../../tasks/unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md),
+  and the three seeds [#299](https://github.com/stillpointlab/surfaces/pull/299) sent back.
+- The typed inventory element ops seed was found built in stage 3 and filed there
+  ([#308](https://github.com/stillpointlab/surfaces/pull/308)). Card status:
+  [#296](https://github.com/stillpointlab/surfaces/pull/296),
+  [#334](https://github.com/stillpointlab/surfaces/pull/334).
+
+Context Manager's pin
+([context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)), from `49ecd71`
+to `e30f7df`:
+
+- The good's page answers the md editor's `link-follow` and `image-resolve` with the resolvers its
+  preview uses: a link to a file of the repository, to another good or to one of the app's pages
+  opens in a tab of its own, a dead link says why, and a picture beside the note is drawn through
+  the repository bytes route or the good's image preview route.
+- The repository bytes route runs `describeUrlRoute`, over HTTP behind the app's compression.
+- The production build writes the image editor's worker beside the PDF's with no change there.
+- A seed in Context Manager's pool for its 48 `<spl-icon>` tags and `decorative`.
+
+### Decisions
+
+- A slice of a seed gets a short card in `stage8/phase7/specs/` and the seed stays in the pool with
+  a note; a seed built whole moves to `stage8/phase7/seeds/` with a "Built" section.
+- A spec that waits on Jamie's answers is written with a recommended answer to each question and is
+  not built until he answers.
+- An event the md editor sends (`link-follow`, `image-resolve`), not a resolver handed to it: a host
+  listens where it already listens for a format's events
+  ([#309](https://github.com/stillpointlab/surfaces/pull/309),
+  [#312](https://github.com/stillpointlab/surfaces/pull/312)).
+- `<spl-icon>` stays a button by default, so that Context Manager's call sites do not change at a
+  pin ([#311](https://github.com/stillpointlab/surfaces/pull/311)).
+- In the sheet editor, the focus goes to the active cell when a toolbar button disables itself
+  ([#325](https://github.com/stillpointlab/surfaces/pull/325)), and a page's own selection is left
+  to the browser on copy ([#327](https://github.com/stillpointlab/surfaces/pull/327)). Both are the
+  builder's calls, for Jamie to confirm.
+
+### Testing & review
+
+- Every pull request passed CI's `check` and `browser-projects`; `browser` ran where the changed
+  package has a browser project.
+- Each fix has a test that fails without it. The md, sheet, image and local host changes were also
+  driven by script in headless Chromium 159 and Firefox 159, on the built local host or the harness;
+  each card says what was tried.
+- The sheet plan's walk ticked 62 of 74 steps and the inventory plan's 60 of 63. The open steps are
+  on the walk copies, each with its reason.
+- **Context Manager
+  ([context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)):**
+  `build:packages`, `typecheck`, `lint`, `format`, `check-doc-links` and `build:client` clean; 435
+  test files, 6,503 tests. No browser: the e2e walks and a try of the editor's answers in a real
+  page wait on Jamie's word for the slot's reset.
+- **Not tried anywhere in this phase:** Safari, a Mac's keys in a real browser, a Firefox window
+  (headless only), a screen reader, and the sheet clipboard against a spreadsheet application. The
+  three sheet fixes were not walked again through the plan after they merged.
+
+### Deferred
+
+- See [followups.md](followups.md#phase-7).

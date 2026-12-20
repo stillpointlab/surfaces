@@ -44,9 +44,9 @@ path was tried in both with the page told it is a Mac. Safari not tried.
 
 Known and left:
 
-- **Context Manager** does not answer `link-follow` yet. At its next pin, Ctrl-click there opens
-  a link with a scheme in a tab of its own and does nothing for a link to another good. Its
-  answer is a task of its own in that repository.
+- **Context Manager** answers `link-follow` from its pin of this change
+  ([context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)): a link to a file of the good's repository, to another good or to one of the app's
+  pages opens in a tab of its own, and a dead link says why.
 - **No way from the keyboard.** The link box (Ctrl+K) could carry an "Open" button.
 - **The raw view** is plain text and follows nothing.
 - A fragment alone (`[up](#goals)`) is asked of the host and taken by no one, so nothing happens.
