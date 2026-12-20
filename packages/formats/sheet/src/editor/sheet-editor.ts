@@ -2476,8 +2476,15 @@ export class SheetEditor extends HTMLElement implements EditorElement {
     const direct =
       target instanceof Element ? target.closest<HTMLElement>('td[data-row][data-column]') : null;
     if (!usePoint || typeof this.root.elementFromPoint !== 'function') return direct;
+    // During a drag the pointer is captured, so the event's target is the cell the
+    // drag began on wherever the pointer is. Only the point says which cell it is
+    // over, and past the grid's edge it is over none: the drag then keeps the
+    // rectangle it had, and does not fall back to the cell it began on. For a
+    // point outside the editor a browser may answer with an element of the page,
+    // so only a cell of this editor counts.
     const pointed = this.root.elementFromPoint(event.clientX, event.clientY);
-    return pointed?.closest<HTMLElement>('td[data-row][data-column]') ?? direct;
+    const cell = pointed?.closest<HTMLElement>('td[data-row][data-column]') ?? null;
+    return cell && this.root.contains(cell) ? cell : null;
   }
 
   private applySelection(focus: boolean): void {

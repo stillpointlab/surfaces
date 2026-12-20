@@ -127,7 +127,8 @@ grid.setData(
 
 `<sheet-editor>` adds one accessible source-coordinate selection without changing CSV values. Arrow
 keys move the active cell, Shift+Arrow extends the range, and pointer dragging selects a rectangle.
-Merged ranges are always entered, crossed, and selected as complete units.
+A drag carried past the grid's edge keeps the rectangle it had, and a release out there leaves it
+selected. Merged ranges are always entered, crossed, and selected as complete units.
 
 ```ts
 import '@stillpointlab/sheet-format/editor';
