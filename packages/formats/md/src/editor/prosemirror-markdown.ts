@@ -48,22 +48,19 @@ function buildTokenSpecs(): Record<string, ParseSpec> {
     ...defaultMarkdownParser.tokens,
 
     // Override code_block to support language
-    code_block: {
-      block: 'code_block',
-      getAttrs: (tok: Token) => {
-        const info = tok.info || '';
-        const language = info.split(/\s+/)[0];
-        return { language };
-      },
-    },
+    code_block: { block: 'code_block', getAttrs: fenceAttrs },
 
-    fence: {
-      block: 'code_block',
-      getAttrs: (tok: Token) => {
-        const info = tok.info || '';
-        const language = info.split(/\s+/)[0];
-        return { language };
-      },
+    fence: { block: 'code_block', getAttrs: fenceAttrs },
+
+    // The whole description: the base parser takes its first token alone, so
+    // `![a *b* c](p.png)` came back as "a ".
+    image: {
+      node: 'image',
+      getAttrs: (tok: Token) => ({
+        src: tok.attrGet('src'),
+        title: tok.attrGet('title') || null,
+        alt: plainText(tok.children ?? []) || null,
+      }),
     },
 
     // Add support for tables (base token names; prosemirror-markdown handles _open/_close)
@@ -90,6 +87,58 @@ function buildTokenSpecs(): Record<string, ParseSpec> {
 
     ...pluginTokens,
   };
+}
+
+/**
+ * A fence's info string: the language is its first word, and `meta` is the
+ * rest (`title="x" {1,2}`), which the editor does not read and a save keeps.
+ */
+function fenceAttrs(tok: Token): { language: string; meta: string } {
+  const info = (tok.info || '').trim();
+  const language = info.split(/\s+/)[0];
+  return { language, meta: info.slice(language.length).trim() };
+}
+
+/** Inline tokens as the text a reader is given for them: a picture's description. */
+function plainText(tokens: readonly Token[]): string {
+  let text = '';
+  for (const token of tokens) {
+    if (token.type === 'softbreak' || token.type === 'hardbreak') text += '\n';
+    else if (token.type === 'image') text += plainText(token.children ?? []);
+    else text += token.content;
+  }
+  return text;
+}
+
+/** A table cell's alignment, from the style markdown-it gives its token. */
+function cellAlign(tok: Token): 'left' | 'center' | 'right' | null {
+  const align = /text-align:\s*(left|center|right)/.exec(String(tok.attrGet('style') ?? ''))?.[1];
+  return (align as 'left' | 'center' | 'right' | undefined) ?? null;
+}
+
+/**
+ * The cells a table row holds past its header's columns, as they are written
+ * (`3 | 4`), or `''`. No reader shows them and markdown-it makes no token of
+ * them, so they are found in the row's own line and kept for the save.
+ */
+function cellsPastTheHeader(line: string, columns: number): string {
+  const row = line.trim();
+  const cells: string[] = [];
+  let from = 0;
+  for (let at = 0; at < row.length; at += 1) {
+    if (row[at] === '\\') at += 1;
+    else if (row[at] === '|') {
+      cells.push(row.slice(from, at));
+      from = at + 1;
+    }
+  }
+  cells.push(row.slice(from));
+  if (cells[0]?.trim() === '') cells.shift();
+  if (cells[cells.length - 1]?.trim() === '') cells.pop();
+  return cells
+    .slice(columns)
+    .map((cell) => cell.trim())
+    .join(' | ');
 }
 
 export interface ParseMarkdownOptions {
@@ -266,7 +315,7 @@ export function getMarkdownParser(): MarkdownDocParser {
       // Workaround for the mismatch between markdown-it's table tokens and
       // prosemirror-markdown's expectations: rebuild tables from tokens.
       if (hasTable) {
-        const fixedTables = extractAllTables(tokens);
+        const fixedTables = extractAllTables(tokens, text.split(/\r\n|\r|\n/));
 
         const tables: { pos: number; node: Node }[] = [];
         doc.descendants((node, pos) => {
@@ -298,7 +347,7 @@ export function getMarkdownParser(): MarkdownDocParser {
 }
 
 // Extract and build all tables from tokens in a single pass
-function extractAllTables(tokens: Token[]): (Node | null)[] {
+function extractAllTables(tokens: Token[], lines: readonly string[]): (Node | null)[] {
   const tables: (Node | null)[] = [];
   let currentTableTokens: Token[] = [];
   let inTable = false;
@@ -311,7 +360,7 @@ function extractAllTables(tokens: Token[]): (Node | null)[] {
       currentTableTokens.push(token);
 
       if (token.type === 'table_close') {
-        const tableNode = buildTableFromTokens(currentTableTokens);
+        const tableNode = buildTableFromTokens(currentTableTokens, lines);
         tables.push(tableNode);
 
         currentTableTokens = [];
@@ -324,13 +373,20 @@ function extractAllTables(tokens: Token[]): (Node | null)[] {
 }
 
 // Parse inline tokens to preserve markdown formatting
-function parseInlineTokens(tokens: Token[]): Node | Node[] {
+function parseInlineTokens(tokens: Token[], specs: Record<string, ParseSpec>): Node | Node[] {
   const schema = getSchema();
   const nodes: Node[] = [];
   const markStack: Mark[] = [];
 
-  for (const token of tokens) {
-    if (token.type === 'text') {
+  for (const [index, token] of tokens.entries()) {
+    const spec = specs[token.type];
+    if (spec?.node && schema.nodes[spec.node]?.isInline) {
+      // A node of its own (a picture, a plugin's node), read as a paragraph
+      // reads it. Without this a cell's picture was dropped on a save.
+      const attrs = spec.getAttrs?.(token, tokens, index) ?? spec.attrs ?? null;
+      const node = schema.nodes[spec.node].createAndFill(attrs, null, markStack);
+      if (node) nodes.push(node);
+    } else if (token.type === 'text') {
       if (token.content) {
         const text = schema.text(token.content, markStack.length > 0 ? markStack : undefined);
         nodes.push(text);
@@ -376,18 +432,26 @@ function parseInlineTokens(tokens: Token[]): Node | Node[] {
 }
 
 // Build a table node from markdown-it tokens
-function buildTableFromTokens(tokens: Token[]): Node | null {
+function buildTableFromTokens(tokens: Token[], lines: readonly string[]): Node | null {
   const schema = getSchema();
   const rows: Node[] = [];
   let currentRow: Node[] = [];
+  let rest = '';
+  // A table inside a quote or a list has its container's marks on each line:
+  // only a table at the top of the document has its rows' lines read.
+  const readsLines = tokens[0]?.level === 0;
+  const columns = tokens.filter((token) => token.type === 'th_open').length;
+  const specs = buildTokenSpecs();
 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
 
     if (token.type === 'tr_open') {
       currentRow = [];
+      const line = readsLines && token.map ? lines[token.map[0]] : undefined;
+      rest = line === undefined ? '' : cellsPastTheHeader(line, columns);
     } else if (token.type === 'tr_close' && currentRow.length > 0) {
-      const rowNode = schema.nodes.table_row.create(null, currentRow);
+      const rowNode = schema.nodes.table_row.create(rest ? { rest } : null, currentRow);
       rows.push(rowNode);
       currentRow = [];
     } else if (token.type === 'th_open' || token.type === 'td_open') {
@@ -398,7 +462,7 @@ function buildTableFromTokens(tokens: Token[]): Node | null {
         let paragraph;
 
         if (nextToken.children && nextToken.children.length > 0) {
-          const inlineContent = parseInlineTokens(nextToken.children);
+          const inlineContent = parseInlineTokens(nextToken.children, specs);
           paragraph = schema.nodes.paragraph.create(null, inlineContent);
         } else if (nextToken.content) {
           paragraph = schema.nodes.paragraph.create(null, schema.text(nextToken.content));
@@ -406,13 +470,13 @@ function buildTableFromTokens(tokens: Token[]): Node | null {
           paragraph = schema.nodes.paragraph.create();
         }
 
-        const cell = schema.nodes[cellType].create(null, paragraph);
+        const cell = schema.nodes[cellType].create({ align: cellAlign(token) }, paragraph);
 
         currentRow.push(cell);
         i++; // Skip the inline token we just processed
       } else {
         const paragraph = schema.nodes.paragraph.create();
-        const cell = schema.nodes[cellType].create(null, paragraph);
+        const cell = schema.nodes[cellType].create({ align: cellAlign(token) }, paragraph);
         currentRow.push(cell);
       }
     }
@@ -426,12 +490,38 @@ function buildTableFromTokens(tokens: Token[]): Node | null {
 }
 
 // ProseMirror node → markdown serializer specs (base + plugin-contributed).
-function codeBlockFenceFor(text: string): string {
-  const longestBacktickRun = Math.max(
+function codeBlockFenceFor(text: string, info = ''): string {
+  // A backtick fence's info string may hold no backtick: such a block came from
+  // a `~~~` fence, and is written with one.
+  const mark = info.includes('`') ? '~' : '`';
+  const longestRun = Math.max(
     0,
-    ...Array.from(text.matchAll(/`+/g), (match) => match[0].length)
+    ...Array.from(text.matchAll(mark === '`' ? /`+/g : /~+/g), (match) => match[0].length)
   );
-  return '`'.repeat(Math.max(3, longestBacktickRun + 1));
+  return mark.repeat(Math.max(3, longestRun + 1));
+}
+
+/** The delimiter row's cell for a column: `---`, or with the colons of its alignment. */
+function delimiterFor(align: unknown): string {
+  if (align === 'left') return ':---';
+  if (align === 'right') return '---:';
+  if (align === 'center') return ':---:';
+  return '---';
+}
+
+/**
+ * The backticks around a code span, with a space inside them where the code
+ * needs one: when it holds a backtick, as the base serializer does, and when it
+ * starts and ends with a space, since a reader takes one from each end
+ * (`` ` a ` `` is the code "a"). Without it the spaces the code had were lost.
+ */
+function codeSpanFence(node: Node, side: -1 | 1): string {
+  const text = node.isText ? (node.text ?? '') : '';
+  const longestRun = Math.max(0, ...Array.from(text.matchAll(/`+/g), (match) => match[0].length));
+  const spaced = text.startsWith(' ') && text.endsWith(' ') && text.trim() !== '';
+  const pad = longestRun > 0 || spaced ? ' ' : '';
+  const ticks = '`'.repeat(longestRun + 1);
+  return side < 0 ? ticks + pad : pad + ticks;
 }
 
 function buildSerializerNodes(): Record<
@@ -461,10 +551,12 @@ function buildSerializerNodes(): Record<
     },
 
     code_block(state: MarkdownSerializerState, node: Node) {
-      const language = node.attrs.language || '';
+      const language: string = node.attrs.language || '';
+      const meta: string = node.attrs.meta || '';
+      const info = language && meta ? `${language} ${meta}` : language || meta;
       const text = node.textContent;
-      const fence = codeBlockFenceFor(text);
-      state.write(fence + language + '\n');
+      const fence = codeBlockFenceFor(text, info);
+      state.write(fence + info + '\n');
       state.text(text, false);
       state.write('\n');
       state.write(fence);
@@ -505,10 +597,12 @@ function buildSerializerNodes(): Record<
 
           state.text = originalText;
         });
+        // The cells past the header's columns, which no reader shows.
+        if (row.attrs.rest) state.write(` | ${row.attrs.rest}`);
         state.write(' |\n');
 
         if (i === 0 && hasHeaderRow) {
-          row.forEach(() => state.write('| --- '));
+          row.forEach((cell: Node) => state.write(`| ${delimiterFor(cell.attrs.align)} `));
           state.write('|\n');
         }
       });
@@ -533,7 +627,8 @@ function buildSerializerNodes(): Record<
     },
 
     ordered_list(state: MarkdownSerializerState, node: Node) {
-      const start = node.attrs.start || 1;
+      // A list may start at 0: only a start that is not a number falls back to 1.
+      const start: number = typeof node.attrs.start === 'number' ? node.attrs.start : 1;
       const maxWidth = String(start + node.childCount - 1).length;
       const space = state.repeat(' ', maxWidth + 2);
       renderList(state, node, space, (index: number) => {
@@ -584,6 +679,14 @@ const serializerMarks = {
     close: '~~',
     mixable: true,
     expelEnclosingWhitespace: true,
+  },
+
+  code: {
+    open: (_state: MarkdownSerializerState, _mark: Mark, parent: Node, index: number) =>
+      codeSpanFence(parent.child(index), -1),
+    close: (_state: MarkdownSerializerState, _mark: Mark, parent: Node, index: number) =>
+      codeSpanFence(parent.child(index - 1), 1),
+    escape: false,
   },
 };
 

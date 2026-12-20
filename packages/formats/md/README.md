@@ -146,6 +146,19 @@ by that edit.
 The unit is the top-level block. An edit inside a list or a table rewrites that list or table,
 and a changed paragraph is written on one line.
 
+A block that is written anew keeps what it held, though the editor shows or edits none of it:
+
+- a table's column alignment (`:---`, `---:`, `:---:`), which the editor shows;
+- a table row's cells past its header's columns, which no reader shows (a table at the top
+  level of the document; inside a quote or a list they are not kept);
+- a picture in a table cell, and the whole of a picture's description;
+- the words after the language on a code fence's first line (` ```js title="x" `);
+- the number a list starts at, 0 too;
+- the spaces at the two ends of a code span.
+
+Its spelling is the serializer's: `|:--|` is written `| :--- |`, and a description's `*marks*`
+are not written.
+
 If the kept text would read differently beside its new neighbours (two lists that become
 adjacent join into one), nothing is kept and the whole document is written by the serializer, as
 it was before this rule.

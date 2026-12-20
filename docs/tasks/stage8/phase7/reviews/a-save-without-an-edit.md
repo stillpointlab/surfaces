@@ -90,6 +90,11 @@ Each of these loses something the edit did not touch. The letter is typed elsewh
 - **MD-H10. A code fence keeps its language and drops the words after it.**
   ` ```js title="x" {1,2} ` is written ` ```js `.
 
+Since built (2026-12-20,
+[an md save keeps what its block holds](../specs/an-md-save-keeps-what-its-block-holds.md)):
+MD-H1, H2, H4, H7, H8, H9 and H10 are closed. Two of them leave a spelling behind, MD-L16 and
+MD-L17 below. MD-H5 is open: an empty link has no place in the editor's document.
+
 ### Medium: text outside the block, or text another tool reads differently
 
 - **MD-M1. The blank lines after the block become one**, and spaces on them go.
@@ -133,6 +138,10 @@ Each of these loses something the edit did not touch. The letter is typed elsewh
   header.
 - **MD-L14.** A quote's lines are joined, and `>` gains its space.
 - **MD-L15.** The spaces at a block's start and end go.
+- **MD-L16.** A picture's description is written without its emphasis marks: `![a *b* c](p.png)`
+  becomes `![a b c](p.png)`. What is left of MD-H4.
+- **MD-L17.** A code span that keeps its spaces is written with one backtick: ` ``  two  `` `
+  becomes `` `  two  ` ``. What is left of MD-H8.
 
 ## sheet
 
@@ -197,8 +206,10 @@ For Jamie to rule on and order. None is built here.
 
 ### P0 — content lost on a save
 
-- [ ] **MD-H1, H2, H4, H5, H7, H8, H9, H10:** the serializer and the editor's document each lose
+- [x] **MD-H1, H2, H4, H5, H7, H8, H9, H10:** the serializer and the editor's document each lose
       something. Eight small fixes of the same kind, each with its test here to turn over.
+      Seven built: [an md save keeps what its block holds](../specs/an-md-save-keeps-what-its-block-holds.md).
+      MD-H5 is left, and wants a ruling on how an empty link shows.
 - [ ] **MD-H3:** two neighbouring lists written so they stay two, and the cost of the fallback:
       when the kept text cannot be trusted, the whole file is respelled.
 - [ ] **MD-H6:** a heading in a list item.

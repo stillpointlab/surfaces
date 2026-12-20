@@ -303,6 +303,17 @@
     // Shared markdown element styling (single source of truth).
     @include markdown.markdown-styles;
 
+    // A column's alignment, from the row under a table's header.
+    th[data-align='center'],
+    td[data-align='center'] {
+      text-align: center;
+    }
+
+    th[data-align='right'],
+    td[data-align='right'] {
+      text-align: right;
+    }
+
     // ProseMirror specific styles
     .ProseMirror-selectednode {
       outline: 2px solid $primary-blue;
