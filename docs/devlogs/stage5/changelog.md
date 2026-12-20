@@ -315,7 +315,7 @@ which the tag is on.
   [app errors in the explorer](../../tasks/unassigned/seeds/app-errors-in-the-explorer.md),
   [errors at line and column](../../tasks/unassigned/seeds/errors-at-line-and-column.md), and
   [inventory says zone in URLs and
-  folders](../../tasks/unassigned/seeds/inventory-says-zone-in-urls-and-folders.md), which takes
+  folders](../../tasks/stage8/phase8/seeds/inventory-says-zone-in-urls-and-folders.md), which takes
   in the older seed for the zones folder.
 
 ### Decisions

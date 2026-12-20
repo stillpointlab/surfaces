@@ -1,4 +1,6 @@
 ---
+column: in-progress
+pr: 338
 created: 2026-11-10T12:47:26-07:00
 tags: [apps, host-contract]
 ---
@@ -36,6 +38,6 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
 
 A spec was written on 2026-12-20 for the URL alone. Jamie answered it the same day: the folder
 too, with no redirect and nothing reading the old names, since the inventory is behind a flag in
-production that he alone has on. The spec is rewritten to that and is in stage 8's phase 8, not
-built:
-[the inventory says zone in its URL and its folder](../../stage8/phase8/specs/the-inventory-says-zone-in-its-url-and-its-folder.md).
+production that he alone has on. The spec is rewritten to that and built
+([#338](https://github.com/stillpointlab/surfaces/pull/338)):
+[the inventory says zone in its URL and its folder](../specs/the-inventory-says-zone-in-its-url-and-its-folder.md).

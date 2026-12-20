@@ -64,10 +64,7 @@
 # (Jamie), with its questions still open.
 - unassigned/specs/revert-a-changed-file.md
 
-# From Jamie's pass over stage 5 in the local host (2026-11-18). The first was
-# "inventory's zones/ folder", carried from stage 2's follow-ups, and now has the URL. Its
-# spec is in stage 8's phase 8.
-- unassigned/seeds/inventory-says-zone-in-urls-and-folders.md
+# From Jamie's pass over stage 5 in the local host (2026-11-18).
 - unassigned/seeds/app-errors-in-the-explorer.md
 - unassigned/seeds/errors-at-line-and-column.md
 # Its spec, written in stage 8's backlog batch and not built: back here on 2026-12-20
