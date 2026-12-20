@@ -40,6 +40,10 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   - **Partially resolved** 2026-12-19 (Phase 4): `<spl-tasks-filter>` is now wired into both the
     Stage view (`<spl-task-board>`) and `/backlog` (`<spl-tasks-backlog>`). Light/dark cross-host
     visual tuning remains carried to Phase 5 (`light-dark-theme-and-local-validation`).
+  - **Resolved (local host & harness)** 2026-12-19 (Phase 5, PR #297): tuned light/dark contrast,
+    popovers, `<select> option` colors, focus rings, and responsive behavior across Stage view,
+    `<spl-tasks-filter>`, `/backlog`, and modals; Context Manager host theming verification rides
+    Phase 6 (`context-manager-adopts-tasks-redesign`).
 
 ## Phase 4
 
@@ -54,3 +58,17 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   single-row `Filter ▾` drawer (Phase + Tags + autocomplete + unknown-tag warnings + searchable
   combobox) rides Phase 5's light/dark theme polish and local validation pass.
   - **Carried** to Phase 5 (`light-dark-theme-and-local-validation`).
+  - **Resolved** 2026-12-19 (Phase 5, PR #297): updated Section 5 of
+    `docs/tasks/unassigned/tests/local-host-release-walk.test.md` for stage-only landing,
+    `/stage/:s/phase/:p` redirect, single-row header + unified `Filter ▾` drawer, `/backlog`, Sheet
+    Matrix drag-and-drop, and `<modal-dialog id="confirm-dialog">`, and completed the light/dark +
+    responsive visual pass.
+
+## Phase 5
+
+- 2026-12-19 (Phase 5 local validation, PR #297): Playwright's headless Firefox Nightly failed to
+  launch on macOS (`Could not find profile folder`), so the automated 36-check visual/geometry
+  audit ran in Chromium (light + dark at `1280px`, `768px`, and `360px`), while Firefox `<select>`
+  dark-mode contrast was hardened in CSS.
+  - **Carried** to [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md)
+    (Section 5) for Jamie's manual Firefox eyeball check.
