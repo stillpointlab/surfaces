@@ -111,30 +111,29 @@ describeSaveKeepsFile<ProseMirrorEditor>('md-editor', {
     keeps('tabs, runs of spaces and a no-break space', 'Two here\tand  two   spaces\u00a0x.\n'),
     keeps('a nested list written the serializer\u2019s way', '- Two here\n  - child\n- second\n'),
 
+    // Once findings MD-H1, H2, H7, H9 and H10 of the review card: content an edit
+    // elsewhere in the block used to lose.
+    keeps(
+      'a picture in a table cell, when another cell is edited',
+      '| Two here | b |\n| --- | --- |\n| ![i](p.png) | c |\n'
+    ),
+    keeps(
+      'a table\u2019s column alignment',
+      '| Name | Value | Mid |\n| :--- | ---: | :---: |\n| Two here | 1 | m |\n'
+    ),
+    keeps('a list numbered from 0', '0. Two here\n1. second\n'),
+    keeps(
+      'a table row\u2019s cells past the header\u2019s',
+      '| a | b |\n| --- | --- |\n| Two here | 2 | 3 | 4 \\| 5 |\n'
+    ),
+    keeps('the words after a code fence\u2019s language', '```js title="x" {1,2}\nTwo here\n```\n'),
+
     // High: the saved file says something else.
-    known(
-      'MD-H1',
-      'a picture in a table cell goes when another cell is edited',
-      '| Two here | b |\n| --- | --- |\n| ![i](p.png) | c |\n',
-      '| TwoX here | b |\n| --- | --- |\n|  | c |\n'
-    ),
-    known(
-      'MD-H2',
-      'a table loses its column alignment',
-      '| Name | Value | Mid |\n|:-----|------:|:---:|\n| Two here | 1 | m |\n',
-      '| Name | Value | Mid |\n| --- | --- | --- |\n| TwoX here | 1 | m |\n'
-    ),
     known(
       'MD-H3',
       'two neighbouring lists are written as one, and the whole file is rewritten',
       'A paragraph\nwrapped by hand.\n\n- a\n- b\n\n* Two here\n* d\n',
       'A paragraph wrapped by hand.\n\n- a\n- b\n\n\n- TwoX here\n- d\n'
-    ),
-    known(
-      'MD-H4',
-      'a picture\u2019s description stops at its first emphasis',
-      'Two here ![a *b* c](pic.png) end.\n',
-      'TwoX here ![a ](pic.png) end.\n'
     ),
     known('MD-H5', 'a link with no text goes', 'Two here [](empty.md) end.\n', 'TwoX here  end.\n'),
     known(
@@ -142,30 +141,6 @@ describeSaveKeepsFile<ProseMirrorEditor>('md-editor', {
       'a heading in a list item leaves the list',
       '- # Two here\n- b\n',
       '- \n\n  # TwoX here\n\n- b\n'
-    ),
-    known(
-      'MD-H7',
-      'a list numbered from 0 starts at 1',
-      '0. Two here\n1. second\n',
-      '1. TwoX here\n2. second\n'
-    ),
-    known(
-      'MD-H8',
-      'a code span loses the spaces it kept',
-      'Two here ``  two  `` done.\n',
-      'TwoX here ` two ` done.\n'
-    ),
-    known(
-      'MD-H9',
-      'a table row\u2019s cells past the header\u2019s are deleted',
-      '| a | b |\n|---|---|\n| Two here | 2 | 3 |\n',
-      '| a | b |\n| --- | --- |\n| TwoX here | 2 |\n'
-    ),
-    known(
-      'MD-H10',
-      'a code fence keeps its language and drops the words after it',
-      '```js title="x" {1,2}\nTwo here\n```\n',
-      '```js\nTwoX here\n```\n'
     ),
 
     // Medium: text outside the block changes, or another tool reads it differently.
@@ -309,6 +284,18 @@ describeSaveKeepsFile<ProseMirrorEditor>('md-editor', {
       'a quote\u2019s lines are joined',
       '>Two here\nlazy line\n> third\n',
       '> TwoX here lazy line third\n'
+    ),
+    known(
+      'MD-L16',
+      'a picture\u2019s description is written without its emphasis marks',
+      'Two here ![a *b* c](pic.png) end.\n',
+      'TwoX here ![a b c](pic.png) end.\n'
+    ),
+    known(
+      'MD-L17',
+      'a code span that keeps its spaces is written with one backtick',
+      'Two here ``  two  `` done.\n',
+      'TwoX here `  two  ` done.\n'
     ),
     known(
       'MD-L15',

@@ -37,6 +37,7 @@ import type {
   MarkdownDocSerializer,
   MarkdownSource,
 } from './prosemirror-markdown';
+import type { columnAlignment } from './table-align';
 import type { EditorElement } from '@stillpointlab/common-format';
 import type { baseKeymap, lift, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands';
 import type { history, redo, undo } from 'prosemirror-history';
@@ -104,6 +105,7 @@ interface EditorModules {
   createInputRules: any;
   inputRules: any;
   frontmatterViewPlugin: typeof frontmatterViewPlugin;
+  columnAlignment: typeof columnAlignment;
 }
 
 /**
@@ -139,6 +141,7 @@ const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
     import('./prosemirror-input-rules'),
     import('prosemirror-inputrules'),
     import('./frontmatter-view'),
+    import('./table-align'),
   ]);
   return {
     EditorView: modules[0].EditorView,
@@ -175,6 +178,7 @@ const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
     createInputRules: modules[11].createInputRules,
     inputRules: modules[12].inputRules,
     frontmatterViewPlugin: modules[13].frontmatterViewPlugin,
+    columnAlignment: modules[14].columnAlignment,
   } as EditorModules;
 });
 
@@ -344,6 +348,7 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
       createInputRules,
       inputRules,
       frontmatterViewPlugin,
+      columnAlignment,
     } = this.editorModules;
 
     // Parse initial content
@@ -410,6 +415,8 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
         keymap(listKeymap),
         keymap(historyKeymap),
         keymap(baseKeymap),
+        // After a row or a column is added: its cells take their column's alignment.
+        columnAlignment(),
         tableEditing(),
       ],
     });

@@ -40,3 +40,6 @@ a table's alignment, a comment in a `.sheet` envelope. The review card
 [a save without an edit](../../stage8/phase7/reviews/a-save-without-an-edit.md) lists every
 finding by id, and each has a case in its editor's test marked `known` with that id, which a
 fix turns over. What is left of this seed is that card's task list.
+
+Seven of md's findings of lost content were built on 2026-12-20: see
+[an md save keeps what its block holds](../../stage8/phase7/specs/an-md-save-keeps-what-its-block-holds.md).

@@ -2,6 +2,12 @@ import { MarkSpec, NodeSpec, Schema } from 'prosemirror-model';
 
 import { getEditorPlugins } from './registry';
 
+/** A table cell's alignment as its element states it: ours, a style, or the old attribute. */
+function cellAlignOf(cell: HTMLElement): 'left' | 'center' | 'right' | null {
+  const stated = cell.dataset.align || cell.style.textAlign || cell.getAttribute('align') || '';
+  return stated === 'left' || stated === 'center' || stated === 'right' ? stated : null;
+}
+
 // Base editor schema nodes. Host-specific inline nodes (e.g. citations) are added
 // via plugins (see createSchema / getSchema).
 const baseNodes: Record<string, NodeSpec> = {
@@ -67,6 +73,9 @@ const baseNodes: Record<string, NodeSpec> = {
   code_block: {
     attrs: {
       language: { default: '' },
+      // The words after the language on a fence's first line (`title="x"`).
+      // The editor does not read them; a save writes them back.
+      meta: { default: '' },
     },
     content: 'text*',
     marks: '',
@@ -164,6 +173,9 @@ const baseNodes: Record<string, NodeSpec> = {
 
   table_row: {
     content: '(table_cell | table_header)*',
+    // The cells a row holds past its header's columns, as written. No reader
+    // shows them; a save writes them back.
+    attrs: { rest: { default: '' } },
     tableRole: 'row',
     parseDOM: [{ tag: 'tr' }],
     toDOM() {
@@ -176,6 +188,8 @@ const baseNodes: Record<string, NodeSpec> = {
     attrs: {
       colspan: { default: 1 },
       rowspan: { default: 1 },
+      // The column's alignment (`left`, `center`, `right`), from the row under the header.
+      align: { default: null },
     },
     tableRole: 'cell',
     isolating: true,
@@ -185,6 +199,7 @@ const baseNodes: Record<string, NodeSpec> = {
         getAttrs: (node: HTMLElement) => ({
           colspan: +node.getAttribute('colspan')! || 1,
           rowspan: +node.getAttribute('rowspan')! || 1,
+          align: cellAlignOf(node),
         }),
       },
     ],
@@ -192,6 +207,7 @@ const baseNodes: Record<string, NodeSpec> = {
       const attrs: any = {};
       if (node.attrs.colspan !== 1) attrs.colspan = node.attrs.colspan;
       if (node.attrs.rowspan !== 1) attrs.rowspan = node.attrs.rowspan;
+      if (node.attrs.align) attrs['data-align'] = node.attrs.align;
       return ['td', attrs, 0];
     },
   },
@@ -201,6 +217,8 @@ const baseNodes: Record<string, NodeSpec> = {
     attrs: {
       colspan: { default: 1 },
       rowspan: { default: 1 },
+      // The column's alignment (`left`, `center`, `right`), from the row under the header.
+      align: { default: null },
     },
     tableRole: 'header_cell',
     isolating: true,
@@ -210,6 +228,7 @@ const baseNodes: Record<string, NodeSpec> = {
         getAttrs: (node: HTMLElement) => ({
           colspan: +node.getAttribute('colspan')! || 1,
           rowspan: +node.getAttribute('rowspan')! || 1,
+          align: cellAlignOf(node),
         }),
       },
     ],
@@ -217,6 +236,7 @@ const baseNodes: Record<string, NodeSpec> = {
       const attrs: any = {};
       if (node.attrs.colspan !== 1) attrs.colspan = node.attrs.colspan;
       if (node.attrs.rowspan !== 1) attrs.rowspan = node.attrs.rowspan;
+      if (node.attrs.align) attrs['data-align'] = node.attrs.align;
       return ['th', attrs, 0];
     },
   },
