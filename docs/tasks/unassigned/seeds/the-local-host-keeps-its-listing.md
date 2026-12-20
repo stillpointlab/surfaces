@@ -32,3 +32,10 @@ changes. What makes it a spec and not a fix (the claude agent's list, not Jamie'
   too). In the apps' server, only discovery does. The port is the wider fix and the wider risk.
 - **What to measure first:** `list` and `discover` on a folder of 10,000 and 50,000 files, in
   and out of a repository, so the spec starts from numbers.
+
+**Measured on 2026-12-20**, the spike
+[the local host's listing on a large folder](../../stage8/phase7/spikes/the-local-hosts-listing-on-a-large-folder.md):
+in a repository a listing is 77 ms at 10,000 files and about 400 ms at 50,000, and an op on an
+app pays for five, so it takes 0.5 s and 2.0 s; with the listing kept, 76 ms and 147 ms. Three of
+the five can go by listing once a request, with no risk to the lock, before anything is kept.
+Most of a repository's listing is one `lstat` a file, not git. Nothing is built.
