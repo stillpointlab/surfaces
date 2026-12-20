@@ -28,4 +28,15 @@ What is left:
   email autolink (`<me@example.com>`) as `[me@example.com](mailto:me@example.com)`. Both read
   back the same (stage 5 follow-ups, the release review's fixes).
 - **One test for every editor:** open, save without an edit, compare the bytes; then one edit,
-  and compare what else changed.
+  and compare what else changed. Built on 2026-12-19, see below.
+
+## The test, and what it found (2026-12-19)
+
+Each editor of text has a `save-keeps-the-file.test.ts` on `common`'s `describeSaveKeepsFile`
+([#303](https://github.com/stillpointlab/surfaces/pull/303)). With no edit every
+editor gives back the file byte for byte. After one typed letter the md and sheet editors change
+more than the four items above say, and some of it is content lost: a picture in a table cell,
+a table's alignment, a comment in a `.sheet` envelope. The review card
+[a save without an edit](../../stage8/phase7/reviews/a-save-without-an-edit.md) lists every
+finding by id, and each has a case in its editor's test marked `known` with that id, which a
+fix turns over. What is left of this seed is that card's task list.

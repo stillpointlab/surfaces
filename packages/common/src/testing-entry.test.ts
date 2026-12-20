@@ -23,6 +23,7 @@ describe('the ./testing entry', () => {
       'describeKeymapModeContract',
       'describePreviewContract',
       'describeRawViewContract',
+      'describeSaveKeepsFile',
       'describeUrlPreviewContract',
       'expectNoHostileMarkup',
       'hostile',

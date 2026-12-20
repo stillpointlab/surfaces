@@ -13,6 +13,8 @@ export { describePreviewContract } from './preview';
 export type { PreviewContractOptions } from './preview';
 export { describeEditorContract } from './editor';
 export type { EditorContractOptions } from './editor';
+export { describeSaveKeepsFile } from './save';
+export type { SavedEdit, SavedFile, SaveKeepsFileOptions } from './save';
 export { describeUrlPreviewContract } from './url-preview';
 export type { UrlPreviewContractOptions } from './url-preview';
 export { describeBytesEditorContract } from './bytes-editor';
