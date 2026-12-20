@@ -22,3 +22,8 @@ Built 2026-12-19, as part of Stage 8:
   verified in Context Manager in Phase 6).
 
 The pass over the remaining formats and Inventory is still this seed.
+
+Audited 2026-12-19, as another of them: [a dark scheme audit](../../stage8/phase7/reviews/a-dark-scheme-audit.md)
+opened every format's views, the host's page and the inventory app in a dark scheme, in Chromium
+and Firefox, and measured them. It fixes nothing and lists six fixes (DK-1 to DK-6), the code
+editor's search bar first. This seed stays in the pool until they are built or dropped.
