@@ -1,5 +1,6 @@
 ---
 column: in-progress
+pr: 318
 created: 2026-12-20T01:52:00-07:00
 tags: [apps, host-contract, spike]
 ---
