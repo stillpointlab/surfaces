@@ -39,8 +39,8 @@ with light text on them (DK-1)**. The others are under the line by less, or matt
 - **In each state, every piece of text, every control's edge, every placeholder and every icon
   was measured:** its colour against the ground behind it, as the browser computed them, by the
   WCAG contrast formula. The line is 4.5 to 1 for text, and 3 to 1 for large text, an icon and a
-  control's edge. Each state was also photographed. Every dark photograph from Chromium was read by eye, and
-  eight of Firefox's, whose measurements matched Chromium's.
+  control's edge. Each state was also photographed. Every dark photograph from Chromium was read
+  by eye, and eight of Firefox's, whose measurements matched Chromium's.
 - **What the measure cannot see was measured by hand:** a ground that is a gradient or a picture
   (the search bar's buttons), and anything shown only under the pointer.
 
