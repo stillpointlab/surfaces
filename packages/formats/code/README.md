@@ -33,6 +33,8 @@ editor.addEventListener('content-change', (e) => {
 - `./editor`: `<code-editor>`, with `findLanguage` and `loadLanguage`.
 - `./preview`: `<code-preview>`, the read-only view.
 - `./diff`: `<code-diff>`, the read-only side-by-side diff.
+- `./diff-options`: what a host needs around the diff before the element is there; see "Around
+  the diff". It registers no element and loads no CodeMirror.
 - `./format`: `codeFormat` and `languageFromPath`; see "The format descriptor".
 
 ## Contract
@@ -83,6 +85,48 @@ never defined twice. The build splits so that it can: `format.js` imports `previ
 `editor.js` themselves, and shared code goes to `dist/chunks/`, which `sideEffects` lists.
 `src/entries.test.ts` keeps the entry light, and `src/format.test.ts` runs
 `describeFormatDescriptor` over it.
+
+## Around the diff
+
+`<code-diff>` takes four attributes a host chooses for a person: `wrap` and `collapse-unchanged`
+(both on unless `"false"`), `ignore-whitespace` and `show-whitespace` (both off unless `"true"`).
+`@stillpointlab/code-format/diff-options` holds what every host would otherwise write around
+them. It has no DOM, so a host can use it before the element is loaded, and on a server.
+
+```ts
+import {
+  DIFF_WHITESPACE, // ['compare', 'ignore', 'show'], in a control's order
+  diffAttributes,
+  whitespaceDifference,
+  whitespaceNote,
+} from '@stillpointlab/code-format/diff-options';
+
+for (const [name, value] of Object.entries(
+  diffAttributes({ whitespace: 'ignore', wrap: true, collapseUnchanged: false })
+)) {
+  diff.setAttribute(name, value);
+}
+
+const note = whitespaceNote(whitespaceDifference(left, right), {
+  whitespaceOnly: 'This file differs from the last commit in whitespace alone.',
+});
+```
+
+- **The three modes.** `compare` marks whitespace as any other change, `ignore` passes over
+  whitespace within a line, and `show` draws it. `diffAttributes` always gives the two whitespace
+  attributes, and gives `wrap` and `collapse-unchanged` only where the option is given, so a host
+  that leaves them out leaves the element's defaults alone.
+- **The note.** The element compares lines and not their endings: a side that is CRLF where the
+  other is LF shows no line as changed for that alone, though git may count every one. And with
+  `ignore` chosen, two sides that differ in whitespace alone show nothing at all. So a host says
+  it in words above the view. `whitespaceDifference(left, right)` answers what differs, as data:
+  `null`, or `{ only: 'endings' | 'whitespace' | null, endings: { left, right } | null }`, each
+  side's endings being `'LF'`, `'CRLF'` or `'mixed'` (`lineEndings` reads one text's).
+- **The words.** `whitespaceNote(difference, words?)` turns that into a sentence, or `null`. Its
+  default words (`DIFF_NOTE_WORDS`) name the sides as the element lays them out, "on the left" and
+  "on the right". A host that knows what its sides are gives its own for any of the three
+  (`whitespaceOnly`, `endingsOnly`, `endingsToo`) and keeps the defaults for the rest. The control,
+  its labels and where the choice is kept are the host's.
 
 ## Keyboard modes
 

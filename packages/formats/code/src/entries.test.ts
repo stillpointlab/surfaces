@@ -1,7 +1,8 @@
 // Importing an entry defines its element and loads no CodeMirror: the engine
 // loads on first connect. A static import of any module below in an element
-// module (or anything it imports) fails here. The `./format` entry defines
-// nothing at all, and its `load()` is the `./preview` or `./editor` entry itself.
+// module (or anything it imports) fails here. The `./format` and `./diff-options`
+// entries define nothing at all, and `./format`'s `load()` is the `./preview` or
+// `./editor` entry itself.
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ReadyElement } from '@stillpointlab/common-format';
@@ -48,6 +49,14 @@ describe('code-format entries', () => {
   it('./format defines no element and loads no CodeMirror', async () => {
     await import('./format');
 
+    for (const tag of tags) expect(customElements.get(tag), tag).toBeUndefined();
+    expect([...evaluated]).toEqual([]);
+  });
+
+  it('./diff-options defines no element and loads no CodeMirror', async () => {
+    const options = await import('./diff-options');
+
+    expect(options.diffAttributes({ whitespace: 'ignore' })['ignore-whitespace']).toBe('true');
     for (const tag of tags) expect(customElements.get(tag), tag).toBeUndefined();
     expect([...evaluated]).toEqual([]);
   });

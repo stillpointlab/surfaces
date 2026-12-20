@@ -8,7 +8,7 @@ tags: [formats, host-contract, code]
 
 _One of stage 8's small backlog tasks, on the list Jamie agreed on 2026-12-19, where it waits on
 the modes' names. From the seed
-[the diff's whitespace handling lives in one place](../../../unassigned/seeds/diff-whitespace-in-one-place.md).
+[the diff's whitespace handling lives in one place](../seeds/diff-whitespace-in-one-place.md).
 Not built. It asks Jamie four things, each with the answer it recommends. Context Manager's side
 follows later and is not part of it._
 

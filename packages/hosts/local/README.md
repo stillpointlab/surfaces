@@ -67,7 +67,9 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   how it is treated (Compared, Ignored or Shown: `<code-diff>`'s `ignore-whitespace` and
   `show-whitespace`), and the page keeps the choice. The view compares lines and not their
   endings, so beside it the page says when the two sides' line endings differ (git may count
-  every line as changed where the view marks none), and when they differ in whitespace alone.
+  every line as changed where the view marks none), and when they differ in whitespace alone. The
+  modes and what differs come from `@stillpointlab/code-format/diff-options`; the words are this
+  host's.
   When git was not found and the folder
   looks like a repository, the explorer says "git was not found, so changes and commit are
   off."; outside a repository the page shows nothing of git and calls none of its routes.
