@@ -203,6 +203,10 @@ numeric or temporal text remains visibly raw. Automatic clears formatting and re
 display. A decimal adjustment on Automatic starts from the raw value's fractional precision (or
 zero for empty/incompatible text) and installs an explicit Number format.
 
+A toolbar command leaves the focus on its button. When a command disables its own button (the
+tenth decimal place added, or the last one taken away), the focus goes to the active cell: it is
+never left on the page, where the next Ctrl+Z would be the host's and not the editor's.
+
 The trailing virtual row and column are not stored dimensions. Inserting from either side of a
 virtual edge appends one materialized line, while deleting a virtual line is disabled. Column
 commands are global spreadsheet operations, so they pad ragged rows to the widest stored row before

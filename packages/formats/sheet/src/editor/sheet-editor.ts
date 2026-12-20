@@ -1522,10 +1522,19 @@ export class SheetEditor extends HTMLElement implements EditorElement {
     return this.root.querySelector<HTMLButtonElement>('[data-sheet-value-format-trigger]');
   }
 
+  /**
+   * Put the focus back on the toolbar button a command ran from. A command may
+   * have disabled its own button (the last decimal place added or taken away),
+   * and a disabled button takes no focus: the focus then goes to the active
+   * cell, so it is never left on the page, where the next Ctrl+Z would be the
+   * host's and not the editor's.
+   */
   private focusToolbarCommand(command: SheetToolbarCommand): void {
-    this.root
-      .querySelector<HTMLButtonElement>(`[data-sheet-toolbar-command="${command}"]`)
-      ?.focus({ preventScroll: true });
+    const button = this.root.querySelector<HTMLButtonElement>(
+      `[data-sheet-toolbar-command="${command}"]`
+    );
+    if (button && !button.disabled) button.focus({ preventScroll: true });
+    else this.focusActiveCell({ preventScroll: true });
   }
 
   private captureScrollPosition(): { left: number; top: number } {
