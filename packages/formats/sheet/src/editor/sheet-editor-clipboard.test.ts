@@ -398,6 +398,112 @@ describe('sheet-editor cell clipboard and clear commands', () => {
     activeCell(element).dispatchEvent(key('z', { ctrlKey: true }));
     expect(element.getContent()).toBe(sheet(['---', 'new,value']));
   });
+  // Firefox aims a copy or a paste at the document's selection, and at <body>
+  // when there is none: with a cell focused, the event never passes the editor.
+  describe('a clipboard event aimed at the page', () => {
+    it('copies the selection when the focus is in the grid', () => {
+      const element = createCsv('a,b\nc,d');
+      activeCell(element).focus();
+      activeCell(element).dispatchEvent(key('ArrowRight', { shiftKey: true }));
+      const transfer = new ClipboardTransfer();
+      const event = clipboardEvent('copy', transfer);
+
+      document.body.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(transfer.getData('text/plain')).toBe('a\tb');
+    });
+
+    it('pastes at the selection when the focus is in the grid', () => {
+      const element = createCsv('a,b\nc,d');
+      const changed = vi.fn();
+      element.addEventListener('content-change', changed);
+      activeCell(element).focus();
+      activeCell(element).dispatchEvent(key('ArrowDown'));
+      const event = clipboardEvent('paste', new ClipboardTransfer([['text/plain', 'x\ty']]));
+
+      document.body.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(element.getContent()).toBe('a,b\nx,y');
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it('handles an event aimed at the cell once, not once more at the page', () => {
+      const element = createCsv('a,b\nc,d');
+      const changed = vi.fn();
+      element.addEventListener('content-change', changed);
+      activeCell(element).focus();
+
+      paste(element, 'x');
+
+      expect(element.getContent()).toBe('x,b\nc,d');
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the event alone when the focus is not in the grid', () => {
+      const element = createCsv('a,b\nc,d');
+      const field = document.createElement('input');
+      document.body.append(field);
+      field.focus();
+      const copy = clipboardEvent('copy', new ClipboardTransfer());
+      const pasted = clipboardEvent('paste', new ClipboardTransfer([['text/plain', 'x']]));
+
+      document.body.dispatchEvent(copy);
+      document.body.dispatchEvent(pasted);
+
+      expect(copy.defaultPrevented).toBe(false);
+      expect(pasted.defaultPrevented).toBe(false);
+      expect(element.getContent()).toBe('a,b\nc,d');
+    });
+
+    it('leaves a copy alone when the page has a selection of its own', () => {
+      const element = createCsv('a,b\nc,d');
+      const words = document.createElement('p');
+      words.textContent = 'words on the page';
+      document.body.append(words);
+      activeCell(element).focus();
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      // A selection takes one range: an earlier test may have left a caret in it.
+      document.getSelection()?.removeAllRanges();
+      document.getSelection()?.addRange(range);
+      const transfer = new ClipboardTransfer();
+      const event = clipboardEvent('copy', transfer);
+
+      document.body.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(transfer.getData('text/plain')).toBe('');
+      document.getSelection()?.removeAllRanges();
+    });
+
+    it('pastes nothing when read-only, and still copies', () => {
+      const element = createCsv('a,b\nc,d');
+      element.setAttribute('readonly', 'true');
+      activeCell(element).focus();
+      const transfer = new ClipboardTransfer();
+
+      document.body.dispatchEvent(clipboardEvent('copy', transfer));
+      document.body.dispatchEvent(
+        clipboardEvent('paste', new ClipboardTransfer([['text/plain', 'x']]))
+      );
+
+      expect(transfer.getData('text/plain')).toBe('a');
+      expect(element.getContent()).toBe('a,b\nc,d');
+    });
+
+    it('stops listening to the page once it is taken out of it', () => {
+      const element = createCsv('a,b\nc,d');
+      activeCell(element).focus();
+      element.remove();
+      const event = clipboardEvent('copy', new ClipboardTransfer());
+
+      document.body.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(false);
+    });
+  });
 });
 
 class ClipboardTransfer {
