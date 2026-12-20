@@ -29,6 +29,10 @@ that edit page, so the way from the error to the place it is fixed is one click.
 - In the local host a followed editor link to a locked file opens its preview, with "Show the
   app's files to edit it here".
 
+Built 2026-12-19, as one of stage 8's small backlog tasks
+([its spec](../../stage8/phase7/specs/a-zones-parse-error-links-to-its-editor.md)): the notice
+for a zone that could not be parsed has the "Open in editor" link. It carries no position.
+
 What a spec would have to settle (the claude agent's list, not Jamie's):
 
 - the link from the zone's parse error to the file's editor, and whether it carries the position
