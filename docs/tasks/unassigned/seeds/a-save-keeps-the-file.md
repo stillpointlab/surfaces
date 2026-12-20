@@ -17,7 +17,8 @@ it was set with.
 What is left:
 
 - **The sheet editor** adds `format: csv` to a `.sheet` document and drops its final newline
-  (stage 4 follow-ups, host-page).
+  (stage 4 follow-ups, host-page). Built on 2026-12-20: see
+  [a sheet save keeps the file](../../stage8/phase7/specs/a-sheet-save-keeps-the-file.md).
 - **Inside a list or a table.** The md editor's unit is the top-level block, so an edit to one
   list item rewrites the whole list: `*` bullets become `-`, a loose list goes tight. Keeping
   each item, or each table row, is the next step down.
