@@ -7,6 +7,9 @@
 // An address with a scheme (`https:`, `data:`) is left as written: the page's
 // policy lets an `https:` image load, and no other. One that climbs out of the
 // served folder is left as written too, and shows as a broken image.
+//
+// The note's editor draws its own pictures, and asks where each one is
+// (`image-resolve`). The pane answers with the same address (`noteImageAddress`).
 
 import { rawAddress } from './host-client';
 
@@ -46,6 +49,15 @@ export function noteImagePath(notePath: string, address: string): string | null 
 }
 
 /**
+ * The raw route's address of the file an image address in the note at
+ * `notePath` names, or `null` when it is not a file in the served folder.
+ */
+export function noteImageAddress(notePath: string, written: string): string | null {
+  const path = noteImagePath(notePath, written);
+  return path === null ? null : rawAddress(path);
+}
+
+/**
  * Point every image under `root` that names a file beside the note at the raw
  * route. The address as written is kept on the image, so this may run again,
  * and again with another `notePath` when the note is moved.
@@ -53,10 +65,9 @@ export function noteImagePath(notePath: string, address: string): string | null 
 export function resolveNoteImages(root: ParentNode, notePath: string): void {
   for (const image of root.querySelectorAll<HTMLImageElement>('img[src]')) {
     const written = image.getAttribute(WRITTEN) ?? image.getAttribute('src') ?? '';
-    const path = noteImagePath(notePath, written);
-    if (path === null) continue;
+    const address = noteImageAddress(notePath, written);
+    if (address === null) continue;
     image.setAttribute(WRITTEN, written);
-    const address = rawAddress(path);
     if (image.getAttribute('src') !== address) image.setAttribute('src', address);
   }
 }

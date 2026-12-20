@@ -236,7 +236,9 @@ const baseNodes: Record<string, NodeSpec> = {
       {
         tag: 'img[src]',
         getAttrs: (node: HTMLElement) => ({
-          src: node.getAttribute('src'),
+          // A picture the rich view drew carries the address the host gave it
+          // as `src`, and the note's own beside it (`image-view.ts`, `WRITTEN_SRC`).
+          src: node.getAttribute('data-md-src') ?? node.getAttribute('src'),
           title: node.getAttribute('title'),
           alt: node.getAttribute('alt'),
         }),

@@ -144,7 +144,7 @@
 - unassigned/seeds/spritesheet-editor.md
 - unassigned/seeds/a-swapped-link-where-there-is-no-proc.md
 - unassigned/seeds/how-much-of-a-pdf-has-arrived.md
-- unassigned/seeds/a-picture-beside-a-note-in-the-editor.md
+- unassigned/seeds/a-picture-pasted-into-a-note.md
 
 # From the walk of the sheet editor's test plan (2026-12-20). Its three faults were fixed
 # in their own pull requests; these four are what is left.

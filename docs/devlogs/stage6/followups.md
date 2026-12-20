@@ -398,7 +398,7 @@ turned up beside them:
   as the note wrote it, so `/pic.png` is asked for and answered 404 (run, Chromium). An `https:`
   image is asked for there as in the preview.
   - Jamie, 2026-12-02: "yes, seed is right for this". It is
-    [a picture beside a note, in the editor](../../tasks/unassigned/seeds/a-picture-beside-a-note-in-the-editor.md).
+    [a picture beside a note, in the editor](../../tasks/stage8/phase7/seeds/a-picture-beside-a-note-in-the-editor.md).
 
 From Context Manager's hardening
 ([context-manager#1351](https://github.com/stillpointlab/context-manager/pull/1351)), which
