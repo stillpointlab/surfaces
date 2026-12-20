@@ -21,6 +21,7 @@ import {
   handleExtraTypeChange,
   itemFormHtml,
   showRequiredTitleError,
+  unreadNumber,
 } from './item-form.js';
 import {
   aggregateTotalHtml,
@@ -416,6 +417,13 @@ export class InventoryZone extends InventoryElement<ZoneState> implements AppEle
       return;
     }
     clearFieldError(titleInput, errorEl);
+    const unread = unreadNumber(form);
+    if (unread) {
+      errorEl.textContent = unread.message;
+      errorEl.hidden = false;
+      unread.input.focus();
+      return;
+    }
     const fieldValues: Record<string, SharedInventoryScalar> = {};
     for (const input of form.querySelectorAll<HTMLInputElement>('input[data-field-id]')) {
       const raw = input.value.trim();
@@ -531,6 +539,15 @@ export class InventoryZone extends InventoryElement<ZoneState> implements AppEle
     if (!item || !state || state.schema.mode === 'invalid') return;
     const formHost = this.formHost();
     const error = formHost.querySelector<HTMLElement>('#inventory-item-error');
+    const unread = unreadNumber(formHost);
+    if (unread) {
+      if (error) {
+        error.textContent = unread.message;
+        error.hidden = false;
+      }
+      unread.input.focus();
+      return;
+    }
     let changes: InventoryItemChanges;
     if (state.schema.mode === 'configured') {
       const collected = collectConfiguredChanges(formHost, item, state.schema);
