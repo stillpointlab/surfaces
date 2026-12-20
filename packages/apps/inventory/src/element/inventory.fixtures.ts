@@ -32,7 +32,7 @@ export const SPACE: SharedInventorySpace = {
     {
       slug: 'kitchen',
       label: 'Kitchen',
-      path: 'rooms/kitchen.yaml',
+      path: 'zones/kitchen.yaml',
       itemCount: 1,
       totals: { itemCount: 1, value: 10, unvaluedCount: 0 },
       subtotal: 10,
@@ -52,7 +52,7 @@ export const SEEDED: SharedInventorySpace = {
     {
       slug: 'attic',
       label: 'Attic',
-      path: 'rooms/attic.yaml',
+      path: 'zones/attic.yaml',
       itemCount: 0,
       totals: { itemCount: 0, value: 0, unvaluedCount: 0 },
       subtotal: 0,
@@ -61,7 +61,7 @@ export const SEEDED: SharedInventorySpace = {
     },
     ...SPACE.zones,
   ],
-  dirty: [{ path: 'rooms/attic.yaml', kind: 'zone', newFile: true }],
+  dirty: [{ path: 'zones/attic.yaml', kind: 'zone', newFile: true }],
 };
 
 /** Straight after "Create inventory": nothing is upstream, everything is new. */
@@ -74,7 +74,7 @@ export const JUST_CREATED: SharedInventorySpace = {
     {
       slug: 'garage',
       label: 'Garage',
-      path: 'inventory/rooms/garage.yaml',
+      path: 'inventory/zones/garage.yaml',
       itemCount: 0,
       totals: { itemCount: 0, value: 0, unvaluedCount: 0 },
       subtotal: 0,
@@ -84,7 +84,7 @@ export const JUST_CREATED: SharedInventorySpace = {
     {
       slug: 'kitchen',
       label: 'Kitchen',
-      path: 'inventory/rooms/kitchen.yaml',
+      path: 'inventory/zones/kitchen.yaml',
       itemCount: 0,
       totals: { itemCount: 0, value: 0, unvaluedCount: 0 },
       subtotal: 0,
@@ -95,8 +95,8 @@ export const JUST_CREATED: SharedInventorySpace = {
   totals: { itemCount: 0, value: 0, unvaluedCount: 0 },
   dirty: [
     { path: 'inventory/inventory.yaml', kind: 'manifest', newFile: true },
-    { path: 'inventory/rooms/garage.yaml', kind: 'zone', newFile: true },
-    { path: 'inventory/rooms/kitchen.yaml', kind: 'zone', newFile: true },
+    { path: 'inventory/zones/garage.yaml', kind: 'zone', newFile: true },
+    { path: 'inventory/zones/kitchen.yaml', kind: 'zone', newFile: true },
   ],
 };
 
@@ -142,7 +142,7 @@ export const LEGACY_ZONE: SharedInventoryZoneState = {
   zone: {
     slug: 'living-room',
     label: 'Living Room',
-    path: 'rooms/living-room.yaml',
+    path: 'zones/living-room.yaml',
     items: [
       {
         id: ATTRIBUTE_PAYLOADS.itemId,
@@ -226,7 +226,7 @@ export const CONFIGURED_ZONE: SharedInventoryZoneState = {
   zone: {
     slug: 'workshop',
     label: 'Workshop floor',
-    path: 'inventory/rooms/workshop.yaml',
+    path: 'inventory/zones/workshop.yaml',
     items: [
       {
         id: 'lathe',

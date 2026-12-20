@@ -294,7 +294,7 @@ export type AppPageResolution =
 
 /** One of an app's pages: a sub-path under the app's base, and what it shows. */
 export interface AppPage {
-  /** The path under the app's base: `''`, `/room/:roomSlug`. A `:name` segment is a parameter. */
+  /** The path under the app's base: `''`, `/zone/:zoneSlug`. A `:name` segment is a parameter. */
   path: string;
   /** What the page shows. It checks its own parameters, and answers `{ notFound: true }` for a bad one. */
   resolve(input: AppPageInput): Promise<AppPageResolution>;
@@ -405,7 +405,7 @@ export interface AppModule<
 
 /**
  * The page a sub-path names, with its parameters, or `null`. The sub-path is
- * what follows the app's base, without its query: `''` or `/room/kitchen`; one
+ * what follows the app's base, without its query: `''` or `/zone/kitchen`; one
  * trailing slash is ignored. A parameter is one non-empty segment, decoded; a
  * segment that does not decode matches nothing. The first page that matches wins.
  */

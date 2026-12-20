@@ -92,7 +92,7 @@ export function checkInventoryCreate(input: InventoryCreateFields): Result {
   for (const [index, zone] of zones.entries()) {
     if (zone.length > INVENTORY_ZONE_TITLE_MAX_LENGTH) {
       return refuse(
-        'INVENTORY_ROOM_NAME_INVALID',
+        'INVENTORY_ZONE_NAME_INVALID',
         `“${zone}” is too long for a zone title (${INVENTORY_ZONE_TITLE_MAX_LENGTH} characters max).`,
         { field: 'zones', index }
       );
@@ -100,14 +100,14 @@ export function checkInventoryCreate(input: InventoryCreateFields): Result {
     const slug = slugifyInventoryName(zone);
     if (slug === '') {
       return refuse(
-        'INVENTORY_ROOM_NAME_INVALID',
+        'INVENTORY_ZONE_NAME_INVALID',
         `“${zone}” needs letters or numbers to name its file.`,
         { field: 'zones', index }
       );
     }
     if (zoneSlugs.has(slug)) {
       return refuse(
-        'INVENTORY_ROOM_NAME_DUPLICATE',
+        'INVENTORY_ZONE_NAME_DUPLICATE',
         `Two zones would both be saved as “${slug}.yaml”.`,
         { field: 'zones', index }
       );

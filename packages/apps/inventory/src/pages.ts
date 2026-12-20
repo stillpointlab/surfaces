@@ -1,6 +1,6 @@
 /**
  * The inventory's pages (the app contract's `AppPage`): the space overview at
- * the app's base, and one zone at `/room/<slug>`. The URLs, titles and the
+ * the app's base, and one zone at `/zone/<slug>`. The URLs, titles and the
  * zone slug's rule are Context Manager's at 8fa439ba; a slug the rule refuses
  * is not found here, where Context Manager answered 400.
  */
@@ -30,9 +30,9 @@ export const inventoryPages: readonly AppPage[] = [
     emptyWhenMissing: true,
   },
   {
-    path: '/room/:roomSlug',
+    path: '/zone/:zoneSlug',
     resolve: async ({ params }) => {
-      const slug = params.roomSlug ?? '';
+      const slug = params.zoneSlug ?? '';
       return isInventoryPageSlug(slug) ? { view: { type: 'zone', slug } } : { notFound: true };
     },
     title: (state) => `${(state as SharedInventoryZoneState).zone.label} — Inventory`,

@@ -131,7 +131,7 @@ spl-inventory-zone {
     color: $text-secondary;
   }
 
-  // Seeds a new rooms/<slug>.yaml, a zone (spec inventory_add_room) — the overview's
+  // Seeds a new zones/<slug>.yaml, a zone (spec inventory_add_room) — the overview's
   // sibling of the zone view's item quick-add.
   .inventory-add-zone {
     border: 1px dashed $border-color;

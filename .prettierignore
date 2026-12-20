@@ -7,4 +7,4 @@ package-lock.json
 **/src/preview/pdfjs/
 **/src/worker/pdfjs/
 # intentional invalid-YAML fixture for the inventory error state
-packages/apps/inventory/dev/examples/house/rooms/cellar.yaml
+packages/apps/inventory/dev/examples/house/zones/cellar.yaml

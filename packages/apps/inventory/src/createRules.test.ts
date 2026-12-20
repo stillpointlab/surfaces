@@ -40,11 +40,11 @@ describe('checkInventoryCreate', () => {
 
   it('refuses zones that name no file, the same file, or too many', () => {
     expect(refusal({ label: 'Home', zones: ['Kitchen', '!!!'] })).toMatchObject({
-      code: 'INVENTORY_ROOM_NAME_INVALID',
+      code: 'INVENTORY_ZONE_NAME_INVALID',
       at: { field: 'zones', index: 1 },
     });
     expect(refusal({ label: 'Home', zones: ['Front Room', 'front-room!'] })).toMatchObject({
-      code: 'INVENTORY_ROOM_NAME_DUPLICATE',
+      code: 'INVENTORY_ZONE_NAME_DUPLICATE',
       message: 'Two zones would both be saved as “front-room.yaml”.',
     });
     const many = Array.from({ length: 51 }, (_, i) => `Zone ${i}`);

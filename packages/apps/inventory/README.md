@@ -21,7 +21,7 @@ root entry (`.`) exports:
 - the module: `inventoryModule`, the `AppModule` a host runs the app with, and what it carries
   beside the core: `inventoryMeta` (name, icon, create copy), `inventoryBounds` (the op, view and
   create schemas a host checks input with), `inventoryPages` (the overview at `''` and a zone at
-  `/room/:roomSlug`) and `inventoryFromChanges` (the facts from a host's file changes).
+  `/zone/:zoneSlug`) and `inventoryFromChanges` (the facts from a host's file changes).
 
 Two more entries import nothing: `./paths` exports the path rules alone (`slugifyInventoryName`,
 the folder and currency defaults, the field-id and currency patterns), and `./types` the shared
@@ -162,7 +162,7 @@ and lays one of them out under its bar, in light DOM.
   it; on a zone it leads to the overview. The title is the inventory's label, with the zone's after
   it on a zone page, and follows each reply passed to `learn(op, reply)`.
 - **Links** are built from `base` and `inventoryPages`, joined as text (a base can be a fragment):
-  the overview is `base`, a zone `base/room/<slug>`, with the slug its state carries or its file's
+  the overview is `base`, a zone `base/zone/<slug>`, with the slug its state carries or its file's
   name. A followed link raises `navigate { href }` (bubbling, cancelable); a host that claims it
   navigates itself, and otherwise the browser follows the link. The shell never sets `location`.
 - **Exports are the host's:** `extras.exports` is `{ all?: string; zone?(path): string }`, and the
@@ -220,12 +220,14 @@ Version 1 remains supported with its original behavior and is never converted au
 
 ### Files and Zones
 
-For a manifest at `house/inventory.yaml`, Zone files are the non-recursive `house/rooms/*.yaml`
+For a manifest at `house/inventory.yaml`, Zone files are the non-recursive `house/zones/*.yaml`
 files. The application calls these groups **Zones**, and so do the core's names and state fields
-(`SharedInventoryZone`, `space.zones`, `parseZoneFile`). The `rooms` directory, a host's `/rooms`
-routes, and v1's `room` CSV column and `rooms/<slug>.csv` ZIP entries keep the old name: they are
-the storage and compatibility convention. A Zone file has an optional label and a block-style
-item list:
+(`SharedInventoryZone`, `space.zones`, `parseZoneFile`), the folder, the page's path and the error
+codes. Until stage 8 the folder was `rooms/` and the page `/room/<slug>`; nothing reads those now,
+and an inventory whose files are still under `rooms/` shows no zones until the folder is renamed.
+What keeps the old word is version 1's export, for the tools that already read it: its `room` CSV
+column and its ZIP's `rooms/<slug>.csv` entries. A Zone file has an optional label and a
+block-style item list:
 
 ```yaml
 label: Garage

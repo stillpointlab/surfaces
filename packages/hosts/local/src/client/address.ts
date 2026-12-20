@@ -5,7 +5,7 @@
 // entry in VIEWS.
 //
 // An app is `#/app/<manifestPath>`, then the app's own sub-path, then a query if
-// its page has one: `#/app/home/inventory.yaml/room/kitchen`. The manifest's
+// its page has one: `#/app/home/inventory.yaml/zone/kitchen`. The manifest's
 // segments are encoded as a file's are (`appBase`); the sub-path and the query are
 // the app's own, kept encoded as its links wrote them, for `matchAppPage` and the
 // page's `resolve`. Which segments are the manifest's is known only with the
@@ -28,7 +28,7 @@ export interface AppAddress {
   /** The instance's manifest, or `null` when no instance the page knows is at the address. */
   manifestPath: string | null;
   /**
-   * What follows the manifest's path, still encoded: `''` or `/room/kitchen`.
+   * What follows the manifest's path, still encoded: `''` or `/zone/kitchen`.
    * Without an instance, the whole path after `#/app`.
    */
   subPath: string;

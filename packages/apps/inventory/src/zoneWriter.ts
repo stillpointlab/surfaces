@@ -262,7 +262,7 @@ export function itemBlockLines(item: NewItemBlock): string[] {
   return lines;
 }
 
-/** The file after an append, or `INVENTORY_ROOM_READ_ONLY` when its shape is not one the app writes. */
+/** The file after an append, or `INVENTORY_ZONE_READ_ONLY` when its shape is not one the app writes. */
 export type AppendResult = Result<{ content: string }>;
 
 /**
@@ -276,7 +276,7 @@ export function appendItem(content: string, item: NewItemBlock): AppendResult {
   const bom = content.startsWith('\uFEFF') ? '\uFEFF' : '';
   const src = bom === '' ? content : content.slice(1);
   const scan = scanZoneShape(src);
-  if (!scan.writable) return fail('INVENTORY_ROOM_READ_ONLY', scan.reason);
+  if (!scan.writable) return fail('INVENTORY_ZONE_READ_ONLY', scan.reason);
 
   const { eol, entryIndent } = scan;
   const bodyIndent = `${entryIndent}  `;

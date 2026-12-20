@@ -179,7 +179,7 @@ describe('createHttpClient', () => {
   it('asks for an app’s page, a view and an op, and sets its lock', async () => {
     const client = createHttpClient();
     let fetch = answering({ ok: true, view: null, state: null, title: 't', revision: 'r' });
-    expect(await client.appPage('a b/inventory.yaml', '/room/x%20y', 'q=1')).toMatchObject({
+    expect(await client.appPage('a b/inventory.yaml', '/zone/x%20y', 'q=1')).toMatchObject({
       ok: true,
       title: 't',
     });
@@ -187,7 +187,7 @@ describe('createHttpClient', () => {
     expect(page.pathname).toBe('/api/apps/page');
     expect(Object.fromEntries(page.searchParams)).toEqual({
       manifestPath: 'a b/inventory.yaml',
-      path: '/room/x%20y',
+      path: '/zone/x%20y',
       query: 'q=1',
     });
 

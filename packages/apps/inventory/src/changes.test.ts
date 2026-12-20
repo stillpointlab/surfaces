@@ -6,8 +6,8 @@ import { projectInventorySpace } from './space.js';
 
 const SPACE = {
   'home/inventory.yaml': HOUSE['inventory.yaml'],
-  'home/rooms/kitchen.yaml': HOUSE['rooms/kitchen.yaml'],
-  'home/rooms/office.yaml': HOUSE['rooms/office.yaml'],
+  'home/zones/kitchen.yaml': HOUSE['zones/kitchen.yaml'],
+  'home/zones/office.yaml': HOUSE['zones/office.yaml'],
   'home/notes.md': 'Not the app’s.\n',
   'other/inventory.yaml': 'version: 2\n',
 };
@@ -21,27 +21,27 @@ describe('inventoryFromChanges', () => {
   it('marks the changed and new files that are the manifest or a zone, in the space’s order', () => {
     const { facts } = inventoryFromChanges(
       [
-        { path: 'home/rooms/office.yaml', status: 'new' },
+        { path: 'home/zones/office.yaml', status: 'new' },
         { path: 'home/notes.md', status: 'changed' },
         { path: 'home/inventory.yaml', status: 'changed' },
         { path: 'other/inventory.yaml', status: 'changed' },
-        { path: 'home/rooms/kitchen.yaml', status: 'changed' },
+        { path: 'home/zones/kitchen.yaml', status: 'changed' },
       ],
       snapshot
     );
     expect(facts.dirty).toEqual([
       { path: 'home/inventory.yaml', kind: 'manifest' },
-      { path: 'home/rooms/kitchen.yaml', kind: 'zone' },
-      { path: 'home/rooms/office.yaml', kind: 'zone', newFile: true },
+      { path: 'home/zones/kitchen.yaml', kind: 'zone' },
+      { path: 'home/zones/office.yaml', kind: 'zone', newFile: true },
     ]);
   });
 
   it('marks a moved zone or manifest with the path it had, and leaves out a deleted file', () => {
     const { facts } = inventoryFromChanges(
       [
-        { path: 'home/rooms/kitchen.yaml', status: 'moved', from: 'home/rooms/galley.yaml' },
+        { path: 'home/zones/kitchen.yaml', status: 'moved', from: 'home/zones/galley.yaml' },
         { path: 'home/inventory.yaml', status: 'moved', from: 'house/inventory.yaml' },
-        { path: 'home/rooms/pantry.yaml', status: 'deleted' },
+        { path: 'home/zones/pantry.yaml', status: 'deleted' },
         // Not the app's: a moved file beside it.
         { path: 'home/notes.md', status: 'moved', from: 'home/old-notes.md' },
       ],
@@ -49,19 +49,19 @@ describe('inventoryFromChanges', () => {
     );
     expect(facts.dirty).toEqual([
       { path: 'home/inventory.yaml', kind: 'manifest', movedFrom: 'house/inventory.yaml' },
-      { path: 'home/rooms/kitchen.yaml', kind: 'zone', movedFrom: 'home/rooms/galley.yaml' },
+      { path: 'home/zones/kitchen.yaml', kind: 'zone', movedFrom: 'home/zones/galley.yaml' },
     ]);
   });
 
   it('answers facts the overview shows', () => {
     const known = inventoryFromChanges(
-      [{ path: 'home/rooms/kitchen.yaml', status: 'changed' }],
+      [{ path: 'home/zones/kitchen.yaml', status: 'changed' }],
       snapshot
     );
     expect(known.snapshot).toBeUndefined();
     expect(projectInventorySpace(snapshot, known.facts)).toMatchObject({
       enabled: true,
-      dirty: [{ path: 'home/rooms/kitchen.yaml', kind: 'zone' }],
+      dirty: [{ path: 'home/zones/kitchen.yaml', kind: 'zone' }],
     });
   });
 });

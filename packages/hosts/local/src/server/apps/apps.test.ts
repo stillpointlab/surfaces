@@ -82,7 +82,7 @@ function page(manifestPath: string, path = '', query = ''): Promise<Response> {
 
 const house = {
   'home/inventory.yaml': MANIFEST,
-  'home/rooms/kitchen.yaml': KITCHEN,
+  'home/zones/kitchen.yaml': KITCHEN,
   'notes.md': '# Notes\n',
 };
 
@@ -106,13 +106,13 @@ describe('discovery', () => {
   it('finds an instance at the root, whose region is its scope', async () => {
     await start({
       'inventory.yaml': MANIFEST,
-      'rooms/kitchen.yaml': KITCHEN,
-      'rooms/notes.txt': 'not a zone',
+      'zones/kitchen.yaml': KITCHEN,
+      'zones/notes.txt': 'not a zone',
       'readme.md': 'x',
     });
     const [found] = await apps();
     expect(found).toMatchObject({ folder: '', valid: true, label: 'Maple St House' });
-    expect(found.scope).toEqual(['inventory.yaml', 'rooms/kitchen.yaml']);
+    expect(found.scope).toEqual(['inventory.yaml', 'zones/kitchen.yaml']);
   });
 
   it('reports an invalid manifest with the lifecycle’s errors and the generic label', async () => {
@@ -123,14 +123,14 @@ describe('discovery', () => {
   });
 
   it('reports two instances whose regions overlap, each naming the other', async () => {
-    await start({ ...house, 'home/rooms/inventory.yaml': MANIFEST });
+    await start({ ...house, 'home/zones/inventory.yaml': MANIFEST });
     const found = await apps();
     expect(found.map((instance) => [instance.manifestPath, instance.valid])).toEqual([
       ['home/inventory.yaml', false],
-      ['home/rooms/inventory.yaml', false],
+      ['home/zones/inventory.yaml', false],
     ]);
     expect(found[0].errors).toEqual([
-      'Its files overlap the inventory app at home/rooms/inventory.yaml, so neither opens.',
+      'Its files overlap the inventory app at home/zones/inventory.yaml, so neither opens.',
     ]);
     expect(found[1].errors[0]).toContain('home/inventory.yaml');
   });
@@ -138,15 +138,15 @@ describe('discovery', () => {
   it('reports a root instance whose scope reaches into another instance’s folder', async () => {
     await start({
       'inventory.yaml': MANIFEST,
-      'rooms/kitchen.yaml': KITCHEN,
-      'rooms/inventory.yaml': MANIFEST,
+      'zones/kitchen.yaml': KITCHEN,
+      'zones/inventory.yaml': MANIFEST,
     });
     const found = await apps();
     expect(found.every((instance) => !instance.valid)).toBe(true);
   });
 
   it('keeps a root instance and a folder instance apart when the scope stays out', async () => {
-    await start({ 'inventory.yaml': MANIFEST, 'rooms/kitchen.yaml': KITCHEN, ...house });
+    await start({ 'inventory.yaml': MANIFEST, 'zones/kitchen.yaml': KITCHEN, ...house });
     expect((await apps()).map((instance) => instance.valid)).toEqual([true, true]);
   });
 });
@@ -154,37 +154,37 @@ describe('discovery', () => {
 describe('the lock', () => {
   it('refuses a write to a locked file, and a move out of the region, before the port', async () => {
     await start(house);
-    const write = await put([{ kind: 'write', path: 'home/rooms/kitchen.yaml', content: 'x' }]);
+    const write = await put([{ kind: 'write', path: 'home/zones/kitchen.yaml', content: 'x' }]);
     expect(write.status).toBe(409);
     expect(await write.json()).toEqual({
       ok: false,
       code: 'HOST_SCOPE_LOCKED',
-      message: expect.stringContaining('home/rooms/kitchen.yaml'),
+      message: expect.stringContaining('home/zones/kitchen.yaml'),
     });
     const move = await put([
-      { kind: 'move', from: 'home/rooms/kitchen.yaml', path: 'kitchen.yaml' },
+      { kind: 'move', from: 'home/zones/kitchen.yaml', path: 'kitchen.yaml' },
     ]);
     expect(move.status).toBe(409);
     expect(((await move.json()) as { code: string }).code).toBe('HOST_SCOPE_LOCKED');
     const into = await put([{ kind: 'create', path: 'home/new.md', content: '' }]);
     expect(into.status).toBe(409);
-    expect(readFileSync(join(root, 'home/rooms/kitchen.yaml'), 'utf8')).toBe(KITCHEN);
+    expect(readFileSync(join(root, 'home/zones/kitchen.yaml'), 'utf8')).toBe(KITCHEN);
   });
 
   it('refuses a write that reaches a locked file through a link in the folder', async () => {
     await start(house);
     // Another name for the app's folder, as git would check one out.
     symlinkSync('home', join(root, 'h2'));
-    const write = await put([{ kind: 'write', path: 'h2/rooms/kitchen.yaml', content: 'x' }]);
+    const write = await put([{ kind: 'write', path: 'h2/zones/kitchen.yaml', content: 'x' }]);
     expect(write.status).toBe(409);
     expect(await write.json()).toMatchObject({
       code: 'HOST_SCOPE_LOCKED',
-      message: expect.stringContaining('"h2/rooms/kitchen.yaml" belongs to'),
+      message: expect.stringContaining('"h2/zones/kitchen.yaml" belongs to'),
     });
     const create = await put([{ kind: 'create', path: 'h2/new.md', content: '' }]);
     expect(create.status).toBe(409);
     expect(existsSync(join(root, 'home/new.md'))).toBe(false);
-    expect(readFileSync(join(root, 'home/rooms/kitchen.yaml'), 'utf8')).toBe(KITCHEN);
+    expect(readFileSync(join(root, 'home/zones/kitchen.yaml'), 'utf8')).toBe(KITCHEN);
   });
 
   it.skipIf(process.getuid?.() === 0)(
@@ -214,11 +214,11 @@ describe('the lock', () => {
   });
 
   it('refuses a write to a root instance’s scope and takes one beside it', async () => {
-    await start({ 'inventory.yaml': MANIFEST, 'rooms/kitchen.yaml': KITCHEN, 'readme.md': 'x' });
-    expect((await put([{ kind: 'write', path: 'rooms/kitchen.yaml', content: 'x' }])).status).toBe(
+    await start({ 'inventory.yaml': MANIFEST, 'zones/kitchen.yaml': KITCHEN, 'readme.md': 'x' });
+    expect((await put([{ kind: 'write', path: 'zones/kitchen.yaml', content: 'x' }])).status).toBe(
       409
     );
-    expect((await put([{ kind: 'create', path: 'rooms/notes.md', content: 'x' }])).status).toBe(
+    expect((await put([{ kind: 'create', path: 'zones/notes.md', content: 'x' }])).status).toBe(
       200
     );
     expect((await put([{ kind: 'write', path: 'readme.md', content: 'y' }])).status).toBe(200);
@@ -286,17 +286,17 @@ describe('the app routes', () => {
       view: { type: 'space' },
       title: 'Maple St House — Inventory',
     });
-    expect(answer.state.zones.map((zone) => zone.path)).toEqual(['home/rooms/kitchen.yaml']);
+    expect(answer.state.zones.map((zone) => zone.path)).toEqual(['home/zones/kitchen.yaml']);
     expect(answer.revision).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('answers a zone’s page by its sub-path, and not found for one it does not have', async () => {
     await start(house);
-    const zone = (await (await page('home/inventory.yaml', '/room/kitchen')).json()) as {
+    const zone = (await (await page('home/inventory.yaml', '/zone/kitchen')).json()) as {
       title: string;
     };
     expect(zone.title).toBe('Kitchen — Inventory');
-    const missing = await page('home/inventory.yaml', '/room/cellar');
+    const missing = await page('home/inventory.yaml', '/zone/cellar');
     expect(missing.status).toBe(404);
     expect(((await missing.json()) as { code: string }).code).toBe('HOST_APP_PAGE_NOT_FOUND');
     expect((await page('home/inventory.yaml', '/nothing/here')).status).toBe(404);
@@ -335,8 +335,8 @@ describe('the app routes', () => {
       reply: { space: { zones: { path: string }[] } };
       revision: string;
     };
-    expect(answer.reply.space.zones.map((zone) => zone.path)).toContain('home/rooms/attic.yaml');
-    expect(readFileSync(join(root, 'home/rooms/attic.yaml'), 'utf8')).toContain('Attic');
+    expect(answer.reply.space.zones.map((zone) => zone.path)).toContain('home/zones/attic.yaml');
+    expect(readFileSync(join(root, 'home/zones/attic.yaml'), 'utf8')).toContain('Attic');
     // The op's revision is the page's, read after it.
     const after = (await (await page('home/inventory.yaml')).json()) as { revision: string };
     expect(after.revision).toBe(answer.revision);
@@ -345,7 +345,7 @@ describe('the app routes', () => {
   it('answers a refusal with its class: the module’s, the runner’s', async () => {
     await start(house);
     const missing = await op('home/inventory.yaml', {
-      op: { type: 'add-item', path: 'home/rooms/cellar.yaml', item: { title: 'Jar' } },
+      op: { type: 'add-item', path: 'home/zones/cellar.yaml', item: { title: 'Jar' } },
     });
     expect(missing.status).toBe(404);
     expect(((await missing.json()) as { code: string }).code).toBe('INVENTORY_ZONE_NOT_FOUND');
@@ -356,12 +356,12 @@ describe('the app routes', () => {
 
   it('moves the revision when only the changes do: a commit', async () => {
     await start(house, true);
-    writeFiles(root, { 'home/rooms/kitchen.yaml': `${KITCHEN}  - id: jar\n    title: Jar\n` });
+    writeFiles(root, { 'home/zones/kitchen.yaml': `${KITCHEN}  - id: jar\n    title: Jar\n` });
     const before = (await (await page('home/inventory.yaml')).json()) as {
       revision: string;
       state: { dirty: { path: string }[] };
     };
-    expect(before.state.dirty.map((file) => file.path)).toEqual(['home/rooms/kitchen.yaml']);
+    expect(before.state.dirty.map((file) => file.path)).toEqual(['home/zones/kitchen.yaml']);
     const runnerBefore = await runnerRevision();
     git(root, env, 'commit', '-q', '-am', 'kitchen');
     const after = (await (await page('home/inventory.yaml')).json()) as {
@@ -383,19 +383,19 @@ describe('the app routes', () => {
         return inventoryModule.fromChanges(changes, snapshot);
       },
     };
-    await start({ ...house, 'home/rooms/attic.yaml': ATTIC }, true, [spy]);
+    await start({ ...house, 'home/zones/attic.yaml': ATTIC }, true, [spy]);
     writeFiles(root, {
-      'home/rooms/kitchen.yaml': 'label: Kitchen\nitems: []\n',
-      'home/rooms/cellar.yaml': 'label: Cellar\nitems: []\n',
+      'home/zones/kitchen.yaml': 'label: Kitchen\nitems: []\n',
+      'home/zones/cellar.yaml': 'label: Cellar\nitems: []\n',
       'notes.md': 'changed outside',
     });
-    git(root, env, 'mv', 'home/rooms/attic.yaml', 'home/rooms/loft.yaml');
+    git(root, env, 'mv', 'home/zones/attic.yaml', 'home/zones/loft.yaml');
     expect((await page('home/inventory.yaml')).status).toBe(200);
     const changes = seen.at(-1)!;
     expect([...changes].sort((a, b) => a.path.localeCompare(b.path))).toEqual([
-      { path: 'home/rooms/cellar.yaml', status: 'new' },
-      { path: 'home/rooms/kitchen.yaml', status: 'changed', base: KITCHEN },
-      { path: 'home/rooms/loft.yaml', status: 'moved', from: 'home/rooms/attic.yaml', base: ATTIC },
+      { path: 'home/zones/cellar.yaml', status: 'new' },
+      { path: 'home/zones/kitchen.yaml', status: 'changed', base: KITCHEN },
+      { path: 'home/zones/loft.yaml', status: 'moved', from: 'home/zones/attic.yaml', base: ATTIC },
     ]);
   });
 

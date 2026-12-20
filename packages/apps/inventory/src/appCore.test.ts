@@ -25,7 +25,7 @@ import type {
 
 const v2Minimal = {
   'inventory.yaml': 'version: 2\n',
-  'rooms/garage.yaml': [
+  'zones/garage.yaml': [
     'label: Garage',
     'items:',
     '  - id: cordless-drill',
@@ -62,7 +62,7 @@ const v2Configured = {
     '  multiplyBy: quantity',
     '',
   ].join('\n'),
-  'rooms/workshop.yaml': [
+  'zones/workshop.yaml': [
     '# The bench and the wall rack.',
     'label: Workshop',
     'items:',
@@ -81,10 +81,10 @@ const v2Configured = {
     '',
   ].join('\n'),
   // A zone as "Add zone" seeds it: a label and no items yet.
-  'rooms/attic.yaml': zoneSeedContent('Attic'),
+  'zones/attic.yaml': zoneSeedContent('Attic'),
   // Not the app's files: ignored, and the folder still mounts.
   'notes.md': 'Insurance renewal is in March.\n',
-  'rooms/README.txt': 'One YAML file per zone.\n',
+  'zones/README.txt': 'One YAML file per zone.\n',
 };
 
 const v1 = {
@@ -98,7 +98,7 @@ const v1 = {
     '    type: text',
     '',
   ].join('\n'),
-  'rooms/kitchen.yaml': [
+  'zones/kitchen.yaml': [
     'label: Kitchen',
     'items:',
     '  # the espresso corner',
@@ -142,7 +142,7 @@ const ROUND_TRIPS: AppCoreRoundTrip[] = [
   {
     name: 'add an item',
     fixture: 'v2 configured',
-    op: { type: 'add-item', path: 'rooms/workshop.yaml', item: lamp },
+    op: { type: 'add-item', path: 'zones/workshop.yaml', item: lamp },
     view: { type: 'zone', slug: 'workshop' },
   },
   {
@@ -150,7 +150,7 @@ const ROUND_TRIPS: AppCoreRoundTrip[] = [
     fixture: 'v2 configured',
     op: {
       type: 'update-item',
-      path: 'rooms/workshop.yaml',
+      path: 'zones/workshop.yaml',
       id: 'cordless-drill',
       changes: { fieldValues: { owner: 'Alex', 'replacement-value': 140 } },
     },
@@ -159,13 +159,13 @@ const ROUND_TRIPS: AppCoreRoundTrip[] = [
   {
     name: 'delete an item',
     fixture: 'v2 configured',
-    op: { type: 'delete-item', path: 'rooms/workshop.yaml', id: 'bench-vise' },
+    op: { type: 'delete-item', path: 'zones/workshop.yaml', id: 'bench-vise' },
     view: { type: 'zone', slug: 'workshop' },
   },
   {
     name: 'add the first item to an added zone',
     fixture: 'v2 configured',
-    op: { type: 'add-item', path: 'rooms/attic.yaml', item: lamp },
+    op: { type: 'add-item', path: 'zones/attic.yaml', item: lamp },
     view: { type: 'zone', slug: 'attic' },
     addsFinalNewline: true,
   },
@@ -178,7 +178,7 @@ const ROUND_TRIPS: AppCoreRoundTrip[] = [
   {
     name: 'add an item to a minimal inventory',
     fixture: 'v2 minimal',
-    op: { type: 'add-item', path: 'rooms/garage.yaml', item: { title: 'Rake' } },
+    op: { type: 'add-item', path: 'zones/garage.yaml', item: { title: 'Rake' } },
     view: { type: 'zone', slug: 'garage' },
     addsFinalNewline: true,
   },
@@ -187,7 +187,7 @@ const ROUND_TRIPS: AppCoreRoundTrip[] = [
     fixture: 'v1',
     op: {
       type: 'update-item',
-      path: 'rooms/kitchen.yaml',
+      path: 'zones/kitchen.yaml',
       id: 'espresso-machine',
       changes: { value: 600 },
     },
@@ -196,7 +196,7 @@ const ROUND_TRIPS: AppCoreRoundTrip[] = [
   {
     name: 'add a v1 item',
     fixture: 'v1',
-    op: { type: 'add-item', path: 'rooms/kitchen.yaml', item: { title: 'Toaster', value: 35 } },
+    op: { type: 'add-item', path: 'zones/kitchen.yaml', item: { title: 'Toaster', value: 35 } },
     view: { type: 'zone', slug: 'kitchen' },
     addsFinalNewline: true,
   },
@@ -230,35 +230,35 @@ describeAppCore('inventory', {
   module: {
     module: inventoryModule,
     ops: ROUND_TRIPS.map(({ name, fixture, op }) => ({ name, fixture, op })),
-    overLong: { type: 'add-item', path: 'rooms/workshop.yaml', item: { title: 'x'.repeat(501) } },
+    overLong: { type: 'add-item', path: 'zones/workshop.yaml', item: { title: 'x'.repeat(501) } },
     pages: [
       { name: 'the overview', fixture: 'v2 configured', path: '' },
       { name: 'the overview, no label', fixture: 'v2 minimal', path: '' },
-      { name: 'a zone', fixture: 'v2 configured', path: '/room/workshop' },
-      { name: 'a v1 zone', fixture: 'v1', path: '/room/kitchen' },
-      { name: 'a slug of two segments', fixture: 'v1', path: '/room/a%2Fb', answers: 'not-found' },
-      { name: 'a zone that is not there', fixture: 'v1', path: '/room/garage', answers: 'missing' },
+      { name: 'a zone', fixture: 'v2 configured', path: '/zone/workshop' },
+      { name: 'a v1 zone', fixture: 'v1', path: '/zone/kitchen' },
+      { name: 'a slug of two segments', fixture: 'v1', path: '/zone/a%2Fb', answers: 'not-found' },
+      { name: 'a zone that is not there', fixture: 'v1', path: '/zone/garage', answers: 'missing' },
     ],
     changes: [
       {
         name: 'an edited zone',
         fixture: 'v2 configured',
-        changes: [{ path: 'rooms/workshop.yaml', status: 'changed' }],
+        changes: [{ path: 'zones/workshop.yaml', status: 'changed' }],
         view: { type: 'zone', slug: 'workshop' },
-        shows: showsDirty('rooms/workshop.yaml', 'zone'),
+        shows: showsDirty('zones/workshop.yaml', 'zone'),
       },
       {
         name: 'a new zone and an edited manifest',
         fixture: 'v2 configured',
         changes: [
-          { path: 'rooms/attic.yaml', status: 'new' },
+          { path: 'zones/attic.yaml', status: 'new' },
           { path: 'inventory.yaml', status: 'changed' },
           { path: 'notes.md', status: 'changed' },
         ],
         view: { type: 'space' },
         shows: (state) => {
           showsDirty('inventory.yaml', 'manifest')(state);
-          showsDirty('rooms/attic.yaml', 'zone', true)(state);
+          showsDirty('zones/attic.yaml', 'zone', true)(state);
           expect((state as SharedInventorySpace).dirty).toHaveLength(2);
         },
       },

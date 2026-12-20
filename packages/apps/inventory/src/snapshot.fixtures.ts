@@ -89,8 +89,8 @@ export const CONFIGURED_KITCHEN = [
 /** The legacy space at the repository root. */
 export const HOUSE: Record<string, string | null> = {
   'inventory.yaml': MANIFEST,
-  'rooms/kitchen.yaml': KITCHEN,
-  'rooms/office.yaml': OFFICE,
+  'zones/kitchen.yaml': KITCHEN,
+  'zones/office.yaml': OFFICE,
 };
 
 /** A snapshot of these files, every one visible, anchored at `manifestPath`. */

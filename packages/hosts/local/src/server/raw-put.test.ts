@@ -49,7 +49,7 @@ beforeEach(() => {
     'img/dot.png': PNG,
     'empty.bin': new Uint8Array(),
     'home/inventory.yaml': MANIFEST,
-    'home/rooms/kitchen.yaml': KITCHEN,
+    'home/zones/kitchen.yaml': KITCHEN,
   });
   server = null;
 });
@@ -119,8 +119,8 @@ const BEFORE = [
   'empty.bin',
   'home',
   'home/inventory.yaml',
-  'home/rooms',
-  'home/rooms/kitchen.yaml',
+  'home/zones',
+  'home/zones/kitchen.yaml',
   'img',
   'img/dot.png',
 ];
@@ -358,14 +358,14 @@ describe('PUT /api/raw/<path>', () => {
       ],
       [
         "a locked app's file",
-        'home/rooms/kitchen.yaml',
-        () => ({ 'if-match': validator('home/rooms/kitchen.yaml') }),
+        'home/zones/kitchen.yaml',
+        () => ({ 'if-match': validator('home/zones/kitchen.yaml') }),
         409,
         'HOST_SCOPE_LOCKED',
       ],
       [
         "a new file in a locked app's folder",
-        'home/rooms/attic.yaml',
+        'home/zones/attic.yaml',
         () => ({ 'if-none-match': '*' }),
         409,
         'HOST_SCOPE_LOCKED',
@@ -438,10 +438,10 @@ describe('PUT /api/raw/<path>', () => {
       })
     );
     const body = heldBody();
-    const pending = put('home/rooms/kitchen.yaml', body.stream, {
-      'if-match': validator('home/rooms/kitchen.yaml'),
+    const pending = put('home/zones/kitchen.yaml', body.stream, {
+      'if-match': validator('home/zones/kitchen.yaml'),
     });
-    await receiving(join(root, 'home/rooms'));
+    await receiving(join(root, 'home/zones'));
     await host.fetch(
       new Request(`${origin}/api/apps/lock`, {
         method: 'POST',
@@ -454,7 +454,7 @@ describe('PUT /api/raw/<path>', () => {
       status: 409,
       body: { code: 'HOST_SCOPE_LOCKED' },
     });
-    expect(readFileSync(join(root, 'home/rooms/kitchen.yaml'), 'utf8')).toBe(KITCHEN);
+    expect(readFileSync(join(root, 'home/zones/kitchen.yaml'), 'utf8')).toBe(KITCHEN);
     expect(everything()).toEqual(BEFORE);
   });
 

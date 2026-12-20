@@ -262,7 +262,7 @@ describe('appendItem', () => {
     const result = appendItem('items: [a]\n', { id: 'x', title: 'X' });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.code).toBe('INVENTORY_ROOM_READ_ONLY');
+    expect(result.code).toBe('INVENTORY_ZONE_READ_ONLY');
     expect(result.message).toMatch(/flow/);
   });
 

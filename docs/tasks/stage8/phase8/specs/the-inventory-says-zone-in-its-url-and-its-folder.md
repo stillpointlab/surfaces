@@ -1,5 +1,6 @@
 ---
-column: todo
+column: in-progress
+pr: 338
 created: 2026-12-20T03:02:00-07:00
 tags: [apps, host-contract, inventory]
 ---
@@ -8,8 +9,8 @@ tags: [apps, host-contract, inventory]
 
 _Stage 8, phase 8: one of the five backlog specs Jamie chose on 2026-12-20 to build before the
 stage closes. From the seed
-[inventory says zone in its URLs and its folders](../../../unassigned/seeds/inventory-says-zone-in-urls-and-folders.md).
-Not built. It was written on 2026-12-20 for the URL alone and asked three things. Jamie answered
+[inventory says zone in its URLs and its folders](../seeds/inventory-says-zone-in-urls-and-folders.md).
+Built in [#338](https://github.com/stillpointlab/surfaces/pull/338). It was written on 2026-12-20 for the URL alone and asked three things. Jamie answered
 them the same day, and this is the spec rewritten to his answers. The rewrite asked two more, and
 he answered those too: nothing here waits on him._
 
@@ -113,14 +114,30 @@ it, and the pull request carries it.
 
 ## Acceptance / completion checklist
 
-- [ ] `pages.test.ts`: the new path shows the zone; the old one is not found; a slug the rule
+- [x] `pages.test.ts`: the new path shows the zone; the old one is no page; a slug the rule
       refuses is not found.
-- [ ] Detection finds zones under `zones/` and none under `rooms/`; a new inventory and a new
+- [x] Detection finds zones under `zones/` and none under `rooms/`; a new inventory and a new
       zone are written under `zones/`.
-- [ ] No source file of the app names `rooms` but the version 1 export's.
-- [ ] The shared app-contract suite (`common/testing/app.ts`) passes for the inventory.
-- [ ] The local host, in Chromium and Firefox, on the moved example: the overview lists its
+- [x] No source file of the app names `rooms` but the version 1 export's.
+- [x] The shared app-contract suite (`common/testing/app.ts`) passes for the inventory.
+- [x] The local host, in Chromium and Firefox, on the moved example: the overview lists its
       zones, a zone's link goes to `…/zone/<slug>`, an added zone's file lands in `zones/`, and
       the old address typed by hand is not found.
 - [ ] Not checked here, and said on the pull request: Context Manager, until it pins. Safari:
       Jamie's.
+
+## As built (2026-12-20, [#338](https://github.com/stillpointlab/surfaces/pull/338))
+
+- As specified, in 42 files, most of them tests and fixtures whose paths moved.
+- **The old page path answers as an unknown path**, which in the local host reads "The app has no
+  page at this address." The address in the bar stays as typed.
+- **The version 1 export's warnings** name a zone's file by its path, so they now read
+  `Attic (zones/attic.yaml): room skipped`: the path is the folder's, the word is the export's.
+- **Context Manager's API has no paths or bodies that say room** any more: its one op route
+  replaced them. What is left there is the zone's download URL, its not-found words, the walks
+  and three ADRs, all for the pin's pull request.
+- **Where "room" is left**, at Jamie's asking, is listed on the pull request. In this repository:
+  the version 1 export, on purpose; `<checkin-review>`'s README and fixtures, which use
+  `rooms/garage.yaml` as an example path and were not touched because stage 8's specs name the
+  component; and the names of two Context Manager files in four comments.
+- Walked in the built local host, Chromium and Firefox, light and dark. Safari not tried.

@@ -17,12 +17,12 @@ const createOk = (input: unknown): boolean => inventoryBounds.create(input).ok;
 
 const addItem = (item: Record<string, unknown>) => ({
   type: 'add-item',
-  path: 'rooms/office.yaml',
+  path: 'zones/office.yaml',
   item: { title: 'X', ...item },
 });
 const updateItem = (changes: Record<string, unknown>) => ({
   type: 'update-item',
-  path: 'rooms/kitchen.yaml',
+  path: 'zones/kitchen.yaml',
   id: 'mugs',
   changes,
 });
@@ -75,14 +75,14 @@ describe('inventoryBounds.op', () => {
   });
 
   it('an item id of 1 to 200 characters, one path segment', () => {
-    const del = (id: string) => ({ type: 'delete-item', path: 'rooms/kitchen.yaml', id });
+    const del = (id: string) => ({ type: 'delete-item', path: 'zones/kitchen.yaml', id });
     expect(opOk(del(x(200)))).toBe(true);
     expect(opOk(del(x(201)))).toBe(false);
     expect(opOk(del(''))).toBe(false);
     expect(opOk(del('a/b'))).toBe(false);
     expect(opOk(del('a\\b'))).toBe(false);
     expect(opOk({ ...updateItem({}), id: 'a/b' })).toBe(false);
-    expect(opOk({ type: 'delete-item', path: 'rooms/kitchen.yaml', id: 'mugs', extra: 1 })).toBe(
+    expect(opOk({ type: 'delete-item', path: 'zones/kitchen.yaml', id: 'mugs', extra: 1 })).toBe(
       false
     );
   });
