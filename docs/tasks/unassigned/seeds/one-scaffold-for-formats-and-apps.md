@@ -1,5 +1,4 @@
 ---
-column: todo
 created: 2026-11-01T15:32:34-07:00
 tags: [scaffold, common, host-contract, major-feature]
 ---
@@ -20,3 +19,12 @@ The template also has no `./format` entry (stage 4 follow-ups, format-descriptor
 made with `npm run new-format` has no descriptor and no host can register it. It needs
 `src/format.ts`, the export and its stub, splitting with `./dist/chunks/*` in `sideEffects`, the
 two tests and the fixtures switched to `format:`.
+
+Stage 6 took this seed to its board and built the part its three new formats needed
+([spec](../../stage6/phase2/specs/scaffold-registrable-formats.md), #183): the templates are
+workspaces, so `npm run check` tests a template where it lies, and a format made with
+`npm run new-format` has its `./format` entry and registers with no edit by hand. The two
+paragraphs above are answered by it.
+
+What the seed still holds is its first paragraph: one scaffold that makes an app as well as a
+format. Back in the pool on 2026-12-19, the stage closed.

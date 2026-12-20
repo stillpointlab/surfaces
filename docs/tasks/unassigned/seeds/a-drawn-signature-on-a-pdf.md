@@ -10,7 +10,7 @@ it, put it on a page, and save a copy of the PDF with it. The
 [spike](../../stage6/phase4/spikes/signing-a-pdf.md) ran a trial of all of it in both browsers and
 Jamie ruled on its eight questions, 2026-11-27: "later phase is fine but let's capture so we don't
 lose it". This is that capture. A signature a reader can verify is
-[another spike](../../stage6/phase4/spikes/a-pdf-signature-that-can-be-verified.md), not run.
+[another spike](../spikes/a-pdf-signature-that-can-be-verified.md), not run.
 
 ## What is decided
 
@@ -66,5 +66,5 @@ Jamie, on a remembered signature: "no memory is fine (let's capture for pdf edit
 ## Read with
 
 - The [spike](../../stage6/phase4/spikes/signing-a-pdf.md), its findings and "Decided".
-- [Very basic media editors](../../stage7/phase1/seeds/basic-media-editors.md), where an editor's contract for bytes is
+- [Very basic media editors](basic-media-editors.md), where an editor's contract for bytes is
   asked.

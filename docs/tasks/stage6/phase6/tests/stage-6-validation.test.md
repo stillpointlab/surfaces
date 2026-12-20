@@ -1,5 +1,7 @@
 ---
-column: todo
+column: done
+pr: 231
+completed: 2026-12-04
 created: 2026-11-28T18:10:00-07:00
 tags: [apps, formats]
 ---

@@ -1,5 +1,4 @@
 ---
-column: todo
 created: 2026-11-27T09:30:00-07:00
 tags: [formats, feature, spike]
 ---
@@ -12,7 +11,7 @@ tags: [formats, feature, spike]
 
 ## Question
 
-Jamie, 2026-11-27, on [signing a PDF](signing-a-pdf.md): "a signature drawn on the page. we can
+Jamie, 2026-11-27, on [signing a PDF](../../stage6/phase4/spikes/signing-a-pdf.md): "a signature drawn on the page. we can
 add verifiable as a spike". So: what would it take for a surface to show, check and make a
 digital signature on a PDF (a certificate and a hash over the file's bytes, PAdES), which a
 reader can verify and which breaks if the file changes?
@@ -33,14 +32,15 @@ To answer:
    passkey), a card or token, or a service. What may a page under our policies reach, and what
    must never pass through a host?
 5. **The bytes.** A signature is added to a PDF's end so that earlier signatures stay valid. What
-   that needs of the spike on writing bytes, and what the [drawn signature](signing-a-pdf.md)'s
+   that needs of the spike on writing bytes, and what the [drawn signature](../../stage6/phase4/spikes/signing-a-pdf.md)'s
    save must not do to a PDF signed this way.
 6. **Context Manager:** whether its own record of a check-in says anything a signature should
    carry, or stands in for one.
 
 ## Findings
 
-Not run yet.
+Not run yet. Stage 6 closed on 2026-12-05 without it, and the card went back to the pool on
+2026-12-19.
 
 ## Recommendation
 
@@ -48,8 +48,8 @@ None yet.
 
 ## References
 
-- [Signing a PDF](signing-a-pdf.md), the spike on a drawn signature, which this one was part of
+- [Signing a PDF](../../stage6/phase4/spikes/signing-a-pdf.md), the spike on a drawn signature, which this one was part of
   until Jamie's ruling.
 - `pdfjs-dist`: `types/src/display/api.d.ts` (`getSignatures`, `getSignatureData`).
-- The [media previews brief](../../phase1/briefs/media_previews.md): the spike on writing bytes
+- The [media previews brief](../../stage6/phase1/briefs/media_previews.md): the spike on writing bytes
   at the stage's close.

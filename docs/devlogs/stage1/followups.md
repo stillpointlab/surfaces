@@ -21,15 +21,15 @@ close, 2026-11-10, and each entry says where it went.
   - Dropped 2026-11-10 (Jamie): it would be a redesign.
 - 2026-11-02 (claude, phase 5 brief): image has no raw view. SVG is text, so a source view can
   follow under the raw view convention; the
-  [media formats seed](../../tasks/stage6/phase1/seeds/media-formats-preview-first.md) is the likely
+  [media formats seed](../../tasks/unassigned/seeds/media-formats-preview-first.md) is the likely
   home.
-  - Moved 2026-11-10 into the [media formats seed](../../tasks/stage6/phase1/seeds/media-formats-preview-first.md).
+  - Moved 2026-11-10 into the [media formats seed](../../tasks/unassigned/seeds/media-formats-preview-first.md).
 - 2026-11-02 (claude, phase 5, [#20](https://github.com/stillpointlab/surfaces/pull/20)): the format
   template is not a workspace, so a template change is proven by scaffolding a trial format with
   `npm run new-format`, testing it, then removing it and restoring the lockfile by hand. Worth
-  folding into the [one scaffold](../../tasks/stage6/phase1/seeds/one-scaffold-for-formats-and-apps.md)
+  folding into the [one scaffold](../../tasks/unassigned/seeds/one-scaffold-for-formats-and-apps.md)
   work.
-  - Moved 2026-11-10 into the [one scaffold seed](../../tasks/stage6/phase1/seeds/one-scaffold-for-formats-and-apps.md).
+  - Moved 2026-11-10 into the [one scaffold seed](../../tasks/unassigned/seeds/one-scaffold-for-formats-and-apps.md).
 - 2026-11-03 (claude, phase 6, [#30](https://github.com/stillpointlab/surfaces/pull/30)): raw views
   keep the embedded `<code-editor>`'s own Normal/Vim toolbar; Jamie left moving it into the format's
   toolbar open.

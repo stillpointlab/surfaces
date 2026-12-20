@@ -28,7 +28,7 @@ and sound and film after that.
 
 - At stage 6's opening Jamie named two candidates for stage 7: a
   [media manager](../../../unassigned/seeds/media-manager.md), or
-  [very basic media editors](../seeds/basic-media-editors.md) first, "so I can do extremely basic
+  [very basic media editors](../../../unassigned/seeds/basic-media-editors.md) first, "so I can do extremely basic
   media manipulation". On 2026-12-02 and 2026-12-03, ruling on the spike, he chose the editors and
   their order: "for me, image, sound and video are more important. signature seems like it comes
   in pdf editor later", and "yes, image editor first sounds correct".
@@ -37,7 +37,7 @@ and sound and film after that.
   to update npm outdated in surfaces. we can make that a part of phase 1 of the next phase that we
   can start now. phase 1 then can also contain spikes, briefs and specs for the image editor".
 - The seeds this grows from are in [`../seeds/`](../seeds/):
-  [very basic media editors](../seeds/basic-media-editors.md) and the
+  [very basic media editors](../../../unassigned/seeds/basic-media-editors.md) and the
   [basic image editor](../seeds/image-editor-basic.md) (import; crop, resize, rotate and flip; a
   source view for SVG). Left in the pool: the
   [intermediate image editor](../../../unassigned/seeds/image-editor-intermediate.md) (drawing

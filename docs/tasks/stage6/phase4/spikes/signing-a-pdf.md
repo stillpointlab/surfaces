@@ -19,7 +19,7 @@ supporting signing pdfs". Asked which signing, 2026-11-27: "a signature drawn on
 add verifiable as a spike". So this spike is the first of two: a person puts their signature on a
 page of a PDF, as they would sign a form, and the PDF is saved with it. It proves nothing by
 itself. A signature a reader can verify is
-[its own spike](a-pdf-signature-that-can-be-verified.md).
+[its own spike](../../../unassigned/spikes/a-pdf-signature-that-can-be-verified.md).
 
 To answer:
 
@@ -49,7 +49,7 @@ To answer:
    signing needs of it, and whether a first version could hand the person a download instead.
 6. **Where it belongs.** A preview does not write. Is signing an editor for the PDF format
    (`<pdf-editor>`, with the preview as it is), a mode of the preview, or a step of its own in a
-   host? It is nearer the [basic media editors](../../../stage7/phase1/seeds/basic-media-editors.md)
+   host? It is nearer the [basic media editors](../../../unassigned/seeds/basic-media-editors.md)
    than this stage's previews.
 7. **What it must not do:** send the signature anywhere, or leave it where the next person at
    the machine finds it without the first having chosen that.
@@ -312,7 +312,7 @@ Read, not run. It does not register the PDF format yet. A signed copy is a new v
 binary one, and waits on the writing-bytes spike as finding 5 does. **Who signed** is the one thing
 Context Manager knows and the PDF does not: the person logged in when the version was saved. A drawn
 signature proves nothing of who drew it, so the record of who saved it is the stronger claim, and a
-signature a reader can verify is [the other spike](a-pdf-signature-that-can-be-verified.md). pdf.js
+signature a reader can verify is [the other spike](../../../unassigned/spikes/a-pdf-signature-that-can-be-verified.md). pdf.js
 puts no name in the annotation unless given one (`/T`, read); the trial gives none. Its download
 needs nothing of its policy (finding 5); showing a chosen picture must not use an `img` with a
 `blob:` address, which its `img-src` refuses (read). The trial draws it on a canvas.
