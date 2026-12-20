@@ -287,9 +287,17 @@ civil values or spreadsheet serial days from December 30, 1899; rendering never 
 timezone.
 
 `getContent()` returns the exact original `.sheet` source until a value changes, including after
-cancel or undo-to-baseline. A real value edit returns one canonical document while retaining its
-embedded merged ranges and original LF or CRLF family. Call-site presentation remains view-only and
-is never serialized.
+cancel or undo-to-baseline. After a real edit:
+
+- **The envelope is written back as its own text** while the presentation is what the file holds:
+  a comment, the order of its keys, their spelling, and `format` given or left out all stay.
+- **A change to the presentation writes the envelope anew**, in one spelling: `sheet`, `format`,
+  then the rules in block style. That is a formatting or alignment edit, or a row or column moved
+  under a range. A comment in the envelope goes then.
+- **The body keeps its own line ending and its final newline or none**, whichever way the envelope
+  is written. Rows are written anew, so quotes a cell did not need go.
+
+Call-site presentation remains view-only and is never serialized.
 
 Editing the `.sheet` envelope itself, formulas, workbook formats, and direct Merge/Unmerge remain
 outside this package surface.

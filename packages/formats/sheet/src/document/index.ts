@@ -1,4 +1,4 @@
-export { parseSheetDocument, serializeSheetDocument } from './document';
+export { parseSheetDocument, serializeSheetDocument, splitSheetDocument } from './document';
 
 export type {
   ParsedSheetDocument,
@@ -7,5 +7,6 @@ export type {
   SheetDocumentError,
   SheetDocumentErrorCode,
   SheetDocumentInput,
+  SheetDocumentParts,
   SheetDocumentParseResult,
 } from './document';
