@@ -26,14 +26,14 @@ import type { FileChange, Result } from '@stillpointlab/common-format/app';
 // status these tests asserted; here they assert the code and, where the old
 // test did, the message. Linking, draft bases and seeding stay with the host.
 
-const KITCHEN_PATH = 'rooms/kitchen.yaml';
+const KITCHEN_PATH = 'zones/kitchen.yaml';
 const MANIFEST_V2 = 'version: 2\nlabel: Home\n';
 
 const house = (files: Record<string, string | null> = {}, taken?: string[]): InventorySnapshot =>
   snapshotOf({ ...HOUSE, ...files }, taken !== undefined ? { taken } : {});
 
 const configured = (kitchen = CONFIGURED_KITCHEN): InventorySnapshot =>
-  house({ 'inventory.yaml': CONFIGURED_MANIFEST, 'rooms/kitchen.yaml': kitchen });
+  house({ 'inventory.yaml': CONFIGURED_MANIFEST, 'zones/kitchen.yaml': kitchen });
 
 /** The one changed file's content, failing the test on a refusal. */
 function changed(result: { ok: boolean; changes?: { content: string }[] }): string {
@@ -80,31 +80,31 @@ describe('addInventoryItem', () => {
 
   it('refuses an unsupported-shape zone with the scan’s reason', () => {
     expect(
-      addInventoryItem(house({ 'rooms/kitchen.yaml': 'items: [flow]\n' }), {
+      addInventoryItem(house({ 'zones/kitchen.yaml': 'items: [flow]\n' }), {
         path: KITCHEN_PATH,
         item: { title: 'X' },
       })
-    ).toMatchObject({ ok: false, code: 'INVENTORY_ROOM_READ_ONLY' });
+    ).toMatchObject({ ok: false, code: 'INVENTORY_ZONE_READ_ONLY' });
   });
 
   it('refuses an unparseable zone', () => {
     expect(
-      addInventoryItem(house({ 'rooms/kitchen.yaml': 'items: [unclosed' }), {
+      addInventoryItem(house({ 'zones/kitchen.yaml': 'items: [unclosed' }), {
         path: KITCHEN_PATH,
         item: { title: 'X' },
       })
-    ).toMatchObject({ ok: false, code: 'INVENTORY_ROOM_READ_ONLY' });
+    ).toMatchObject({ ok: false, code: 'INVENTORY_ZONE_READ_ONLY' });
   });
 
   it('refuses a zone the host could not read', () => {
     expect(
-      addInventoryItem(house({ 'rooms/kitchen.yaml': null }), {
+      addInventoryItem(house({ 'zones/kitchen.yaml': null }), {
         path: KITCHEN_PATH,
         item: { title: 'X' },
       })
     ).toMatchObject({
       ok: false,
-      code: 'INVENTORY_ROOM_READ_ONLY',
+      code: 'INVENTORY_ZONE_READ_ONLY',
       message: 'zone file content is unavailable',
     });
   });
@@ -169,7 +169,7 @@ describe('addInventoryItem', () => {
 
   it('refuses an unknown zone', () => {
     expect(
-      addInventoryItem(house(), { path: 'rooms/garage.yaml', item: { title: 'X' } })
+      addInventoryItem(house(), { path: 'zones/garage.yaml', item: { title: 'X' } })
     ).toMatchObject({ ok: false, code: 'INVENTORY_ZONE_NOT_FOUND' });
   });
 
@@ -184,7 +184,7 @@ describe('every item op', () => {
   it('is refused while v2 configuration is invalid', () => {
     const snapshot = house({
       'inventory.yaml': 'version: 2\nfields: []\ncurrency: USD\n',
-      'rooms/kitchen.yaml': CONFIGURED_KITCHEN,
+      'zones/kitchen.yaml': CONFIGURED_KITCHEN,
     });
     const refusal = {
       ok: false,
@@ -255,7 +255,7 @@ describe('updateInventoryItem', () => {
 
   it('refuses a per-item read-only entry and leaves its sibling editable', () => {
     const snapshot = house({
-      'rooms/kitchen.yaml': [
+      'zones/kitchen.yaml': [
         'items:',
         '  - id: fancy',
         '    title: Fancy',
@@ -410,14 +410,14 @@ describe('deleteInventoryItem', () => {
 });
 
 describe('addInventoryZone', () => {
-  it('creates rooms/<slug>.yaml beside the manifest, holding its label', () => {
+  it('creates zones/<slug>.yaml beside the manifest, holding its label', () => {
     const snapshot = house();
     const result = addInventoryZone(snapshot, { title: 'Attic' });
     expect(result).toEqual({
       ok: true,
       slug: 'attic',
-      path: 'rooms/attic.yaml',
-      changes: [{ kind: 'create', path: 'rooms/attic.yaml', content: 'label: Attic\n' }],
+      path: 'zones/attic.yaml',
+      changes: [{ kind: 'create', path: 'zones/attic.yaml', content: 'label: Attic\n' }],
     });
     // In the overview straight away, empty; and writable, so items can follow.
     const next = applyChanges(snapshot, result.ok ? result.changes : []);
@@ -425,12 +425,12 @@ describe('addInventoryZone', () => {
     expect(space?.zones.map((zone) => zone.slug)).toEqual(['attic', 'kitchen', 'office']);
     expect(space?.zones.find((zone) => zone.slug === 'attic')).toMatchObject({
       label: 'Attic',
-      path: 'rooms/attic.yaml',
+      path: 'zones/attic.yaml',
       itemCount: 0,
       subtotal: 0,
     });
     expect(
-      addInventoryItem(next, { path: 'rooms/attic.yaml', item: { title: 'Lamp' } })
+      addInventoryItem(next, { path: 'zones/attic.yaml', item: { title: 'Lamp' } })
     ).toMatchObject({ ok: true, id: 'lamp' });
   });
 
@@ -439,7 +439,7 @@ describe('addInventoryZone', () => {
       snapshotOf({ 'home/inventory.yaml': MANIFEST_V2 }, { manifestPath: 'home/inventory.yaml' }),
       { title: 'Shed' }
     );
-    expect(result).toMatchObject({ ok: true, path: 'home/rooms/shed.yaml' });
+    expect(result).toMatchObject({ ok: true, path: 'home/zones/shed.yaml' });
   });
 
   it("quotes a title YAML would misread and slugs it for the file's name", () => {
@@ -447,29 +447,29 @@ describe('addInventoryZone', () => {
     expect(result).toMatchObject({
       ok: true,
       slug: 'attic-north-side',
-      changes: [{ path: 'rooms/attic-north-side.yaml', content: 'label: "Attic: north side"\n' }],
+      changes: [{ path: 'zones/attic-north-side.yaml', content: 'label: "Attic: north side"\n' }],
     });
   });
 
   it('refuses a title with no letters or numbers', () => {
     expect(addInventoryZone(house(), { title: '!!!' })).toMatchObject({
       ok: false,
-      code: 'INVENTORY_ROOM_NAME_INVALID',
+      code: 'INVENTORY_ZONE_NAME_INVALID',
     });
   });
 
   it('refuses a name already taken by a visible file', () => {
     expect(addInventoryZone(house(), { title: 'Kitchen' })).toEqual({
       ok: false,
-      code: 'INVENTORY_ROOM_EXISTS',
+      code: 'INVENTORY_ZONE_EXISTS',
       message: '“kitchen.yaml” already exists here',
     });
   });
 
   it('refuses a name the host has taken beyond what it shows', () => {
-    expect(addInventoryZone(house({}, ['rooms/attic.yaml']), { title: 'attic' })).toMatchObject({
+    expect(addInventoryZone(house({}, ['zones/attic.yaml']), { title: 'attic' })).toMatchObject({
       ok: false,
-      code: 'INVENTORY_ROOM_EXISTS',
+      code: 'INVENTORY_ZONE_EXISTS',
     });
   });
 

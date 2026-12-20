@@ -30,7 +30,7 @@ const item = (
 
 const zone = (overrides: Partial<SharedInventoryZone> & { slug: string }): SharedInventoryZone => ({
   label: overrides.slug,
-  path: `rooms/${overrides.slug}.yaml`,
+  path: `zones/${overrides.slug}.yaml`,
   items: [],
   totals: { itemCount: 0, value: 0, unvaluedCount: 0 },
   subtotal: 0,
@@ -276,9 +276,9 @@ describe('exportWarnings', () => {
     ];
     const text = exportWarnings(zones);
     expect(text.startsWith('Items and rooms excluded from this export:')).toBe(true);
-    expect(text).toContain('Attic (rooms/attic.yaml): room skipped — YAML parse error: bad');
+    expect(text).toContain('Attic (zones/attic.yaml): room skipped — YAML parse error: bad');
     expect(text).toContain(
-      `Kitchen (rooms/kitchen.yaml): 'Duplicate' skipped — duplicate id 'dup'`
+      `Kitchen (zones/kitchen.yaml): 'Duplicate' skipped — duplicate id 'dup'`
     );
   });
 

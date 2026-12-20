@@ -88,8 +88,7 @@ const noManifest = (): Failure =>
 
 /**
  * The item ops' shared gate: a valid schema, the zone, and a writable file
- * with content. Its messages, like the other messages users see, keep their
- * room wording: the zone rename changed names, not what users read.
+ * with content.
  */
 function writableZone(snapshot: InventorySnapshot, path: string): Result<WritableZone> {
   const resolved = resolveInventory(snapshot);
@@ -102,7 +101,7 @@ function writableZone(snapshot: InventorySnapshot, path: string): Result<Writabl
   if (!zone) return fail('INVENTORY_ZONE_NOT_FOUND', `No zone at “${path}”`);
   if (!zone.writable) {
     return fail(
-      'INVENTORY_ROOM_READ_ONLY',
+      'INVENTORY_ZONE_READ_ONLY',
       zone.readOnlyReason ?? zone.parseError ?? 'The zone file cannot be edited by the app'
     );
   }
@@ -123,7 +122,7 @@ function inManifestOrder(
 }
 
 /**
- * Seed a new zone: `rooms/<slug>.yaml` beside the manifest, holding its label.
+ * Seed a new zone: `zones/<slug>.yaml` beside the manifest, holding its label.
  * Collisions are refused, never disambiguated: a file named differently than
  * asked is more surprising than an error.
  */
@@ -138,11 +137,11 @@ export function addInventoryZone(
   }
   const slug = slugifyZoneTitle(op.title);
   if (slug === '') {
-    return fail('INVENTORY_ROOM_NAME_INVALID', 'The title must contain letters or numbers');
+    return fail('INVENTORY_ZONE_NAME_INVALID', 'The title must contain letters or numbers');
   }
-  const path = `${resolved.detection.roomsDir}/${slug}.yaml`;
+  const path = `${resolved.detection.zonesDir}/${slug}.yaml`;
   if (snapshot.paths.includes(path) || (snapshot.taken ?? []).includes(path)) {
-    return fail('INVENTORY_ROOM_EXISTS', `“${slug}.yaml” already exists here`);
+    return fail('INVENTORY_ZONE_EXISTS', `“${slug}.yaml” already exists here`);
   }
   return ok({
     slug,

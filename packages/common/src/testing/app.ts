@@ -114,7 +114,7 @@ export interface AppModuleOpCase {
 export interface AppPageCase {
   name: string;
   fixture: string;
-  /** The sub-path under the app's base, without its query: `''`, `/room/kitchen`. */
+  /** The sub-path under the app's base, without its query: `''`, `/zone/kitchen`. */
   path: string;
   /** The query, decoded. */
   query?: Readonly<Record<string, string>>;

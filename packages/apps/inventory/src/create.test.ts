@@ -39,8 +39,8 @@ describe('planInventoryCreate', () => {
     });
     expect(result.files.map((file) => file.path)).toEqual([
       'inventory/inventory.yaml',
-      'inventory/rooms/kitchen.yaml',
-      'inventory/rooms/garage.yaml',
+      'inventory/zones/kitchen.yaml',
+      'inventory/zones/garage.yaml',
     ]);
     expect(result.files.every((file) => file.kind === 'create')).toBe(true);
     expect(result.files[0]!.content).toBe(
@@ -126,11 +126,11 @@ describe('planInventoryCreate', () => {
   it('refuses a zone title that cannot name a file, and two titles that would name one', () => {
     expect(planInventoryCreate({ label: 'Home', zones: ['!!!'] })).toMatchObject({
       ok: false,
-      code: 'INVENTORY_ROOM_NAME_INVALID',
+      code: 'INVENTORY_ZONE_NAME_INVALID',
     });
     expect(planInventoryCreate({ label: 'Home', zones: ['Front Room', 'front-room'] })).toEqual({
       ok: false,
-      code: 'INVENTORY_ROOM_NAME_DUPLICATE',
+      code: 'INVENTORY_ZONE_NAME_DUPLICATE',
       message: 'Two zones would both be saved as “front-room.yaml”.',
       details: [{ field: 'zones', index: 1 }],
     });
@@ -149,11 +149,11 @@ describe('placeInventoryCreate', () => {
 
   it('refuses a seed path already taken, naming it', () => {
     expect(
-      placeInventoryCreate(kitchen(), { taken: ['README.md', 'inventory/rooms/kitchen.yaml'] })
+      placeInventoryCreate(kitchen(), { taken: ['README.md', 'inventory/zones/kitchen.yaml'] })
     ).toEqual({
       ok: false,
       code: 'INVENTORY_PATH_EXISTS',
-      message: '“inventory/rooms/kitchen.yaml” already exists',
+      message: '“inventory/zones/kitchen.yaml” already exists',
     });
   });
 
@@ -170,19 +170,19 @@ describe('placeInventoryCreate', () => {
     expect(
       placeInventoryCreate(plan({ label: 'Home', folder: 'home/inventory' }), { taken: ['home'] })
     ).toMatchObject({ code: 'INVENTORY_PATH_EXISTS', message: expect.stringContaining('“home”') });
-    // The same for `<folder>/rooms` when zones are asked for.
-    expect(placeInventoryCreate(kitchen(), { taken: ['inventory/rooms'] })).toMatchObject({
+    // The same for `<folder>/zones` when zones are asked for.
+    expect(placeInventoryCreate(kitchen(), { taken: ['inventory/zones'] })).toMatchObject({
       code: 'INVENTORY_PATH_EXISTS',
-      message: expect.stringContaining('“inventory/rooms”'),
+      message: expect.stringContaining('“inventory/zones”'),
     });
   });
 
   it('skips a resumed create’s own files and answers only what is missing', () => {
     const resumed = plan({ label: 'Maple Street House', zones: ['Kitchen', 'Garage'] });
-    const leftovers = ['inventory/inventory.yaml', 'inventory/rooms/kitchen.yaml'];
+    const leftovers = ['inventory/inventory.yaml', 'inventory/zones/kitchen.yaml'];
     const result = placeInventoryCreate(resumed, { taken: leftovers, reusable: leftovers });
     expect(result.ok && result.files.map((file) => file.path)).toEqual([
-      'inventory/rooms/garage.yaml',
+      'inventory/zones/garage.yaml',
     ]);
   });
 

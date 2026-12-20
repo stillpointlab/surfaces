@@ -7,10 +7,10 @@ export const INVENTORY_MANIFEST_FILENAME = 'inventory.yaml';
 
 /**
  * The folder a manifest's zones live in, beside it — convention, not
- * configuration. It keeps the storage name `rooms` (ADR-0022's file format, in
- * repositories that already exist); the app calls the groups zones.
+ * configuration, and the same for a version 1 and a version 2 inventory. It
+ * was `rooms` until stage 8; that name is not read.
  */
-export const INVENTORY_ROOMS_DIR = 'rooms';
+export const INVENTORY_ZONES_DIR = 'zones';
 
 function dirname(path: string): string {
   const index = path.lastIndexOf('/');
@@ -34,9 +34,9 @@ export interface InventoryDetection {
   manifestPath: string;
   /** The manifest's directory ('' at repo root) — the space's identity. */
   spacePath: string;
-  /** Repo-relative path of the `rooms/` folder (may not exist yet): the storage name. */
-  roomsDir: string;
-  /** Zone files directly under the `rooms/` folder, sorted by slug. */
+  /** Repo-relative path of the `zones/` folder (may not exist yet). */
+  zonesDir: string;
+  /** Zone files directly under the `zones/` folder, sorted by slug. */
   zones: InventoryZoneFile[];
 }
 
@@ -64,7 +64,7 @@ function unionBlobPaths(nodes: TreeNode[], appOnlyPaths: string[]): string[] {
  * The space anchored at ONE manifest path (ADR-0025: detection is a predicate,
  * not a search): the space is the manifest a view instance points at — never
  * a search for the shallowest one, which is the rule this ADR retired. Zones
- * are the convention: `rooms/*.yaml` directly beside the given manifest.
+ * are the convention: `zones/*.yaml` directly beside the given manifest.
  */
 export function detectInventoryAt(
   manifestPath: string,
@@ -72,21 +72,21 @@ export function detectInventoryAt(
   appOnlyPaths: string[] = []
 ): InventoryDetection {
   const spacePath = dirname(manifestPath);
-  const roomsDir = joinPath(spacePath, INVENTORY_ROOMS_DIR);
+  const zonesDir = joinPath(spacePath, INVENTORY_ZONES_DIR);
 
   const zones: InventoryZoneFile[] = unionBlobPaths(nodes, appOnlyPaths)
     .filter(
       (path) =>
-        path.startsWith(`${roomsDir}/`) &&
-        !path.slice(roomsDir.length + 1).includes('/') &&
+        path.startsWith(`${zonesDir}/`) &&
+        !path.slice(zonesDir.length + 1).includes('/') &&
         path.endsWith('.yaml')
     )
     .map((path) => ({
       path,
-      slug: path.slice(roomsDir.length + 1, -'.yaml'.length),
+      slug: path.slice(zonesDir.length + 1, -'.yaml'.length),
     }))
     .filter((zone) => zone.slug !== '')
     .sort((a, b) => a.slug.localeCompare(b.slug));
 
-  return { manifestPath, spacePath, roomsDir, zones };
+  return { manifestPath, spacePath, zonesDir, zones };
 }

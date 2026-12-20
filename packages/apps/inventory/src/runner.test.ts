@@ -29,13 +29,13 @@ const NOW = '2026-11-14T12:00:00.000Z';
 /** The legacy house at the root, and a configured workshop in a folder. */
 const FILES: Record<string, string> = {
   'inventory.yaml': MANIFEST,
-  'rooms/kitchen.yaml': KITCHEN,
-  'rooms/office.yaml': OFFICE,
+  'zones/kitchen.yaml': KITCHEN,
+  'zones/office.yaml': OFFICE,
 };
 const WORKSHOP: Record<string, string> = {
   'README.md': 'The repository.\n',
   'workshop/inventory.yaml': CONFIGURED_MANIFEST,
-  'workshop/rooms/kitchen.yaml': CONFIGURED_KITCHEN,
+  'workshop/zones/kitchen.yaml': CONFIGURED_KITCHEN,
 };
 
 function hostOver(
@@ -61,9 +61,9 @@ describe('inventory on the runner', () => {
     });
     if (!answer.ok) throw new Error(answer.message);
     const space = (answer.reply as { space: SharedInventorySpace }).space;
-    expect(space.zones.map((zone) => zone.path)).toContain('rooms/garage.yaml');
-    expect(space.dirty).toEqual([{ path: 'rooms/garage.yaml', kind: 'zone', newFile: true }]);
-    expect(host.port.changes()).toEqual([{ path: 'rooms/garage.yaml', status: 'new' }]);
+    expect(space.zones.map((zone) => zone.path)).toContain('zones/garage.yaml');
+    expect(space.dirty).toEqual([{ path: 'zones/garage.yaml', kind: 'zone', newFile: true }]);
+    expect(host.port.changes()).toEqual([{ path: 'zones/garage.yaml', status: 'new' }]);
     expect(typeof answer.revision).toBe('string');
   });
 
@@ -72,7 +72,7 @@ describe('inventory on the runner', () => {
     const answer = await runOp(host, module, 'workshop/inventory.yaml', {
       op: {
         type: 'add-item',
-        path: 'workshop/rooms/kitchen.yaml',
+        path: 'workshop/zones/kitchen.yaml',
         item: { title: 'Kettle', fieldValues: { owner: 'Jamie' } },
       },
     });
@@ -80,7 +80,7 @@ describe('inventory on the runner', () => {
     const state = (answer.reply as { state: SharedInventoryZoneState }).state;
     expect(JSON.stringify(state)).toContain('Kettle');
     expect(host.port.changes()).toEqual([
-      { path: 'workshop/rooms/kitchen.yaml', status: 'changed', base: CONFIGURED_KITCHEN },
+      { path: 'workshop/zones/kitchen.yaml', status: 'changed', base: CONFIGURED_KITCHEN },
     ]);
   });
 
@@ -88,10 +88,10 @@ describe('inventory on the runner', () => {
     const host = hostOver(FILES);
     const before = await projectView(host, module, 'inventory.yaml', { type: 'space' });
     expect(before.ok && (before.state as SharedInventorySpace).dirty).toEqual([]);
-    await host.port.put([{ kind: 'write', path: 'rooms/office.yaml', content: `${OFFICE}\n` }]);
+    await host.port.put([{ kind: 'write', path: 'zones/office.yaml', content: `${OFFICE}\n` }]);
     const after = await projectView(host, module, 'inventory.yaml', { type: 'space' });
     expect(after.ok && (after.state as SharedInventorySpace).dirty).toEqual([
-      { path: 'rooms/office.yaml', kind: 'zone' },
+      { path: 'zones/office.yaml', kind: 'zone' },
     ]);
     expect(after.ok && before.ok && after.revision !== before.revision).toBe(true);
   });
@@ -109,14 +109,14 @@ describe('inventory on the runner', () => {
     const host = hostOver(FILES, async (port) => {
       if (once) return;
       once = true;
-      await port.put([{ kind: 'write', path: 'rooms/kitchen.yaml', content: `${KITCHEN}\n` }]);
+      await port.put([{ kind: 'write', path: 'zones/kitchen.yaml', content: `${KITCHEN}\n` }]);
     });
     const answer = await runOp(host, module, 'inventory.yaml', {
-      op: { type: 'add-item', path: 'rooms/kitchen.yaml', item: { title: 'Kettle' } },
+      op: { type: 'add-item', path: 'zones/kitchen.yaml', item: { title: 'Kettle' } },
     });
     expect(answer).toMatchObject({ ok: false, code: 'HOST_FILE_CHANGED' });
     expect(hostRefusalClass('HOST_FILE_CHANGED')).toBe('conflict');
-    expect(host.port.files()['rooms/kitchen.yaml']).toBe(`${KITCHEN}\n`);
+    expect(host.port.files()['zones/kitchen.yaml']).toBe(`${KITCHEN}\n`);
   });
 
   it('leaves a manifest the core refuses to the core, as Context Manager does', async () => {
@@ -125,7 +125,7 @@ describe('inventory on the runner', () => {
       'inventory.yaml': 'version: 2\nfields: []\ncurrency: USD\n',
     });
     const answer = await runOp(host, module, 'inventory.yaml', {
-      op: { type: 'add-item', path: 'rooms/kitchen.yaml', item: { title: 'X' } },
+      op: { type: 'add-item', path: 'zones/kitchen.yaml', item: { title: 'X' } },
     });
     expect(answer).toMatchObject({ ok: false, code: 'INVENTORY_SCHEMA_INVALID' });
     expect(inventoryModule.refusalClass('INVENTORY_SCHEMA_INVALID', 'add-item')).toBe('conflict');
@@ -143,7 +143,7 @@ describe('inventory on the runner', () => {
     expect(Object.keys(host.port.files()).sort()).toEqual([
       'README.md',
       'home/inventory.yaml',
-      'home/rooms/garage.yaml',
+      'home/zones/garage.yaml',
     ]);
     const space = await projectView(host, module, 'home/inventory.yaml', { type: 'space' });
     expect(space.ok && (space.state as SharedInventorySpace).label).toBe('Home');

@@ -132,7 +132,7 @@ export interface HostClient {
   apps(): Promise<FoundInstance[]>;
   /**
    * One page of an instance: `path` is its sub-path under the instance
-   * (`''`, `/room/kitchen`) and `query` its query, both still encoded.
+   * (`''`, `/zone/kitchen`) and `query` its query, both still encoded.
    */
   appPage(manifestPath: string, path: string, query: string): Promise<Result<AppPageAnswer>>;
   /** One view of an instance, for a shell's `project`. */

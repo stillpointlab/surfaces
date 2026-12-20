@@ -83,7 +83,7 @@ function start(
   history.replaceState(null, '', `/${hash}`);
   host = fakeHost({
     'places/home/inventory.yaml': 'label: House\n',
-    'places/home/rooms/kitchen.md': 'kitchen',
+    'places/home/zones/kitchen.md': 'kitchen',
     'places/notes.md': 'notes',
     'tasks.yaml': 'tasks',
     'todo/a.md': 'a',
@@ -150,7 +150,7 @@ describe('the row and the lock', () => {
     start(
       '',
       [HOME, ROOT],
-      (fake) => (fake.statuses = { 'places/home/rooms/kitchen.md': 'changed' })
+      (fake) => (fake.statuses = { 'places/home/zones/kitchen.md': 'changed' })
     );
     await page.ready;
     page.tree.openPaths = ['places'];
@@ -160,8 +160,8 @@ describe('the row and the lock', () => {
     expect(home.querySelector('.unlocked')).toBeNull();
     expect(home.hasAttribute('aria-expanded')).toBe(false);
     expect(home.querySelector('.dot')).not.toBeNull();
-    page.tree.reveal('places/home/rooms/kitchen.md');
-    expect(row('places/home/rooms/kitchen.md')).toBeNull();
+    page.tree.reveal('places/home/zones/kitchen.md');
+    expect(row('places/home/zones/kitchen.md')).toBeNull();
     expect(row('places/notes.md')).not.toBeNull();
   });
 
@@ -245,7 +245,7 @@ describe('the row and the lock', () => {
   });
 
   it('asks before locking files when one of them has unsaved edits, and keeps them if declined', async () => {
-    start('#/edit/places/home/rooms/kitchen.md', [{ ...HOME, unlocked: true }]);
+    start('#/edit/places/home/zones/kitchen.md', [{ ...HOME, unlocked: true }]);
     await page.ready;
     await settle();
     const editor = $('.pane-body').firstElementChild as unknown as FakeEditor;
@@ -260,14 +260,14 @@ describe('the row and the lock', () => {
     await answer('confirm');
     await settle();
     expect(host.appCalls).toEqual(['lock:places/home/inventory.yaml:true']);
-    expect(location.hash).toBe('#/file/places/home/rooms/kitchen.md');
+    expect(location.hash).toBe('#/file/places/home/zones/kitchen.md');
     expect($('.pane-locked').hidden).toBe(false);
   });
 
   it('never mounts the editor for a locked file opened by its address, however slow the listing', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((go) => (release = go));
-    start('#/edit/places/home/rooms/kitchen.md', [HOME, ROOT], (held) => {
+    start('#/edit/places/home/zones/kitchen.md', [HOME, ROOT], (held) => {
       const apps = held.apps.bind(held);
       held.apps = async () => {
         await gate;
@@ -301,10 +301,10 @@ describe('the row and the lock', () => {
   });
 
   it('opens a locked file by its address in the preview, with the locked line', async () => {
-    start('#/edit/places/home/rooms/kitchen.md');
+    start('#/edit/places/home/zones/kitchen.md');
     await page.ready;
     await settle();
-    expect(location.hash).toBe('#/file/places/home/rooms/kitchen.md');
+    expect(location.hash).toBe('#/file/places/home/zones/kitchen.md');
     expect($('.pane-body').firstElementChild!.localName).toBe('fake-preview');
     expect($('.pane-locked').textContent).toBe(
       'This file belongs to \u2068Maple St House\u2069, whose files are locked, so it opens in its preview. Show the app’s files to edit it here.'
@@ -334,10 +334,10 @@ describe('the row and the lock', () => {
 
 describe('the app pane', () => {
   it('opens an app’s address after the first listing, with its sub-path and query', async () => {
-    start('#/app/places/home/inventory.yaml/room/kitchen?x=1');
+    start('#/app/places/home/inventory.yaml/zone/kitchen?x=1');
     await page.ready;
     await settle();
-    expect(host.appCalls).toEqual(['page:places/home/inventory.yaml/room/kitchen?x=1']);
+    expect(host.appCalls).toEqual(['page:places/home/inventory.yaml/zone/kitchen?x=1']);
     expect(page.tree.selected).toBe('places/home');
   });
 
@@ -432,9 +432,9 @@ describe('the app pane', () => {
     expect(row('docs/new.md')).not.toBeNull();
     const linked = await requestOp(shell(), {
       type: 'link-editor',
-      path: 'places/home/rooms/kitchen.md',
+      path: 'places/home/zones/kitchen.md',
     } as never);
-    expect(linked).toEqual({ ok: true, href: '#/edit/places/home/rooms/kitchen.md' });
+    expect(linked).toEqual({ ok: true, href: '#/edit/places/home/zones/kitchen.md' });
     expect(host.ops).toEqual([]);
   });
 
@@ -443,15 +443,15 @@ describe('the app pane', () => {
     await page.ready;
     await openHome();
     const inPage = new CustomEvent('navigate', {
-      detail: { href: '#/app/places/home/inventory.yaml/room/kitchen' },
+      detail: { href: '#/app/places/home/inventory.yaml/zone/kitchen' },
       bubbles: true,
       cancelable: true,
     });
     shell().dispatchEvent(inPage);
     expect(inPage.defaultPrevented).toBe(true);
     await settle();
-    expect(location.hash).toBe('#/app/places/home/inventory.yaml/room/kitchen');
-    expect(host.appCalls.at(-1)).toBe('page:places/home/inventory.yaml/room/kitchen');
+    expect(location.hash).toBe('#/app/places/home/inventory.yaml/zone/kitchen');
+    expect(host.appCalls.at(-1)).toBe('page:places/home/inventory.yaml/zone/kitchen');
     const away = new CustomEvent('navigate', {
       detail: { href: 'https://example.com/' },
       bubbles: true,
@@ -475,13 +475,13 @@ describe('the app pane', () => {
     await openHome();
     shell().dispatchEvent(
       new CustomEvent('navigate', {
-        detail: { href: '#/edit/places/home/rooms/kitchen.md' },
+        detail: { href: '#/edit/places/home/zones/kitchen.md' },
         bubbles: true,
         cancelable: true,
       })
     );
     await settle();
-    expect(location.hash).toBe('#/file/places/home/rooms/kitchen.md');
+    expect(location.hash).toBe('#/file/places/home/zones/kitchen.md');
     expect($('.pane-locked').hidden).toBe(false);
   });
 
@@ -541,7 +541,7 @@ describe('the app pane staying current', () => {
     await settle();
     expect(host.appCalls).toEqual([]);
     revisionWill('r1');
-    host.emit({ type: 'changed', paths: ['places/home/rooms/kitchen.md'] });
+    host.emit({ type: 'changed', paths: ['places/home/zones/kitchen.md'] });
     await settle();
     expect(host.appCalls).toEqual(['page:places/home/inventory.yaml']);
     expect(shell().inputs.at(-1)!.state).toEqual({ revision: 'r1' });
@@ -570,7 +570,7 @@ describe('the app pane staying current', () => {
     await settle();
     // The op's write is reported before its answer: the read waits.
     revisionWill('op1');
-    host.emit({ type: 'changed', paths: ['places/home/rooms/attic.md'] });
+    host.emit({ type: 'changed', paths: ['places/home/zones/attic.md'] });
     host.emit({ type: 'listed' });
     host.emit({ type: 'status' });
     await settle();
@@ -651,7 +651,7 @@ describe('the app pane staying current', () => {
   it('answers an app’s check-in with the commit, and the page follows it', async () => {
     start('', [HOME, ROOT], (fake) => {
       fake.gitInfo = { state: 'repository', branch: 'main' };
-      fake.statuses = { 'places/home/rooms/kitchen.md': 'changed', 'notes.md': 'new' };
+      fake.statuses = { 'places/home/zones/kitchen.md': 'changed', 'notes.md': 'new' };
     });
     await page.ready;
     await openHome();
@@ -662,7 +662,7 @@ describe('the app pane staying current', () => {
 
     const reply = await requestOp(shell(), {
       type: 'checkin',
-      paths: ['places/home/rooms/kitchen.md'],
+      paths: ['places/home/zones/kitchen.md'],
       title: ' Kitchen ',
       body: '\nTwo chairs.\n',
       branch: 'topic',
@@ -670,7 +670,7 @@ describe('the app pane staying current', () => {
     } as never);
     expect(host.commits).toEqual([
       {
-        paths: ['places/home/rooms/kitchen.md'],
+        paths: ['places/home/zones/kitchen.md'],
         message: 'Kitchen\n\nTwo chairs.',
         branch: 'topic',
       },
@@ -687,14 +687,14 @@ describe('the app pane staying current', () => {
   it('an app’s check-in with no title is “<the instance’s name> check-in”; a refusal goes back as it is', async () => {
     start('', [HOME, ROOT], (fake) => {
       fake.gitInfo = { state: 'repository', branch: 'main' };
-      fake.statuses = { 'places/home/rooms/kitchen.md': 'changed' };
+      fake.statuses = { 'places/home/zones/kitchen.md': 'changed' };
     });
     await page.ready;
     await openHome();
     host.refuseNextCommit = { code: 'HOST_GIT_FAILED', message: 'git said:\nhook failed' };
     const refused = await requestOp(shell(), {
       type: 'checkin',
-      paths: ['places/home/rooms/kitchen.md'],
+      paths: ['places/home/zones/kitchen.md'],
     } as never);
     expect(refused).toEqual({
       ok: false,
@@ -702,7 +702,7 @@ describe('the app pane staying current', () => {
       message: 'git said:\nhook failed',
     });
     expect(host.commits[0]).toEqual({
-      paths: ['places/home/rooms/kitchen.md'],
+      paths: ['places/home/zones/kitchen.md'],
       message: 'Maple St House check-in',
     });
     const invalid = await requestOp(shell(), { type: 'checkin', paths: 'x' } as never);
@@ -731,7 +731,7 @@ it('loads an app’s shell once for the instance it shows', async () => {
   start();
   await page.ready;
   await openHome();
-  await openHome('/room/kitchen');
+  await openHome('/zone/kitchen');
   expect(loads).toBe(1);
   expect($('fake-shell')).not.toBeNull();
 });

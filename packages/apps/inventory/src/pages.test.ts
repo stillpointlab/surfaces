@@ -19,23 +19,28 @@ async function resolve(subPath: string): Promise<AppPageResolution | null> {
 }
 
 describe('inventoryPages', () => {
-  it('shows the overview at the base, and a zone at /room/<slug>', async () => {
+  it('shows the overview at the base, and a zone at /zone/<slug>', async () => {
     expect(await resolve('')).toEqual({ view: { type: 'space' } });
-    expect(await resolve('/room/kitchen')).toEqual({ view: { type: 'zone', slug: 'kitchen' } });
+    expect(await resolve('/zone/kitchen')).toEqual({ view: { type: 'zone', slug: 'kitchen' } });
+  });
+
+  // The page was at /room/<slug> until stage 8. Nothing redirects from it.
+  it('has no page at the old path', async () => {
+    expect(await resolve('/room/kitchen')).toBeNull();
   });
 
   // Context Manager at 8fa439ba: "rejects a zone slug containing a path
   // separator" (it answered 400; a page here answers not found).
   it('answers not found for a slug that is not one path segment', async () => {
-    expect(await resolve('/room/a%2Fb')).toEqual({ notFound: true });
-    expect(await resolve('/room/a%5Cb')).toEqual({ notFound: true });
+    expect(await resolve('/zone/a%2Fb')).toEqual({ notFound: true });
+    expect(await resolve('/zone/a%5Cb')).toEqual({ notFound: true });
   });
 
   it('takes a slug of up to 200 characters', async () => {
-    expect(await resolve(`/room/${'x'.repeat(200)}`)).toEqual({
+    expect(await resolve(`/zone/${'x'.repeat(200)}`)).toEqual({
       view: { type: 'zone', slug: 'x'.repeat(200) },
     });
-    expect(await resolve(`/room/${'x'.repeat(201)}`)).toEqual({ notFound: true });
+    expect(await resolve(`/zone/${'x'.repeat(201)}`)).toEqual({ notFound: true });
   });
 
   it('titles a page by the space’s label or the zone’s', () => {

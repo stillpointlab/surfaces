@@ -16,18 +16,18 @@ export interface InventoryExports {
   zone?(path: string): string;
 }
 
-/** `rooms/attic.yaml` → `attic`: a zone's slug is its file's name without the extension. */
+/** `zones/attic.yaml` → `attic`: a zone's slug is its file's name without the extension. */
 export function zoneSlugOfPath(path: string): string {
   const file = path.slice(path.lastIndexOf('/') + 1);
   return file.replace(/\.ya?ml$/i, '');
 }
 
-/** The page that shows one zone, from the module's pages: `/room/:roomSlug`. */
-const ZONE_PAGE = inventoryPages.find((page) => page.path.endsWith('/:roomSlug'))!.path;
+/** The page that shows one zone, from the module's pages: `/zone/:zoneSlug`. */
+const ZONE_PAGE = inventoryPages.find((page) => page.path.endsWith('/:zoneSlug'))!.path;
 
 /** A zone's page under `base`. */
 export function zoneHref(base: string, slug: string): string {
-  return pageHref(base, ZONE_PAGE, { roomSlug: slug });
+  return pageHref(base, ZONE_PAGE, { zoneSlug: slug });
 }
 
 /** The exports in a host's `extras`, keeping only what has the right shape. */

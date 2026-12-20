@@ -8,7 +8,7 @@
 import { fail, ok, placeNewFiles } from '@stillpointlab/common-format/app';
 
 import { checkInventoryCreate } from './createRules.js';
-import { INVENTORY_MANIFEST_FILENAME, INVENTORY_ROOMS_DIR } from './detection.js';
+import { INVENTORY_MANIFEST_FILENAME, INVENTORY_ZONES_DIR } from './detection.js';
 import { parseInventoryManifest } from './manifest.js';
 import { manifestSeedContent } from './manifestSeed.js';
 import { INVENTORY_DEFAULT_FOLDER } from './paths.js';
@@ -66,7 +66,7 @@ export function planInventoryCreate(input: CreateInventoryInput): Result<Invento
     );
   }
   const manifestPath = `${folder}/${INVENTORY_MANIFEST_FILENAME}`;
-  const roomsDir = `${folder}/${INVENTORY_ROOMS_DIR}`;
+  const zonesDir = `${folder}/${INVENTORY_ZONES_DIR}`;
 
   const files: InventoryCreatePlan['files'] = [
     { kind: 'create', path: manifestPath, content: manifestContent },
@@ -75,7 +75,7 @@ export function planInventoryCreate(input: CreateInventoryInput): Result<Invento
   for (const title of input.zones ?? []) {
     files.push({
       kind: 'create',
-      path: `${roomsDir}/${slugifyZoneTitle(title)}.yaml`,
+      path: `${zonesDir}/${slugifyZoneTitle(title)}.yaml`,
       content: zoneSeedContent(title),
     });
   }

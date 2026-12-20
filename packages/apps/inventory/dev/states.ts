@@ -26,7 +26,7 @@ export function configuredOverview(): SharedInventorySpace {
       {
         slug: 'workshop',
         label: 'Workshop floor',
-        path: 'inventory/rooms/workshop.yaml',
+        path: 'inventory/zones/workshop.yaml',
         itemCount: 2,
         totals: clone(CONFIGURED_ZONE.zone.totals),
         needsAttentionCount: 1,
@@ -34,7 +34,7 @@ export function configuredOverview(): SharedInventorySpace {
       {
         slug: 'shed',
         label: 'Shed',
-        path: 'inventory/rooms/shed.yaml',
+        path: 'inventory/zones/shed.yaml',
         itemCount: 0,
         totals: { itemCount: 0 },
         needsAttentionCount: 0,
@@ -42,7 +42,7 @@ export function configuredOverview(): SharedInventorySpace {
       {
         slug: 'loft',
         label: 'Loft',
-        path: 'inventory/rooms/loft.yaml',
+        path: 'inventory/zones/loft.yaml',
         itemCount: 0,
         totals: { itemCount: 0 },
         needsAttentionCount: 0,
@@ -51,7 +51,7 @@ export function configuredOverview(): SharedInventorySpace {
     ],
     totals: clone(CONFIGURED_ZONE.zone.totals),
     enabled: true,
-    dirty: [{ path: 'inventory/rooms/workshop.yaml', kind: 'zone' }],
+    dirty: [{ path: 'inventory/zones/workshop.yaml', kind: 'zone' }],
     warnings: [],
   };
 }

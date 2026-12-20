@@ -180,12 +180,12 @@ describe('<spl-inventory-app> views', () => {
 describe('<spl-inventory-app> links', () => {
   it('links each zone under a path base', () => {
     const el = mountShell(spaceInput());
-    expect(zoneLinks(el)).toEqual([`${PATH_BASE}/room/kitchen`]);
+    expect(zoneLinks(el)).toEqual([`${PATH_BASE}/zone/kitchen`]);
   });
 
   it('links each zone under a fragment base, joined as text', () => {
     const el = mountShell(spaceInput({ base: FRAGMENT_BASE }));
-    expect(zoneLinks(el)).toEqual([`${FRAGMENT_BASE}/room/kitchen`]);
+    expect(zoneLinks(el)).toEqual([`${FRAGMENT_BASE}/zone/kitchen`]);
 
     el.setState(zoneInput({ base: FRAGMENT_BASE }));
     expect(el.querySelector('a.back-button')?.getAttribute('href')).toBe(FRAGMENT_BASE);
@@ -193,21 +193,21 @@ describe('<spl-inventory-app> links', () => {
 
   it('drops one trailing slash from the base', () => {
     const el = mountShell(spaceInput({ base: `${PATH_BASE}/` }));
-    expect(zoneLinks(el)).toEqual([`${PATH_BASE}/room/kitchen`]);
+    expect(zoneLinks(el)).toEqual([`${PATH_BASE}/zone/kitchen`]);
   });
 
   it('uses the slug a state carries, encoded, and the file’s name otherwise', () => {
     const odd: SharedInventorySpace = {
       ...SPACE,
       zones: [
-        { ...SPACE.zones[0]!, slug: 'pantry & larder', path: 'rooms/pantry.yaml' },
-        { ...SPACE.zones[0]!, slug: undefined as unknown as string, path: 'rooms/Shed.YML' },
+        { ...SPACE.zones[0]!, slug: 'pantry & larder', path: 'zones/pantry.yaml' },
+        { ...SPACE.zones[0]!, slug: undefined as unknown as string, path: 'zones/Shed.YML' },
       ],
     };
     const el = mountShell(spaceInput({ state: odd }));
     expect(zoneLinks(el)).toEqual([
-      `${PATH_BASE}/room/${encodeURIComponent('pantry & larder')}`,
-      `${PATH_BASE}/room/Shed`,
+      `${PATH_BASE}/zone/${encodeURIComponent('pantry & larder')}`,
+      `${PATH_BASE}/zone/Shed`,
     ]);
   });
 });
@@ -273,12 +273,12 @@ describe('<spl-inventory-app> learn and opView', () => {
     const el = mountShell(spaceInput());
     const space: SharedInventorySpace = {
       ...SPACE,
-      zones: [...SPACE.zones, { ...SPACE.zones[0]!, slug: 'attic-2', path: 'rooms/attic.yaml' }],
+      zones: [...SPACE.zones, { ...SPACE.zones[0]!, slug: 'attic-2', path: 'zones/attic.yaml' }],
     };
 
     el.learn({ type: 'add-zone' }, ok({ space }));
     el.querySelector('spl-inventory-overview')!.setState(space);
-    expect(zoneLinks(el)).toContain(`${PATH_BASE}/room/attic-2`);
+    expect(zoneLinks(el)).toContain(`${PATH_BASE}/zone/attic-2`);
   });
 
   it('leaves the title alone for a reply that is not its view’s', () => {
@@ -311,7 +311,7 @@ describe('<spl-inventory-app> requests', () => {
     link.dispatchEvent(click);
     document.removeEventListener('navigate', claim);
 
-    expect(seen).toEqual([`${PATH_BASE}/room/kitchen`]);
+    expect(seen).toEqual([`${PATH_BASE}/zone/kitchen`]);
     expect(click.defaultPrevented).toBe(true);
   });
 
@@ -345,7 +345,7 @@ describe('<spl-inventory-app> requests', () => {
 
   it('lets its elements’ requests through, bubbling, except check-in, which it takes', async () => {
     const el = mountShell(
-      spaceInput({ state: { ...SPACE, dirty: [{ path: 'rooms/kitchen.yaml', kind: 'zone' }] } })
+      spaceInput({ state: { ...SPACE, dirty: [{ path: 'zones/kitchen.yaml', kind: 'zone' }] } })
     );
     const seen = collectRequests();
     const onShell: string[] = [];
@@ -402,8 +402,8 @@ describe('<spl-inventory-app> requests', () => {
 describe('<spl-inventory-app> check-in', () => {
   const DIRTY: SharedInventorySpace['dirty'] = [
     { path: 'inventory.yaml', kind: 'manifest' },
-    { path: 'rooms/kitchen.yaml', kind: 'zone' },
-    { path: 'rooms/attic.yaml', kind: 'zone', newFile: true },
+    { path: 'zones/kitchen.yaml', kind: 'zone' },
+    { path: 'zones/attic.yaml', kind: 'zone', newFile: true },
   ];
 
   const checkIn = (el: InventoryApp): void =>
@@ -416,8 +416,8 @@ describe('<spl-inventory-app> check-in', () => {
     expect(review.isOpen).toBe(true);
     expect(reviewRows(el)).toEqual([
       { checked: true, path: 'inventory.yaml', label: 'manifest' },
-      { checked: true, path: 'rooms/kitchen.yaml', label: 'changed' },
-      { checked: true, path: 'rooms/attic.yaml', label: 'new' },
+      { checked: true, path: 'zones/kitchen.yaml', label: 'changed' },
+      { checked: true, path: 'zones/attic.yaml', label: 'new' },
     ]);
     const title = review.querySelector<HTMLInputElement>('.checkin-review-title')!;
     expect(title.value).toBe('');
@@ -432,7 +432,7 @@ describe('<spl-inventory-app> check-in', () => {
   it('opens on a zone’s dirty files too', () => {
     const el = mountShell(zoneInput({ state: { ...CONFIGURED_ZONE, dirty: DIRTY.slice(1, 2) } }));
     checkIn(el);
-    expect(reviewRows(el).map((row) => row.path)).toEqual(['rooms/kitchen.yaml']);
+    expect(reviewRows(el).map((row) => row.path)).toEqual(['zones/kitchen.yaml']);
   });
 
   it('takes the host’s words and branch', () => {
@@ -470,15 +470,15 @@ describe('<spl-inventory-app> check-in', () => {
   it('follows the state set again while it is open, keeping the checks', () => {
     const el = mountShell(spaceInput({ state: { ...SPACE, dirty: DIRTY } }));
     checkIn(el);
-    reviewOf(el).querySelector<HTMLInputElement>('[data-path="rooms/kitchen.yaml"]')!.click();
+    reviewOf(el).querySelector<HTMLInputElement>('[data-path="zones/kitchen.yaml"]')!.click();
     el.setState(
       spaceInput({
-        state: { ...SPACE, dirty: [DIRTY[1]!, { path: 'rooms/shed.yaml', kind: 'zone' }] },
+        state: { ...SPACE, dirty: [DIRTY[1]!, { path: 'zones/shed.yaml', kind: 'zone' }] },
       })
     );
     expect(reviewRows(el)).toEqual([
-      { checked: false, path: 'rooms/kitchen.yaml', label: 'changed' },
-      { checked: false, path: 'rooms/shed.yaml', label: 'changed' },
+      { checked: false, path: 'zones/kitchen.yaml', label: 'changed' },
+      { checked: false, path: 'zones/shed.yaml', label: 'changed' },
     ]);
   });
 
@@ -488,7 +488,7 @@ describe('<spl-inventory-app> check-in', () => {
     el.querySelector('spl-inventory-overview')!.dispatchEvent(
       new CustomEvent('checkin-request', { bubbles: true, composed: true })
     );
-    expect(reviewRows(el).map((row) => row.path)).toEqual(['rooms/attic.yaml']);
+    expect(reviewRows(el).map((row) => row.path)).toEqual(['zones/attic.yaml']);
   });
 
   it('asks its host `checkin` by path, and a reply closes the review with its notice', async () => {
@@ -505,13 +505,13 @@ describe('<spl-inventory-app> check-in', () => {
     review.querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();
     await tick();
     seen.stop();
-    expect(asked).toEqual([{ type: 'checkin', paths: ['rooms/kitchen.yaml', 'rooms/attic.yaml'] }]);
+    expect(asked).toEqual([{ type: 'checkin', paths: ['zones/kitchen.yaml', 'zones/attic.yaml'] }]);
     expect(review.isOpen).toBe(false);
     expect(seen.names).toEqual(['notification']);
   });
 
   it('a zone renamed by hand is a "moved" row, and its check-in takes both paths', async () => {
-    const moved = [{ path: 'rooms/kitchen.yaml', kind: 'zone', movedFrom: 'rooms/galley.yaml' }];
+    const moved = [{ path: 'zones/kitchen.yaml', kind: 'zone', movedFrom: 'zones/galley.yaml' }];
     const el = mountShell(spaceInput({ state: { ...SPACE, dirty: moved } }));
     const asked: AppOp<InventoryOps & AppShellOps>[] = [];
     answerOps<InventoryOps & AppShellOps>(el, (op): Result<object> => {
@@ -520,12 +520,12 @@ describe('<spl-inventory-app> check-in', () => {
     });
     checkIn(el);
     expect(reviewRows(el)).toEqual([
-      { checked: true, path: 'rooms/galley.yaml → rooms/kitchen.yaml', label: 'moved' },
+      { checked: true, path: 'zones/galley.yaml → zones/kitchen.yaml', label: 'moved' },
     ]);
     reviewOf(el).querySelector<HTMLButtonElement>('[data-answer="confirm"]')!.click();
     await tick();
     expect(asked).toEqual([
-      { type: 'checkin', paths: ['rooms/kitchen.yaml', 'rooms/galley.yaml'] },
+      { type: 'checkin', paths: ['zones/kitchen.yaml', 'zones/galley.yaml'] },
     ]);
   });
 

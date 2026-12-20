@@ -45,7 +45,7 @@ export class InventoryOverview
     return html`
       <div class="inventory-notice inventory-notice--info">
         <span class="inventory-notice-heading">This repository has no inventory yet</span>
-        <p>Create an <code>inventory.yaml</code> with <code>version: 2</code>, then add zone files under the adjacent <code>rooms/</code> directory.</p>
+        <p>Create an <code>inventory.yaml</code> with <code>version: 2</code>, then add zone files under the adjacent <code>zones/</code> directory.</p>
       </div>`;
   }
 
@@ -66,7 +66,7 @@ export class InventoryOverview
     const links = this.links;
     const zones =
       space.zones.length === 0
-        ? html`<p class="inventory-empty-zones">No zones yet — use Add zone or add <code>rooms/&lt;zone&gt;.yaml</code> beside <code>${space.manifestPath}</code>.</p>`
+        ? html`<p class="inventory-empty-zones">No zones yet — use Add zone or add <code>zones/&lt;zone&gt;.yaml</code> beside <code>${space.manifestPath}</code>.</p>`
         : html`<ul class="inventory-zone-list">${space.zones.map((zone) => {
             // Brief here: the zone's own page says what the parser said, and where.
             const problem = zone.parseError

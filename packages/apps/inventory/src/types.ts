@@ -167,7 +167,7 @@ export interface SharedInventoryZone {
   slug: string;
   /** `label:` from the file, else the slug. */
   label: string;
-  /** Repo-relative `rooms/*.yaml` path (the storage name stays legacy). */
+  /** Repo-relative `zones/*.yaml` path. */
   path: string;
   items: SharedInventoryItem[];
   totals: SharedInventoryTotals;

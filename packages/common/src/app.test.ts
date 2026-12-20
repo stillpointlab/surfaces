@@ -25,8 +25,8 @@ type SampleOps = {
 describe('placeNewFiles', () => {
   const files = [
     { path: 'inventory/inventory.yaml' },
-    { path: 'inventory/rooms/kitchen.yaml' },
-    { path: 'inventory/rooms/garage.yaml' },
+    { path: 'inventory/zones/kitchen.yaml' },
+    { path: 'inventory/zones/garage.yaml' },
   ];
 
   it('answers every file, in order, when nothing is in the way', () => {
@@ -37,16 +37,16 @@ describe('placeNewFiles', () => {
   });
 
   it('answers a file already taken', () => {
-    expect(placeNewFiles(files, { taken: ['inventory/rooms/garage.yaml'] })).toEqual({
+    expect(placeNewFiles(files, { taken: ['inventory/zones/garage.yaml'] })).toEqual({
       ok: false,
-      path: 'inventory/rooms/garage.yaml',
+      path: 'inventory/zones/garage.yaml',
     });
   });
 
   it('answers a parent folder that is a file, before the files themselves', () => {
     expect(
-      placeNewFiles(files, { taken: ['inventory/rooms/garage.yaml', 'inventory/rooms'] })
-    ).toEqual({ ok: false, path: 'inventory/rooms' });
+      placeNewFiles(files, { taken: ['inventory/zones/garage.yaml', 'inventory/zones'] })
+    ).toEqual({ ok: false, path: 'inventory/zones' });
     expect(placeNewFiles(files, { taken: ['inventory'] })).toEqual({
       ok: false,
       path: 'inventory',
@@ -54,10 +54,10 @@ describe('placeNewFiles', () => {
   });
 
   it('skips reusable files, and still refuses a reusable parent folder', () => {
-    const leftovers = ['inventory/inventory.yaml', 'inventory/rooms/kitchen.yaml'];
+    const leftovers = ['inventory/inventory.yaml', 'inventory/zones/kitchen.yaml'];
     expect(placeNewFiles(files, { taken: leftovers, reusable: leftovers })).toEqual({
       ok: true,
-      files: [{ path: 'inventory/rooms/garage.yaml' }],
+      files: [{ path: 'inventory/zones/garage.yaml' }],
     });
     expect(placeNewFiles(files, { taken: ['inventory'], reusable: ['inventory'] })).toEqual({
       ok: false,
@@ -74,10 +74,10 @@ describe('matchAppPage', () => {
     emptyWhenMissing: false,
   });
   const landing = page('');
-  const room = page('/room/:roomSlug');
+  const zone = page('/zone/:zoneSlug');
   const phase = page('/stage/:stage/phase/:phase');
   const stage = page('/stage/:stage');
-  const pages = [landing, room, phase, stage];
+  const pages = [landing, zone, phase, stage];
 
   it('matches the empty path with no parameters, a trailing slash ignored', () => {
     expect(matchAppPage(pages, '')).toEqual({ page: landing, params: {} });
@@ -85,13 +85,13 @@ describe('matchAppPage', () => {
   });
 
   it('reads a parameter, decoded', () => {
-    expect(matchAppPage(pages, '/room/kitchen')).toEqual({
-      page: room,
-      params: { roomSlug: 'kitchen' },
+    expect(matchAppPage(pages, '/zone/kitchen')).toEqual({
+      page: zone,
+      params: { zoneSlug: 'kitchen' },
     });
-    expect(matchAppPage(pages, '/room/a%2Fb/')).toEqual({
-      page: room,
-      params: { roomSlug: 'a/b' },
+    expect(matchAppPage(pages, '/zone/a%2Fb/')).toEqual({
+      page: zone,
+      params: { zoneSlug: 'a/b' },
     });
   });
 
@@ -105,13 +105,13 @@ describe('matchAppPage', () => {
 
   it('answers null when no page matches', () => {
     for (const subPath of [
-      '/room',
-      '/room/',
-      '/room//',
-      '/room/kitchen/extra',
-      '/zone/kitchen',
-      'room/kitchen',
-      '/room/%E0%A4%A',
+      '/zone',
+      '/zone/',
+      '/zone//',
+      '/zone/kitchen/extra',
+      '/room/kitchen',
+      'zone/kitchen',
+      '/zone/%E0%A4%A',
       '/stage/2/phase',
     ]) {
       expect(matchAppPage(pages, subPath), subPath).toBeNull();
@@ -131,8 +131,8 @@ describe('pageHref', () => {
   });
 
   it('joins a path to a path base and to a fragment base as text', () => {
-    expect(pageHref(PATH_BASE, '/room/:roomSlug', { roomSlug: 'kitchen' })).toBe(
-      `${PATH_BASE}/room/kitchen`
+    expect(pageHref(PATH_BASE, '/zone/:zoneSlug', { zoneSlug: 'kitchen' })).toBe(
+      `${PATH_BASE}/zone/kitchen`
     );
     expect(pageHref(FRAGMENT_BASE, '/stage/:stage/phase/:phase', { stage: '2', phase: '3' })).toBe(
       `${FRAGMENT_BASE}/stage/2/phase/3`
@@ -144,10 +144,10 @@ describe('pageHref', () => {
   });
 
   it('encodes each parameter, and fills a missing one with nothing', () => {
-    expect(pageHref(PATH_BASE, '/room/:roomSlug', { roomSlug: 'pantry & a/b' })).toBe(
-      `${PATH_BASE}/room/${encodeURIComponent('pantry & a/b')}`
+    expect(pageHref(PATH_BASE, '/zone/:zoneSlug', { zoneSlug: 'pantry & a/b' })).toBe(
+      `${PATH_BASE}/zone/${encodeURIComponent('pantry & a/b')}`
     );
-    expect(pageHref(PATH_BASE, '/room/:roomSlug')).toBe(`${PATH_BASE}/room/`);
+    expect(pageHref(PATH_BASE, '/zone/:zoneSlug')).toBe(`${PATH_BASE}/zone/`);
   });
 
   it('adds a query, encoded, after a path base or inside a fragment base', () => {
@@ -165,15 +165,15 @@ describe('pageHref', () => {
   });
 
   it('builds what matchAppPage reads back', () => {
-    const pages: AppPage[] = ['/stage/:stage/phase/:phase', '/room/:roomSlug'].map((path) => ({
+    const pages: AppPage[] = ['/stage/:stage/phase/:phase', '/zone/:zoneSlug'].map((path) => ({
       path,
       resolve: async () => ({ notFound: true }),
       title: () => path,
       emptyWhenMissing: false,
     }));
-    const href = pageHref(FRAGMENT_BASE, '/room/:roomSlug', { roomSlug: 'a/b c' });
+    const href = pageHref(FRAGMENT_BASE, '/zone/:zoneSlug', { zoneSlug: 'a/b c' });
     expect(matchAppPage(pages, href.slice(FRAGMENT_BASE.length))?.params).toEqual({
-      roomSlug: 'a/b c',
+      zoneSlug: 'a/b c',
     });
   });
 });

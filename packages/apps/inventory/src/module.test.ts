@@ -36,7 +36,7 @@ describe('inventoryModule', () => {
   });
 
   it('answers an item op with the zone after it', () => {
-    const reply = run({ type: 'add-item', path: 'rooms/kitchen.yaml', item: { title: 'Kettle' } });
+    const reply = run({ type: 'add-item', path: 'zones/kitchen.yaml', item: { title: 'Kettle' } });
     expect(reply.ok).toBe(true);
     const state = (reply as unknown as { state: { zone: { items: { title: string }[] } } }).state;
     expect(state.zone.items.map((item) => item.title)).toContain('Kettle');
@@ -55,14 +55,14 @@ describe('inventoryModule', () => {
     ['INVENTORY_MANIFEST_NOT_FOUND', 'not-found'],
     ['INVENTORY_ZONE_NOT_FOUND', 'not-found'],
     ['INVENTORY_ITEM_NOT_FOUND', 'conflict'],
-    ['INVENTORY_ROOM_EXISTS', 'conflict'],
+    ['INVENTORY_ZONE_EXISTS', 'conflict'],
     ['INVENTORY_PATH_EXISTS', 'conflict'],
-    ['INVENTORY_ROOM_READ_ONLY', 'conflict'],
+    ['INVENTORY_ZONE_READ_ONLY', 'conflict'],
     ['INVENTORY_ITEM_READ_ONLY', 'conflict'],
     ['INVENTORY_CONTENT_UNAVAILABLE', 'conflict'],
     ['INVENTORY_SCHEMA_INVALID', 'conflict'],
     ['INVENTORY_TITLE_REQUIRED', 'invalid'],
-    ['INVENTORY_ROOM_NAME_DUPLICATE', 'invalid'],
+    ['INVENTORY_ZONE_NAME_DUPLICATE', 'invalid'],
     ['INVENTORY_FIELD_TYPE', 'invalid'],
     ['SOMETHING_NEW', 'invalid'],
   ])('treats %s as %s', (code, refusal) => {
@@ -77,7 +77,7 @@ describe('inventoryModule', () => {
     expect(
       placeCreate(plan, { taken: ['home/inventory.yaml'], reusable: ['home/inventory.yaml'] })
     ).toEqual({ ok: true, files: plan.files.slice(1) });
-    expect(placeCreate(plan, { taken: ['home/rooms'] })).toMatchObject({
+    expect(placeCreate(plan, { taken: ['home/zones'] })).toMatchObject({
       ok: false,
       code: 'INVENTORY_PATH_EXISTS',
     });

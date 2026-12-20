@@ -55,7 +55,7 @@ describe('<spl-inventory-overview>', () => {
     const { el } = mountOverview(SPACE);
 
     expect(el.querySelector('.inventory-zone-link')?.getAttribute('href')).toBe(
-      `${INVENTORY_BASE}/zone/${encodeURIComponent('rooms/kitchen.yaml')}`
+      `${INVENTORY_BASE}/zone/${encodeURIComponent('zones/kitchen.yaml')}`
     );
     expect(el.querySelector('a.inventory-download')?.getAttribute('href')).toBe(
       `${INVENTORY_BASE}/export.zip`
@@ -81,7 +81,7 @@ describe('<spl-inventory-overview>', () => {
 
     expect(el.querySelector('.inventory-download')).toBeNull();
     expect(el.querySelector('.inventory-zone-link')?.getAttribute('href')).toBe(
-      `${INVENTORY_BASE}/zone/${encodeURIComponent('rooms/kitchen.yaml')}`
+      `${INVENTORY_BASE}/zone/${encodeURIComponent('zones/kitchen.yaml')}`
     );
   });
 
@@ -95,7 +95,7 @@ describe('<spl-inventory-overview>', () => {
   it('badges a zone renamed by hand as moved, and an edited one as edited', () => {
     const kitchen = SPACE.zones[0]!.path;
     for (const [entry, badge] of [
-      [{ path: kitchen, kind: 'zone', movedFrom: 'rooms/galley.yaml' }, 'moved'],
+      [{ path: kitchen, kind: 'zone', movedFrom: 'zones/galley.yaml' }, 'moved'],
       [{ path: kitchen, kind: 'zone' }, 'edited'],
     ] as const) {
       const { el } = mountOverview({ ...SPACE, dirty: [entry] });
@@ -131,7 +131,7 @@ describe('<spl-inventory-overview>', () => {
     );
     expect(mounted.ops).toEqual([{ type: 'add-zone', title: 'Attic' }]);
     expect(mounted.el.querySelector('.inventory-zone-link')?.getAttribute('href')).toBe(
-      `${INVENTORY_BASE}/zone/${encodeURIComponent('rooms/attic.yaml')}`
+      `${INVENTORY_BASE}/zone/${encodeURIComponent('zones/attic.yaml')}`
     );
     expect(mounted.notifications).toEqual([
       { message: 'Added zone “Attic” — local until check-in.', type: 'success' },
@@ -148,7 +148,7 @@ describe('<spl-inventory-overview>', () => {
 
   it('shows a name collision inline instead of a toast', async () => {
     const mounted = mountOverview(SPACE, () =>
-      fail('INVENTORY_ROOM_EXISTS', '“kitchen.yaml” already exists here')
+      fail('INVENTORY_ZONE_EXISTS', '“kitchen.yaml” already exists here')
     );
 
     submitZone(mounted.el, 'Kitchen');
@@ -200,7 +200,7 @@ describe('<spl-inventory-overview>', () => {
       ...SEEDED,
       zones: [
         ...SEEDED.zones,
-        { ...SEEDED.zones[0], path: 'rooms/cellar.yaml', label: 'cellar', parseError: parserSays },
+        { ...SEEDED.zones[0], path: 'zones/cellar.yaml', label: 'cellar', parseError: parserSays },
       ],
     });
     const row = el.querySelector('.inventory-zone-row.is-broken')!;
@@ -215,7 +215,7 @@ describe('<spl-inventory-overview>', () => {
         ...SEEDED,
         warnings: ['A warning'],
         manifestErrors: ['An error'],
-        zones: [...SEEDED.zones, { ...SEEDED.zones[0], path: 'rooms/x.yaml', parseError: 'Bad' }],
+        zones: [...SEEDED.zones, { ...SEEDED.zones[0], path: 'zones/x.yaml', parseError: 'Bad' }],
       },
       { except: ['mode', 'type', 'kind'] }
     );

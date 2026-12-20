@@ -37,7 +37,7 @@ describe('projectInventorySpace', () => {
       {
         slug: 'kitchen',
         label: 'Kitchen',
-        path: 'rooms/kitchen.yaml',
+        path: 'zones/kitchen.yaml',
         itemCount: 3,
         totals: { itemCount: 3, value: 545 + 8 * 6, unvaluedCount: 1 },
         subtotal: 545 + 8 * 6,
@@ -47,7 +47,7 @@ describe('projectInventorySpace', () => {
       {
         slug: 'office',
         label: 'Office',
-        path: 'rooms/office.yaml',
+        path: 'zones/office.yaml',
         itemCount: 1,
         totals: { itemCount: 1, value: 100, unvaluedCount: 0 },
         subtotal: 100,
@@ -59,7 +59,7 @@ describe('projectInventorySpace', () => {
   });
 
   it('lays the host’s facts on as given', () => {
-    const dirty = [{ path: 'rooms/kitchen.yaml', kind: 'zone' as const }];
+    const dirty = [{ path: 'zones/kitchen.yaml', kind: 'zone' as const }];
     const space = projectInventorySpace(house(), { enabled: true, dirty });
     expect(space).toMatchObject({ enabled: true, dirty });
     expect(projectInventoryZone(house(), 'kitchen', { enabled: true, dirty })).toMatchObject({
@@ -71,8 +71,8 @@ describe('projectInventorySpace', () => {
   it('derives configured totals after resolution with missing-as-zero and multiplier-as-one', () => {
     const snapshot = house({
       'inventory.yaml': CONFIGURED_MANIFEST,
-      'rooms/kitchen.yaml': CONFIGURED_KITCHEN,
-      'rooms/office.yaml': [
+      'zones/kitchen.yaml': CONFIGURED_KITCHEN,
+      'zones/office.yaml': [
         'label: Office',
         'items:',
         '  - id: negative',
@@ -123,7 +123,7 @@ describe('projectInventorySpace', () => {
     const space = projectInventorySpace(
       house({
         'inventory.yaml': CONFIGURED_MANIFEST.slice(0, CONFIGURED_MANIFEST.indexOf('total:')),
-        'rooms/kitchen.yaml': CONFIGURED_KITCHEN,
+        'zones/kitchen.yaml': CONFIGURED_KITCHEN,
       }),
       NO_FACTS
     );
@@ -159,7 +159,7 @@ describe('projectInventorySpace', () => {
   it('uses neutral id/title/Other data recovery for a malformed v2 manifest', () => {
     const snapshot = house({
       'inventory.yaml': 'version: 2\nfields: []\ncurrency: USD\n',
-      'rooms/kitchen.yaml': CONFIGURED_KITCHEN,
+      'zones/kitchen.yaml': CONFIGURED_KITCHEN,
     });
     const space = projectInventorySpace(snapshot, NO_FACTS);
     const state = projectInventoryZone(snapshot, 'kitchen', NO_FACTS);
@@ -180,7 +180,7 @@ describe('projectInventorySpace', () => {
 
   it('marks files the host could not read, the manifest and a zone alike', () => {
     const space = projectInventorySpace(
-      house({ 'inventory.yaml': null, 'rooms/office.yaml': null }),
+      house({ 'inventory.yaml': null, 'zones/office.yaml': null }),
       NO_FACTS
     );
     expect(space?.schema).toEqual({
@@ -191,7 +191,7 @@ describe('projectInventorySpace', () => {
       itemCount: 0,
       parseError: 'zone file content is unavailable',
     });
-    const office = projectInventoryZone(house({ 'rooms/office.yaml': null }), 'office', NO_FACTS);
+    const office = projectInventoryZone(house({ 'zones/office.yaml': null }), 'office', NO_FACTS);
     expect(office?.zone).toMatchObject({ writable: false, items: [] });
   });
 
@@ -210,7 +210,7 @@ describe('projectInventorySpace', () => {
       {
         ...HOUSE,
         'annex/inventory.yaml': 'version: 1\nlabel: Annex\n',
-        'annex/rooms/attic.yaml': 'label: Attic\nitems: []\n',
+        'annex/zones/attic.yaml': 'label: Attic\nitems: []\n',
       },
       { manifestPath: 'annex/inventory.yaml' }
     );
@@ -222,7 +222,7 @@ describe('projectInventorySpace', () => {
   it('demotes duplicate ids across zones in both zones, keeping totals honest', () => {
     const space = projectInventorySpace(
       house({
-        'rooms/office.yaml': [
+        'zones/office.yaml': [
           'label: Office',
           'items:',
           '  - id: espresso-machine',
@@ -241,7 +241,7 @@ describe('projectInventorySpace', () => {
 
   it('demotes a zone whose file cannot be parsed', () => {
     const space = projectInventorySpace(
-      house({ 'rooms/office.yaml': 'items: [unclosed' }),
+      house({ 'zones/office.yaml': 'items: [unclosed' }),
       NO_FACTS
     );
     const office = space?.zones.find((zone) => zone.slug === 'office');
@@ -274,7 +274,7 @@ describe('projectInventoryZone', () => {
   it('surfaces a per-item read-only reason, leaving the file and its siblings writable', () => {
     const state = projectInventoryZone(
       house({
-        'rooms/kitchen.yaml': [
+        'zones/kitchen.yaml': [
           'items:',
           '  - id: fancy',
           '    title: Fancy',
@@ -293,7 +293,7 @@ describe('projectInventoryZone', () => {
 
   it('marks a file the writer cannot place edits in read-only, with the scan’s reason', () => {
     const state = projectInventoryZone(
-      house({ 'rooms/kitchen.yaml': 'items: [flow]\n' }),
+      house({ 'zones/kitchen.yaml': 'items: [flow]\n' }),
       'kitchen',
       NO_FACTS
     );
@@ -303,7 +303,7 @@ describe('projectInventoryZone', () => {
 
   it('leaves a label-only zone (as seeded) writable and empty', () => {
     const state = projectInventoryZone(
-      house({ 'rooms/attic.yaml': 'label: Attic\n' }),
+      house({ 'zones/attic.yaml': 'label: Attic\n' }),
       'attic',
       NO_FACTS
     );
@@ -315,10 +315,10 @@ describe('projectInventoryZone', () => {
 describe('resolveInventory', () => {
   it('detects zones among the host’s paths, created files included', () => {
     const resolved = resolveInventory(
-      snapshotOf({ ...HOUSE, 'rooms/attic.yaml': 'label: Attic\n' })
+      snapshotOf({ ...HOUSE, 'zones/attic.yaml': 'label: Attic\n' })
     );
     expect(resolved?.zones.map((zone) => zone.slug)).toEqual(['attic', 'kitchen', 'office']);
-    expect(resolved?.detection.roomsDir).toBe('rooms');
+    expect(resolved?.detection.zonesDir).toBe('zones');
   });
 
   it('keeps the zones it was handed whole, for a host’s export', () => {
