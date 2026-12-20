@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 338
 created: 2026-12-20T03:02:00-07:00
 tags: [apps, host-contract, inventory]
