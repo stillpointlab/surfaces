@@ -33,6 +33,7 @@ import { ProseMirrorToolbar } from './prosemirror-toolbar';
 import { getEditorPlugins } from './registry';
 
 import type { frontmatterViewPlugin } from './frontmatter-view';
+import type { imageViewPlugin, refreshImages, resolveImage } from './image-view';
 import type {
   MarkdownDocParser,
   MarkdownDocSerializer,
@@ -105,6 +106,9 @@ interface EditorModules {
   createInputRules: any;
   inputRules: any;
   frontmatterViewPlugin: typeof frontmatterViewPlugin;
+  imageViewPlugin: typeof imageViewPlugin;
+  refreshImages: typeof refreshImages;
+  resolveImage: typeof resolveImage;
 }
 
 /**
@@ -140,6 +144,7 @@ const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
     import('./prosemirror-input-rules'),
     import('prosemirror-inputrules'),
     import('./frontmatter-view'),
+    import('./image-view'),
   ]);
   return {
     EditorView: modules[0].EditorView,
@@ -176,6 +181,9 @@ const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
     createInputRules: modules[11].createInputRules,
     inputRules: modules[12].inputRules,
     frontmatterViewPlugin: modules[13].frontmatterViewPlugin,
+    imageViewPlugin: modules[14].imageViewPlugin,
+    refreshImages: modules[14].refreshImages,
+    resolveImage: modules[14].resolveImage,
   } as EditorModules;
 });
 
@@ -345,6 +353,8 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
       createInputRules,
       inputRules,
       frontmatterViewPlugin,
+      imageViewPlugin,
+      resolveImage,
     } = this.editorModules;
 
     // Parse initial content
@@ -403,6 +413,8 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
         // First so its handleKeyDown (backspace guard at the body start) wins
         // over the keymaps' joinBackward.
         frontmatterViewPlugin(),
+        // A picture is drawn from where the host says it is (`image-view.ts`).
+        imageViewPlugin((src) => resolveImage(this, src)),
         inputRules({ rules }),
         history(),
         keymap(linkKeymap),
@@ -543,6 +555,17 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
 
   setKeymapMode(mode: EditorKeymapMode): Promise<EditorKeymapModeResult> {
     return this.keymap.set(mode, this.raw);
+  }
+
+  /**
+   * Asks the host again where each picture in the rich view is (`image-resolve`),
+   * for a host whose answer has changed: the note was moved. The note's text is
+   * not touched.
+   */
+  refreshImages(): void {
+    const modules = this.editorModules;
+    if (!modules || !this.view) return;
+    modules.refreshImages(this.view.dom, (src) => modules.resolveImage(this, src));
   }
 
   getContent(): string {

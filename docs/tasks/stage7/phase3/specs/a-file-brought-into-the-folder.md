@@ -107,7 +107,7 @@ and that each file is a step.
 - Replacing a file by dropping one of its name.
 - Dragging a row to move it, or dragging a file out of the page.
 - A picture pasted into a note being written:
-  [a picture beside a note, in the editor](../../../unassigned/seeds/a-picture-beside-a-note-in-the-editor.md).
+  [a picture pasted into a note being written](../../../unassigned/seeds/a-picture-pasted-into-a-note.md).
 - How much of one file has been sent. The line says which file, not how far.
 - Context Manager.
 

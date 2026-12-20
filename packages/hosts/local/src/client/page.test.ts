@@ -127,6 +127,35 @@ describe('opening', () => {
     ]);
   });
 
+  it('tells the note’s editor where a picture beside the note is, when it asks', async () => {
+    start('#/edit/docs/b.md');
+    await page.ready;
+    const ask = (src: unknown): string | null => {
+      let answer: string | null = null;
+      shown().dispatchEvent(
+        new CustomEvent('image-resolve', {
+          detail: { src, use: (address: string) => (answer = address) },
+          bubbles: true,
+          composed: true,
+        })
+      );
+      return answer;
+    };
+
+    expect(ask('pic.png')).toBe('/api/raw/docs/pic.png');
+    expect(ask('../art/a%20b.svg')).toBe('/api/raw/art/a%20b.svg');
+    // An address that is not a file in the folder is left to the editor, as written.
+    expect(ask('https://example.com/x.png')).toBeNull();
+    expect(ask('../../out.png')).toBeNull();
+    expect(ask(undefined)).toBeNull();
+    // A question with no way to answer it is let pass.
+    expect(() =>
+      shown().dispatchEvent(
+        new CustomEvent('image-resolve', { detail: { src: 'pic.png' }, bubbles: true })
+      )
+    ).not.toThrow();
+  });
+
   it('points a note’s link at the file it names, once the preview has rendered', async () => {
     start('#/file/docs/b.md');
     await page.ready;

@@ -246,7 +246,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   served folder) shows in the preview: once `<md-preview>` has rendered, the pane reads each
   image's address against the note's folder and points it at the raw route (`note-images.ts`).
   An address that climbs out of the folder is left as written and shows as a broken image. The
-  editor's own view of a picture is not resolved this way.
+  note's editor shows the same pictures: the md editor asks where each one is (`image-resolve`),
+  the pane answers with the same address, and it has the editor ask again when the note moves.
 - **A link from a note to a file in the folder** (`[plan](plan.md)`, `[spec](../specs/a.md)`, or
   `/docs/a.md` from the served folder) opens that file in the page: the pane reads each link's
   address as it reads a picture's and points it at `#/file/<path>` (`note-links.ts`), so Back

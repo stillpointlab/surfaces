@@ -88,6 +88,9 @@ above for what each part once found.
       three show in the preview, each asked for at `/api/raw/…`; the last shows as a broken
       image and nothing outside the folder is asked for. Move the note to another folder → its
       pictures are asked for from there.
+- [ ] The same note in its editor → the same three pictures show, and the fourth is broken.
+      Type a word and save → the file's addresses are as they were written. Type another, and
+      with it unsaved rename the note's folder → the pictures still show and the word is kept.
 - [ ] A note with a link to a note beside it (`[plan](plan.md)`), one to a file in the folder
       above (`../src/x.ts`) and one to another site → the first two open the file in the pane,
       in its own format, and Back returns to the note; the third opens in a tab of its own and

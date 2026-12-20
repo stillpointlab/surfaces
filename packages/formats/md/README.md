@@ -58,6 +58,8 @@ Or in HTML:
 | `readonly` attribute (`"true"`) | Render the editor read-only.                      |
 | `content-change` event          | Fired on edits; `detail.content` is the markdown. |
 | `link-follow` event             | A link was Ctrl-clicked; see "Following a link".  |
+| `image-resolve` event           | Where is this picture? See "A picture's address". |
+| `refreshImages()`               | Ask again for every picture in the rich view.     |
 
 A file dropped on the editor does nothing: no text is typed in, and the browser does not open the
 file. While files are dragged over it, the drag is told no drop can be made there (`dropEffect` is
@@ -89,6 +91,31 @@ or another scheme (`javascript:`, `data:`, `file:`).
 
 Ctrl-click on anything but a link is ProseMirror's own, which selects the block. The raw view is
 plain text and follows nothing. There is no way to follow a link from the keyboard yet.
+
+### A picture's address
+
+Markdown names an image by an address, and one beside the note (`![](pic.png)`) means nothing to
+the page the editor is on: the browser would ask the page's own folder for it. The host knows
+where the note is. So before the rich view draws a picture it asks, with an `image-resolve` event
+on the element. The event bubbles and crosses shadow roots. `detail.src` is the address as the
+Markdown writes it, and `detail.use(address)` gives one the browser can load.
+
+```ts
+editor.addEventListener('image-resolve', (event) => {
+  const address = myAddressFor(event.detail.src); // the host's own reading of the address
+  if (address !== null) event.detail.use(address);
+});
+```
+
+Left alone, the picture is drawn from the address as written, as before. `use` counts while the
+event is being heard and not after, so the answer cannot wait on a request.
+
+The note never changes: its address is what `getContent()` returns and what is copied. The view
+keeps it on the `<img>` it draws, as `data-md-src`, beside the host's `src`.
+
+Call `refreshImages()` when the answer would be another one, as when the note has moved to
+another folder. It asks again for every picture and builds nothing. The raw view is plain text
+and shows no picture.
 
 ### Markdown typed in the rich view
 

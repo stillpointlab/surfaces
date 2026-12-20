@@ -146,7 +146,7 @@
 - unassigned/seeds/a-test-a-host-runs-against-its-own-url.md
 - unassigned/seeds/a-swapped-link-where-there-is-no-proc.md
 - unassigned/seeds/how-much-of-a-pdf-has-arrived.md
-- unassigned/seeds/a-picture-beside-a-note-in-the-editor.md
+- unassigned/seeds/a-picture-pasted-into-a-note.md
 
 # Test plans moved from Context Manager (2026-11-14). Each is rewritten for the
 # local host or the harness before it is walked.

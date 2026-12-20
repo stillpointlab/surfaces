@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
-import { noteImagePath, resolveNoteImages } from './note-images';
+import { noteImageAddress, noteImagePath, resolveNoteImages } from './note-images';
 
 describe('noteImagePath', () => {
   it.each([
@@ -71,5 +71,24 @@ describe('resolveNoteImages', () => {
 
     resolveNoteImages(root, 'elsewhere/a.md');
     expect(sources(root)).toEqual(['/api/raw/elsewhere/pic.png', '/api/raw/top.png']);
+  });
+});
+
+describe('noteImageAddress', () => {
+  it('gives the raw route’s address of a file in the folder, as the note’s editor asks', () => {
+    expect(noteImageAddress('notes/a.md', 'pic.png')).toBe('/api/raw/notes/pic.png');
+    expect(noteImageAddress('notes/a.md', '../art/a b.svg?v=2')).toBe('/api/raw/art/a%20b.svg');
+    expect(noteImageAddress('a.md', '/top.png')).toBe('/api/raw/top.png');
+  });
+
+  it('gives none for an address that is not a file in the folder', () => {
+    for (const written of [
+      'https://example.com/x.png',
+      'data:image/png;base64,AA==',
+      '../../x.png',
+      '',
+    ]) {
+      expect(noteImageAddress('notes/a.md', written)).toBeNull();
+    }
   });
 });
