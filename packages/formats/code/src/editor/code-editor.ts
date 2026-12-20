@@ -15,6 +15,7 @@ import {
 } from '@stillpointlab/common-format';
 
 import { editorStyles } from './editor.styles';
+import { codeHighlighting } from './highlight';
 import { loadVimKeymapExtension } from './keymap-loaders';
 import { loadLanguage } from './language';
 import { normalModeKeymap } from './normal-keymap';
@@ -75,16 +76,20 @@ interface EditorModules {
   keymap: typeof keymap;
   indentWithTab: typeof indentWithTab;
   basicSetup: typeof basicSetup;
+  /** The code's colours, under the `--spl-code-*` properties (`highlight.ts`). */
+  highlighting: Extension;
 }
 
 // The engine's modules: imported on first connect and shared by every instance.
 const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
-  const [viewModule, stateModule, commandModule, codemirrorModule] = await Promise.all([
-    import('@codemirror/view'),
-    import('@codemirror/state'),
-    import('@codemirror/commands'),
-    import('codemirror'),
-  ]);
+  const [viewModule, stateModule, commandModule, codemirrorModule, languageModule] =
+    await Promise.all([
+      import('@codemirror/view'),
+      import('@codemirror/state'),
+      import('@codemirror/commands'),
+      import('codemirror'),
+      import('@codemirror/language'),
+    ]);
   return {
     EditorView: viewModule.EditorView,
     EditorSelection: stateModule.EditorSelection,
@@ -94,6 +99,7 @@ const loadEngine = createLazyLoader(async (): Promise<EditorModules> => {
     keymap: viewModule.keymap,
     indentWithTab: commandModule.indentWithTab,
     basicSetup: codemirrorModule.basicSetup,
+    highlighting: codeHighlighting(languageModule),
   };
 });
 
@@ -199,7 +205,7 @@ export class CodeEditor extends HTMLElement implements EditorElement {
       throw new Error('Code editor mount element not found');
     }
 
-    const { EditorView, EditorState, Compartment, Prec, basicSetup } = this.modules;
+    const { EditorView, EditorState, Compartment, Prec, basicSetup, highlighting } = this.modules;
 
     this.languageCompartment = new Compartment();
     this.readonlyCompartment = new Compartment();
@@ -215,6 +221,8 @@ export class CodeEditor extends HTMLElement implements EditorElement {
       doc: this._content,
       extensions: [
         basicSetup,
+        // Over the default style `basicSetup` falls back to.
+        highlighting,
         codeEditorTheme(EditorView),
         this.languageCompartment.of([]),
         this.readonlyCompartment.of(this.readonlyExtensions(readonly)),

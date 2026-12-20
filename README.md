@@ -496,6 +496,20 @@ ship light defaults only and carry no `prefers-color-scheme` rules of their own.
 | `--spl-chip-hover-bg`        | `rgba(139, 92, 246, 0.1)`  | hovered outlined chips                   |
 | `--spl-code-active-line-bg`  | `rgba(88, 166, 255, 0.12)` | CodeMirror's active line                 |
 | `--spl-code-selection-bg`    | `rgba(88, 166, 255, 0.38)` | CodeMirror's selection                   |
+| `--spl-code-meta`            | `#404740`                  | code: a directive, a tag's punctuation   |
+| `--spl-code-keyword`         | `#708`                     | code: a keyword                          |
+| `--spl-code-atom`            | `#219`                     | code: an atom, a boolean, a label        |
+| `--spl-code-literal`         | `#164`                     | code: a number, a patch's added line     |
+| `--spl-code-string`          | `#a11`                     | code: a string, a patch's removed line   |
+| `--spl-code-regexp`          | `#e40`                     | code: a regular expression, an escape    |
+| `--spl-code-definition`      | `#00f`                     | code: a variable where it is defined     |
+| `--spl-code-local`           | `#30a`                     | code: a local variable                   |
+| `--spl-code-type`            | `#085`                     | code: a type, a namespace                |
+| `--spl-code-class`           | `#167`                     | code: a class                            |
+| `--spl-code-macro`           | `#256`                     | code: a macro                            |
+| `--spl-code-property`        | `#00c`                     | code: a property where it is defined     |
+| `--spl-code-comment`         | `#940`                     | code: a comment                          |
+| `--spl-code-invalid`         | `#f00`                     | code: what does not parse                |
 | `--spl-media-backdrop`       | `#0d1117`                  | the ground under a video, dark in both   |
 | `--spl-shadow-color`         | `rgba(0, 0, 0, 0.18)`      | popover and menu shadows                 |
 | `--spl-overlay-scrim`        | `rgba(0, 0, 0, 0.5)`       | the backdrop behind a modal dialog       |

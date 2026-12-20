@@ -12,3 +12,7 @@ Stage 5's specs check each app's shell by hand in a dark scheme as it is built.
 
 A pass would open every format's preview and editor, and both apps, in a dark scheme and fix
 what does not read: the code theme first, then whatever the shared tokens do not reach.
+
+Built 2026-12-19, as one of stage 8's small backlog tasks
+([its spec](../../stage8/phase7/specs/code-colours-in-a-dark-scheme.md)): the code's colours, in
+the code preview, the code editor and the diff. The pass over everything else is still this seed.

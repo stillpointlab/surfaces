@@ -11,15 +11,15 @@ import {
   STATUS_MESSAGES,
 } from '@stillpointlab/common-format';
 
+import { codeHighlighting } from '../editor/highlight';
 import { loadLanguage } from '../editor/language';
 import { codeEditorTheme } from '../editor/theme';
 
 import { diffStyles } from './diff.styles';
 import { stripInlineWhitespace } from './whitespace';
 
-import type { syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
 import type { MergeView } from '@codemirror/merge';
-import type { Compartment, EditorState } from '@codemirror/state';
+import type { Compartment, EditorState, Extension } from '@codemirror/state';
 import type { EditorView, lineNumbers, highlightWhitespace } from '@codemirror/view';
 import type { DiffElement } from '@stillpointlab/common-format';
 
@@ -34,8 +34,8 @@ interface DiffModules {
   Compartment: typeof Compartment;
   lineNumbers: typeof lineNumbers;
   highlightWhitespace: typeof highlightWhitespace;
-  syntaxHighlighting: typeof syntaxHighlighting;
-  defaultHighlightStyle: typeof defaultHighlightStyle;
+  /** The code's colours, under the `--spl-code-*` properties (`highlight.ts`). */
+  highlighting: Extension;
 }
 
 // The engine's modules: imported on first connect and shared by every instance.
@@ -55,8 +55,7 @@ const loadEngine = createLazyLoader(async (): Promise<DiffModules> => {
     highlightWhitespace: viewModule.highlightWhitespace,
     EditorState: stateModule.EditorState,
     Compartment: stateModule.Compartment,
-    syntaxHighlighting: languageModule.syntaxHighlighting,
-    defaultHighlightStyle: languageModule.defaultHighlightStyle,
+    highlighting: codeHighlighting(languageModule),
   };
 });
 
@@ -173,8 +172,7 @@ export class CodeDiff extends HTMLElement implements DiffElement {
       Compartment,
       lineNumbers,
       highlightWhitespace,
-      syntaxHighlighting,
-      defaultHighlightStyle,
+      highlighting,
     } = this.modules;
 
     this.languageCompartmentA = new Compartment();
@@ -201,7 +199,7 @@ export class CodeDiff extends HTMLElement implements DiffElement {
     ) => [
       lineNumbers(),
       codeEditorTheme(EditorView),
-      syntaxHighlighting(defaultHighlightStyle),
+      highlighting,
       languageCompartment.of([]),
       wrapCompartment.of(wrapExtension()),
       wsCompartment.of(wsExtension()),
