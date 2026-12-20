@@ -1,5 +1,6 @@
 ---
 column: in-progress
+pr: 309
 title: 'Good editor: Ctrl-click'
 tags: [feature, formats]
 created: 2026-08-11T22:06:12-07:00
