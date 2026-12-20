@@ -573,7 +573,7 @@ at a time:
   new bytes route ("build it").
 - **Seeds, two:** a Git LFS file is served as its pointer
   ([context-manager#1326](https://github.com/stillpointlab/context-manager/pull/1326)); and
-  [a test a host runs against its own URL](../../tasks/unassigned/seeds/a-test-a-host-runs-against-its-own-url.md),
+  [a test a host runs against its own URL](../../tasks/stage8/phase7/seeds/a-test-a-host-runs-against-its-own-url.md),
   which nothing in surfaces offers today.
 - **Closed, five:** every range is a request to GitHub ("fair on the github request"); a stale
   size in the tree shows the player's words where the size sentence should be, as a known issue;

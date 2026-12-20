@@ -300,6 +300,18 @@ reusable })` whether they fit among a host's paths.
   cannot drift apart. Given `bytes(port, path)`, a way to read a file's bytes, it runs the bytes
   change's cases too: a create and a write of a `Blob`, and a `base` of either kind on every
   change. A separate entry, so it never loads the element suites.
+- **URL route suite** (the same entry). `describeUrlRoute(name, make)`: what a host's server owes
+  a format that is given a URL and no more (`FormatFile.url`), as vitest tests a host runs over its
+  own route. The suite hands `make` 4,096 bytes; `make` stores them where the route serves a file
+  and answers `{ type, ask(headers), change?(bytes) }`. It then asks what a player and pdf.js ask:
+  the whole file (its type, `Accept-Ranges: bytes`, an `ETag`); six ranges (`206`, the
+  `Content-Range` that matches the bytes sent); a range past the end (`416`); `If-None-Match` and
+  `If-Range` with the file's validator and with another; a range asked for with
+  `Accept-Encoding: gzip`, which must not come back compressed; and, with `change`, the file after
+  a save. `ask` should go through whatever compresses the host's answers, if anything does. It
+  uses `Response` and vitest alone, so it runs wherever the host's server tests run. The local
+  host runs it at its handler and over HTTP. Its own test (`url-route.test.ts`) shows each check
+  failing on a sample route that breaks the one rule it holds.
 - **Tokens.** `src/styles/_tokens.scss`: the `--spl-*` color custom properties with defaults, plus
   spacing and radius scales. Formats pull them in with `@use 'common/src/styles/tokens' as *;`
   (the style generator adds `packages/` to the Sass load path).

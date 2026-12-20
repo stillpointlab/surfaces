@@ -266,7 +266,8 @@ shell can serve the same handler under its own scheme. `createNodePort({ root })
 beside it: `HostCommitRequest` in, `HostCommit` out, under the port's write lock. The port runs
 `common`'s storage port suite over a repository in a temporary folder
 (`src/server/port-suite.test.ts`), the same suite the memory port runs, its bytes cases read
-from the disk. `createHost` also takes `maxBytesBody` (the bound on a raw `PUT`, so a test meets
+from the disk. The raw route runs `common`'s URL route suite (`src/server/url-route.test.ts`): what
+a host's URL owes a format, asked at the handler and over HTTP. `createHost` also takes `maxBytesBody` (the bound on a raw `PUT`, so a test meets
 it with a few bytes), `freeSpace(folder)` (so a test can play a full disk) and `journalFolder`,
 the folder that holds the journal's folders (Undo and redo, below): the command gives the
 person's cache folder, a test a temporary one, and without it nothing is kept by link.
