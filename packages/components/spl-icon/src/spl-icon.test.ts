@@ -51,6 +51,64 @@ describe('<spl-icon>', () => {
   });
 });
 
+describe('<spl-icon decorative>', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  const inner = (icon: HTMLElement) => icon.shadowRoot!.querySelector('.spl-icon')!;
+
+  it('is a picture and no more: no role, no tab stop, no name, hidden from a screen reader', () => {
+    const icon = mount({ 'icon-name': 'undo', decorative: '', 'aria-label': 'Undo' });
+
+    expect(inner(icon).hasAttribute('role')).toBe(false);
+    expect(inner(icon).hasAttribute('tabindex')).toBe(false);
+    expect(inner(icon).hasAttribute('aria-label')).toBe(false);
+    expect(inner(icon).getAttribute('aria-hidden')).toBe('true');
+    // Nothing in it can take the focus.
+    expect(icon.shadowRoot!.querySelector('[tabindex], button, a[href], input')).toBeNull();
+    expect(icon.shadowRoot!.querySelector('.icon')!.getAttribute('data-icon')).toBe('undo');
+  });
+
+  it('still takes its size and padding', () => {
+    const icon = mount({
+      'icon-name': 'undo',
+      decorative: '',
+      'data-size': 'small',
+      'data-padding': 'none',
+    });
+
+    expect(inner(icon).getAttribute('data-size')).toBe('small');
+    expect(inner(icon).getAttribute('data-padding')).toBe('none');
+  });
+
+  it('becomes a button when the attribute goes, and a picture when it comes', () => {
+    const icon = mount({ 'icon-name': 'gear', 'aria-label': 'Settings' });
+    const node = inner(icon);
+
+    icon.setAttribute('decorative', '');
+    expect(node.hasAttribute('role')).toBe(false);
+    expect(node.hasAttribute('tabindex')).toBe(false);
+    expect(node.getAttribute('aria-hidden')).toBe('true');
+
+    icon.removeAttribute('decorative');
+    expect(node.getAttribute('role')).toBe('button');
+    expect(node.getAttribute('tabindex')).toBe('0');
+    expect(node.getAttribute('aria-label')).toBe('Settings');
+    expect(node.hasAttribute('aria-hidden')).toBe(false);
+    // The same node throughout: an attribute change builds nothing.
+    expect(inner(icon)).toBe(node);
+  });
+
+  it('lets a click pass to what holds it, by its stylesheet', () => {
+    const icon = mount({ 'icon-name': 'undo', decorative: '' });
+
+    expect(icon.shadowRoot!.querySelector('style')!.textContent).toMatch(
+      /:host\(\[decorative\]\)\{pointer-events:none\}/
+    );
+  });
+});
+
 describe('<spl-icon> with hostile attributes', () => {
   afterEach(() => {
     document.body.innerHTML = '';
@@ -103,6 +161,7 @@ describe('<spl-icon> with hostile attributes', () => {
     expect(button.getAttribute('role')).toBe('button');
     expect(button.getAttribute('tabindex')).toBe('0');
     expect(button.getAttribute('aria-label')).toBe('');
+    expect(button.hasAttribute('aria-hidden')).toBe(false);
     expect(icon.shadowRoot!.querySelector('style')!.textContent).toContain('.icon');
   });
 });

@@ -78,6 +78,12 @@ describe('the buttons', () => {
     // Their faces are the icon element's, not a glyph of the system's font.
     expect(undoButton().querySelector('spl-icon')!.getAttribute('icon-name')).toBe('undo');
     expect(redoButton().querySelector('spl-icon')!.getAttribute('icon-name')).toBe('redo');
+    // Each face is a picture in its button: the button is the one tab stop.
+    for (const button of [undoButton(), redoButton()]) {
+      const face = button.querySelector('spl-icon')!;
+      expect(face.hasAttribute('decorative')).toBe(true);
+      expect(face.shadowRoot!.querySelector('[tabindex], [role]')).toBeNull();
+    }
     expect(undoButton().textContent).toBe('');
 
     await explorerWrite([{ kind: 'create', path: 'new.md', content: '' }]);

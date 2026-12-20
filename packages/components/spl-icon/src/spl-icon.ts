@@ -1,7 +1,14 @@
 /// <reference lib="dom" />
 
-// An icon button: one glyph from `icon.scss`, chosen by `icon-name`, drawn as a mask
-// over `currentColor`. Moved from Context Manager.
+// An icon: one glyph from `icon.scss`, chosen by `icon-name`, drawn as a mask over
+// `currentColor`. Moved from Context Manager.
+//
+// It is a button unless it is told it is not: it renders `role="button"` and a
+// tab stop, as it did in Context Manager, whose call sites rely on it. With the
+// `decorative` attribute it is a picture and no more: no role, no tab stop, no
+// name, hidden from a screen reader, and a click passes to what holds it. That
+// is what an icon inside a real `<button>` or `<a>` wants, where the button
+// carries the name.
 
 import { defineElement } from '@stillpointlab/common-format/elements';
 
@@ -9,7 +16,7 @@ import { iconStyles } from './icon.styles';
 
 export class SplIcon extends HTMLElement {
   static get observedAttributes(): string[] {
-    return ['icon-name', 'aria-label', 'data-size', 'data-padding'];
+    return ['icon-name', 'aria-label', 'data-size', 'data-padding', 'decorative'];
   }
 
   private readonly button: HTMLDivElement;
@@ -25,8 +32,6 @@ export class SplIcon extends HTMLElement {
     style.textContent = iconStyles;
     this.button = document.createElement('div');
     this.button.className = 'spl-icon';
-    this.button.setAttribute('role', 'button');
-    this.button.setAttribute('tabindex', '0');
     this.glyph = document.createElement('span');
     this.glyph.className = 'icon';
     this.button.append(this.glyph);
@@ -49,7 +54,17 @@ export class SplIcon extends HTMLElement {
     else this.button.removeAttribute('data-size');
     if (padding) this.button.setAttribute('data-padding', padding);
     else this.button.removeAttribute('data-padding');
-    this.button.setAttribute('aria-label', this.getAttribute('aria-label') || '');
+    if (this.hasAttribute('decorative')) {
+      this.button.removeAttribute('role');
+      this.button.removeAttribute('tabindex');
+      this.button.removeAttribute('aria-label');
+      this.button.setAttribute('aria-hidden', 'true');
+    } else {
+      this.button.setAttribute('role', 'button');
+      this.button.setAttribute('tabindex', '0');
+      this.button.setAttribute('aria-label', this.getAttribute('aria-label') || '');
+      this.button.removeAttribute('aria-hidden');
+    }
     this.glyph.setAttribute('data-icon', this.getAttribute('icon-name') || '');
   }
 }
