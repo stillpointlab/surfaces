@@ -142,18 +142,12 @@ spl-tasks-app {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 6px $spacing-sm;
 
-    .tasks-nav {
-      display: flex;
-      align-items: center;
-      flex: 1 1 auto;
-      min-width: 0;
-
-      > spl-tasks-nav {
-        width: 100%;
-      }
+    .tasks-nav,
+    .tasks-nav > spl-tasks-nav {
+      display: contents;
     }
 
     // Place <spl-tasks-filter>'s trigger bar at Row 1's right edge while letting
@@ -163,6 +157,7 @@ spl-tasks-app {
 
       .tasks-filter-bar {
         margin-left: auto;
+        max-width: 100%;
       }
 
       .tasks-filter-panel {
@@ -170,6 +165,14 @@ spl-tasks-app {
         width: 100%;
         box-sizing: border-box;
       }
+    }
+  }
+
+  @media (max-width: 640px) {
+    padding: $spacing-xs;
+
+    .tasks-header-section {
+      padding: 6px 8px;
     }
   }
 

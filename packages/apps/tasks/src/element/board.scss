@@ -60,6 +60,11 @@
       filter: brightness(1.08);
     }
 
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
@@ -90,15 +95,9 @@
 
   table.sheet-matrix {
     width: 100%;
+    min-width: 640px;
     border-collapse: collapse;
     table-layout: fixed;
-  }
-
-  @media (max-width: 760px) {
-    table.sheet-matrix {
-      table-layout: auto;
-      min-width: 680px;
-    }
   }
 
   .sheet-matrix thead th {
@@ -141,15 +140,18 @@
   }
 
   .sheet-matrix tr.phase-header-row--empty {
-    opacity: 0.65;
+    td {
+      background-color: $background-muted;
+    }
 
-    &.drag-over {
-      opacity: 1;
+    .phase-header-title {
+      color: $text-muted;
+      font-weight: 500;
+    }
 
-      td {
-        background-color: $background-hover;
-        box-shadow: inset 0 0 0 1px $primary-color;
-      }
+    &.drag-over td {
+      background-color: $background-hover;
+      box-shadow: inset 0 0 0 2px $focus-ring;
     }
   }
 
@@ -176,7 +178,8 @@
     padding: 0 5px;
     border-radius: $border-radius-sm;
     border: 1px solid $button-bg;
-    color: $button-bg;
+    background-color: $success-bg;
+    color: $success-color;
     font-size: 0.7rem;
     font-weight: 600;
   }
@@ -194,7 +197,7 @@
     border-radius: $border-radius-sm;
     cursor: pointer;
     line-height: 1.1;
-    opacity: 0.35;
+    opacity: 0.55;
     transition: opacity 0.12s ease;
 
     &:hover,
@@ -222,7 +225,7 @@
 
     &.drag-over {
       background-color: $background-hover;
-      box-shadow: inset 0 0 0 1px $primary-color;
+      box-shadow: inset 0 0 0 2px $focus-ring;
     }
   }
 
@@ -280,6 +283,11 @@
       outline-offset: -1px;
     }
 
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: -2px;
+    }
+
     &.drag-source {
       opacity: 0.4;
     }
@@ -287,15 +295,15 @@
     // Kind left accent stripe keyed by registry index (inset box-shadow so
     // borders/outlines never clobber it).
     &[data-kind-index='0'] {
-      box-shadow: inset 3px 0 0 $warning-color;
-    }
-
-    &[data-kind-index='1'] {
       box-shadow: inset 3px 0 0 $gold-color;
     }
 
+    &[data-kind-index='1'] {
+      box-shadow: inset 3px 0 0 $alert-color;
+    }
+
     &[data-kind-index='2'] {
-      box-shadow: inset 3px 0 0 $border-dark;
+      box-shadow: inset 3px 0 0 $primary-blue;
     }
 
     &[data-kind-index='3'] {
@@ -340,7 +348,7 @@
     padding: 1px 4px;
     border-radius: $border-radius-sm;
     line-height: 1;
-    opacity: 0.3;
+    opacity: 0.55;
     transition: opacity 0.12s ease;
 
     &:hover,
@@ -517,6 +525,7 @@ spl-task-board.dragging .board-card {
 .tracked-preview {
   background: $surface-overlay;
   color: $text-primary;
+  border: 1px solid $border-light;
   border-radius: $border-radius-md;
   box-shadow: $popover-shadow;
   width: 90%;
@@ -616,12 +625,23 @@ spl-task-board.dragging .board-card {
 
   .tag-add-row {
     display: flex;
+    flex-direction: row;
     gap: 8px;
     align-items: center;
+    margin-bottom: 0;
 
     .form-input {
       flex: 1;
+      min-width: 0;
     }
+  }
+
+  #move-stage-summary {
+    margin-bottom: $spacing-md;
+  }
+
+  #board-settings-dialog .form-help:first-child {
+    margin-bottom: $spacing-md;
   }
 
   .board-settings-list {
@@ -638,8 +658,14 @@ spl-task-board.dragging .board-card {
 
   .board-settings-row-line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: $spacing-xs;
+
+    .form-input {
+      flex: 1 1 8rem;
+      min-width: 0;
+    }
   }
 
   .board-settings-id {
@@ -650,6 +676,7 @@ spl-task-board.dragging .board-card {
   }
 
   .board-settings-badge {
+    flex: 0 0 4.5rem;
     max-width: 4.5rem;
   }
 
@@ -681,13 +708,24 @@ spl-task-board.dragging .board-card {
       color: $error-color;
       border-color: $error-color;
     }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
   }
 
   .board-settings-add-line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: $spacing-xs;
     margin-top: $spacing-xs;
+
+    .form-input {
+      flex: 1 1 7rem;
+      min-width: 0;
+    }
   }
 
   .board-settings-add-id {
@@ -697,12 +735,30 @@ spl-task-board.dragging .board-card {
 
   .board-settings-pickers {
     display: flex;
-    gap: $spacing-lg;
+    flex-wrap: wrap;
+    gap: $spacing-md $spacing-lg;
 
     label {
       display: flex;
       flex-direction: column;
       gap: $spacing-xs;
+      flex: 1 1 10rem;
+      min-width: 0;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .board-settings-id {
+      min-width: 0;
+      flex-basis: 100%;
+    }
+
+    .board-settings-description {
+      margin-left: 0;
+    }
+
+    .board-settings-add-id {
+      max-width: none;
     }
   }
 

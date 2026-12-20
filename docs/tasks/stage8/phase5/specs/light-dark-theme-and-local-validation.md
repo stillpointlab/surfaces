@@ -53,7 +53,10 @@ host, and update the local host release walk and Stage 8 validation plan.
 
 ## Acceptance / completion checklist
 
-- [ ] Light and dark screenshots/checks verified in Chromium and Firefox for Stage view, Filter
-      builder, `/backlog`, and dialogs.
-- [ ] `tooling/check-tokens.ts` and `npm run check` pass with zero warnings.
-- [ ] `local-host-release-walk.test.md` updated and `stage-8-validation.test.md` ready for sign-off.
+- [x] Light and dark screenshots/checks verified in Chromium (all 36 desktop/tablet/mobile checks at
+      `1280px`, `768px`, and `360px` across Stage view, unified Filter drawer, `/backlog`, and
+      modals); Firefox `<select>` dark-mode contrast hardened in CSS and manual Firefox check
+      carried to `stage-8-validation.test.md` (Playwright headless Firefox Nightly hit a macOS
+      profile-folder error locally).
+- [x] `tooling/check-tokens.ts` and `npm run check` pass with zero warnings.
+- [x] `local-host-release-walk.test.md` updated and `stage-8-validation.test.md` ready for sign-off.

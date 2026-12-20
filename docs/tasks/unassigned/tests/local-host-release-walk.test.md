@@ -133,15 +133,38 @@ above for what each part once found.
 
 ## 5. Tasks
 
-- [ ] A card moved, created, retitled with quotes and a `#`, tagged, sent to the pool; "+ stage";
-      Set current; all undone, redone, undone → a clean tree after undo, the same tree after
-      redo.
-- [ ] A pool card moved onto the board → the count says two changes, and the review lists the
-      move and the pool's order file.
-- [ ] A card sent to the pool, then a new card of the same name made on the board (a card whose
+- [ ] Stage-only landing & legacy redirect: opening Tasks lands on `/stage/:stage` (the current
+      stage) with the single-row merged header (`Stage N`, `Backlog` + live pool count, `+ Stage`,
+      `+ Phase`, live card counter, and right-aligned `Filter ▾`) and top-bar `Refresh` /
+      `Settings`. Visiting an old `/stage/:s/phase/:p` address redirects cleanly to
+      `/stage/:s?phase=:p` with Phase `p` pre-filtered.
+- [ ] Unified `Filter ▾` drawer: open `Filter ▾` → Phase filter pills (Stage view only) sit above
+      the infix boolean tag input and recursive visual group builder. Typing in the infix bar opens
+      keyboard-navigable autocomplete with card counts; an unknown tag shows a non-blocking
+      `role="status"` warning with a typo suggestion button; mixing `AND` and `OR` without
+      parentheses shows a `role="alert"` error while preserving user input and active filter; the
+      builder's searchable tag combobox stays bounded and filterable; collapsing shows active Phase
+      and Tag summary pills with `✕` clear buttons.
+- [ ] Unified Sheet Matrix & dialogs: drag a card across columns within a phase, across phases, and
+      onto a collapsed empty phase row; hover cards to verify tags/filename tooltips; use phase `⋯`
+      (`+ New …`, `Set as current phase`, `Close…`) and card `⋯` (`Edit title` with quotes and `#`,
+      `Edit tags`, `Move to stage…`, `Send to backlog`); move a card referenced by another card's
+      markdown link → `<modal-dialog id="confirm-dialog">` asks whether to update links (no native
+      `window.confirm` popup); "+ Stage" and Set current; all undone, redone, undone → a clean tree
+      after undo, the same tree after redo.
+- [ ] Separate `/backlog` page: open `Backlog` → ordered priority list of `unassigned/` with kind
+      stripes, `3px` before/after drop-line indicator and viewport-edge auto-scroll on drag, `↑`/`↓`
+      reorder (disabled with tooltip while a tag filter is active), and `+ New seed`. Promoting a
+      backlog card via `⋯ → Move to stage…` → the count says two changes, and the check-in review
+      ("Tasks check-in: Backlog" or stage check-in) lists the move and `unassigned/order.yaml`.
+- [ ] A card sent to the backlog, then a new card of the same name made on the board (a card whose
       file is named with underscores: a new card's file is, so one with hyphens cannot be made
-      again at its old path) → the new card shows, the review has a row for each, and checking
-      in one commits that one.
+      again at its old path) → the new card shows, the review has a row for each, and checking in
+      one commits that one.
+- [ ] Light, dark, and narrow widths (`~360px` and `~768px`) in Chromium and Firefox: Stage matrix
+      scrolls horizontally without squishing cards, kind stripes and current-phase badge read well,
+      popovers and modals (`Settings`, `Edit tags`, `Move to stage…`, `Confirm`, `Close`,
+      `<checkin-review>`) stay inside the viewport with no clipped controls.
 
 ## 6. Commit
 
