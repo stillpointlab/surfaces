@@ -10,7 +10,8 @@ _Stage 8, phase 8: one of the five backlog specs Jamie chose on 2026-12-20 to bu
 stage closes. From the seed
 [inventory says zone in its URLs and its folders](../../../unassigned/seeds/inventory-says-zone-in-urls-and-folders.md).
 Not built. It was written on 2026-12-20 for the URL alone and asked three things. Jamie answered
-them the same day, and this is the spec rewritten to his answers. Two questions are new._
+them the same day, and this is the spec rewritten to his answers. The rewrite asked two more, and
+he answered those too: nothing here waits on him._
 
 ## Jamie's answers (2026-12-20)
 
@@ -89,17 +90,18 @@ A zone's page is at `#/app/house/inventory.yaml/zone/cellar`, and its file is
    repository is refreshed in production. Between 3 and 4 an inventory there shows no zones.
    Nothing is lost: the files are where they were.
 
-## Questions for Jamie
+## Jamie's answers to the two questions this rewrite asked (2026-12-20)
 
-1. **The module's four error codes say room** (`INVENTORY_ROOM_EXISTS`,
-   `INVENTORY_ROOM_NAME_DUPLICATE`, `INVENTORY_ROOM_NAME_INVALID`, `INVENTORY_ROOM_READ_ONLY`).
-   Recommended: **they become `INVENTORY_ZONE_…` in this pull request.** The reason is the one
-   you gave for the URL: Context Manager is the one reader (five places), and it changes them
-   at the pin.
-2. **Context Manager's own URLs say room**: the zone's download at `/export/room/<slug>.csv`,
-   and its API's paths and bodies. Recommended: **they move in the pin's pull request**, for the
-   same reason, so that after it nothing a person or a caller sees says room but the version 1
-   export. If you would rather keep the pin small, they are a task of Context Manager's own.
+1. **The module's four error codes that say room** (`INVENTORY_ROOM_EXISTS`,
+   `INVENTORY_ROOM_NAME_DUPLICATE`, `INVENTORY_ROOM_NAME_INVALID`, `INVENTORY_ROOM_READ_ONLY`)
+   **become `INVENTORY_ZONE_…` in this pull request.** Context Manager is the one reader (five
+   places) and changes them at the pin.
+2. **Context Manager's own URLs that say room** (the zone's download at
+   `/export/room/<slug>.csv`, and its API's paths and bodies) **move in the pin's pull request.**
+   After it, nothing a person or a caller sees says room but the version 1 export.
+
+He also asked for a report of anywhere else "room" is left where "zone" belongs. The build makes
+it, and the pull request carries it.
 
 ## Non-goals
 
