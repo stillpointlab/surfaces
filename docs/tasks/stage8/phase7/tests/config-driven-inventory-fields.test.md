@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 321
 created: 2026-12-20T02:06:00-07:00
 tags: [apps]

@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 309
 title: 'Good editor: Ctrl-click'
 tags: [feature, formats]
