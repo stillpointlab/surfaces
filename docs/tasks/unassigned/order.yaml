@@ -31,6 +31,9 @@
 # From the PDF text layer's one question (Jamie, 2026-11-27): the browser's find
 # reaches only the pages near view.
 - unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md
+# Its spec, written in stage 8's backlog batch and not built: back here on 2026-12-20
+# (Jamie), with its questions still open.
+- unassigned/specs/a-find-of-its-own-in-the-pdf-preview.md
 
 # Back from stage 6's board (2026-12-19), each built in part. Left: 3D objects, materials
 # and the containers; and one scaffold that makes an app as well as a format.
@@ -57,12 +60,19 @@
 
 # From Jamie's first pass over the local host (2026-11-14).
 - unassigned/seeds/revert-a-changed-file.md
+# Its spec, written in stage 8's backlog batch and not built: back here on 2026-12-20
+# (Jamie), with its questions still open.
+- unassigned/specs/revert-a-changed-file.md
 
 # From Jamie's pass over stage 5 in the local host (2026-11-18). The first was
-# "inventory's zones/ folder", carried from stage 2's follow-ups, and now has the URL.
+# "inventory's zones/ folder", carried from stage 2's follow-ups, and now has the URL. Its
+# spec is in stage 8's phase 8.
 - unassigned/seeds/inventory-says-zone-in-urls-and-folders.md
 - unassigned/seeds/app-errors-in-the-explorer.md
 - unassigned/seeds/errors-at-line-and-column.md
+# Its spec, written in stage 8's backlog batch and not built: back here on 2026-12-20
+# (Jamie), with its questions still open.
+- unassigned/specs/errors-at-their-line-and-column.md
 
 # From the stage 5 code review (2026-11-18). Narrowed post-Stage 8 to the vanished-stage undo edge case.
 - unassigned/seeds/a-tasks-page-whose-phase-is-gone.md

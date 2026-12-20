@@ -8,10 +8,12 @@ tags: [dev-tooling, feature, code]
 # Spec: revert a changed file in the local host
 
 _One of stage 8's backlog tasks, third in the order Jamie agreed on 2026-12-19. From the seed
-[revert a changed file](../../../unassigned/seeds/revert-a-changed-file.md) (Jamie, 2026-11-14: "a
+[revert a changed file](../seeds/revert-a-changed-file.md) (Jamie, 2026-11-14: "a
 modified file needs a revert option, for example in the row's right-click menu"). Nothing is
 built yet: the five questions below are Jamie's, each with the answer this spec recommends and
 is written to. A different answer changes the text under it, and the build waits for them._
+
+_Back in the pool on 2026-12-20 (Jamie): not built in stage 8. Its questions are still open._
 
 ## High-level goal
 
@@ -49,9 +51,9 @@ back.
 
 ## Related context
 
-- Stage 4's [git spec](../../../stage4/phase3/specs/git-in-the-host.md) lists "discard a change"
+- Stage 4's [git spec](../../stage4/phase3/specs/git-in-the-host.md) lists "discard a change"
   among its non-goals. It built the statuses, the Changes view and `GET /api/base`.
-- Stage 5's [undo journal](../../../stage5/phase5/specs/undo-journal.md) lists "returning a file
+- Stage 5's [undo journal](../../stage5/phase5/specs/undo-journal.md) lists "returning a file
   to the last commit" among its non-goals and names the seed. It built the steps, the index kept
   with a delete, and the question for a step that cannot be kept.
 - Main files: `packages/hosts/local/src/server/git/` (a new `revert.ts`, `repository.ts`),

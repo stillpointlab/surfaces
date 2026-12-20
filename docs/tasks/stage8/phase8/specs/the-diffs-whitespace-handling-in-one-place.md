@@ -12,6 +12,9 @@ the modes' names. From the seed
 Not built. It asks Jamie four things, each with the answer it recommends. Context Manager's side
 follows later and is not part of it._
 
+_Stage 8, phase 8 (Jamie, 2026-12-20): to be built before the stage closes, once its questions are
+answered._
+
 ## High-level goal
 
 Two hosts mount `<code-diff>` and each wrote its own whitespace handling around it. After this
@@ -72,7 +75,7 @@ move to them at a later pin, and gains the note it has no like of.
 
 ## Non-goals
 
-- Context Manager's change. It waits for a pin, and Gemini is moving the pin now.
+- Context Manager's change. It waits for a pin.
 - A whitespace control in `<checkin-review>`, which stage 8's specs name. It has none today.
 - Any change to what `<code-diff>` draws.
 

@@ -45,6 +45,6 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
   storage and toolbar and takes the modes and the note from the package.
 
 A spec was written on 2026-12-20, not built:
-[the diff's whitespace handling in one place](../../stage8/phase7/specs/the-diffs-whitespace-handling-in-one-place.md).
+[the diff's whitespace handling in one place](../../stage8/phase8/specs/the-diffs-whitespace-handling-in-one-place.md).
 It puts the modes, the attributes and what differs in a new entry with no DOM, leaves the two
 counts here as the next step, and puts four questions to Jamie.

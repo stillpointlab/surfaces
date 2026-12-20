@@ -27,7 +27,7 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
 
 ## A spec, waiting on answers (2026-12-19)
 
-[The spec](../../stage8/phase7/specs/revert-a-changed-file.md) is written, as one of stage 8's
+[The spec](../specs/revert-a-changed-file.md) is written, as one of stage 8's
 backlog tasks, with five questions for Jamie and a recommended answer to each. It leaves the
 deleted file out of the first build, so this seed stays in the pool until that slice is built or
 dropped.
