@@ -22,7 +22,7 @@ host, and update the local host release walk and Stage 8 validation plan.
 
 - Brief: [Stage 8 — Tasks app redesign](../../phase1/briefs/tasks_app_redesign.md)
 - Related pool seeds:
-  - [board-theme-pass](../../../unassigned/seeds/board-theme-pass.md)
+  - [board-theme-pass](../../phase6/seeds/board-theme-pass.md)
   - [dark-scheme-pass](../../../unassigned/seeds/dark-scheme-pass.md)
 - Main files:
   - `packages/apps/tasks/src/element/board.scss`, `nav.scss`, `tag-filter.scss`, `backlog.scss`

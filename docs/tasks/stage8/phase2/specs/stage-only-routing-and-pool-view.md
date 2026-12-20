@@ -24,7 +24,7 @@ cleanly to `/stage/:stage?phase=:phase`), add a first-class `{ type: 'pool' }` v
 - Seeds:
   - [stage-only-board-and-phase-filter](../../phase1/seeds/stage-only-board-and-phase-filter.md)
   - [separate-backlog-page](../../phase1/seeds/separate-backlog-page.md)
-  - [task-title-polish](../../../unassigned/seeds/task-title-polish.md)
+  - [task-title-polish](../../phase6/seeds/task-title-polish.md)
 - Main files:
   - `packages/apps/tasks/src/types.ts`
   - `packages/apps/tasks/src/projection.ts`

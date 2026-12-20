@@ -64,7 +64,7 @@
 - unassigned/seeds/app-errors-in-the-explorer.md
 - unassigned/seeds/errors-at-line-and-column.md
 
-# From the stage 5 code review (2026-11-18).
+# From the stage 5 code review (2026-11-18). Narrowed post-Stage 8 to the vanished-stage undo edge case.
 - unassigned/seeds/a-tasks-page-whose-phase-is-gone.md
 
 # From stage 5's follow-ups (2026-11-20).
@@ -115,25 +115,20 @@
 - unassigned/seeds/formats-under-the-markup-rule.md
 - unassigned/seeds/raw-view-toolbar.md
 
-# Moved from Context Manager's pool (2026-11-10), in its ranking. The apps:
-- unassigned/seeds/board-theme-pass.md
-- unassigned/seeds/card-context-menu.md
+# Remaining apps seeds (post-Stage 8 audit, 2026-12-19; board-theme-pass,
+# card-context-menu, and task-title-polish closed in Stage 8):
+- unassigned/seeds/check-in-diff.md
 - unassigned/seeds/move-undo-reference-strand.md
-- unassigned/seeds/task-view-tests.md
-- unassigned/seeds/related-tasks.md
+- unassigned/seeds/phase-close-ritual.md
 - unassigned/seeds/stage-backlog-bin.md
 - unassigned/seeds/backlog-view.md
+- unassigned/seeds/task-view-tests.md
+- unassigned/seeds/related-tasks.md
 - unassigned/seeds/followups-view.md
 - unassigned/seeds/changelog-view.md
 - unassigned/seeds/feature-board.md
 - unassigned/seeds/roadmap-view.md
 - unassigned/seeds/inventory-view.md
-
-# Moved from Context Manager's pool (2026-12-18): missed tasks-app seeds from
-# the 2026-11-10 transfer.
-- unassigned/seeds/task-title-polish.md
-- unassigned/seeds/check-in-diff.md
-- unassigned/seeds/phase-close-ritual.md
 
 # The formats:
 - unassigned/seeds/copy-code-button.md

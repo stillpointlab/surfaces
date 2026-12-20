@@ -79,7 +79,7 @@ browser; includes a Light / Dark switcher wired to `surfaces`'s `--spl-*` token 
   (`children?: MenuItem[]`). The local host's `HostMenu`
   (`packages/hosts/local/src/client/menu/menu.ts`) is flat today and will need matching 1-level
   submenu support for `Move to → Stage / Phase / Backlog`
-  ([card-context-menu](../../../unassigned/seeds/card-context-menu.md)).
+  ([card-context-menu](../../phase6/seeds/card-context-menu.md)).
 
 ### Sequencing decision: `task-board-on-html` folded into the redesign
 
@@ -115,7 +115,7 @@ Reading `packages/apps/tasks/src/element/task-board.ts` (~1,352 lines):
 - Existing code: `packages/apps/tasks/src/pages.ts`, `packages/apps/tasks/src/shell/tasks-app.ts`,
   `packages/apps/tasks/src/element/tasks-nav.ts`, `packages/apps/tasks/src/element/task-board.ts`,
   `packages/apps/tasks/src/element/board.scss`, `packages/common/src/styles/_tokens.scss`
-- Related pool seeds: [card-context-menu](../../../unassigned/seeds/card-context-menu.md),
-  [board-theme-pass](../../../unassigned/seeds/board-theme-pass.md),
-  [task-title-polish](../../../unassigned/seeds/task-title-polish.md),
+- Related pool seeds: [card-context-menu](../../phase6/seeds/card-context-menu.md),
+  [board-theme-pass](../../phase6/seeds/board-theme-pass.md),
+  [task-title-polish](../../phase6/seeds/task-title-polish.md),
   [a-tasks-page-whose-phase-is-gone](../../../unassigned/seeds/a-tasks-page-whose-phase-is-gone.md)

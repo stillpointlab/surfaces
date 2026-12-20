@@ -1,5 +1,6 @@
 ---
-column: todo
+column: in-progress
+pr: 'stillpointlab/context-manager#1412'
 created: 2026-12-18T15:30:00-07:00
 tags: [apps, host-contract, code]
 ---
@@ -62,8 +63,12 @@ Context Manager, and re-review the remaining `tasks`-related pool seeds in `surf
 
 ## Acceptance / completion checklist
 
-- [ ] `context-manager` serves Stage-only landing, redirects `/stage/:s/phase/:p` →
-      `/stage/:s?phase=:p`, and serves `/backlog` with tracked cards, PR chips, and check-in working.
-- [ ] Context Manager unit, route, and tasks e2e checks pass with the bumped `surfaces` pin.
-- [ ] Light and dark rendering verified inside Context Manager.
-- [ ] Remaining `tasks`-related seeds in `surfaces` audited and updated.
+- [x] `context-manager` serves Stage-only landing, redirects `/stage/:s/phase/:p` →
+      `/stage/:s?phase=:p`, and serves `/backlog` with tracked cards, PR chips, and check-in working
+      ([context-manager#1412](https://github.com/stillpointlab/context-manager/pull/1412)).
+- [x] Context Manager unit, route, and tasks checks pass with the bumped `surfaces` pin (`49ecd71`).
+- [x] Light and dark rendering verified inside Context Manager (Tasks Sheet Matrix, Filter drawer,
+      `/backlog`, and quick-win batch checks).
+- [x] Remaining `tasks`-related seeds in `surfaces` audited and updated (`board-theme-pass`,
+      `task-title-polish`, and `card-context-menu` closed; remaining seeds updated and re-ranked in
+      `unassigned/order.yaml`).
