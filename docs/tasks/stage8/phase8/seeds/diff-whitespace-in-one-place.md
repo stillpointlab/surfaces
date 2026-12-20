@@ -1,4 +1,6 @@
 ---
+column: in-progress
+pr: 339
 created: 2026-11-21T12:20:00-07:00
 tags: [formats, host-contract, polish]
 ---
@@ -44,7 +46,10 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
 - **Context Manager's side** is its own pull request after a pin: `diffView.ts` keeps its
   storage and toolbar and takes the modes and the note from the package.
 
-A spec was written on 2026-12-20, not built:
+A spec was written on 2026-12-20 and built the same day
+([#339](https://github.com/stillpointlab/surfaces/pull/339)):
 [the diff's whitespace handling in one place](../specs/the-diffs-whitespace-handling-in-one-place.md).
-It puts the modes, the attributes and what differs in a new entry with no DOM, leaves the two
-counts here as the next step, and puts four questions to Jamie.
+It puts the modes, the attributes, what differs and default words for it in a new entry with no
+DOM. The two counts were left out, on Jamie's word, and are kept as the seed
+[the diff's two counts](../../../unassigned/seeds/the-diffs-two-counts.md). Context Manager's side
+goes with its next pin.

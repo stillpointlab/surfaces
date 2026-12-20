@@ -1,5 +1,6 @@
 ---
-column: todo
+column: in-progress
+pr: 339
 created: 2026-12-20T03:01:00-07:00
 tags: [formats, host-contract, code]
 ---
@@ -12,8 +13,8 @@ the modes' names. From the seed
 Not built. It asks Jamie four things, each with the answer it recommends. Context Manager's side
 follows later and is not part of it._
 
-_Stage 8, phase 8 (Jamie, 2026-12-20): to be built before the stage closes, once its questions are
-answered._
+_Stage 8, phase 8. Jamie answered the four questions on 2026-12-20 and it is built in
+[#339](https://github.com/stillpointlab/surfaces/pull/339): see "Jamie's answers" and "As built"._
 
 ## High-level goal
 
@@ -56,7 +57,18 @@ move to them at a later pin, and gains the note it has no like of.
 - The package's README documents the entry, and says the note exists because the element
   compares lines and not their endings.
 
-## Questions for Jamie
+## Jamie's answers (2026-12-20)
+
+1. **The names:** the recommended ones "sound fine": `compare`, `ignore` and `show`.
+2. **Wrap and collapse come along:** yes.
+3. **The note's words:** "in each host, but perhaps there is a default that is overridable". So
+   the entry carries default words, and a host gives its own for the ones it says differently.
+   This changes the requirement above, which had the package answer what differs and no words.
+4. **The two counts:** "fine to defer as long as we don't lose it". The seed this spec came from
+   is built and leaves the pool, so the counts have a seed of their own:
+   [the diff's two counts](../../../unassigned/seeds/the-diffs-two-counts.md).
+
+The questions as they were asked:
 
 1. **Which names do the modes take?** Recommended: **the local host's, `compare`, `ignore` and
    `show`.** Each says what the diff does with whitespace. `normal` says nothing and `visual`
@@ -81,12 +93,33 @@ move to them at a later pin, and gains the note it has no like of.
 
 ## Acceptance / completion checklist
 
-- [ ] The new entry builds, and importing it loads no CodeMirror (the bundle's size says so).
-- [ ] `diffAttributes` gives the same four attributes Context Manager's `applyDiffPrefs` sets,
+- [x] The new entry builds, and importing it loads no CodeMirror (2.3 KB built, and the entries
+      test holds it).
+- [x] `diffAttributes` gives the same four attributes Context Manager's `applyDiffPrefs` sets,
       for each of its twelve combinations, under the new names.
-- [ ] `whitespaceDifference`: the same text, endings alone, whitespace alone, both, mixed
+- [x] `whitespaceDifference`: the same text, endings alone, whitespace alone, both, mixed
       endings, a text of one line, and a real change beside different endings.
-- [ ] The local host's Changes view says the same words as before in each of those cases, and
+- [x] The local host's Changes view says the same words as before in each of those cases, and
       keeps its choice across a reload.
-- [ ] `diff-whitespace.ts` in the local host is gone or is words alone.
-- [ ] Chromium and Firefox. Safari: Jamie's.
+- [x] `diff-whitespace.ts` in the local host is gone or is words alone.
+- [x] Chromium and Firefox. Safari: Jamie's.
+
+## As built (2026-12-20, [#339](https://github.com/stillpointlab/surfaces/pull/339))
+
+- **`diffAttributes` gives `wrap` and `collapse-unchanged` only where the option is given.** The
+  two whitespace attributes are always there. A host that sets neither option, as the local host
+  does, leaves the element's defaults alone, and setting `collapse-unchanged` where it was unset
+  would have rebuilt the view for nothing.
+- **The words (answer 3).** `whitespaceNote(difference, words?)` and `DIFF_NOTE_WORDS` are in
+  the entry. The defaults name the sides as the element lays them out, "on the left" and "on the
+  right". The local host gives all three of its own, so its sentences are the ones they were.
+- **`whitespaceDifference` names the sides `left` and `right`**, as `<code-diff>`'s `setContents`
+  does, where the local host's code said `head` and `file`.
+- **The local host's `diff-whitespace.ts` is its words alone**: one function, `changesNote`.
+- **Context Manager** moves to the entry in the pull request of its next pin: `applyDiffPrefs`
+  becomes one call, its stored `normal` and `visual` are read once as `compare` and `show`, and it
+  gains the note.
+- **Found on the way and not this change's:** in Firefox a second Changes view opened 0.3 seconds
+  after the first lands on the preview. The host without this change does the same. Its seed:
+  [a second Changes view opened at once lands on the preview](../../../unassigned/seeds/a-second-changes-view-opened-at-once-lands-on-the-preview.md).
+- Walked in the built local host, Chromium and Firefox. Safari not tried.
