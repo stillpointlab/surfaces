@@ -33,3 +33,10 @@ What a review would weigh (the claude agent's list, not Jamie's):
 Also worth settling in the same pass: where the paths come from and under what licence (they
 are Material Design's), a check that the README's list, the harness's list and the stylesheet
 name the same icons, and whether Context Manager's own icons outside this element join it.
+
+**Looked into on 2026-12-20**, the spike
+[how the icons are made](../../stage8/phase7/spikes/how-the-icons-are-made.md): keep the masks;
+share one stylesheet between the elements (a quarter to a half of the time to make 1,000 icons);
+write each icon once; a test that the three lists agree. A sprite written into the page cannot
+be reached from the element's shadow root. For Jamie to rule: where the paths came from and
+their licence. Nothing is built.
