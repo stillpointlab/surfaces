@@ -40,15 +40,7 @@ import {
   type Writing,
 } from './kinds';
 import { isOrientationAlone } from './orientation-tag';
-import {
-  canWrite,
-  decode,
-  drawShown,
-  encode,
-  frameCount,
-  render as renderFull,
-  shownCopy,
-} from './picture';
+import { canWrite, decode, drawShown, frameCount, shownCopy } from './picture';
 import { fetchSource } from './source';
 import {
   crop,
@@ -61,6 +53,7 @@ import {
   turn,
 } from './transform';
 import { words } from './words';
+import { workFull } from './work';
 
 import type {
   BytesEditorElement,
@@ -857,7 +850,8 @@ export class ImageEditor extends HTMLElement implements BytesEditorElement {
  * kind is kept: its own bytes, with no loss. A JPEG only turned or flipped: its
  * own bytes with the orientation tag set, nothing decoded; where the tag cannot
  * be set, it is encoded as any edit is. Otherwise the full-size picture is
- * worked and written as `writing` says.
+ * worked and written as `writing` says, in the format's worker where the page
+ * can start one (`work.ts`).
  */
 async function bytesOf(source: Blob, row: KindRow, writing: Writing, t: Transform): Promise<Blob> {
   if (row.saves === 'over' && isIdentity(t)) return source;
@@ -865,14 +859,7 @@ async function bytesOf(source: Blob, row: KindRow, writing: Writing, t: Transfor
     const tagged = turnedByTag(new Uint8Array(await source.arrayBuffer()), t);
     if (tagged) return new Blob([tagged], { type: source.type });
   }
-  const canvas = await renderFull(source, t);
-  try {
-    return await encode(canvas, writing);
-  } finally {
-    // Its pixels let go now, not when the collector comes: a full-size picture is large.
-    canvas.width = 0;
-    canvas.height = 0;
-  }
+  return workFull(source, t, writing);
 }
 
 /** What the editor says of a file it offers nothing for, by its row. */
