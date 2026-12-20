@@ -28,13 +28,14 @@ spl-tasks-filter {
     border-radius: $border-radius-md;
     border: 1px solid $button-bg;
     background-color: $background-muted;
-    max-width: 320px;
+    max-width: min(320px, 100%);
+    min-width: 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   .tasks-filter-pill--phase {
     font-family: inherit;
-    max-width: 180px;
+    max-width: min(180px, 100%);
   }
 
   .tasks-filter-pill--warning {
@@ -188,13 +189,15 @@ spl-tasks-filter {
 
   .tasks-filter-input-wrap {
     position: relative;
-    flex: 1;
-    min-width: 200px;
+    flex: 1 1 200px;
+    min-width: min(200px, 100%);
+    max-width: 100%;
     display: flex;
   }
 
   .tasks-filter-input {
     width: 100%;
+    min-width: 0;
     padding: 5px 8px;
     border-radius: $border-radius-md;
     border: 1px solid $border-dark;
@@ -204,8 +207,9 @@ spl-tasks-filter {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     &:focus {
-      outline: 1px solid $primary-blue;
-      border-color: $primary-blue;
+      outline: 2px solid $focus-ring;
+      outline-offset: -1px;
+      border-color: $focus-ring;
     }
 
     &[aria-invalid='true'] {
@@ -225,12 +229,12 @@ spl-tasks-filter {
     position: absolute;
     top: calc(100% + 3px);
     left: 0;
-    min-width: 230px;
-    max-width: 360px;
+    min-width: min(230px, 100%);
+    max-width: min(360px, calc(100vw - 24px));
     max-height: 210px;
     overflow-y: auto;
     background-color: $surface-overlay;
-    border: 1px solid $border-dark;
+    border: 1px solid $border-strong;
     border-radius: $border-radius-md;
     box-shadow: $popover-shadow;
     z-index: 50;
@@ -425,6 +429,11 @@ spl-tasks-filter {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     cursor: pointer;
 
+    option {
+      background-color: $surface-overlay;
+      color: $text-primary;
+    }
+
     &:focus-visible {
       outline: 2px solid $focus-ring;
       outline-offset: 1px;
@@ -435,11 +444,12 @@ spl-tasks-filter {
     position: relative;
     display: inline-flex;
     align-items: center;
+    max-width: 100%;
   }
 
   .tasks-filter-combo-trigger {
     min-width: 140px;
-    max-width: 240px;
+    max-width: min(240px, 100%);
     padding: 2px 7px;
     border-radius: $border-radius-md;
     border: 1px solid $border-dark;
@@ -479,9 +489,9 @@ spl-tasks-filter {
     position: absolute;
     top: calc(100% + 3px);
     left: 0;
-    width: 220px;
+    width: min(220px, calc(100vw - 32px));
     background-color: $surface-overlay;
-    border: 1px solid $border-dark;
+    border: 1px solid $border-strong;
     border-radius: $border-radius-md;
     box-shadow: $popover-shadow;
     z-index: 60;
@@ -497,7 +507,11 @@ spl-tasks-filter {
     background-color: $background-muted;
     color: $text-primary;
     font: inherit;
-    outline: none;
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: -2px;
+    }
   }
 
   .tasks-filter-combo-list {
@@ -525,5 +539,15 @@ spl-tasks-filter {
   .tasks-filter-empty {
     color: $text-muted;
     font-style: italic;
+  }
+
+  @media (max-width: 480px) {
+    .tasks-filter-group--nested {
+      margin-left: 8px;
+    }
+
+    .tasks-filter-combo-trigger {
+      min-width: 110px;
+    }
   }
 }

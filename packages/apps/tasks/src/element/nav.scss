@@ -5,7 +5,7 @@
 spl-tasks-nav {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: 6px $spacing-sm;
   font-size: 0.75rem;
@@ -71,6 +71,11 @@ spl-tasks-nav {
       color: inherit;
       border: none;
       cursor: pointer;
+
+      option {
+        background-color: $surface-overlay;
+        color: $text-primary;
+      }
 
       &:focus-visible {
         outline: 2px solid $focus-ring;

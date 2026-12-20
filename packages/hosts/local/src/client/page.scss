@@ -26,6 +26,19 @@ modal-dialog:not(:defined) {
   height: 100dvh;
 }
 
+@media (max-width: 640px) {
+  .host-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .explorer {
+    max-height: 30vh;
+    border-right: 0;
+    border-bottom: 1px solid $border-light;
+  }
+}
+
 .explorer {
   display: flex;
   flex-direction: column;
@@ -328,6 +341,12 @@ host-file-tree {
   }
 }
 
+@media (max-width: 820px) {
+  .app-pane-body {
+    padding: $spacing-sm;
+  }
+}
+
 .app-pane-message[hidden] {
   display: none;
 }
@@ -568,6 +587,11 @@ host-file-tree {
   &[aria-invalid='true'] {
     border-color: $error-border;
   }
+
+  option {
+    background: $surface-overlay;
+    color: $text-primary;
+  }
 }
 
 .form-help {
@@ -687,7 +711,7 @@ host-file-tree {
   min-width: 10rem;
   max-width: min(20rem, calc(100vw - 8px));
   padding: $spacing-xs 0;
-  border: 1px solid $border-light;
+  border: 1px solid $border-strong;
   border-radius: $border-radius-md;
   background: $surface-overlay;
   box-shadow: $popover-shadow;

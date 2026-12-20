@@ -80,6 +80,16 @@ spl-tasks-backlog {
     &:hover {
       filter: brightness(1.08);
     }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
   }
 
   .backlog-order-warning {
@@ -99,7 +109,7 @@ spl-tasks-backlog {
     flex-direction: column;
 
     &.drag-over {
-      box-shadow: inset 0 -3px 0 $primary-color;
+      box-shadow: inset 0 -3px 0 $focus-ring;
     }
   }
 
@@ -131,6 +141,11 @@ spl-tasks-backlog {
       outline-offset: -1px;
     }
 
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: -2px;
+    }
+
     &.drag-source {
       opacity: 0.4;
     }
@@ -142,7 +157,7 @@ spl-tasks-backlog {
       left: -3px;
       right: 0;
       height: 3px;
-      background-color: $primary-color;
+      background-color: $focus-ring;
       pointer-events: none;
       z-index: 2;
       border-radius: 1px;
@@ -175,15 +190,15 @@ spl-tasks-backlog {
     }
 
     &[data-kind-index='0'] {
-      border-left-color: $warning-color;
-    }
-
-    &[data-kind-index='1'] {
       border-left-color: $gold-color;
     }
 
+    &[data-kind-index='1'] {
+      border-left-color: $alert-color;
+    }
+
     &[data-kind-index='2'] {
-      border-left-color: $border-dark;
+      border-left-color: $primary-blue;
     }
 
     &[data-kind-index='3'] {
@@ -228,7 +243,7 @@ spl-tasks-backlog {
     align-items: center;
     gap: 2px;
     flex-shrink: 0;
-    opacity: 0.35;
+    opacity: 0.55;
     transition: opacity 0.12s ease;
   }
 
@@ -395,6 +410,7 @@ spl-tasks-backlog.dragging .backlog-row {
 .tracked-preview {
   background: $surface-overlay;
   color: $text-primary;
+  border: 1px solid $border-light;
   border-radius: $border-radius-md;
   box-shadow: $popover-shadow;
   width: 90%;
@@ -493,12 +509,23 @@ spl-tasks-backlog.dragging .backlog-row {
 
   .tag-add-row {
     display: flex;
+    flex-direction: row;
     gap: 8px;
     align-items: center;
+    margin-bottom: 0;
 
     .form-input {
       flex: 1;
+      min-width: 0;
     }
+  }
+
+  #move-stage-summary {
+    margin-bottom: $spacing-md;
+  }
+
+  #board-settings-dialog .form-help:first-child {
+    margin-bottom: $spacing-md;
   }
 
   .board-settings-list {
@@ -515,8 +542,14 @@ spl-tasks-backlog.dragging .backlog-row {
 
   .board-settings-row-line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: $spacing-xs;
+
+    .form-input {
+      flex: 1 1 8rem;
+      min-width: 0;
+    }
   }
 
   .board-settings-id {
@@ -527,6 +560,7 @@ spl-tasks-backlog.dragging .backlog-row {
   }
 
   .board-settings-badge {
+    flex: 0 0 4.5rem;
     max-width: 4.5rem;
   }
 
@@ -558,13 +592,24 @@ spl-tasks-backlog.dragging .backlog-row {
       color: $error-color;
       border-color: $error-color;
     }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
   }
 
   .board-settings-add-line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: $spacing-xs;
     margin-top: $spacing-xs;
+
+    .form-input {
+      flex: 1 1 7rem;
+      min-width: 0;
+    }
   }
 
   .board-settings-add-id {
@@ -574,12 +619,30 @@ spl-tasks-backlog.dragging .backlog-row {
 
   .board-settings-pickers {
     display: flex;
-    gap: $spacing-lg;
+    flex-wrap: wrap;
+    gap: $spacing-md $spacing-lg;
 
     label {
       display: flex;
       flex-direction: column;
       gap: $spacing-xs;
+      flex: 1 1 10rem;
+      min-width: 0;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .board-settings-id {
+      min-width: 0;
+      flex-basis: 100%;
+    }
+
+    .board-settings-description {
+      margin-left: 0;
+    }
+
+    .board-settings-add-id {
+      max-width: none;
     }
   }
 

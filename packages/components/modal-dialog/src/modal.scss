@@ -29,6 +29,7 @@ $mobile-breakpoint: 768px;
 .modal {
   background: $surface-overlay;
   color: $text-primary;
+  border: 1px solid $border-light;
   border-radius: $border-radius-xl;
   box-shadow: $overlay-shadow;
   width: 90%;
