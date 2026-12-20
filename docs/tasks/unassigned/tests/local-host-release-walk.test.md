@@ -92,6 +92,11 @@ above for what each part once found.
       above (`../src/x.ts`) and one to another site → the first two open the file in the pane,
       in its own format, and Back returns to the note; the third opens in a tab of its own and
       the note stays.
+- [ ] The same note in its editor: resting the pointer on a link shows its address and
+      "Ctrl-click to follow" ("⌘-click" on a Mac). A click puts the caret in the link. Ctrl-click
+      (⌘-click on a Mac) on each of the three: the first two open the file in its preview, and
+      Back returns to the editor; the third opens in a tab of its own. With an unsaved edit, the
+      page asks before it leaves.
 - [ ] A file whose name is markup (`<img src=x onerror=alert(1)>.png`) dropped on a folder in
       the tree → it is added under that name; the notice, its row, the row's menu, the rename
       and delete dialogs and the image editor show the name as text, and no script runs.

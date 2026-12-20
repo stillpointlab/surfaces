@@ -28,6 +28,7 @@ import {
 } from '@stillpointlab/common-format';
 
 import { editorStyles } from './editor.styles';
+import { linkFollowHandlers, linkMarkView } from './link-follow';
 import { ProseMirrorToolbar } from './prosemirror-toolbar';
 import { getEditorPlugins } from './registry';
 
@@ -435,7 +436,10 @@ export class ProseMirrorEditor extends HTMLElement implements EditorElement {
         dragenter: refuseFiles,
         dragover: refuseFiles,
         drop: refuseFiles,
+        // Ctrl-click, or ⌘-click on a Mac, follows a link (`link-follow.ts`).
+        ...linkFollowHandlers(this),
       },
+      markViews: { link: linkMarkView() },
       handlePaste: (view: EditorView, event: ClipboardEvent) => {
         const text = event.clipboardData?.getData('text/plain');
         if (text && this.isMarkdown(text)) {

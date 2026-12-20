@@ -57,11 +57,38 @@ Or in HTML:
 | `getContent(): string`          | The markdown; see "What a save keeps".            |
 | `readonly` attribute (`"true"`) | Render the editor read-only.                      |
 | `content-change` event          | Fired on edits; `detail.content` is the markdown. |
+| `link-follow` event             | A link was Ctrl-clicked; see "Following a link".  |
 
 A file dropped on the editor does nothing: no text is typed in, and the browser does not open the
 file. While files are dragged over it, the drag is told no drop can be made there (`dropEffect` is
 `none`). The drag's events still bubble to the host, cancelled. A drag of text, from inside the
 editor or from elsewhere, still moves or puts in its text.
+
+### Following a link
+
+In the rich view a click puts the caret in a link. **Ctrl-click follows it**, or ⌘-click on a Mac.
+Resting the pointer on a link shows its title if it has one, its address, and "Ctrl-click to
+follow". A read-only editor follows links the same way.
+
+The editor does not know where `plan.md` leads: that is the host's. So it asks first, with a
+`link-follow` event on the element. The event bubbles, crosses shadow roots and can be cancelled,
+and `detail.href` is the address as the Markdown writes it.
+
+```ts
+editor.addEventListener('link-follow', (event) => {
+  const page = myPageFor(event.detail.href); // the host's own reading of the address
+  if (page === null) return; // leave it to the editor
+  event.preventDefault();
+  location.assign(page);
+});
+```
+
+Left alone, the editor opens an `http:`, `https:` or `mailto:` address in a tab of its own, with
+no opener and no referrer. Any other address does nothing: one beside the note, a fragment alone,
+or another scheme (`javascript:`, `data:`, `file:`).
+
+Ctrl-click on anything but a link is ProseMirror's own, which selects the block. The raw view is
+plain text and follows nothing. There is no way to follow a link from the keyboard yet.
 
 ### Markdown typed in the rich view
 
