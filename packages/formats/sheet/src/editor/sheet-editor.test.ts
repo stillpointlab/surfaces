@@ -102,6 +102,45 @@ describe('sheet-editor interaction foundation', () => {
     expect(selectedCells(element)).toHaveLength(2);
   });
 
+  // A browser tells the editor where the pointer is (jsdom has no layout, and
+  // no `elementFromPoint`): the drag follows the cell under the point, and past
+  // the grid's edge it keeps the rectangle it had.
+  it('keeps a dragged rectangle when the pointer passes the grid\u2019s edge', () => {
+    const element = create();
+    element.setContent('a,b,c\nd,e,f\ng,h,i');
+    document.body.append(element);
+    const root = element.shadowRoot as ShadowRoot;
+    let under: Element | null = dataCell(element, 1, 1);
+    Object.defineProperty(root, 'elementFromPoint', { configurable: true, value: () => under });
+    const selected = (): string[] =>
+      selectedCells(element).map((cell) => `${cell.dataset.row},${cell.dataset.column}`);
+
+    const anchor = dataCell(element, 0, 0);
+    anchor.dispatchEvent(pointer('pointerdown', 7));
+    // The pointer is captured: every later event's target is the cell the drag began on.
+    anchor.dispatchEvent(pointer('pointermove', 7));
+    expect(selected()).toEqual(['0,0', '0,1', '1,0', '1,1']);
+
+    under = root.querySelector('.sheet-surface__scroll');
+    expect(under).not.toBeNull();
+    anchor.dispatchEvent(pointer('pointermove', 7));
+    expect(selected()).toEqual(['0,0', '0,1', '1,0', '1,1']);
+
+    // A cell of some other table on the page is not one of the editor's.
+    const foreign = document.createElement('td');
+    foreign.dataset.row = '2';
+    foreign.dataset.column = '2';
+    document.body.append(foreign);
+    under = foreign;
+    anchor.dispatchEvent(pointer('pointermove', 7));
+    expect(selected()).toEqual(['0,0', '0,1', '1,0', '1,1']);
+
+    under = null;
+    anchor.dispatchEvent(pointer('pointermove', 7));
+    anchor.dispatchEvent(pointer('pointerup', 7));
+    expect(selected()).toEqual(['0,0', '0,1', '1,0', '1,1']);
+  });
+
   it('uses the same fixed-point merge expansion for pointer drag', () => {
     const element = create();
     element.setContent('a,b,,d\ne,f,,h\ni,j,,l', {

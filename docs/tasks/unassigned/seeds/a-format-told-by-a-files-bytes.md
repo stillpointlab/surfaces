@@ -15,6 +15,11 @@ possible we should seed it for later".
 
 It is possible. What follows is the claude agent's reading, not a design Jamie has agreed.
 
+A spec was written on 2026-12-20, not built:
+[a format told by a file's bytes](../../stage8/phase7/specs/a-format-told-by-a-files-bytes.md).
+It keeps `find` as it is, adds two optional members to a descriptor and two to the registry,
+and puts five questions to Jamie.
+
 ## A path
 
 - **A descriptor may say how it knows its own files,** an optional member beside `opens`: given

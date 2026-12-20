@@ -79,7 +79,7 @@ describe('sheet-editor document source adapter', () => {
     expect(activeCell(element).dataset).toMatchObject({ row: '5', column: '1' });
   });
 
-  it('emits a complete canonical document for an open draft and preserves embedded presentation', () => {
+  it('writes the envelope back as its own text for an open draft, with its presentation', () => {
     const element = createDocument(MERGED_SOURCE);
     const changed = vi.fn();
     element.addEventListener('content-change', changed);
@@ -88,8 +88,11 @@ describe('sheet-editor document source adapter', () => {
     input(editControl(element), 'Updated heading');
 
     const draftSource = element.getContent();
-    expect(draftSource).toContain('sheet: stillpoint/v1\nformat: csv');
-    expect(draftSource).not.toContain('# retained until the first value edit');
+    // The envelope is the file's own: its comment stays, and no `format` is added.
+    const envelope = MERGED_SOURCE.slice(0, MERGED_SOURCE.lastIndexOf('---\n') + 4);
+    expect(envelope).toContain('# retained until the first value edit');
+    expect(draftSource.startsWith(envelope)).toBe(true);
+    expect(draftSource).not.toContain('format: csv');
     expect(changed).toHaveBeenCalledTimes(1);
     expect(changed).toHaveBeenLastCalledWith(
       expect.objectContaining({ detail: { content: draftSource } })
@@ -135,16 +138,16 @@ describe('sheet-editor document source adapter', () => {
     expect(element.getContent()).toBe(source);
   });
 
-  it('uses the document opener line ending when canonicalizing an edit', () => {
+  it('keeps the envelope and its line ending when a cell is edited', () => {
     const source = '---\r\n# comment\r\nsheet: stillpoint/v1\r\n---\r\na,b';
     const element = createDocument(source);
 
     activeCell(element).dispatchEvent(key('Enter'));
     input(editControl(element), 'changed');
 
-    const changed = element.getContent();
-    expect(changed).toContain('---\r\nsheet: stillpoint/v1\r\nformat: csv\r\n---\r\nchanged,b');
-    expect(changed.replaceAll('\r\n', '')).not.toContain('\n');
+    expect(element.getContent()).toBe(
+      '---\r\n# comment\r\nsheet: stillpoint/v1\r\n---\r\nchanged,b'
+    );
   });
 
   it('implements call-site inherit, suppress, and replacement precedence without persisting overrides', () => {

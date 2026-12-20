@@ -88,10 +88,18 @@ above for what each part once found.
       three show in the preview, each asked for at `/api/raw/…`; the last shows as a broken
       image and nothing outside the folder is asked for. Move the note to another folder → its
       pictures are asked for from there.
+- [ ] The same note in its editor → the same three pictures show, and the fourth is broken.
+      Type a word and save → the file's addresses are as they were written. Type another, and
+      with it unsaved rename the note's folder → the pictures still show and the word is kept.
 - [ ] A note with a link to a note beside it (`[plan](plan.md)`), one to a file in the folder
       above (`../src/x.ts`) and one to another site → the first two open the file in the pane,
       in its own format, and Back returns to the note; the third opens in a tab of its own and
       the note stays.
+- [ ] The same note in its editor: resting the pointer on a link shows its address and
+      "Ctrl-click to follow" ("⌘-click" on a Mac). A click puts the caret in the link. Ctrl-click
+      (⌘-click on a Mac) on each of the three: the first two open the file in its preview, and
+      Back returns to the editor; the third opens in a tab of its own. With an unsaved edit, the
+      page asks before it leaves.
 - [ ] A file whose name is markup (`<img src=x onerror=alert(1)>.png`) dropped on a folder in
       the tree → it is added under that name; the notice, its row, the row's menu, the rename
       and delete dialogs and the image editor show the name as text, and no script runs.
@@ -388,6 +396,10 @@ above for what each part once found.
       → the editor's own steps, and the page's Undo button and the journal are untouched. An
       edit and its undo → nothing unsaved, and leaving asks nothing. Four turns right → nothing
       unsaved.
+- [ ] `big.jpg` resized to nine tenths, then Save, with the tree being scrolled or a row's menu
+      opened while it saves → the page answers all the while; the developer tools list a
+      worker named `image-worker` for the save, gone once it lands; the file on disk has the
+      size asked.
 - [ ] A JPEG edited, saved, edited again and saved, in one sitting → the second file is, byte
       for byte, what one save of both edits gives in a new sitting from the first file.
 - [ ] The camera's photo, Turn right alone, Save → the file is the same length to the byte;

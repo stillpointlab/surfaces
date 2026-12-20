@@ -184,13 +184,14 @@ reusable })` whether they fit among a host's paths.
   - It also re-exports `createReadyGate` and the logging functions, so an app element needs nothing
     else from `common`.
 - **Markup that escapes by default** (`@stillpointlab/common-format/html`), a light entry every
-  component and app element builds its markup with:
+  component, format and app element builds its markup with:
   - `html`, a tagged template returning a `SafeHtml`. A `SafeHtml` value goes in as it is, an array
     item by item, `null`/`undefined`/`false` add nothing, and anything else is converted with
     `String()` and escaped (`&`, `<`, `>`, `"`, `'`). Only `html` makes a `SafeHtml`: there is no way
     to mark a string as safe, so markup that must not be escaped is written in the literal parts.
   - `render(target, content)`, the one place markup is set; it refuses anything but a `SafeHtml`.
-    ESLint holds components and app elements to it.
+    ESLint holds components, formats, app elements and a host's page to it. One line is let
+    through by name: `<md-preview>` sets the markup its renderer returns, which is the host's.
   - `escapeHtml(text)` for a string outside a template (works in Node), and `isSafeHtml(value)`.
   - Escaping does not make data safe as an attribute name or an unquoted attribute value, inside
     `<script>` or `<style>` (set a stylesheet as `textContent`), or as a URL: it does not stop
@@ -308,6 +309,18 @@ reusable })` whether they fit among a host's paths.
   cannot drift apart. Given `bytes(port, path)`, a way to read a file's bytes, it runs the bytes
   change's cases too: a create and a write of a `Blob`, and a `base` of either kind on every
   change. A separate entry, so it never loads the element suites.
+- **URL route suite** (the same entry). `describeUrlRoute(name, make)`: what a host's server owes
+  a format that is given a URL and no more (`FormatFile.url`), as vitest tests a host runs over its
+  own route. The suite hands `make` 4,096 bytes; `make` stores them where the route serves a file
+  and answers `{ type, ask(headers), change?(bytes) }`. It then asks what a player and pdf.js ask:
+  the whole file (its type, `Accept-Ranges: bytes`, an `ETag`); six ranges (`206`, the
+  `Content-Range` that matches the bytes sent); a range past the end (`416`); `If-None-Match` and
+  `If-Range` with the file's validator and with another; a range asked for with
+  `Accept-Encoding: gzip`, which must not come back compressed; and, with `change`, the file after
+  a save. `ask` should go through whatever compresses the host's answers, if anything does. It
+  uses `Response` and vitest alone, so it runs wherever the host's server tests run. The local
+  host runs it at its handler and over HTTP. Its own test (`url-route.test.ts`) shows each check
+  failing on a sample route that breaks the one rule it holds.
 - **Tokens.** `src/styles/_tokens.scss`: the `--spl-*` color custom properties with defaults, plus
   spacing and radius scales. Formats pull them in with `@use 'common/src/styles/tokens' as *;`
   (the style generator adds `packages/` to the Sass load path).

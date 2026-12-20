@@ -1,8 +1,9 @@
 // "A save keeps the file" for <sheet-editor>: with no edit the text comes back
 // byte for byte, and one cell typed over should change that cell and nothing
 // else. The editor gives back the text as set while its rows are what they were;
-// once a cell differs it writes every row anew, and for a `.sheet` document the
-// envelope too. The cases marked `known` say what that changes today. Each is a
+// once a cell differs it writes every row anew. A `.sheet` document's envelope is
+// written back as its own text until the presentation changes, and its body in
+// the body's own style. The cases marked `known` say what a save changes today. Each is a
 // finding of the review card
 // docs/tasks/stage8/phase7/reviews/a-save-without-an-edit.md, named by its id.
 import { describeSaveKeepsFile, type SavedEdit } from '@stillpointlab/common-format/testing';
@@ -96,6 +97,14 @@ const sheet = (envelope: string[], body: string, eol = '\n'): string =>
 
 const V1 = 'sheet: stillpoint/v1';
 const CSV = 'format: csv';
+const BOLD_A1 = ['presentation:', '  formats:', '    - range: A1', '      bold: true'];
+
+/** Make cell A1 bold from the toolbar. */
+function bold(el: SheetEditor): void {
+  const button = el.shadowRoot?.querySelector<HTMLButtonElement>('[data-sheet-format="bold"]');
+  if (!button) throw new Error('no bold button');
+  button.click();
+}
 
 describeSaveKeepsFile<SheetEditor>('sheet-editor', {
   kind: 'a .sheet document',
@@ -127,53 +136,44 @@ describeSaveKeepsFile<SheetEditor>('sheet-editor', {
       )
     ),
 
-    known(
-      'SH-H1',
-      'a comment in the envelope goes',
-      sheet(['# budget, kept by hand', V1, CSV], 'Two,b'),
-      sheet([V1, CSV], 'TwoX,b')
+    // Kept since the envelope is written back as its own text while the
+    // presentation is what the file holds, and the body in its own style.
+    keeps('a comment in the envelope', sheet(['# budget, kept by hand', V1, CSV], 'Two,b')),
+    keeps('a final newline', sheet([V1, CSV], 'Two,b\nc,d\n')),
+    keeps('an envelope with no `format`', sheet([V1], 'Two,b\nc,d')),
+    keeps('a CRLF body under an LF envelope', sheet([V1, CSV], 'Two,b\r\nc,d')),
+    keeps('an LF body under a CRLF envelope', sheet([V1, CSV], 'Two,b\nc,d\n', '\r\n')),
+    keeps('a blank last line of the body', sheet([V1, CSV], 'Two,b\nc,d\n\n')),
+    keeps(
+      'an envelope spelled another way',
+      sheet(
+        [CSV, 'sheet: "stillpoint/v1"', '', 'presentation: {formats: [{bold: true, range: A1}]}'],
+        'Two,b'
+      )
     ),
-    known(
-      'SH-M2',
-      'the final newline goes',
-      sheet([V1, CSV], 'Two,b\nc,d\n'),
-      sheet([V1, CSV], 'TwoX,b\nc,d')
-    ),
-    known(
-      'SH-M3',
-      '`format: csv` is added',
-      sheet([V1], 'Two,b\nc,d'),
-      sheet([V1, CSV], 'TwoX,b\nc,d')
-    ),
-    known(
-      'SH-M4',
-      'the body takes the envelope\u2019s line ending',
-      sheet([V1, CSV], 'Two,b\r\nc,d'),
-      sheet([V1, CSV], 'TwoX,b\nc,d')
-    ),
-    known(
-      'SH-M5',
-      'a blank last line of the body becomes a quoted empty cell',
-      sheet([V1, CSV], 'Two,b\nc,d\n\n'),
-      sheet([V1, CSV], 'TwoX,b\nc,d\n""')
-    ),
+    keeps('an empty presentation', sheet([V1, 'presentation: {}'], 'Two,b\n')),
+
     known(
       'SH-L1',
       'quotes a cell did not need go, in every row',
       sheet([V1, CSV], '"Two","b"\n"c","d"'),
       sheet([V1, CSV], 'TwoX,b\nc,d')
     ),
-    known(
-      'SH-L2',
-      'the envelope is spelled the editor\u2019s way',
-      sheet(
-        [CSV, 'sheet: "stillpoint/v1"', '', 'presentation: {formats: [{bold: true, range: A1}]}'],
-        'Two,b'
-      ),
-      sheet(
-        [V1, CSV, 'presentation:', '  formats:', '    - range: A1', '      bold: true'],
-        'TwoX,b'
-      )
-    ),
+
+    // A change to the presentation writes the envelope anew, and leaves the body's style.
+    {
+      name: 'bold: the body keeps its line ending and its final newline',
+      text: sheet([V1, CSV], 'Two,b\r\nc,d\r\n'),
+      edit: bold,
+      kept: sheet([V1, CSV, ...BOLD_A1], 'Two,b\r\nc,d\r\n'),
+    },
+    {
+      name: 'SH-H1: bold: a comment in the envelope goes',
+      text: sheet(['# budget, kept by hand', V1], 'Two,b\n'),
+      edit: bold,
+      kept: sheet(['# budget, kept by hand', V1, ...BOLD_A1], 'Two,b\n'),
+      known: `${SEED}, SH-H1`,
+      written: sheet([V1, CSV, ...BOLD_A1], 'Two,b\n'),
+    },
   ],
 });

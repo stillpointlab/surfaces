@@ -11,12 +11,27 @@
 // opens in a tab of its own. So is one that climbs out of the served folder,
 // and a fragment alone (`#section`). A fragment after a path is dropped: the
 // page's fragment is the file's address, and has no place for a heading's.
+//
+// The note's editor has no rendered links to point anywhere: a link there is
+// followed by Ctrl-click, and the editor asks with `link-follow`. The pane
+// answers with the same address (`noteLinkAddress`).
 
 import { formatAddress } from './address';
 import { noteImagePath } from './note-images';
 
 /** The attribute that keeps a link's address as the note wrote it. */
 const WRITTEN = 'data-note-href';
+
+/**
+ * The page's address for the file a link in the note at `notePath` names, or
+ * `null` when the address as `written` is not a file in the served folder. The
+ * note's editor asks for this too, when a link is followed from it (the md
+ * editor's `link-follow`).
+ */
+export function noteLinkAddress(notePath: string, written: string): string | null {
+  const path = noteImagePath(notePath, written);
+  return path === null ? null : formatAddress({ view: 'preview', path });
+}
 
 /**
  * Point every link under `root` that names a file in the served folder at that
@@ -26,10 +41,9 @@ const WRITTEN = 'data-note-href';
 export function resolveNoteLinks(root: ParentNode, notePath: string): void {
   for (const link of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
     const written = link.getAttribute(WRITTEN) ?? link.getAttribute('href') ?? '';
-    const path = noteImagePath(notePath, written);
-    if (path === null) continue;
+    const address = noteLinkAddress(notePath, written);
+    if (address === null) continue;
     link.setAttribute(WRITTEN, written);
-    const address = formatAddress({ view: 'preview', path });
     if (link.getAttribute('href') !== address) link.setAttribute('href', address);
     // The renderer sends every link that leaves the page to a tab of its own
     // (`markdown.ts`). This one stays in the page.

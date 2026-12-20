@@ -9,10 +9,12 @@
     "./src/preview/image-preview.ts",
     "./src/editor/index.ts",
     "./src/editor/image-editor.ts",
+    "./src/worker/worker.ts",
     "./dist/preview.js",
     "./dist/preview.cjs",
     "./dist/editor.js",
     "./dist/editor.cjs",
+    "./dist/worker.js",
     "./dist/chunks/*"
   ],
   "main": "./dist/index.js",
@@ -38,6 +40,9 @@
       "types": "./dist/format.d.ts",
       "import": "./dist/format.js",
       "require": "./dist/format.cjs"
+    },
+    "./worker": {
+      "import": "./dist/worker.js"
     }
   },
   "files": [

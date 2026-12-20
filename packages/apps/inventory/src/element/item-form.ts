@@ -334,6 +334,25 @@ export function handleExtraTypeChange(target: HTMLElement): void {
   current.replaceWith(next);
 }
 
+/**
+ * The first number input in `form` that holds text its browser cannot read as a number:
+ * `1e999`, or letters where a browser lets them be typed. Such an input's `value` is empty, as
+ * if it were blank, so a form that reads `value` alone takes it for a field the person cleared:
+ * an add drops the value and a save deletes the one in the file. Asked before a form is read.
+ */
+export function unreadNumber(
+  form: HTMLElement
+): { input: HTMLInputElement; message: string } | null {
+  for (const input of form.querySelectorAll<HTMLInputElement>('input[type="number"]')) {
+    if (input.disabled || !input.validity.badInput) continue;
+    const label = input.closest('label')?.querySelector('span')?.textContent ?? '';
+    const name =
+      input.dataset.extraType === undefined ? label.replace(/\s+/g, ' ').trim() : 'Other data';
+    return { input, message: `${name || 'This field'} must be a finite number.` };
+  }
+  return null;
+}
+
 export function collectLegacyChanges(
   form: HTMLElement,
   item: SharedInventoryItem

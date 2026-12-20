@@ -42,8 +42,11 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     visual tuning remains carried to Phase 5 (`light-dark-theme-and-local-validation`).
   - **Resolved (local host & harness)** 2026-12-19 (Phase 5, PR #297): tuned light/dark contrast,
     popovers, `<select> option` colors, focus rings, and responsive behavior across Stage view,
-    `<spl-tasks-filter>`, `/backlog`, and modals; Context Manager host theming verification rides
-    Phase 6 (`context-manager-adopts-tasks-redesign`).
+    `<spl-tasks-filter>`, `/backlog`, and modals.
+  - **Resolved (Context Manager)** 2026-12-19 (Phase 6,
+    [context-manager#1412](https://github.com/stillpointlab/context-manager/pull/1412)): verified
+    Stage 8 Tasks Sheet Matrix, unified `Filter ▾` drawer, `/backlog`, and quick-win dark syntax
+    colours in both light and dark themes inside Context Manager.
 
 ## Phase 4
 
@@ -72,3 +75,14 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   dark-mode contrast was hardened in CSS.
   - **Carried** to [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md)
     (Section 5) for Jamie's manual Firefox eyeball check.
+
+## Phase 6
+
+- 2026-12-19 (Phase 6 Context Manager adoption,
+  [context-manager#1412](https://github.com/stillpointlab/context-manager/pull/1412)): browser
+  verification of `#291` (broken inventory zone YAML `"Open in editor"` link) could not create a
+  fresh local inventory in the unauthenticated local dev slot (S3 writes unavailable); unit/client
+  tests confirm `inventoryApp.ts` answers `link-editor` with the zone's editor URL. Eyeball once
+  live on CM prod (alongside
+  [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md) before
+  tagging `stage8-complete`).

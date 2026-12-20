@@ -92,7 +92,7 @@ during this stage's setup, each entry struck with where it went.
   preview and diff; xmdl's editor and preview; sheet's editor; image's preview), mostly static
   scaffolding around an engine. A pass over them, onto `html` and `render` with the rule widened to
   `packages/formats`, is its own step.
-  - Moved 2026-11-10 to the seed [the formats under the markup rule](../../tasks/unassigned/seeds/formats-under-the-markup-rule.md).
+  - Moved 2026-11-10 to the seed [the formats under the markup rule](../../tasks/stage8/phase7/seeds/formats-under-the-markup-rule.md).
 - 2026-11-08 (zone-vocabulary): two messages from the core still say room to users: a zone file
   that is not a mapping ("room file must be a YAML mapping") and a duplicate id's reason ("in this
   room"). The rename left them alone because it changes no behaviour, and each is commented. Saying
@@ -110,7 +110,8 @@ during this stage's setup, each entry struck with where it went.
   (`Record<string, unknown>` for an item and its changes). The harness casts them to the core's
   `AddInventoryItemInput` and `UpdateInventoryItemInput`. Tightening them touches the element's form
   code.
-  - Moved 2026-11-10 to the seed [typed inventory element ops](../../tasks/unassigned/seeds/inventory-element-op-types.md).
+  - Moved 2026-11-10 to the seed [typed inventory element ops](../../tasks/stage3/phase2/seeds/inventory-element-op-types.md),
+    built in stage 3 phase 2.
 - 2026-11-10 (tasks-rules step 2): `fix-references` is not in `describeAppCore`'s round trip for
   tasks, since it needs a pending move and the fixtures' snapshots have none. `reorder-pool` is left
   out too, for the 2026-11-04 entry's reason.

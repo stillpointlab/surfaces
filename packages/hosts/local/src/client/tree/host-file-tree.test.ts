@@ -490,7 +490,8 @@ describe('app rows', () => {
     expect(row.querySelector('.name')!.textContent).toBe('Release board');
     const icon = row.querySelector('spl-icon.app-icon')!;
     expect(icon.getAttribute('icon-name')).toBe('task');
-    expect(icon.hasAttribute('inert')).toBe(true);
+    // A picture in the row, not a button of its own.
+    expect(icon.hasAttribute('decorative')).toBe(true);
     expect(row.querySelector('.unlocked')).toBeNull();
     line(tree, 'tasks').click();
     press(tree, 'Enter');

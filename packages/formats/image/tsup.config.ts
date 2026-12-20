@@ -1,7 +1,8 @@
 import { splitPackage } from '../../../tooling/tsup';
 
 // `format` is the format descriptor: it defines nothing and loads `preview` or
-// `editor`.
+// `editor`. `worker` is the editor's worker, which `src/worker/start.ts` names
+// and the editor's entry starts (see "Workers" in the root README).
 //
 // Splitting is on so the descriptor's `import('./preview/index')` and
 // `import('./editor/index')` stay dynamic imports of `preview.js` and
@@ -16,5 +17,6 @@ export default splitPackage({
     preview: 'src/preview/index.ts',
     editor: 'src/editor/index.ts',
     format: 'src/format.ts',
+    worker: 'src/worker/worker.ts',
   },
 });

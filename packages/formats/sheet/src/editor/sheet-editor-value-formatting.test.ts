@@ -230,6 +230,46 @@ describe('sheet-editor value formatting', () => {
     expect(valueButton(temporal, 'decimal-increase').disabled).toBe(true);
   });
 
+  // A disabled button takes no focus. Left alone the focus fell to the page, and
+  // the next Ctrl+Z was the host's: in the local host it undid a file operation.
+  it('moves the focus to the active cell when a decimal button disables itself', () => {
+    const upper = createDocument(
+      documentSource(
+        '1',
+        ['  valueFormats:', '    - range: A1', '      kind: number', '      decimalPlaces: 9'].join(
+          '\n'
+        )
+      )
+    );
+    const increase = valueButton(upper, 'decimal-increase');
+    increase.focus();
+    increase.click();
+    expect(valueButton(upper, 'decimal-increase').disabled).toBe(true);
+    expect(upper.shadowRoot?.activeElement).toBe(activeCell(upper));
+
+    const lower = createDocument(
+      documentSource(
+        '1',
+        ['  valueFormats:', '    - range: A1', '      kind: number', '      decimalPlaces: 1'].join(
+          '\n'
+        )
+      )
+    );
+    const decrease = valueButton(lower, 'decimal-decrease');
+    decrease.focus();
+    decrease.click();
+    expect(valueButton(lower, 'decimal-decrease').disabled).toBe(true);
+    expect(lower.shadowRoot?.activeElement).toBe(activeCell(lower));
+  });
+
+  it('keeps the focus on a decimal button that can still change', () => {
+    const element = createDocument(sheet('1'));
+    const increase = valueButton(element, 'decimal-increase');
+    increase.focus();
+    increase.click();
+    expect(element.shadowRoot?.activeElement).toBe(valueButton(element, 'decimal-increase'));
+  });
+
   it('supports value-menu keyboard navigation and enforces one open toolbar flyout', () => {
     const element = createDocument(sheet('1'));
     const trigger = valueTrigger(element);

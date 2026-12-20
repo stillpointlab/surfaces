@@ -231,7 +231,7 @@ export class XmdlEditor extends HTMLElement implements EditorElement {
       return;
     }
 
-    this.shadowRoot.innerHTML = '';
+    this.shadowRoot.replaceChildren();
     const style = document.createElement('style');
     style.textContent = editorStyles;
 

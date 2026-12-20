@@ -1,5 +1,6 @@
 import { MarkSpec, NodeSpec, Schema } from 'prosemirror-model';
 
+import { ownTitle } from './link-follow';
 import { getEditorPlugins } from './registry';
 
 /** A table cell's alignment as its element states it: ours, a style, or the old attribute. */
@@ -255,7 +256,9 @@ const baseNodes: Record<string, NodeSpec> = {
       {
         tag: 'img[src]',
         getAttrs: (node: HTMLElement) => ({
-          src: node.getAttribute('src'),
+          // A picture the rich view drew carries the address the host gave it
+          // as `src`, and the note's own beside it (`image-view.ts`, `WRITTEN_SRC`).
+          src: node.getAttribute('data-md-src') ?? node.getAttribute('src'),
           title: node.getAttribute('title'),
           alt: node.getAttribute('alt'),
         }),
@@ -338,9 +341,11 @@ const marks: Record<string, MarkSpec> = {
     parseDOM: [
       {
         tag: 'a[href]',
+        // The rich view draws a link with a hint as its `title`; `ownTitle`
+        // gives the link's own (`link-follow.ts`).
         getAttrs: (node: HTMLElement) => ({
           href: node.getAttribute('href'),
-          title: node.getAttribute('title'),
+          title: ownTitle(node),
         }),
       },
     ],

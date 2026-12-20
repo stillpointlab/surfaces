@@ -38,3 +38,12 @@ effects are his to weigh):
   step, Context Manager through its goods and a check-in.
 - **Words.** "Delete" for the files, "Remove" or "Disable" for leaving them: the two should not
   share a word.
+
+**Looked into on 2026-12-20**, the write-up
+[what deleting an app does today](../../stage8/phase7/spikes/what-deleting-an-app-does.md): each
+way was tried against the built host, and the second-order effects are listed there for Jamie,
+each with a recommendation. Two things above have moved since this was written: the journal now
+keeps a deleted image by link, so an app with a picture is one step that undo brings back; and
+with an app's files shown, Delete… on a folder above the app deletes the app with it, unasked.
+Context Manager keeps a record of each instance and offers Remove once its manifest is gone.
+Nothing is built.

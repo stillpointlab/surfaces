@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseCsv } from '../csv';
 
-import { parseSheetDocument, serializeSheetDocument } from './document';
+import { parseSheetDocument, serializeSheetDocument, splitSheetDocument } from './document';
 
 import type { SheetFormatRule } from '../presentation';
 
@@ -594,5 +594,57 @@ describe('serializeSheetDocument', () => {
     expect(() => serializeSheetDocument({ rows: [] }, { lineEnding: '\r' as never })).toThrowError(
       RangeError
     );
+  });
+});
+
+describe('serializeSheetDocument, the body\u2019s own style', () => {
+  it('writes the body with another line ending than the envelope\u2019s, and a final newline', () => {
+    const rows = [['a'], ['b']];
+
+    expect(serializeSheetDocument({ rows }, { bodyLineEnding: '\r\n' })).toBe(
+      '---\nsheet: stillpoint/v1\nformat: csv\n---\na\r\nb'
+    );
+    expect(serializeSheetDocument({ rows }, { lineEnding: '\r\n', bodyLineEnding: '\n' })).toBe(
+      '---\r\nsheet: stillpoint/v1\r\nformat: csv\r\n---\r\na\nb'
+    );
+    expect(serializeSheetDocument({ rows }, { terminateFinalRecord: true })).toBe(
+      '---\nsheet: stillpoint/v1\nformat: csv\n---\na\nb\n'
+    );
+    // A blank last row is a line of its own once the rows are ended, not a quoted cell.
+    expect(serializeSheetDocument({ rows: [['a'], ['']] }, { terminateFinalRecord: true })).toBe(
+      '---\nsheet: stillpoint/v1\nformat: csv\n---\na\n\n'
+    );
+  });
+
+  it('refuses a body line ending that is neither LF nor CRLF', () => {
+    expect(() =>
+      serializeSheetDocument({ rows: [['a']] }, { bodyLineEnding: '\r' as '\n' })
+    ).toThrow(RangeError);
+  });
+});
+
+describe('splitSheetDocument', () => {
+  it('splits at the end of the envelope, and the two parts are the text as given', () => {
+    for (const source of [
+      wrap('sheet: stillpoint/v1', 'a,b\n1,2'),
+      wrap('# a comment\nsheet: "stillpoint/v1"\n', 'a,b\r\n', '\r\n'),
+      wrap('sheet: stillpoint/v1'),
+      wrap('not: [yaml', '---\nbody'),
+    ]) {
+      const parts = splitSheetDocument(source);
+      expect(parts).not.toBeNull();
+      expect(`${parts?.envelope}${parts?.body}`).toBe(source);
+      expect(parts?.envelope.endsWith('---\n') || parts?.envelope.endsWith('---\r\n')).toBe(true);
+    }
+    expect(splitSheetDocument(wrap('sheet: stillpoint/v1', 'a,b\n1,2'))).toEqual({
+      envelope: '---\nsheet: stillpoint/v1\n---\n',
+      body: 'a,b\n1,2',
+    });
+  });
+
+  it('answers null for text with no closed envelope', () => {
+    expect(splitSheetDocument('a,b\n')).toBeNull();
+    expect(splitSheetDocument('---\nsheet: stillpoint/v1\na,b\n')).toBeNull();
+    expect(splitSheetDocument('---\nsheet: stillpoint/v1\n---')).toBeNull();
   });
 });

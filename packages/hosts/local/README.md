@@ -246,7 +246,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   served folder) shows in the preview: once `<md-preview>` has rendered, the pane reads each
   image's address against the note's folder and points it at the raw route (`note-images.ts`).
   An address that climbs out of the folder is left as written and shows as a broken image. The
-  editor's own view of a picture is not resolved this way.
+  note's editor shows the same pictures: the md editor asks where each one is (`image-resolve`),
+  the pane answers with the same address, and it has the editor ask again when the note moves.
 - **A link from a note to a file in the folder** (`[plan](plan.md)`, `[spec](../specs/a.md)`, or
   `/docs/a.md` from the served folder) opens that file in the page: the pane reads each link's
   address as it reads a picture's and points it at `#/file/<path>` (`note-links.ts`), so Back
@@ -254,6 +255,11 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   fragment is the file's address. A link with a scheme still opens in a tab of its own. One that
   climbs out of the folder is left as written, and so is a fragment alone (`#goals`): followed,
   it is an address the page does not know, and the pane closes.
+- **The same link followed from the note's editor.** The md editor asks with `link-follow` when a
+  link is Ctrl-clicked (⌘-click on a Mac). The pane reads the address the same way and goes to
+  `#/file/<path>`, so the file opens in its preview and Back returns to the editor. With unsaved
+  edits the page asks first, as for any other way out of the editor. An address that is not a
+  file in the folder is left to the editor.
 - **The workspace packages** resolve to their sources in the build and in development mode
   (`workspaceAliases`), so each module exists once and the client needs no other package built.
 
@@ -266,7 +272,8 @@ shell can serve the same handler under its own scheme. `createNodePort({ root })
 beside it: `HostCommitRequest` in, `HostCommit` out, under the port's write lock. The port runs
 `common`'s storage port suite over a repository in a temporary folder
 (`src/server/port-suite.test.ts`), the same suite the memory port runs, its bytes cases read
-from the disk. `createHost` also takes `maxBytesBody` (the bound on a raw `PUT`, so a test meets
+from the disk. The raw route runs `common`'s URL route suite (`src/server/url-route.test.ts`): what
+a host's URL owes a format, asked at the handler and over HTTP. `createHost` also takes `maxBytesBody` (the bound on a raw `PUT`, so a test meets
 it with a few bytes), `freeSpace(folder)` (so a test can play a full disk) and `journalFolder`,
 the folder that holds the journal's folders (Undo and redo, below): the command gives the
 person's cache folder, a test a temporary one, and without it nothing is kept by link.

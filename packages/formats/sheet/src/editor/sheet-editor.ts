@@ -20,6 +20,7 @@ import {
   type SurfaceView,
   type ViewChangeReason,
 } from '@stillpointlab/common-format';
+import { html, render } from '@stillpointlab/common-format/html';
 
 import { DEFAULT_CSV_LIMITS, utf8ByteLength } from '../csv';
 import {
@@ -90,6 +91,7 @@ import type {
   EditorKeymapMode,
   EditorKeymapModeResult,
 } from '@stillpointlab/common-format';
+import type { SafeHtml } from '@stillpointlab/common-format/html';
 
 export type SheetEditorMode = 'navigation' | 'quick-edit' | 'caret-edit';
 
@@ -271,6 +273,8 @@ export class SheetEditor extends HTMLElement implements EditorElement {
   connectedCallback(): void {
     this.keymap.connected();
     window.addEventListener('resize', this.handleOverlayGeometry);
+    this.ownerDocument.addEventListener('copy', this.handlePageClipboard);
+    this.ownerDocument.addEventListener('paste', this.handlePageClipboard);
     // A pointer outside the open flyout and its trigger closes it; Escape is
     // handled by the flyout itself, which also restores focus.
     this.disposeFlyoutDismiss = dismissOnOutside(() => this.openFlyoutElements(), {
@@ -284,6 +288,8 @@ export class SheetEditor extends HTMLElement implements EditorElement {
 
   disconnectedCallback(): void {
     window.removeEventListener('resize', this.handleOverlayGeometry);
+    this.ownerDocument.removeEventListener('copy', this.handlePageClipboard);
+    this.ownerDocument.removeEventListener('paste', this.handlePageClipboard);
     this.disposeFlyoutDismiss?.();
     this.disposeFlyoutDismiss = undefined;
     this.ready.begin();
@@ -697,7 +703,7 @@ export class SheetEditor extends HTMLElement implements EditorElement {
         const button = this.createToolbarButton(command, label);
         button.dataset.sheetFormat = property;
         button.setAttribute('aria-pressed', 'false');
-        button.innerHTML = formattingIcon(property);
+        render(button, formattingIcon(property));
         emphasis.append(button);
       }
       toolbar.append(emphasis, createToolbarSeparator());
@@ -730,7 +736,7 @@ export class SheetEditor extends HTMLElement implements EditorElement {
       ] as const) {
         const button = this.createToolbarButton(definition.command, definition.label);
         button.dataset.sheetValueFormatAction = definition.command;
-        button.innerHTML = valueFormatIcon(definition.icon);
+        render(button, valueFormatIcon(definition.icon));
         valueFormat.append(button);
       }
       const valueFormatTrigger = this.createToolbarButton(
@@ -761,7 +767,7 @@ export class SheetEditor extends HTMLElement implements EditorElement {
         const button = this.createToolbarButton(definition.command, definition.label);
         button.classList.add(`sheet-editor__toolbar-button--${definition.group}`);
         button.dataset.sheetCommand = definition.command;
-        button.innerHTML = structureIcon(definition.icon);
+        render(button, structureIcon(definition.icon));
         group.append(button);
       }
       toolbar.append(group);
@@ -864,7 +870,7 @@ export class SheetEditor extends HTMLElement implements EditorElement {
       item.setAttribute('role', 'menuitemradio');
       item.setAttribute('aria-checked', 'false');
       item.tabIndex = -1;
-      item.innerHTML = `${alignmentIcon(axis, value)}<span>${titleCase(value)}</span>`;
+      render(item, html`${alignmentIcon(axis, value)}<span>${titleCase(value)}</span>`);
       menu.append(item);
     }
     return menu;
@@ -885,7 +891,7 @@ export class SheetEditor extends HTMLElement implements EditorElement {
       item.setAttribute('role', 'menuitemradio');
       item.setAttribute('aria-checked', 'false');
       item.tabIndex = -1;
-      item.innerHTML = `${valueFormatKindIcon(kind)}<span>${valueFormatKindLabel(kind)}</span>`;
+      render(item, html`${valueFormatKindIcon(kind)}<span>${valueFormatKindLabel(kind)}</span>`);
       menu.append(item);
     }
     return menu;
@@ -1372,7 +1378,7 @@ export class SheetEditor extends HTMLElement implements EditorElement {
     button.title = label;
     button.dataset.sheetAlignmentState = state;
     button.setAttribute('aria-expanded', String(this.openToolbarMenu === axis));
-    button.innerHTML = `${alignmentIcon(axis, state)}${chevronIcon()}`;
+    render(button, html`${alignmentIcon(axis, state)}${chevronIcon()}`);
   }
 
   private syncAlignmentMenuState(axis: SheetAlignmentAxis): void {
@@ -1396,7 +1402,7 @@ export class SheetEditor extends HTMLElement implements EditorElement {
     button.title = label;
     button.dataset.sheetValueFormatState = state.kind;
     button.setAttribute('aria-expanded', String(this.openToolbarMenu === 'value-format'));
-    button.innerHTML = `${valueFormatTriggerIcon(state.kind)}${chevronIcon()}`;
+    render(button, html`${valueFormatTriggerIcon(state.kind)}${chevronIcon()}`);
   }
 
   private syncValueFormatMenuState(): void {
@@ -1520,10 +1526,19 @@ export class SheetEditor extends HTMLElement implements EditorElement {
     return this.root.querySelector<HTMLButtonElement>('[data-sheet-value-format-trigger]');
   }
 
+  /**
+   * Put the focus back on the toolbar button a command ran from. A command may
+   * have disabled its own button (the last decimal place added or taken away),
+   * and a disabled button takes no focus: the focus then goes to the active
+   * cell, so it is never left on the page, where the next Ctrl+Z would be the
+   * host's and not the editor's.
+   */
   private focusToolbarCommand(command: SheetToolbarCommand): void {
-    this.root
-      .querySelector<HTMLButtonElement>(`[data-sheet-toolbar-command="${command}"]`)
-      ?.focus({ preventScroll: true });
+    const button = this.root.querySelector<HTMLButtonElement>(
+      `[data-sheet-toolbar-command="${command}"]`
+    );
+    if (button && !button.disabled) button.focus({ preventScroll: true });
+    else this.focusActiveCell({ preventScroll: true });
   }
 
   private captureScrollPosition(): { left: number; top: number } {
@@ -1816,7 +1831,11 @@ export class SheetEditor extends HTMLElement implements EditorElement {
   }
 
   private readonly handleCopy = (event: Event): void => {
-    if (this.mode !== 'navigation' || !this.isInteractive() || !this.gridOwnsEvent(event)) {
+    if (
+      this.mode !== 'navigation' ||
+      !this.isInteractive() ||
+      !this.gridOwnsClipboardEvent(event)
+    ) {
       return;
     }
     const clipboardEvent = event as ClipboardEvent;
@@ -1846,7 +1865,7 @@ export class SheetEditor extends HTMLElement implements EditorElement {
       this.mode !== 'navigation' ||
       this.composing ||
       !this.canMutate() ||
-      !this.gridOwnsEvent(event)
+      !this.gridOwnsClipboardEvent(event)
     ) {
       return;
     }
@@ -1924,6 +1943,27 @@ export class SheetEditor extends HTMLElement implements EditorElement {
     const target = event.target;
     return target instanceof Element && target.closest('[role="grid"]') !== null;
   }
+
+  /**
+   * Whether a copy or a paste is the grid's. Chromium aims the event at the
+   * focused cell, and it passes the editor's root. Firefox aims it at the
+   * document's selection, and at `<body>` when there is none, so it never
+   * passes the root: it is then the grid's when the focus is in the grid and
+   * the page has no selection of its own to copy.
+   */
+  private gridOwnsClipboardEvent(event: Event): boolean {
+    if (event.composedPath().includes(this.root)) return this.gridOwnsEvent(event);
+    if (!this.gridHasFocus()) return false;
+    const selection = this.ownerDocument.getSelection();
+    return !selection || selection.isCollapsed;
+  }
+
+  /** A copy or a paste that did not pass the editor's root: see `gridOwnsClipboardEvent`. */
+  private readonly handlePageClipboard = (event: Event): void => {
+    if (event.composedPath().includes(this.root)) return;
+    if (event.type === 'copy') this.handleCopy(event);
+    else this.handlePaste(event);
+  };
 
   private gridHasFocus(): boolean {
     const active = this.root.activeElement;
@@ -2465,8 +2505,15 @@ export class SheetEditor extends HTMLElement implements EditorElement {
     const direct =
       target instanceof Element ? target.closest<HTMLElement>('td[data-row][data-column]') : null;
     if (!usePoint || typeof this.root.elementFromPoint !== 'function') return direct;
+    // During a drag the pointer is captured, so the event's target is the cell the
+    // drag began on wherever the pointer is. Only the point says which cell it is
+    // over, and past the grid's edge it is over none: the drag then keeps the
+    // rectangle it had, and does not fall back to the cell it began on. For a
+    // point outside the editor a browser may answer with an element of the page,
+    // so only a cell of this editor counts.
     const pointed = this.root.elementFromPoint(event.clientX, event.clientY);
-    return pointed?.closest<HTMLElement>('td[data-row][data-column]') ?? direct;
+    const cell = pointed?.closest<HTMLElement>('td[data-row][data-column]') ?? null;
+    return cell && this.root.contains(cell) ? cell : null;
   }
 
   private applySelection(focus: boolean): void {
@@ -2818,94 +2865,92 @@ function forEachCell(range: SheetCellRange, visit: (row: number, column: number)
   }
 }
 
-const STRUCTURE_ICONS: Readonly<Record<string, string>> = {
-  'row-above': '<path d="M4 13h16v7H4zM11 3h2v3h3v2h-3v3h-2V8H8V6h3z" fill="currentColor"/>',
-  'row-below': '<path d="M4 4h16v7H4zM11 13h2v3h3v2h-3v3h-2v-3H8v-2h3z" fill="currentColor"/>',
-  'column-before': '<path d="M13 4h7v16h-7zM3 11h3V8h2v3h3v2H8v3H6v-3H3z" fill="currentColor"/>',
-  'column-after': '<path d="M4 4h7v16H4zM13 11h3V8h2v3h3v2h-3v3h-2v-3h-3z" fill="currentColor"/>',
-  'delete-row':
-    '<path d="M3 8h18v8H3zM8.7 10.3 12 13.6l3.3-3.3 1.4 1.4-3.3 3.3 3.3 3.3-1.4 1.4-3.3-3.3-3.3 3.3-1.4-1.4 3.3-3.3-3.3-3.3z" fill="currentColor"/>',
-  'delete-column':
-    '<path d="M8 3h8v18H8zM10.3 8.7l3.3 3.3-3.3 3.3 1.4 1.4 3.3-3.3 3.3 3.3 1.4-1.4-3.3-3.3 3.3-3.3-1.4-1.4-3.3 3.3-3.3-3.3z" fill="currentColor"/>',
+const STRUCTURE_ICONS: Readonly<Record<string, SafeHtml>> = {
+  'row-above': html`<path d="M4 13h16v7H4zM11 3h2v3h3v2h-3v3h-2V8H8V6h3z" fill="currentColor"/>`,
+  'row-below': html`<path d="M4 4h16v7H4zM11 13h2v3h3v2h-3v3h-2v-3H8v-2h3z" fill="currentColor"/>`,
+  'column-before': html`<path d="M13 4h7v16h-7zM3 11h3V8h2v3h3v2H8v3H6v-3H3z" fill="currentColor"/>`,
+  'column-after': html`<path d="M4 4h7v16H4zM13 11h3V8h2v3h3v2h-3v3h-2v-3h-3z" fill="currentColor"/>`,
+  'delete-row': html`<path d="M3 8h18v8H3zM8.7 10.3 12 13.6l3.3-3.3 1.4 1.4-3.3 3.3 3.3 3.3-1.4 1.4-3.3-3.3-3.3 3.3-1.4-1.4 3.3-3.3-3.3-3.3z" fill="currentColor"/>`,
+  'delete-column': html`<path d="M8 3h8v18H8zM10.3 8.7l3.3 3.3-3.3 3.3 1.4 1.4 3.3-3.3 3.3 3.3 1.4-1.4-3.3-3.3 3.3-3.3-1.4-1.4-3.3 3.3-3.3-3.3z" fill="currentColor"/>`,
 };
 
-function structureIcon(name: string): string {
-  return iconSvg(STRUCTURE_ICONS[name] ?? '');
+function structureIcon(name: string): SafeHtml {
+  return iconSvg(Object.hasOwn(STRUCTURE_ICONS, name) ? STRUCTURE_ICONS[name] : null);
 }
 
-function formattingIcon(property: SheetEmphasisProperty): string {
+function formattingIcon(property: SheetEmphasisProperty): SafeHtml {
   const content =
     property === 'bold'
-      ? '<path d="M7 4h6.2a4 4 0 0 1 2.5 7.1A4.5 4.5 0 0 1 13 20H7zm3 3v3h3a1.5 1.5 0 0 0 0-3zm0 6v4h3.3a2 2 0 0 0 0-4z" fill="currentColor"/>'
+      ? html`<path d="M7 4h6.2a4 4 0 0 1 2.5 7.1A4.5 4.5 0 0 1 13 20H7zm3 3v3h3a1.5 1.5 0 0 0 0-3zm0 6v4h3.3a2 2 0 0 0 0-4z" fill="currentColor"/>`
       : property === 'italic'
-        ? '<path d="M9 4v3h2.2l-2.4 10H6v3h8v-3h-2.2l2.4-10H17V4z" fill="currentColor"/>'
-        : '<path d="M7.2 5.3A7.8 7.8 0 0 1 12 4c2.2 0 4 .7 5.4 1.8l-1.8 2A5.7 5.7 0 0 0 12 6.7c-1.6 0-2.6.6-2.6 1.5 0 .8.7 1.2 3.5 1.8H19v2H5v-2h3c-1-.5-1.6-1.3-1.6-2.4 0-.9.3-1.7.8-2.3M5 14h3c.4 1.8 1.8 2.8 4.2 2.8 1.8 0 2.8-.6 2.8-1.6 0-.5-.2-.9-.7-1.2h3.5c.2.5.2.9.2 1.4 0 2.6-2.2 4.3-5.9 4.3-4 0-6.5-2-7.1-5.7" fill="currentColor"/>';
+        ? html`<path d="M9 4v3h2.2l-2.4 10H6v3h8v-3h-2.2l2.4-10H17V4z" fill="currentColor"/>`
+        : html`<path d="M7.2 5.3A7.8 7.8 0 0 1 12 4c2.2 0 4 .7 5.4 1.8l-1.8 2A5.7 5.7 0 0 0 12 6.7c-1.6 0-2.6.6-2.6 1.5 0 .8.7 1.2 3.5 1.8H19v2H5v-2h3c-1-.5-1.6-1.3-1.6-2.4 0-.9.3-1.7.8-2.3M5 14h3c.4 1.8 1.8 2.8 4.2 2.8 1.8 0 2.8-.6 2.8-1.6 0-.5-.2-.9-.7-1.2h3.5c.2.5.2.9.2 1.4 0 2.6-2.2 4.3-5.9 4.3-4 0-6.5-2-7.1-5.7" fill="currentColor"/>`;
   return iconSvg(content);
 }
 
 function valueFormatIcon(
   name: 'currency' | 'percent' | 'decimal-decrease' | 'decimal-increase'
-): string {
+): SafeHtml {
   const content =
     name === 'currency'
-      ? '<path d="M13 3v2.1c2.5.3 4 1.8 4.2 4h-2.8c-.2-1.1-1-1.7-2.4-1.7-1.3 0-2.1.5-2.1 1.3 0 .7.6 1.1 2.8 1.6 3.4.8 4.8 2 4.8 4.5 0 2.4-1.7 4-4.5 4.3V21h-2v-1.9c-2.9-.3-4.6-1.9-4.8-4.4H9c.2 1.4 1.2 2.1 3 2.1 1.5 0 2.5-.6 2.5-1.5 0-.8-.6-1.2-2.9-1.8-3.2-.7-4.6-2-4.6-4.4 0-2.2 1.5-3.6 4-4V3z" fill="currentColor"/>'
+      ? html`<path d="M13 3v2.1c2.5.3 4 1.8 4.2 4h-2.8c-.2-1.1-1-1.7-2.4-1.7-1.3 0-2.1.5-2.1 1.3 0 .7.6 1.1 2.8 1.6 3.4.8 4.8 2 4.8 4.5 0 2.4-1.7 4-4.5 4.3V21h-2v-1.9c-2.9-.3-4.6-1.9-4.8-4.4H9c.2 1.4 1.2 2.1 3 2.1 1.5 0 2.5-.6 2.5-1.5 0-.8-.6-1.2-2.9-1.8-3.2-.7-4.6-2-4.6-4.4 0-2.2 1.5-3.6 4-4V3z" fill="currentColor"/>`
       : name === 'percent'
-        ? '<path d="M7.5 4A3.5 3.5 0 1 1 4 7.5 3.5 3.5 0 0 1 7.5 4m9 9a3.5 3.5 0 1 1-3.5 3.5 3.5 3.5 0 0 1 3.5-3.5M17.8 4 6.2 20 4 18.4 15.6 2.5zM7.5 6.4a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2m9 9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2" fill="currentColor"/>'
+        ? html`<path d="M7.5 4A3.5 3.5 0 1 1 4 7.5 3.5 3.5 0 0 1 7.5 4m9 9a3.5 3.5 0 1 1-3.5 3.5 3.5 3.5 0 0 1 3.5-3.5M17.8 4 6.2 20 4 18.4 15.6 2.5zM7.5 6.4a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2m9 9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2" fill="currentColor"/>`
         : name === 'decimal-decrease'
-          ? '<path d="M3 7h2v2H3zm4 0h2v2H7zm4 0h2v2h-2zm5-3 5 4-5 4V9h-2V7h2zM4 15h2v5H4zm5 0h2v5H9zm5 0h2v5h-2z" fill="currentColor"/>'
-          : '<path d="M3 7h2v2H3zm4 0h2v2H7zm4 0h2v2h-2zM8 4 3 8l5 4V9h2V7H8zM4 15h2v5H4zm5 0h2v5H9zm5 0h2v5h-2z" fill="currentColor"/>';
+          ? html`<path d="M3 7h2v2H3zm4 0h2v2H7zm4 0h2v2h-2zm5-3 5 4-5 4V9h-2V7h2zM4 15h2v5H4zm5 0h2v5H9zm5 0h2v5h-2z" fill="currentColor"/>`
+          : html`<path d="M3 7h2v2H3zm4 0h2v2H7zm4 0h2v2h-2zM8 4 3 8l5 4V9h2V7H8zM4 15h2v5H4zm5 0h2v5H9zm5 0h2v5h-2z" fill="currentColor"/>`;
   return iconSvg(content);
 }
 
-function valueFormatKindIcon(kind: SheetValueFormatKind): string {
+function valueFormatKindIcon(kind: SheetValueFormatKind): SafeHtml {
   if (kind === 'currency') return valueFormatIcon('currency');
   if (kind === 'percent') return valueFormatIcon('percent');
   const content =
     kind === 'automatic'
-      ? '<path d="m12 3 8 18h-3.3l-1.8-4.3H9.1L7.3 21H4L12 3m0 6-1.8 5h3.6z" fill="currentColor"/>'
+      ? html`<path d="m12 3 8 18h-3.3l-1.8-4.3H9.1L7.3 21H4L12 3m0 6-1.8 5h3.6z" fill="currentColor"/>`
       : kind === 'number'
-        ? '<path d="M4 6h3V4h2v2h4V4h2v2h3v2h-3v5h3v2h-3v3h-2v-3H9v3H7v-3H4v-2h3V8H4zm5 2v5h4V8z" fill="currentColor"/>'
+        ? html`<path d="M4 6h3V4h2v2h4V4h2v2h3v2h-3v5h3v2h-3v3h-2v-3H9v3H7v-3H4v-2h3V8H4zm5 2v5h4V8z" fill="currentColor"/>`
         : kind === 'date'
-          ? '<path d="M5 3h2v2h10V3h2v2h2v16H3V5h2zm14 7H5v9h14zM7 12h3v2H7zm5 0h3v2h-3z" fill="currentColor"/>'
+          ? html`<path d="M5 3h2v2h10V3h2v2h2v16H3V5h2zm14 7H5v9h14zM7 12h3v2H7zm5 0h3v2h-3z" fill="currentColor"/>`
           : kind === 'time'
-            ? '<path d="M12 3a9 9 0 1 1-9 9 9 9 0 0 1 9-9m0 2.5A6.5 6.5 0 1 0 18.5 12 6.5 6.5 0 0 0 12 5.5m-1 2h2v4l3 2-1.2 1.7L11 12.7z" fill="currentColor"/>'
-            : '<path d="M4 4h2v2h8V4h2v2h2v7h-2V9H6v9h6v2H4zm11 9h2v3h3v2h-5z" fill="currentColor"/>';
+            ? html`<path d="M12 3a9 9 0 1 1-9 9 9 9 0 0 1 9-9m0 2.5A6.5 6.5 0 1 0 18.5 12 6.5 6.5 0 0 0 12 5.5m-1 2h2v4l3 2-1.2 1.7L11 12.7z" fill="currentColor"/>`
+            : html`<path d="M4 4h2v2h8V4h2v2h2v7h-2V9H6v9h6v2H4zm11 9h2v3h3v2h-5z" fill="currentColor"/>`;
   return iconSvg(content);
 }
 
-function valueFormatTriggerIcon(kind: SelectionState<SheetValueFormatKind>): string {
+function valueFormatTriggerIcon(kind: SelectionState<SheetValueFormatKind>): SafeHtml {
   if (kind === 'mixed') {
-    return iconSvg('<path d="M4 5h16v3H4zm0 6h10v3H4zm0 6h16v3H4z" fill="currentColor"/>');
+    return iconSvg(html`<path d="M4 5h16v3H4zm0 6h10v3H4zm0 6h16v3H4z" fill="currentColor"/>`);
   }
   return valueFormatKindIcon(kind);
 }
 
-function alignmentIcon(axis: SheetAlignmentAxis, value: SheetAlignmentValue | 'mixed'): string {
+function alignmentIcon(axis: SheetAlignmentAxis, value: SheetAlignmentValue | 'mixed'): SafeHtml {
   if (value === 'mixed') {
     return iconSvg(
       axis === 'horizontal'
-        ? '<path d="M4 5h10v2H4zm6 5h10v2H10zm-6 5h13v2H4z" fill="currentColor"/>'
-        : '<path d="M5 4h2v10H5zm5 6h2v10h-2zm5-4h2v11h-2z" fill="currentColor"/>'
+        ? html`<path d="M4 5h10v2H4zm6 5h10v2H10zm-6 5h13v2H4z" fill="currentColor"/>`
+        : html`<path d="M5 4h2v10H5zm5 6h2v10h-2zm5-4h2v11h-2z" fill="currentColor"/>`
     );
   }
   if (axis === 'horizontal') {
     const starts = value === 'left' ? [4, 4, 4] : value === 'right' ? [8, 4, 8] : [6, 4, 6];
     return iconSvg(
-      `<path d="M${starts[0]} 5h12v2H${starts[0]}zM${starts[1]} 10h16v2H${starts[1]}zM${starts[2]} 15h12v2H${starts[2]}z" fill="currentColor"/>`
+      html`<path d="M${starts[0]} 5h12v2H${starts[0]}zM${starts[1]} 10h16v2H${starts[1]}zM${starts[2]} 15h12v2H${starts[2]}z" fill="currentColor"/>`
     );
   }
   const rows = value === 'top' ? [4, 8, 12] : value === 'bottom' ? [12, 16, 20] : [8, 12, 16];
   return iconSvg(
-    `<path d="M4 ${rows[0]}h16v2H4zM6 ${rows[1]}h12v2H6zM4 ${rows[2]}h16v2H4z" fill="currentColor"/>`
+    html`<path d="M4 ${rows[0]}h16v2H4zM6 ${rows[1]}h12v2H6zM4 ${rows[2]}h16v2H4z" fill="currentColor"/>`
   );
 }
 
-function chevronIcon(): string {
-  return '<svg class="sheet-editor__toolbar-chevron" viewBox="0 0 8 8" width="8" height="8" aria-hidden="true" focusable="false"><path d="m1 2 3 3 3-3z" fill="currentColor"/></svg>';
+function chevronIcon(): SafeHtml {
+  return html`<svg class="sheet-editor__toolbar-chevron" viewBox="0 0 8 8" width="8" height="8" aria-hidden="true" focusable="false"><path d="m1 2 3 3 3-3z" fill="currentColor"/></svg>`;
 }
 
-function iconSvg(content: string): string {
-  return `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">${content}</svg>`;
+function iconSvg(content: SafeHtml | null): SafeHtml {
+  return html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">${content}</svg>`;
 }
 
 function coordinateFromCell(cell: HTMLElement): SheetCoordinate | null {

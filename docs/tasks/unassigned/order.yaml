@@ -19,8 +19,8 @@
 # From the spike on signing a PDF (Jamie's rulings, 2026-11-27): the build, which
 # Jamie placed in a PDF editor, after the image editor and sound and film (2026-12-03).
 - unassigned/seeds/a-drawn-signature-on-a-pdf.md
-# The spike beside it, not run: back from stage 6's board (2026-12-19).
-- unassigned/spikes/a-pdf-signature-that-can-be-verified.md
+# From the spike beside it, run on 2026-12-20: the part that reads and checks.
+- unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md
 
 # From stage 6's streaming spike (Jamie's rulings, 2026-11-25): what the video
 # and audio previews leave for later.
@@ -64,7 +64,7 @@
 - unassigned/seeds/app-errors-in-the-explorer.md
 - unassigned/seeds/errors-at-line-and-column.md
 
-# From the stage 5 code review (2026-11-18).
+# From the stage 5 code review (2026-11-18). Narrowed post-Stage 8 to the vanished-stage undo edge case.
 - unassigned/seeds/a-tasks-page-whose-phase-is-gone.md
 
 # From stage 5's follow-ups (2026-11-20).
@@ -110,36 +110,28 @@
 
 # Carried from stage 2's follow-ups.
 - unassigned/seeds/results-everywhere.md
-- unassigned/seeds/inventory-element-op-types.md
 - unassigned/seeds/icons-that-are-not-buttons.md
-- unassigned/seeds/formats-under-the-markup-rule.md
 - unassigned/seeds/raw-view-toolbar.md
 
-# Moved from Context Manager's pool (2026-11-10), in its ranking. The apps:
-- unassigned/seeds/board-theme-pass.md
-- unassigned/seeds/card-context-menu.md
+# Remaining apps seeds (post-Stage 8 audit, 2026-12-19; board-theme-pass,
+# card-context-menu, and task-title-polish closed in Stage 8):
+- unassigned/seeds/check-in-diff.md
 - unassigned/seeds/move-undo-reference-strand.md
-- unassigned/seeds/task-view-tests.md
-- unassigned/seeds/related-tasks.md
+- unassigned/seeds/phase-close-ritual.md
 - unassigned/seeds/stage-backlog-bin.md
 - unassigned/seeds/backlog-view.md
+- unassigned/seeds/task-view-tests.md
+- unassigned/seeds/related-tasks.md
 - unassigned/seeds/followups-view.md
 - unassigned/seeds/changelog-view.md
 - unassigned/seeds/feature-board.md
 - unassigned/seeds/roadmap-view.md
 - unassigned/seeds/inventory-view.md
 
-# Moved from Context Manager's pool (2026-12-18): missed tasks-app seeds from
-# the 2026-11-10 transfer.
-- unassigned/seeds/task-title-polish.md
-- unassigned/seeds/check-in-diff.md
-- unassigned/seeds/phase-close-ritual.md
-
 # The formats:
 - unassigned/seeds/copy-code-button.md
 - unassigned/seeds/editor-line-numbers.md
 - unassigned/seeds/tab-space-option.md
-- unassigned/seeds/good-editor-ctrl-click.md
 - unassigned/seeds/yaml-view.md
 - unassigned/seeds/dictation-editor.md
 - unassigned/seeds/webcam-editor.md
@@ -149,13 +141,20 @@
 - unassigned/seeds/mermaid-editor.md
 - unassigned/seeds/slide-editor.md
 - unassigned/seeds/spritesheet-editor.md
-- unassigned/seeds/a-test-a-host-runs-against-its-own-url.md
 - unassigned/seeds/a-swapped-link-where-there-is-no-proc.md
 - unassigned/seeds/how-much-of-a-pdf-has-arrived.md
-- unassigned/seeds/a-picture-beside-a-note-in-the-editor.md
+- unassigned/seeds/a-picture-pasted-into-a-note.md
+
+# From the walk of the sheet editor's test plan (2026-12-20). Its three faults were fixed
+# in their own pull requests; these four are what is left.
+- unassigned/seeds/a-mended-sheet-keeps-its-error-notice.md
+- unassigned/seeds/the-sheet-grids-scroll-area-is-a-tab-stop-in-firefox.md
+- unassigned/seeds/a-sheet-cells-second-line-is-not-shown.md
+- unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md
 
 # Test plans moved from Context Manager (2026-11-14). Each is rewritten for the
-# local host or the harness before it is walked.
+# local host or the harness before it is walked. The sheet plan was rewritten and first
+# walked on 2026-12-20 (stage8/phase7/tests).
 - unassigned/tests/sheet-editor.test.md
 - unassigned/tests/config-driven-inventory-fields.test.md
 - unassigned/tests/task-board-refresh.test.md

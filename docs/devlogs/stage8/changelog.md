@@ -254,3 +254,74 @@ Range: 2026-12-19 (`a4eb45b`..`50a6791`, plus closeout PR). One Tasks polish & v
   [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md) (Section
   5), and Context Manager adoption & theming verification rides Phase 6
   (`context-manager-adopts-tasks-redesign`).
+
+---
+
+## Phase 6: Context Manager adoption (+ quick-win backlog pin bump) and post-redesign seed audit (`stage8-phase6-complete`)
+
+Range: 2026-12-19 (`4e3a0cb`..`eefaaa5`, plus closeout PR; and
+[stillpointlab/context-manager#1412](https://github.com/stillpointlab/context-manager/pull/1412)).
+Two merges: [context-manager#1412](https://github.com/stillpointlab/context-manager/pull/1412) and
+[surfaces#300](https://github.com/stillpointlab/surfaces/pull/300).
+
+### Shipped
+
+- [Context Manager adopts the Stage 8 Tasks redesign](../../tasks/stage8/phase6/specs/context-manager-adopts-tasks-redesign.md)
+  ([context-manager#1412](https://github.com/stillpointlab/context-manager/pull/1412)):
+  - Bumped Context Manager's `packages/surfaces` submodule pin from `348cc5a` to `49ecd71`, adopting
+    both the Stage 8 Tasks redesign (Phases 1–5) and the Phase 7 quick-win backlog batch
+    ([#290](https://github.com/stillpointlab/surfaces/pull/290),
+    [#291](https://github.com/stillpointlab/surfaces/pull/291),
+    [#293](https://github.com/stillpointlab/surfaces/pull/293),
+    [#294](https://github.com/stillpointlab/surfaces/pull/294),
+    [#295](https://github.com/stillpointlab/surfaces/pull/295),
+    [#296](https://github.com/stillpointlab/surfaces/pull/296)).
+  - Added `SharedTaskBacklogState` (`src/shared/interfaces/tasks.types.ts`) and `view.type === 'pool'`
+    support in `TaskBoardService` (`loadForView`, `viewWithIds`, `isPoolView`) overlaying
+    `goodPublicId`, `tracked`, `changed`, `dirty`, `diverged`, `checkinPrUrl`, `prState`,
+    `pool.order`, and `housekeeping` onto `state.pool`, plus accepting `reorder-pool` on `/backlog`.
+  - Added Backlog-scoped check-in support (`boardPath === pool.path`, default title
+    `"Tasks check-in: Backlog"`) in `TasksCheckinService` (`boardGoods`, `enqueueCheckin`).
+  - Updated client `boardOps.ts` (`TasksViewState`, `remember()` for `SharedTaskBacklogState`),
+    `tasksApp.ts` (`leavesPage` stays on `/backlog`; check-in + refresh), `repo-tree.ts` (`boardHref`
+    links phase folders directly to `/stage/:stage?phase=:phase`), and `tasks.scss` (removed retired
+    `--spl-tasks-app-sticky-top` sticky-sidebar rule).
+- **Post-redesign `tasks` seed audit**
+  ([#300](https://github.com/stillpointlab/surfaces/pull/300)):
+  - Closed 3 completed/superseded seeds into `docs/tasks/stage8/phase6/seeds/` with `column: done`,
+    removed them from `docs/tasks/unassigned/order.yaml`, and updated all relative doc links:
+    [board-theme-pass](../../tasks/stage8/phase6/seeds/board-theme-pass.md),
+    [task-title-polish](../../tasks/stage8/phase6/seeds/task-title-polish.md), and
+    [card-context-menu](../../tasks/stage8/phase6/seeds/card-context-menu.md).
+  - Updated remaining open seeds ([a-tasks-page-whose-phase-is-gone](../../tasks/unassigned/seeds/a-tasks-page-whose-phase-is-gone.md),
+    [backlog-view](../../tasks/unassigned/seeds/backlog-view.md),
+    [dark-scheme-pass](../../tasks/unassigned/seeds/dark-scheme-pass.md)) and re-ranked the
+    remaining `tasks`-related seeds in `docs/tasks/unassigned/order.yaml`.
+
+### Testing & review
+
+- **Context Manager:** verified `npm run build`, `npm run typecheck`, `npm run lint`,
+  `npm run format:code`, 137/137 pre-commit affected test files (3,300/3,300 tests, including
+  updated `project.tasks.routes.test.ts`, `tasksApp.test.ts`, `boardOps.test.ts`,
+  `board.service.test.ts`, and `checkin.service.test.ts`), and 433/434 full-suite test files
+  (6,470/6,471 tests; 1 pre-existing unrelated Node 24 stack overflow in `unifiedDiff.test.ts`).
+- **Live browser verification against Context Manager (`e2e:server`, connected read-only to
+  `stillpointlab/surfaces`):**
+  - Stage 8 Tasks (light & dark): stage-only landing (`""` → `/stage/8`), `301` redirect
+    `/stage/8/phase/6` → `/stage/8?phase=6`, single-row merged header + Sheet Matrix + unified
+    `Filter ▾` drawer, `/backlog` (75 tracked items, reorder, `"Tasks check-in: Backlog"` review
+    dialog), and zero page errors.
+  - Quick-win backlog batch (#290, #291, #294, #295): dark `.ts` syntax colours across preview,
+    editor, and diff (`--spl-code-*` reaching all three); unchanged light `.ts` colours; Markdown
+    preview code-block copy button (copies without fences, `"Copied"` state + 2s revert); `Cmd+C`
+    selection across code blocks preserving Markdown source; rich-view `## `, inline backtick, and
+    ` ```ts ` + Enter shortcuts; `@` suggestions popup picking on Enter and Tab in normal and Vim
+    keymap modes.
+- **Surfaces:** verified `npm run check:tasks` and `npm run format` on PR #300.
+
+### Deferred
+
+- See [followups.md](followups.md#phase-6): Jamie's manual Stage 8 validation
+  ([stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md)) and
+  live-prod eyeball of broken inventory zone YAML `"Open in editor"` (#291, which requires S3
+  writes unavailable in the unauthenticated local dev slot) precede the `stage8-complete` tag.

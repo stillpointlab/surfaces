@@ -166,6 +166,10 @@ or a formula.
   quotes, block style for a rule written in braces, two spaces of indentation, `range` first, an
   empty `presentation: {}` dropped.
 
+Since built (2026-12-20, [a sheet save keeps the file](../specs/a-sheet-save-keeps-the-file.md)):
+SH-M2, M3, M4, M5 and L2 are closed, and SH-H1 for an edit to a cell. A change to the
+presentation still writes the envelope anew, and a comment in it goes.
+
 ## code
 
 - **CODE-L1. Mixed line endings: every line takes the file's first** (Low). This is the rule
@@ -209,15 +213,17 @@ For Jamie to rule on and order. None is built here.
 - [ ] **MD-H3:** two neighbouring lists written so they stay two, and the cost of the fallback:
       when the kept text cannot be trusted, the whole file is respelled.
 - [ ] **MD-H6:** a heading in a list item.
-- [ ] **SH-H1** with **SH-M2, M3, L2:** the `.sheet` envelope kept as text while the presentation
-      is what it was. This is most of the task "a sheet save keeps the file".
+- [x] **SH-H1** with **SH-M2, M3, L2:** the `.sheet` envelope kept as text while the presentation
+      is what it was. Built, with SH-M4 and SH-M5:
+      [a sheet save keeps the file](../specs/a-sheet-save-keeps-the-file.md). What is left of
+      SH-H1 is a comment lost when the presentation changes.
 
 ### P1 — text outside the edit
 
 - [ ] **MD-M1, M2, M3:** the gap after an edited block, and its line ending.
 - [ ] **MD-M9:** the frontmatter's line ending.
-- [ ] **SH-M4, M5, M1, L1:** rows the edit did not touch written back as text, the way md keeps
-      its blocks.
+- [ ] **SH-M1, L1:** rows the edit did not touch written back as text, the way md keeps its
+      blocks. (SH-M4 and SH-M5 went with the task above.)
 
 ### P2 — the block's own spelling
 

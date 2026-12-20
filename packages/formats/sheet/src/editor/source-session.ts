@@ -5,7 +5,7 @@ import {
   type CsvParseResult,
   type CsvSourceStyle,
 } from '../csv';
-import { parseSheetDocument, serializeSheetDocument } from '../document';
+import { parseSheetDocument, serializeSheetDocument, splitSheetDocument } from '../document';
 import {
   snapshotSheetPresentation,
   validateSheetPresentation,
@@ -113,8 +113,51 @@ export function createDocumentSourceSession(
   const embeddedPresentation = validation.ok ? validation.presentation : parsedPresentation;
   const editable = !model.truncated && validation.ok;
   const lineEnding = source.startsWith('---\r\n') ? '\r\n' : '\n';
+  // The body is written as it was found: its own line ending, where it has a
+  // row's end to read one from (a body of one unended row takes the
+  // envelope's), and its final newline or none.
+  const bodyStyle = model.sourceStyle;
+  const bodyLineEnding =
+    model.totalRows > 1 || bodyStyle.finalRecordTerminated ? bodyStyle.lineEnding : lineEnding;
+  const terminateFinalRecord = bodyStyle.finalRecordTerminated;
   const serializeRows = (rows: readonly (readonly string[])[]): string =>
-    serializeCsv(rows, { lineEnding, bom: false, escapeFormulas: false });
+    serializeCsv(rows, {
+      lineEnding: bodyLineEnding,
+      terminateFinalRecord,
+      bom: false,
+      escapeFormulas: false,
+    });
+  // The envelope's own text. It is written back as it is while it still says
+  // what the editor holds, so a comment, the order of its keys and their
+  // spelling stay; a change to the presentation writes the envelope anew. "Still
+  // says" is asked of these rows: a file may spell its presentation in more
+  // rules than the editor holds, and a rule that fitted the rows as they were
+  // may not fit them now.
+  const envelope = splitSheetDocument(source)?.envelope ?? null;
+  const keepsEnvelope = (
+    rows: readonly (readonly string[])[],
+    currentPresentation: SheetPresentation
+  ): boolean => {
+    if (envelope === null) return false;
+    const read = validateSheetPresentation(parsedPresentation, {
+      rows,
+      totalRows: rows.length,
+      maxColumns: rows.reduce((maximum, row) => Math.max(maximum, row.length), 0),
+      headerRow: false,
+    });
+    return read.ok && presentationsEqual(read.presentation, currentPresentation);
+  };
+  const write = (
+    rows: readonly (readonly string[])[],
+    currentPresentation: SheetPresentation,
+    kept = keepsEnvelope(rows, currentPresentation)
+  ): string =>
+    kept
+      ? `${envelope ?? ''}${serializeRows(rows)}`
+      : serializeSheetDocument(
+          { format: 'csv', rows, presentation: currentPresentation },
+          { lineEnding, bodyLineEnding, terminateFinalRecord }
+        );
 
   return {
     kind: 'document',
@@ -133,24 +176,21 @@ export function createDocumentSourceSession(
       ) {
         return source;
       }
-      return serializeSheetDocument(
-        { format: 'csv', rows, presentation: currentPresentation },
-        { lineEnding }
-      );
+      return write(rows, currentPresentation);
     },
     serializeRowsForLimit: serializeRows,
     validateCandidate(rows, currentPresentation): boolean {
       try {
-        const candidate = serializeSheetDocument(
-          { format: 'csv', rows, presentation: currentPresentation },
-          { lineEnding }
-        );
+        // A kept envelope reads as it read before, and `keepsEnvelope` has read
+        // it against these rows; one written anew is read back here.
+        const kept = keepsEnvelope(rows, currentPresentation);
+        const candidate = write(rows, currentPresentation, kept);
         const reparsed = parseSheetDocument(candidate, { csvLimits: DEFAULT_CSV_LIMITS });
         return (
           reparsed.ok &&
           !reparsed.document.data.truncated &&
           rowsEqual(reparsed.document.data.rows, rows) &&
-          presentationsEqual(reparsed.document.presentation, currentPresentation)
+          (kept || presentationsEqual(reparsed.document.presentation, currentPresentation))
         );
       } catch {
         return false;

@@ -668,3 +668,75 @@ describeAppElementContract<SharedInventoryZoneState, InventoryZone>('spl-invento
     quickAdd.requestSubmit();
   },
 });
+
+// A browser empties `value` for a number input whose text it cannot read (`1e999`), and says so
+// in `validity.badInput` alone. jsdom never does, so these set the flag by hand; the real thing
+// is in `inventory-zone.browser.test.ts`.
+describe('<spl-inventory-zone> and a number the browser could not read', () => {
+  const unread = (input: HTMLInputElement): void => {
+    input.value = '';
+    Object.defineProperty(input, 'validity', { value: { badInput: true } });
+  };
+
+  it('adds nothing, and says which field', () => {
+    const { el, ops } = mountZone(CONFIGURED_ZONE, zoneAnswer);
+    const quickAdd = el.querySelector<HTMLFormElement>('#inventory-quick-add')!;
+    const amount = quickAdd.querySelector<HTMLInputElement>('input[data-field-id="amount"]')!;
+    quickAdd.querySelector<HTMLInputElement>('input[name="title"]')!.value = 'Huge';
+    quickAdd.querySelector<HTMLInputElement>('input[data-field-id="owner"]')!.value = 'Jamie';
+    unread(amount);
+
+    quickAdd.requestSubmit();
+
+    const error = quickAdd.querySelector<HTMLElement>('#inventory-add-error')!;
+    expect(ops).toHaveLength(0);
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toMatch(/must be a finite number\.$/);
+    expect(document.activeElement).toBe(amount);
+  });
+
+  it('saves nothing from the edit dialog of a configured zone, and keeps it open', () => {
+    const { el, ops } = mountZone(CONFIGURED_ZONE, zoneAnswer);
+    rowsOf(el)[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const number = form(el).querySelector<HTMLInputElement>('input[type="number"]:not(:disabled)')!;
+    unread(number);
+
+    footerButton(el, 'save-inventory-item').click();
+
+    const error = form(el).querySelector<HTMLElement>('#inventory-item-error')!;
+    expect(ops).toHaveLength(0);
+    expect(dialog(el).isOpen).toBe(true);
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toMatch(/must be a finite number\.$/);
+    expect(document.activeElement).toBe(number);
+  });
+
+  it('saves nothing from the edit dialog of a version 1 zone, and keeps it open', () => {
+    const { el, ops } = mountZone(LEGACY_ZONE);
+    rowsOf(el)[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const value = form(el).querySelector<HTMLInputElement>('input[name="value"]')!;
+    unread(value);
+
+    footerButton(el, 'save-inventory-item').click();
+
+    const error = form(el).querySelector<HTMLElement>('#inventory-item-error')!;
+    expect(ops).toHaveLength(0);
+    expect(dialog(el).isOpen).toBe(true);
+    expect(error.textContent).toBe('Value must be a finite number.');
+  });
+
+  it('passes over a number input that is disabled', () => {
+    const { el, ops } = mountZone(LEGACY_ZONE, () => ok({ state: LEGACY_ZONE }));
+    rowsOf(el)[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const value = form(el).querySelector<HTMLInputElement>('input[name="value"]')!;
+    const before = value.value;
+    Object.defineProperty(value, 'validity', { value: { badInput: true } });
+    value.disabled = true;
+    form(el).querySelector<HTMLInputElement>('input[name="serial"]')!.value = 'SN-9';
+
+    footerButton(el, 'save-inventory-item').click();
+
+    expect(value.value).toBe(before);
+    expect(ops).toHaveLength(1);
+  });
+});

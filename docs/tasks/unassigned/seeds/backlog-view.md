@@ -16,7 +16,8 @@ created: 2026-08-11T22:06:12-07:00
       headers for other stages/phases
   - only one editor open at a time. If user selects another the old one closes and the new one opens
 - Moved from Context Manager's backlog pool, 2026-11-10.
-- **2026-12-18 note:** Stage 8's
-  [separate Backlog page](../../stage8/phase1/seeds/separate-backlog-page.md) introduces a simple
-  `/backlog` v1 first; this seed tracks the later grooming-view evolution (cross-stage collapsible
-  list + inline expandable editor).
+- **2026-12-19 (post-Stage 8 audit):** Stage 8 shipped the simple `/backlog` v1 page
+  ([#283](https://github.com/stillpointlab/surfaces/pull/283),
+  [#288](https://github.com/stillpointlab/surfaces/pull/288)); this seed remains open for the
+  richer cross-stage grooming view (collapsible stage/phase/backlog list + click-to-expand inline
+  digital good editor).

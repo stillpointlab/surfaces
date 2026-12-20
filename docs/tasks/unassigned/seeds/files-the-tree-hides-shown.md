@@ -38,3 +38,8 @@ again, rename it or delete it from the page.
 - Where the switch lives, whether it is kept between visits, and whether the Changes view and
   the Commit count stay as they are (an ignored file is no change).
 - A folder with no repository lists every file already: what the switch means there.
+
+A spec was written on 2026-12-20, not built:
+[the files git ignores, shown in the tree](../../stage8/phase7/specs/the-files-git-ignores-shown-in-the-tree.md).
+It answers the questions above with ignored files and whole ignored folders as one row each, a
+switch in the served folder's menu, and four questions for Jamie.

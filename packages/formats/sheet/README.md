@@ -127,7 +127,8 @@ grid.setData(
 
 `<sheet-editor>` adds one accessible source-coordinate selection without changing CSV values. Arrow
 keys move the active cell, Shift+Arrow extends the range, and pointer dragging selects a rectangle.
-Merged ranges are always entered, crossed, and selected as complete units.
+A drag carried past the grid's edge keeps the rectangle it had, and a release out there leaves it
+selected. Merged ranges are always entered, crossed, and selected as complete units.
 
 ```ts
 import '@stillpointlab/sheet-format/editor';
@@ -173,6 +174,12 @@ larger selection or carry formats, value formats, alignments, or merges. Literal
 values, quotes, leading zeroes, HTML-looking text, and formula-looking text round-trip without
 evaluation or coercion.
 
+Chromium aims a copy or a paste at the focused cell. Firefox aims it at the document's selection,
+and at `<body>` when there is none, so the event never passes the editor. The editor therefore
+also listens on its document while it is connected, and takes such an event when the focus is in
+its grid and the page has no selection of its own. A selection of the page's own is the page's to
+copy.
+
 Delete and Backspace clear only materialized values and retain ragged row lengths, explicit trailing
 fields, and document presentation. Paste and clear are each one undoable transaction and one
 complete-source event when they change content. A valid read-only grid still permits cell copy, but
@@ -202,6 +209,10 @@ editing, copy/paste, serialization, undo, and download keep the exact raw cell s
 numeric or temporal text remains visibly raw. Automatic clears formatting and restores that raw
 display. A decimal adjustment on Automatic starts from the raw value's fractional precision (or
 zero for empty/incompatible text) and installs an explicit Number format.
+
+A toolbar command leaves the focus on its button. When a command disables its own button (the
+tenth decimal place added, or the last one taken away), the focus goes to the active cell: it is
+never left on the page, where the next Ctrl+Z would be the host's and not the editor's.
 
 The trailing virtual row and column are not stored dimensions. Inserting from either side of a
 virtual edge appends one materialized line, while deleting a virtual line is disabled. Column
@@ -287,9 +298,17 @@ civil values or spreadsheet serial days from December 30, 1899; rendering never 
 timezone.
 
 `getContent()` returns the exact original `.sheet` source until a value changes, including after
-cancel or undo-to-baseline. A real value edit returns one canonical document while retaining its
-embedded merged ranges and original LF or CRLF family. Call-site presentation remains view-only and
-is never serialized.
+cancel or undo-to-baseline. After a real edit:
+
+- **The envelope is written back as its own text** while the presentation is what the file holds:
+  a comment, the order of its keys, their spelling, and `format` given or left out all stay.
+- **A change to the presentation writes the envelope anew**, in one spelling: `sheet`, `format`,
+  then the rules in block style. That is a formatting or alignment edit, or a row or column moved
+  under a range. A comment in the envelope goes then.
+- **The body keeps its own line ending and its final newline or none**, whichever way the envelope
+  is written. Rows are written anew, so quotes a cell did not need go.
+
+Call-site presentation remains view-only and is never serialized.
 
 Editing the `.sheet` envelope itself, formulas, workbook formats, and direct Merge/Unmerge remain
 outside this package surface.

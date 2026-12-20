@@ -33,3 +33,7 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
 - whether a new inventory is made with `zones/` from the day detection reads both;
 - the file format's version: whether the folder's name is part of it (ADR-0022);
 - the export's `room` column, which other tools may read.
+
+A spec was written on 2026-12-20 for the URL alone, not built:
+[a zone's page says zone in its URL](../../stage8/phase7/specs/a-zones-page-says-zone-in-its-url.md).
+The contract's redirect already carries an old link, in both hosts. The folder stays here.
