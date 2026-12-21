@@ -270,6 +270,13 @@ Leave out: an encoder of our own (finding 6), 16-bit, and a Display P3 canvas.
 
 Each has the answer recommended here. None is ruled.
 
+**Ruled 2026-12-21 (Jamie).** 1: in the image format's editor. 2: one button. 3: off at first.
+4: not now, with stb or another C library compiled to WebAssembly in a background worker as
+options for a later spike. 5: not in the first pass; other profiles can be seeds of their own.
+His words are on the pool's seed,
+[Export As with its settings](../../../unassigned/seeds/export-as-with-its-settings.md), which is
+steps one and two; the profile and the encoder are seeds beside it.
+
 1. **Where the settings live.** Recommended: in the editor, with the host's path dialog and write
    used as they are (finding 7).
 2. **One button or two.** Recommended: one. "Save" stays as it is, and "Save a copy" becomes

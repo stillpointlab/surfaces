@@ -1,6 +1,10 @@
 # Backlog pool priority order: top = highest priority. One flat ranking;
 # comments are grouping hints only.
 
+# At the top by Jamie's word (2026-12-21): "a small change with nice return which can slot into
+# next stage". Two fixes from the listing spike, no spec.
+- unassigned/seeds/the-local-host-lists-once-a-request.md
+
 # The other candidate for stage 7 (Jamie, 2026-11-25). Stage 7 opened on very basic
 # media editors, 2026-12-03; the media manager would sit on them.
 - unassigned/seeds/media-manager.md
@@ -12,15 +16,13 @@
 # From the media editors brief's fourth answer (Jamie, 2026-12-03): one JPEG profile
 # for now, and a spike later on export controls.
 - unassigned/seeds/export-as-with-its-settings.md
+# Broken out of it by Jamie's answers to the spike (2026-12-21), kept together and in order:
+# the colour profile after the first pass, then an encoder of our own, which wants a spike.
+- unassigned/seeds/a-pictures-colour-profile-kept.md
+- unassigned/seeds/an-image-encoder-of-our-own.md
 
 # From the image spike's third answer (Jamie, 2026-12-03): a worker, deferred.
 - unassigned/seeds/the-image-editor-works-off-the-main-thread.md
-
-# From the spike on signing a PDF (Jamie's rulings, 2026-11-27): the build, which
-# Jamie placed in a PDF editor, after the image editor and sound and film (2026-12-03).
-- unassigned/seeds/a-drawn-signature-on-a-pdf.md
-# From the spike beside it, run on 2026-12-20: the part that reads and checks.
-- unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md
 
 # From stage 6's streaming spike (Jamie's rulings, 2026-11-25): what the video
 # and audio previews leave for later.
@@ -44,6 +46,10 @@
 # a card in local-host opens a read-only preview with no Edit or Back to App.
 - unassigned/seeds/local-host-card-edit-and-back-nav.md
 
+# Jamie's thinking at stage 8's close (2026-12-21): git in the local host should follow the
+# selected file, with a reasonable range of git tools. The three cards under it wait for it:
+# "the hidden files will kind of come along for the ride".
+- unassigned/seeds/git-in-the-local-host-revisited.md
 # From the stage 7 release review's L15 (Jamie, 2026-12-08): a file git ignores has no
 # row in the tree.
 - unassigned/seeds/files-the-tree-hides-shown.md
@@ -111,6 +117,9 @@
 
 # From stage 5's follow-ups, the drain's thirteenth batch (2026-11-22): how
 # much of a host's look the apps own.
+# Its three tasks that change no look, to do first (Jamie's rulings on the look are on the
+# seed below, 2026-12-21).
+- unassigned/seeds/the-borrowed-classes-listed-and-checked.md
 - unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md
 
 # From stage 5's follow-ups, the drain's last batch (2026-11-22, Jamie: "I
@@ -119,8 +128,26 @@
 - unassigned/seeds/context-manager-on-the-runner.md
 
 # From stage 4's follow-ups (2026-11-14).
+# The md editor's open findings from the review "a save without an edit", pulled out as seeds
+# (Jamie, 2026-12-21), in the order he agreed. The seed below them holds what is left.
+- unassigned/seeds/two-neighbouring-lists-stay-two.md
+- unassigned/seeds/a-heading-in-a-list-item-stays-in-the-list.md
+- unassigned/seeds/an-empty-link-is-kept-and-shown.md
+- unassigned/seeds/the-gap-after-an-edited-block.md
 - unassigned/seeds/a-save-keeps-the-file.md
+# The dark scheme audit's fix list, pulled out as seeds in the order Jamie agreed (2026-12-21).
+# The seed below them holds what the audit did not look at.
+- unassigned/seeds/the-code-editors-search-bar-in-a-dark-scheme.md
+- unassigned/seeds/three-small-dark-scheme-fixes.md
+- unassigned/seeds/text-on-the-accent-in-a-dark-scheme.md
+- unassigned/seeds/a-chequer-behind-a-transparent-picture.md
 - unassigned/seeds/dark-scheme-pass.md
+
+# From stage 8's close (2026-12-21): two things deferred there that had no card. The indent
+# control is Jamie's "no toolbar control for now"; the theme switch he wants later, perhaps in a
+# settings page of the surfaces app.
+- unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md
+- unassigned/seeds/a-theme-switch-in-the-local-host.md
 
 # Carried from stage 2's follow-ups.
 - unassigned/seeds/results-everywhere.md
@@ -168,6 +195,13 @@
 - unassigned/seeds/the-sheet-grids-scroll-area-is-a-tab-stop-in-firefox.md
 - unassigned/seeds/a-sheet-cells-second-line-is-not-shown.md
 - unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md
+
+# The back burner (Jamie, 2026-12-21): signing a PDF, drawn or digital, is deferred, to "revisit
+# if I get any clients that ask for it". Last of the seeds on purpose. The drawn signature is
+# from the spike on signing a PDF (2026-11-27); the other is the part that reads and checks, from
+# the spike beside it (2026-12-20), whose four questions are not ruled.
+- unassigned/seeds/a-drawn-signature-on-a-pdf.md
+- unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md
 
 # Test plans moved from Context Manager (2026-11-14). Each is rewritten for the
 # local host or the harness before it is walked. The sheet plan and the inventory plan

@@ -154,6 +154,14 @@ Then the seed's own question, for Jamie:
   two sets of rules for `.button` is the cost the seed names. Whether its invalid field has a
   mark is worth a look on its real page, in its repository.
 
+**Ruled 2026-12-21 (Jamie).** The local host is the primary and the shared file takes its sizes
+and states; an invalid field is marked in the functional red, staying close to Context Manager's
+functional set; a `.form-message` is neutral until `.error`; Context Manager overrides through
+`--spl-` variables. His words are on the pool's seed,
+[one look for the apps' buttons and fields](../../../unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md),
+and the three tasks above are
+[the borrowed classes, listed and checked](../../../unassigned/seeds/the-borrowed-classes-listed-and-checked.md).
+
 ## Not checked
 
 - Firefox and Safari: the comparison ran in Chromium alone.

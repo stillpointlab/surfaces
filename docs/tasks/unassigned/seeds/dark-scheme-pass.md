@@ -27,3 +27,26 @@ Audited 2026-12-19, as another of them: [a dark scheme audit](../../stage8/phase
 opened every format's views, the host's page and the inventory app in a dark scheme, in Chromium
 and Firefox, and measured them. It fixes nothing and lists six fixes (DK-1 to DK-6), the code
 editor's search bar first. This seed stays in the pool until they are built or dropped.
+
+## The fix list, as seeds (2026-12-21)
+
+Jamie ruled on the audit's list and its order, and the fixes are seeds of their own:
+
+1. [The code editor's search bar in a dark scheme](the-code-editors-search-bar-in-a-dark-scheme.md)
+   (DK-1).
+2. [Three small dark scheme fixes](three-small-dark-scheme-fixes.md) (DK-3, DK-5, DK-6).
+3. [Text on the accent in a dark scheme](text-on-the-accent-in-a-dark-scheme.md) (DK-2).
+4. [A chequer behind a transparent picture](a-chequer-behind-a-transparent-picture.md) (DK-4).
+
+The faint edges of text fields, which the audit found in both schemes, he left: "I haven't
+noticed anything so I'm leaning ok on this". No seed.
+
+What is left of this seed is what the audit did not look at: Safari, the harness's own theme
+file, what the browser draws itself (an open select's list, a date field's calendar, the film
+player's menu), Vim's visual mode, printing, and a forced-colours setting.
+
+And **Context Manager in its dark theme.** This seed's first paragraph and the audit both say it
+has no dark scheme. That is wrong (found on 2026-12-21): it has had one since 2026-07,
+`html[data-theme='dark']` in its base styles, with its own values for the shared tokens. The
+audit never opened it. The code editor's search bar (DK-1) and the text on the accent (DK-2) are
+in the formats' own styles, so they may show there too: to try on its real pages, first.

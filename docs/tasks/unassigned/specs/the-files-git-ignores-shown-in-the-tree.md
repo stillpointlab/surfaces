@@ -1,6 +1,6 @@
 ---
 column: todo
-blocked: Jamie's ruling on the two decisions under "Where this stands"
+blocked: the work on the seed "git in the local host, revisited" (Jamie, 2026-12-21)
 created: 2026-12-20T02:59:00-07:00
 tags: [local-host, feature]
 ---
@@ -14,6 +14,15 @@ _Back in the pool on 2026-12-20 (Jamie): his answers to its four questions opene
 ones, `.git` and a served folder that holds several repositories, and he wants time to think.
 "Where this stands" has what was said and found. The text below it is as first written, and
 parts of it will change with his ruling._
+
+## Parked behind a larger piece (2026-12-21)
+
+Jamie is still thinking, and the two decisions below are not ruled. His thought at stage 8's
+close: git in the local host should follow the selected file, not the served folder, with a
+reasonable range of git tools, and "once I work on that, the hidden files will kind of come along
+for the ride. And I can live with how it works for now". His words are on the seed
+[git in the local host, revisited](../seeds/git-in-the-local-host-revisited.md). This spec waits
+for that work and is likely to be rewritten by it.
 
 ## Where this stands (2026-12-20)
 

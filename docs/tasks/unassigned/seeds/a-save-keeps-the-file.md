@@ -44,3 +44,27 @@ fix turns over. What is left of this seed is that card's task list.
 
 Seven of md's findings of lost content were built on 2026-12-20: see
 [an md save keeps what its block holds](../../stage8/phase7/specs/an-md-save-keeps-what-its-block-holds.md).
+
+## What is left, and where (2026-12-21)
+
+Jamie ruled on the review card's task list, and asked for its open items as seeds, "since that is
+where I generally look for tasks". In the order he agreed:
+
+1. [Two neighbouring lists stay two](two-neighbouring-lists-stay-two.md) (MD-H3) and
+   [a heading in a list item stays in the list](a-heading-in-a-list-item-stays-in-the-list.md)
+   (MD-H6). With them, [an empty link is kept and shown](an-empty-link-is-kept-and-shown.md)
+   (MD-H5), which he ruled the same day.
+2. [The gap after an edited block](the-gap-after-an-edited-block.md) (MD-M1, M2, M3, M9).
+3. **This seed: the block's own spelling** (MD-L1 to L17, MD-M4 to M8). The three items above
+   under "What is left" are part of it. It needs a unit smaller than the block, a list item or a
+   table row or a paragraph's lines, and is the size of a stage's phase or more.
+
+Also on the card and on no seed of their own, for the sheet and the two plain editors:
+
+- **Sheet rows the edit did not touch** are written anew (SH-M1, a file of mixed line endings;
+  SH-L1, quotes a cell did not need). Keeping them as text is the same step md took in #111.
+- **A comment in a `.sheet` envelope** still goes when the presentation changes (what is left of
+  SH-H1).
+- **Mixed line endings in the code and xmdl editors** (CODE-L1, XMDL-L1): every line takes the
+  file's first. It is the rule in `common`'s `line-endings.ts`. To keep as the rule, or to keep
+  each line's own ending: not ruled.

@@ -40,3 +40,27 @@ share one stylesheet between the elements (a quarter to a half of the time to ma
 write each icon once; a test that the three lists agree. A sprite written into the page cannot
 be reached from the element's shadow root. For Jamie to rule: where the paths came from and
 their licence. Nothing is built.
+
+## What is left to build (2026-12-21)
+
+Jamie ruled on the licence the same day the stage closed: "to be safe, add the license, use some
+vague 'some' to cover". He has not tracked where each icon came from, and some were drawn by an
+agent. The notice and a copy of Apache 2.0 are in the package
+([#351](https://github.com/stillpointlab/surfaces/pull/351)).
+
+The spike's tasks, which were on its card alone. Each is a small pull request:
+
+1. **One stylesheet for every `<spl-icon>`.** The element makes one `CSSStyleSheet` the first
+   time it is built and every shadow root adopts it. No change to the markup or the look, so
+   Context Manager's pin moves with nothing to do.
+2. **Each icon written once**, as a custom property both mask properties read, so a path is
+   edited in one place.
+3. **A test that the three lists are one**: the names in the stylesheet, the README's table and
+   the harness's fixtures.
+4. **Which icons are Material's.** Not traced: `close` is, character for character, and that is
+   all that was compared. Task 3 walks every icon, so the tracing can ride with it, and the
+   notice can then name them.
+
+The other icon cards: [icons that are not buttons](icons-that-are-not-buttons.md), whose rest is
+the tasks app's two tags, the check-in dialog's spinner and Context Manager's call sites (a seed
+in its pool, `icons-that-are-pictures`).

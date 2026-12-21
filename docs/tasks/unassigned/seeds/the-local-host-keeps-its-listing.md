@@ -39,3 +39,15 @@ in a repository a listing is 77 ms at 10,000 files and about 400 ms at 50,000, a
 app pays for five, so it takes 0.5 s and 2.0 s; with the listing kept, 76 ms and 147 ms. Three of
 the five can go by listing once a request, with no risk to the lock, before anything is kept.
 Most of a repository's listing is one `lstat` a file, not git. Nothing is built.
+
+**Ruled on 2026-12-21 (Jamie).** The spike's first two steps, which keep nothing and change no
+answer, are a seed of their own at the top of the pool:
+[the local host lists once a request](the-local-host-lists-once-a-request.md). This seed is
+what is left, and it needs a spec:
+
+- **Keep the listing between changes**, in the port, dropped by each of the host's own writes and
+  by the watcher. A kept answer older than a manifest that just appeared weakens the lock, and a
+  change from outside has the watcher's delay whatever is done. It waits until a folder this
+  large is someone's real one.
+- **A cheaper listing in a repository:** let git say which files are gone, and ask the file
+  system only where git cannot answer. A small spike of its own first.

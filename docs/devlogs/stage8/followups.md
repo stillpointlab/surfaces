@@ -116,6 +116,10 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     ([#342](https://github.com/stillpointlab/surfaces/pull/342)–[#344](https://github.com/stillpointlab/surfaces/pull/344))
     and Context Manager's side is in its pin,
     [context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417).
+  - 2026-12-21, the files git ignores: still not ruled, and no longer waiting on its own. Jamie's
+    thought is that git in the local host should follow the selected file, with a reasonable
+    range of git tools, and that the hidden files come with that work. Kept on the seed
+    [git in the local host, revisited](../../tasks/unassigned/seeds/git-in-the-local-host-revisited.md).
 - 2026-12-20 (backlog batch): the rulings the reviews and spikes ask for are on their cards: the md
   editor's remaining round-trip findings (MD-H3, MD-H5, MD-H6, MD-P1, MD-P2,
   [a save without an edit](../../tasks/stage8/phase7/reviews/a-save-without-an-edit.md)), the dark
@@ -125,8 +129,46 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   ([#319](https://github.com/stillpointlab/surfaces/pull/319)), one look for buttons and fields
   ([#322](https://github.com/stillpointlab/surfaces/pull/322)) and a PDF signature
   ([#323](https://github.com/stillpointlab/surfaces/pull/323)).
+  - **Ruled** 2026-12-21 (Jamie), the md editor: the order is MD-H3 and MD-H6, then the gap
+    after a block, then the block's spelling; an empty link (MD-H5) is kept and shown with a small
+    marker. Its open findings are four seeds in the pool and the rest is on
+    [a save keeps the rest of the file](../../tasks/unassigned/seeds/a-save-keeps-the-file.md).
+  - **Ruled** 2026-12-21 (Jamie), the dark scheme's fix list: the order is DK-1, then DK-3 with
+    DK-5 and DK-6, then DK-2, then DK-4 as a chequer in the image views alone. The edges of
+    fields are left. Four seeds in the pool, listed on
+    [a dark scheme pass](../../tasks/unassigned/seeds/dark-scheme-pass.md).
+  - **Ruled** 2026-12-21 (Jamie), the icons' licence: add the Apache notice, worded as "some",
+    since where each icon came from was not tracked
+    ([#351](https://github.com/stillpointlab/surfaces/pull/351)). The spike's three build tasks
+    and the tracing are on
+    [how the icons are made](../../tasks/unassigned/seeds/how-the-icons-are-made.md).
+  - **Ruled** 2026-12-21 (Jamie), deleting an app: the write-up's recommendations stand, with a
+    detailed confirmation of what is lost as the condition. On
+    [delete an app](../../tasks/unassigned/seeds/delete-an-app.md), with a recommended order.
+  - **Ruled** 2026-12-21 (Jamie), the listing's limits: the two fixes that keep nothing go ahead
+    in the next stage, as
+    [a seed at the top of the pool](../../tasks/unassigned/seeds/the-local-host-lists-once-a-request.md);
+    keeping the listing stays its own seed and needs a spec.
+  - **Ruled** 2026-12-21 (Jamie), one look for buttons and fields: the local host's look is the
+    shared one, the functional colours stay close to Context Manager's set, a form message is
+    neutral until `.error`, and Context Manager overrides through `--spl-` variables. On
+    [the seed](../../tasks/unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md), with
+    [its three plain tasks](../../tasks/unassigned/seeds/the-borrowed-classes-listed-and-checked.md)
+    apart.
+  - **Deferred** 2026-12-21 (Jamie), a PDF signature: not ruled. Signing a PDF, drawn or
+    digital, is on the back burner until a client asks; both seeds are at the bottom of the pool.
+  - **Ruled** 2026-12-21 (Jamie), Export As, whose spike's five questions were missing from this
+    entry's list: the settings live in the image editor, one button, the metadata tick off at
+    first, no encoder of our own now, and colour beyond sRGB after the first pass. On
+    [the seed](../../tasks/unassigned/seeds/export-as-with-its-settings.md), with the profile and
+    the encoder as seeds beside it.
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
+  - **Seeded** 2026-12-21:
+    [a theme switch in the local host](../../tasks/unassigned/seeds/a-theme-switch-in-the-local-host.md),
+    ranked in `docs/tasks/unassigned/order.yaml`.
+  - **Ruled** 2026-12-21 (Jamie): a seed is right; he will want it, perhaps in a settings page of
+    the surfaces app.
 - 2026-12-20 (walks, [#321](https://github.com/stillpointlab/surfaces/pull/321),
   [#328](https://github.com/stillpointlab/surfaces/pull/328)): 12 steps of the sheet plan and 3 of
   the inventory plan are open on the walk copies, and the three sheet fixes
@@ -136,6 +178,8 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   browser, in a Firefox window, or with a screen reader. The Ctrl-click and ⌘-click hint, the
   editor's pictures and the sheet grid's clipboard keys are the ones to try by hand.
   - **Carried** to Jamie's final walk before `stage8-complete`.
+  - 2026-12-21: the steps are on
+    [a card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md), with phase 8's.
 - 2026-12-20 (Context Manager's pin,
   [context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)): Context
   Manager's tasks walks (`e2e/walks`, 30 steps) were written for the board before this stage's
@@ -148,6 +192,9 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
 - 2026-12-20 (the same pin): a followed link opens a tab of its own there, where the local host
   stays in its pane: Jamie's to confirm. Its 48 `<spl-icon>` tags have not been looked at for
   `decorative` (a seed in that repository's pool).
+  - 2026-12-21: the link is a step on
+    [the card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md).
+  - **Ruled** 2026-12-21 (Jamie): "new tab is what I prefer". It stays as built.
 
 ## Phase 8
 
@@ -156,14 +203,26 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   extra request per file. A binary file of plain ASCII under an ending no format claims then opens
   as text. **Open:** Jamie's to confirm, or to ask for the spec's order back
   ([#343](https://github.com/stillpointlab/surfaces/pull/343)).
+  - **Ruled** 2026-12-21 (Jamie): "text first should stand".
 - 2026-12-20 (the same): Context Manager still finds a format by a file's name alone. A medium
   under the wrong ending opens in its own preview in the local host and not there. **Open:** its
   own task in Context Manager, with the cost of the ranged request to GitHub weighed.
+  - 2026-12-21: a seed is proposed for Context Manager's pool, where it belongs
+    ([context-manager#1426](https://github.com/stillpointlab/context-manager/pull/1426)).
 - 2026-12-20 (the inventory says zone): what still says room is on
   [a seed](../../tasks/unassigned/seeds/the-last-places-that-say-room.md). Jamie's own inventory
   repositories need their `rooms` folder renamed to `zones` before they open at the new pin; the
   fixture in `stillpointlab/scratch` is renamed.
+  - **Resolved** 2026-12-21: the pin was released (Context Manager `fa94632b`), and Jamie's
+    hardware inventory was renamed by a pull request in its own repository once the release had
+    finished, merged the same day. Every repository in the organization and Jamie's own were
+    searched on their default branch for an `inventory.yaml` or a `rooms/` folder; no other
+    inventory needed it. Between the release and that merge the inventory opened with no zones.
 - 2026-12-20 (tabs or spaces): no control in the toolbar yet, by Jamie's answer; the editor follows
   the file and its host's default.
+  - **Seeded** 2026-12-21:
+    [an indent control in the code editor's toolbar](../../tasks/unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md).
 - 2026-12-20 (phase 8): none of the four was tried in Safari, or in a Firefox window.
   - **Carried** to Jamie's final walk before `stage8-complete`.
+  - 2026-12-21: the steps are on
+    [a card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md).

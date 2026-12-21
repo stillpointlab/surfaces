@@ -599,8 +599,14 @@ nothing in `packages/apps/tasks`.
   [context-manager#1414](https://github.com/stillpointlab/context-manager/pull/1414), pass twice
   through, 30 of 30 walk files each time, with their standalone lane. The diff page was driven by
   script in Chromium and Firefox, 24 checks.
-- **Not tried:** Safari, and a Firefox window (headless only).
+- **Not tried:** Safari, and a Firefox window (headless only). What is left for a hand is on
+  [a card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md), with phase 7's.
+- **Released** 2026-12-21: Context Manager `fa94632b` went to production with the pin and the
+  rewritten walks. Jamie's own inventory was renamed to `zones/` by a pull request in its
+  repository after the release; a search of every repository found no other to rename.
 
 ### Deferred
 
-- See [followups.md](followups.md#phase-8).
+- See [followups.md](followups.md#phase-8). Two deferred things that had no card are seeds since
+  2026-12-21: [an indent control in the code editor's toolbar](../../tasks/unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md)
+  and [a theme switch in the local host](../../tasks/unassigned/seeds/a-theme-switch-in-the-local-host.md).

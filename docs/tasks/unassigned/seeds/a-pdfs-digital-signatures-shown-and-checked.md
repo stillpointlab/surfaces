@@ -41,3 +41,17 @@ puts whether to build this to Jamie.
   signature, a timestamp's own check, revocation.
 - Where the line sits in the preview, and its words. Jamie's.
 - Safari, and a file from a real authority: neither was tried.
+
+## Deferred (Jamie, 2026-12-21)
+
+"I think I want to defer pdf signing for now since it feels like a can of worms. My original
+idea was just to drop in a signature without digital signing, not try to do a full secure
+docusign kind of flow. But even dragging a signature image onto a signed line isn't really MVP
+for me. I thought that might be a really easy first binary file edit candidate but now we have
+the basic image editor so there is no urgency here. Let's throw this one way back on the back
+burner and revisit if I get any clients that ask for it"
+
+So this is at the bottom of the pool, with the other PDF signature seed, until a client asks.
+
+The spike's four questions (whether to build this before signing, trusted roots, which key
+first, the drawn signature's warning) were put to him the same day and are not ruled.

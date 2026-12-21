@@ -173,6 +173,12 @@ For Jamie to weigh. The recommendations are the claude agent's.
 10. **Another program.** A delete outside the page cannot be undone from it, and git is the only
     way back. Nothing to build; it is true of every file.
 
+**Ruled 2026-12-21 (Jamie).** The recommendations stand, on one condition for 1 and 5: "a
+detailed confirmation showing the user what is lost". On 3 he does not ask for undo across a
+restart; the count of uncommitted files is a line of that confirmation. His words on each are on
+the pool's seed, [delete an app](../../../unassigned/seeds/delete-an-app.md), with the three
+steps below as a recommended order.
+
 ## If it is built
 
 One spec, three small steps, each a pull request:

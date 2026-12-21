@@ -18,6 +18,12 @@ sheet, xmdl, image, pdf, audio, video), the Changes view, the host's own page wi
 dialogs, and the inventory app. The tasks app is left out: it is stage 8's, and its own phase did
 its dark pass. Context Manager is left out: it has no dark scheme.
 
+**Corrected 2026-12-21.** Context Manager does have a dark theme: `html[data-theme='dark']` in
+its `src/client/styles/_base.scss`, since 2026-07. The sentence above is wrong, and so is the
+task list's "only the light values show". This audit did not open Context Manager, so whether
+DK-1 and DK-2, which are in the formats' own styles, show in its dark theme is not known. It is
+on the pool's seed as something to look at.
+
 Overall: **the dark scheme holds.** The grounds, the text, the borders, the notices and the
 dialogs all come from the theme's tokens, and almost all of it reads. Of about 6,000 things
 measured in each browser, about 90 fall short of their line in dark. Most are the same few
@@ -176,6 +182,16 @@ Seen by the same measure, low in light as well. Listed so they are not lost; non
 
 For Jamie to rule on and order. None is built here, and none needs a change in Context Manager:
 the shared styles they touch reach it at its next pin, where only the light values show.
+
+**Ruled 2026-12-21 (Jamie).** The order: DK-1, then DK-3 with DK-5 and DK-6 as one task, then
+DK-2, then DK-4. DK-4: a chequer in the image preview and editor; a picture in a markdown
+document is left to sit on the page's ground, as its author may have meant. The edges of fields
+are left: he has not noticed them. The fixes are seeds in the pool, where he looks for tasks:
+[the search bar](../../../unassigned/seeds/the-code-editors-search-bar-in-a-dark-scheme.md),
+[three small fixes](../../../unassigned/seeds/three-small-dark-scheme-fixes.md),
+[text on the accent](../../../unassigned/seeds/text-on-the-accent-in-a-dark-scheme.md) and
+[a chequer behind a transparent picture](../../../unassigned/seeds/a-chequer-behind-a-transparent-picture.md).
+The boxes below stay as they were on 2026-12-19.
 
 - [ ] **DK-1:** the search bar's fields and buttons from the theme's tokens. One file.
 - [ ] **DK-3:** one token's value, in the local host's theme and the harness's.

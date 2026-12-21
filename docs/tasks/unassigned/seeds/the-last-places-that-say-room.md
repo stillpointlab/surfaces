@@ -26,17 +26,24 @@ This is what the report found and that pull request did not change.
 
 ## In Context Manager
 
-What its next pin of surfaces takes with it is on
-[the spec](../../stage8/phase8/specs/the-inventory-says-zone-in-its-url-and-its-folder.md): the
-two exported names and four codes, the zone's download at `/export/room/<slug>.csv` with its
-schema and its "Inventory room" words, the walks' baseline and paths, the fixtures, and ADR-0022,
-ADR-0025 and ADR-0038. Anything on that list the pin leaves is this seed's.
+Its pin of 2026-12-20
+([context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417), released
+2026-12-21) took everything on
+[the spec](../../stage8/phase8/specs/the-inventory-says-zone-in-its-url-and-its-folder.md)'s
+list: the two exported names and four codes, the zone's download at `/export/zone/<slug>.csv`
+with its schema and its "Inventory zone" words, the walks' baseline and paths, the fixtures, and
+dated amendments to ADR-0022 and ADR-0038. It also renamed the two walk files, to
+`02-zone-rendering-1C.walk.ts` and `07-add-zone-1J.walk.ts`.
 
-The file names, which are this seed's whether or not the pin renames them:
+What is left there (looked for at `ace81655`):
 
-- `e2e/inventory-walks/02-room-rendering-1C.walk.ts` and `07-add-room-1J.walk.ts`;
 - `docs/tasks/stage3/phase7/specs/inventory_add_room.md`, a card of a closed stage, with the
   five places in `src` that cite it by name.
+- ADR-0025 gives `rooms/` once, in a sentence about a design that was rejected, and the bodies of
+  ADR-0022 and ADR-0038 keep their old words under the amendments. History; to leave.
+- A key in the walks' state, `addRoomPrNumber`.
+- Its pool's own seed, `inventory-zone-wording`, from 2026-11-09, lists the paths, codes and
+  message that pin changed. It can close, or point here.
 
 ## Left on purpose
 

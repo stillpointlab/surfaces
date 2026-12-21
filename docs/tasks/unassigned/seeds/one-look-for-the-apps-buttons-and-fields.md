@@ -59,3 +59,36 @@ agree on shape and differ in size, in what a plain `.button` is, and in how an i
 marked. It recommends one home for the list, a check that a host has a rule for each, and one
 stand-in for the harness, and puts the seed's own question to Jamie with a recommendation.
 Nothing is built.
+
+## Jamie's rulings (2026-12-21)
+
+On the four questions of the spike
+[one look for the apps' buttons and fields](../../stage8/phase7/spikes/one-look-for-the-apps-buttons-and-fields.md):
+
+1. **The local host takes its rules from one shared file, and that file takes the local host's
+   sizes and states.** "yes, agree the harness is secondary and the local host should be the
+   primary". The harness changes; the local host looks as it does.
+2. **An invalid field is marked in the functional red.** "I want to stay a bit close to CM here
+   where we use colors from Birren's functional set: safety green / high-vis yellow / alert
+   orange / fire red (see CM client styles _base.scss)". So the mark is `--spl-error-color`, not
+   a colour written into the rule, and the local host's and the harness's functional tokens move
+   toward Context Manager's set. Its values today, light and then dark:
+
+   | Token                 | Context Manager     | The local host      |
+   | --------------------- | ------------------- | ------------------- |
+   | `--spl-error-color`   | `#b02a26` `#ff7a6b` | `#b42318` `#ff7b72` |
+   | `--spl-success-color` | `#2f7d57` `#74d6a4` | `#166534` `#56d364` |
+   | `--spl-warning-color` | `#7a5d00` `#f2cc60` | `#5f4400` `#e3b341` |
+   | `--spl-alert-color`   | `#d9662b` `#f0883e` | not set `#f0883e`   |
+
+3. **A `.form-message` is neutral until it also has `.error`.** "neutral".
+4. **Context Manager keeps its own look by overriding.** "CM should be overriding surfaces
+   styles to match its own, as long as we use --spl- variables and keep consistent with the
+   functional set when possible". So the shared file is written in `--spl-` tokens throughout,
+   with no colour or size a host cannot reach through a token.
+
+The three tasks that change nothing a person sees are a seed of their own, to do first:
+[the borrowed classes, listed and checked](the-borrowed-classes-listed-and-checked.md).
+
+Not checked by the spike: Firefox and Safari, and Context Manager's real page, where whether an
+invalid field has any mark today is worth a look.
