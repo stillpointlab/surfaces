@@ -120,6 +120,31 @@ What every surface shares. No elements of its own.
     `.md` matches `.md`), as `extensionOf(path)` gives it; `fileNameOf(path)` is the last segment.
     `find` never reads a file: whether an unmatched file is text is the host's question, and a host
     that decides it is uses `fallback`. The registry holds no other policy, such as size limits.
+  - **A format told by a file's bytes.** An ending can mean two things (`.ts` is TypeScript's and
+    an MPEG-TS segment's), and a file can have the wrong ending or none. A descriptor may say how
+    it knows its own files:
+    - `knows(head)`: whether the file is one of its own, by its first bytes, at most `HEAD_BYTES`
+      (512) of them. A best effort that never throws and answers no to text. A format of text has
+      none.
+    - `mayOpen`: endings another format opens by name, which this one opens where `knows` says
+      so. `find` never answers by them.
+
+    The registry holds the rule of when a host reads the bytes, so two hosts cannot differ on it.
+    A host opening `path`:
+    1. takes `find(path)`, or `fallback` where that is `null`;
+    2. where `asksBytes(path)`, reads the first `HEAD_BYTES` bytes and takes `tell(path, head)`
+       where that is not `null`;
+    3. where the format it has is given text and the file cannot be read as text (it is not
+       text, or is too large to be), reads the head then and takes `tell(path, head)`. Where that
+       is `null`, the refusal stands.
+
+    A file that is text therefore costs no read but its own. `asksBytes` is true only where no
+    read as text would settle it: what would open the file is given a URL and another format's
+    `mayOpen` has the ending, or nothing would open it at all. `tell` answers the first format
+    registered whose `mayOpen` or `opens` has the ending and whose `knows` says yes, failing that
+    the first of any whose `knows` does, failing that `null`. Creating a registry throws for a
+    `mayOpen` with no `knows`, or with an ending of the format's own `opens`.
+
   - **Register in this order:** `md`, `xmdl`, `sheet`, `image`, `audio`, `video`, `pdf`, `code`,
     with `code` also as the fallback, as the local host does. The order matters where two formats
     open one ending: `code` opens `.md` and `.markdown` too, so markdown must come first, and
@@ -240,7 +265,11 @@ reusable })` whether they fit among a host's paths.
     its own again: the content stays and the attributes are back to what `apply` set. Samples are
     `FormatFile`s, at least one per family of extensions, with `text` where an entry needs text
     and `url` where one needs a URL (both for an SVG's shape: a preview given a URL, an editor
-    given the text). `load` finishes what jsdom never loads (an image) before the wait.
+    given the text). `load` finishes what jsdom never loads (an image) before the wait. A
+    descriptor with `knows` gives `heads` too, the first bytes of files of the format, one per
+    mark it tells them by: `knows` says yes to each, no to an empty head, to 512 bytes of text and
+    to 512 zero bytes, and throws on no length of head. `knowsProblems(format, heads)` is that
+    check on its own, answering what is wrong in words.
   - **Hostile states.** `hostile(state, { except })` returns a deep copy with `HOSTILE_PAYLOAD`
     appended to every string (object keys and the `except`ed property names, such as a `mode` the
     element switches on, stay as they are). The payload breaks out of a quoted attribute and opens

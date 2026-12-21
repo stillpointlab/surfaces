@@ -2,7 +2,7 @@
 // In Node: the registry and its helpers touch no DOM.
 import { describe, expect, it } from 'vitest';
 
-import { createFormatRegistry, extensionOf, fileNameOf, needsOf } from './format';
+import { createFormatRegistry, extensionOf, fileNameOf, HEAD_BYTES, needsOf } from './format';
 
 import type { FormatDescriptor } from './format';
 
@@ -105,6 +105,137 @@ describe('createFormatRegistry', () => {
   it.each(['md', '.MD', '.d.ts', '.', 'x/.md'])('refuses %j in `opens`', (extension) => {
     expect(() => createFormatRegistry([descriptor('odd', [extension])])).toThrow(
       /expected a lower-case extension/
+    );
+  });
+});
+
+describe("a format told by a file's bytes", () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  /** A format given a URL, which knows its files by the mark they start with. */
+  const marked = (
+    id: string,
+    opens: readonly string[],
+    mark: string,
+    mayOpen?: readonly string[]
+  ): FormatDescriptor => ({
+    ...descriptor(id, opens),
+    needs: 'url',
+    knows: (head) => new TextDecoder().decode(head).startsWith(mark),
+    ...(mayOpen ? { mayOpen } : {}),
+  });
+  const video = marked('video', ['.mp4'], 'VID', ['.ts']);
+  const pdf = marked('pdf', ['.pdf'], '%PDF-');
+  const stream = marked('stream', ['.strm'], 'VID');
+
+  it('reads at most 512 bytes', () => {
+    expect(HEAD_BYTES).toBe(512);
+  });
+
+  it('leaves `find` to the ending: a `mayOpen` is never found', () => {
+    const registry = createFormatRegistry([video, code], { fallback: code });
+    expect(registry.find('main.ts')).toBe(code);
+    expect(createFormatRegistry([video]).find('seg.ts')).toBeNull();
+    expect(registry.find('film.mp4')).toBe(video);
+  });
+
+  describe('asksBytes', () => {
+    it('is false wherever the file would be read as text', () => {
+      const registry = createFormatRegistry([video, pdf, code], { fallback: code });
+      // An ending a format of text opens, contested or not.
+      expect(registry.asksBytes('main.ts')).toBe(false);
+      expect(registry.asksBytes('data.json')).toBe(false);
+      // No format opens the ending, and the fallback is given text.
+      expect(registry.asksBytes('Makefile')).toBe(false);
+      expect(registry.asksBytes('film.bin')).toBe(false);
+    });
+
+    it('is false for an ending one format given a URL opens, uncontested', () => {
+      const registry = createFormatRegistry([video, pdf, code], { fallback: code });
+      expect(registry.asksBytes('film.mp4')).toBe(false);
+      expect(registry.asksBytes('paper.pdf')).toBe(false);
+    });
+
+    it('is true for an ending a format given a URL opens and another may open', () => {
+      const other = marked('other', ['.pdf'], 'OTH', ['.mp4']);
+      const registry = createFormatRegistry([video, other], { fallback: code });
+      expect(registry.asksBytes('film.mp4')).toBe(true);
+      // `video` opens `.mp4` itself: its own claim asks nothing.
+      expect(registry.asksBytes('paper.pdf')).toBe(false);
+    });
+
+    it('is true where nothing would open the file and a format knows its own', () => {
+      expect(createFormatRegistry([video, md]).asksBytes('film.bin')).toBe(true);
+      expect(createFormatRegistry([video, md]).asksBytes('seg.ts')).toBe(true);
+      expect(createFormatRegistry([md, sheet]).asksBytes('film.bin')).toBe(false);
+      // A format of text opens the ending, fallback or none.
+      expect(createFormatRegistry([video, md]).asksBytes('notes.md')).toBe(false);
+    });
+
+    it('is true where the fallback is given a URL and a format knows its own', () => {
+      const registry = createFormatRegistry([pdf], { fallback: video });
+      expect(registry.asksBytes('thing.bin')).toBe(true);
+    });
+  });
+
+  describe('tell', () => {
+    const registry = createFormatRegistry([code, pdf, stream, video], { fallback: code });
+
+    it('answers the format that may open the ending and knows the bytes', () => {
+      // `stream` is registered first and knows the same mark, but `.ts` is not its.
+      expect(registry.tell('seg.ts', bytes('VID…'))).toBe(video);
+    });
+
+    it('answers the format that opens the ending and knows the bytes', () => {
+      expect(registry.tell('film.mp4', bytes('VID…'))).toBe(video);
+      expect(registry.tell('film.strm', bytes('VID…'))).toBe(stream);
+    });
+
+    it('answers the first of any format that knows the bytes, for another ending or none', () => {
+      expect(registry.tell('film.bin', bytes('VID…'))).toBe(stream);
+      expect(registry.tell('film', bytes('VID…'))).toBe(stream);
+      expect(registry.tell('main.ts', bytes('%PDF-1.7'))).toBe(pdf);
+      expect(registry.tell('film.mp4', bytes('%PDF-1.7'))).toBe(pdf);
+    });
+
+    it('answers null where no format knows the bytes, and for no bytes', () => {
+      expect(registry.tell('main.ts', bytes('const a = 1;'))).toBeNull();
+      expect(registry.tell('film.mp4', bytes('nothing'))).toBeNull();
+      expect(registry.tell('film.mp4', new Uint8Array(0))).toBeNull();
+      expect(createFormatRegistry([md, code]).tell('film.mp4', bytes('VID'))).toBeNull();
+    });
+
+    it('reads a `knows` that throws, or answers other than true, as no', () => {
+      const throws: FormatDescriptor = {
+        ...marked('throws', ['.thr'], ''),
+        knows: () => {
+          throw new Error('bad head');
+        },
+      };
+      const truthy = {
+        ...marked('truthy', ['.tru'], ''),
+        knows: () => 1 as unknown as boolean,
+      };
+      const guarded = createFormatRegistry([throws, truthy, video]);
+      expect(guarded.tell('a.thr', bytes('VID'))).toBe(video);
+      expect(guarded.tell('a.thr', bytes('zzz'))).toBeNull();
+    });
+  });
+
+  it('refuses a `mayOpen` with no `knows`', () => {
+    expect(() =>
+      createFormatRegistry([{ ...descriptor('seg', ['.m2ts']), mayOpen: ['.ts'] }])
+    ).toThrow(/"seg" has `mayOpen` and no `knows`/);
+  });
+
+  it('refuses an ending in both `opens` and `mayOpen`', () => {
+    expect(() => createFormatRegistry([marked('seg', ['.ts'], 'G', ['.ts'])])).toThrow(
+      /"\.ts" in both `opens` and `mayOpen`/
+    );
+  });
+
+  it.each(['ts', '.TS', '.d.ts', '.'])('refuses %j in `mayOpen`', (extension) => {
+    expect(() => createFormatRegistry([marked('seg', ['.m2ts'], 'G', [extension])])).toThrow(
+      /may open .* expected a lower-case extension/
     );
   });
 });

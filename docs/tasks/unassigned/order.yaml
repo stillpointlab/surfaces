@@ -40,10 +40,6 @@
 - unassigned/seeds/media-formats-preview-first.md
 - unassigned/seeds/one-scaffold-for-formats-and-apps.md
 
-# From the drain of stage 6's phase 3 (Jamie, 2026-11-26): `.ts` is TypeScript's
-# ending and an MPEG-TS segment's.
-- unassigned/seeds/a-format-told-by-a-files-bytes.md
-
 # From Jamie's stage 8 phase 4 feel check (2026-12-19, PR #287): double-clicking
 # a card in local-host opens a read-only preview with no Edit or Back to App.
 - unassigned/seeds/local-host-card-edit-and-back-nav.md

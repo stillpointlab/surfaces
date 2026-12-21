@@ -77,11 +77,66 @@ export interface FormatDescriptor {
    * is what `apply` sets for the same path.
    */
   applyPath?(element: HTMLElement, path: string): void;
+  /**
+   * Whether a file is one of this format's, by its first bytes: at most
+   * `HEAD_BYTES` of them, fewer for a shorter file, none for an empty one. It
+   * never throws and reads nothing else. A best effort: it answers no to text
+   * and to a file it cannot tell, and a format of text has none, text having no
+   * mark. The registry asks it (`tell`); see `FormatRegistry` for when a host
+   * reads the bytes.
+   */
+  knows?(head: Uint8Array): boolean;
+  /**
+   * Endings another format opens by name, which this one opens where `knows`
+   * says so: an MPEG-TS segment's `.ts` beside TypeScript's. Never opened by
+   * the ending alone, so `find` passes over them. Lower case, with the dot, and
+   * none of them in `opens`. A descriptor with `mayOpen` has `knows`.
+   */
+  mayOpen?: readonly string[];
 }
 
+/** The most of a file's first bytes a `knows` is given, and so the most a host reads for one. */
+export const HEAD_BYTES = 512;
+
+/**
+ * A file's format is told by its ending (`find`), and by its first bytes only
+ * where the ending does not settle it. When to read them is the registry's
+ * rule, so two hosts cannot differ on it; the reading is the host's. A host
+ * opening `path`:
+ *
+ * 1. takes `find(path)`, or `fallback` where that is `null`;
+ * 2. where `asksBytes(path)`, reads the file's first `HEAD_BYTES` bytes and
+ *    takes `tell(path, head)` where that is not `null`;
+ * 3. where the format it has is given text and the file cannot be read as
+ *    text (it is not text, or is too large to be), reads the head then, and
+ *    takes `tell(path, head)`. Where that is `null` the refusal stands.
+ *
+ * So a file that is text costs no read but its own: a format of text has no
+ * `knows`, and the read as text is what says a file is not one. Step 2 is for
+ * the endings no read as text would settle.
+ */
 export interface FormatRegistry {
-  /** The first registered format whose `opens` has the path's extension, or `null`. */
+  /**
+   * The first registered format whose `opens` has the path's extension, or
+   * `null`. It never reads a file and never answers by `mayOpen`.
+   */
   find(path: string): FormatDescriptor | null;
+  /**
+   * Whether a host reads the file's first bytes before it opens `path`: true
+   * where what would open it by its ending (`find`, else `fallback`) is not
+   * given text, or is nothing, and a format's `knows` could say otherwise.
+   * That is another format's `mayOpen` holding the ending, where `find` has a
+   * format; any format's `knows`, where it has none. False wherever the file
+   * would be read as text: that read settles it (the rule's step 3).
+   */
+  asksBytes(path: string): boolean;
+  /**
+   * The format a file's first bytes say, or `null` for none: the first format
+   * registered whose `mayOpen` or `opens` has the path's extension and whose
+   * `knows` answers yes; failing that, the first of any whose `knows` does.
+   * A `knows` that throws is read as no.
+   */
+  tell(path: string, head: Uint8Array): FormatDescriptor | null;
   /** What opens a text file nothing matched. */
   readonly fallback: FormatDescriptor | null;
   readonly formats: readonly FormatDescriptor[];
@@ -118,8 +173,10 @@ const EXTENSION = /^\.[^./]+$/;
  * A registry over `formats`, in order: where two open the same extension, the
  * first registered wins. It holds no host policy (no size limits, no "is it
  * text"): `find` never reads a file, and a host that finds nothing decides for
- * itself whether to use `fallback`. Throws if two formats share an `id` or an
- * `opens` entry is not a lower-case extension with one dot.
+ * itself whether to use `fallback`. `tell` reads no file either: the host
+ * gives it the bytes. Throws if two formats share an `id`, if an `opens` or
+ * `mayOpen` entry is not a lower-case extension with one dot, or if a format
+ * has a `mayOpen` with no `knows` or with an ending of its own `opens`.
  */
 export function createFormatRegistry(
   formats: readonly FormatDescriptor[],
@@ -139,10 +196,58 @@ export function createFormatRegistry(
       }
       if (!byExtension.has(extension)) byExtension.set(extension, format);
     }
+    for (const extension of format.mayOpen ?? []) {
+      if (!EXTENSION.test(extension) || extension !== extension.toLowerCase()) {
+        throw new TypeError(
+          `format "${format.id}" may open "${extension}": expected a lower-case extension with its dot, such as ".ts"`
+        );
+      }
+      if (format.opens.includes(extension)) {
+        throw new TypeError(
+          `format "${format.id}" has "${extension}" in both \`opens\` and \`mayOpen\``
+        );
+      }
+      if (!format.knows) {
+        throw new TypeError(
+          `format "${format.id}" has \`mayOpen\` and no \`knows\`: it could never open "${extension}"`
+        );
+      }
+    }
   }
+  const fallback = options.fallback ?? null;
+  const knowing = ordered.filter((format) => format.knows !== undefined);
+  const find = (path: string): FormatDescriptor | null =>
+    byExtension.get(extensionOf(path)) ?? null;
   return {
-    find: (path) => byExtension.get(extensionOf(path)) ?? null,
-    fallback: options.fallback ?? null,
+    find,
+    asksBytes(path) {
+      const found = find(path);
+      const opener = found ?? fallback;
+      // Read as text: a file that is not text is refused, and told then.
+      if (opener?.needs === 'text') return false;
+      if (found === null) return knowing.length > 0;
+      const extension = extensionOf(path);
+      return knowing.some((format) => format !== found && format.mayOpen?.includes(extension));
+    },
+    tell(path, head) {
+      const extension = extensionOf(path);
+      const says = (format: FormatDescriptor): boolean => {
+        try {
+          return format.knows?.(head) === true;
+        } catch {
+          return false;
+        }
+      };
+      const answers = knowing.filter(says);
+      return (
+        answers.find(
+          (format) => format.mayOpen?.includes(extension) || format.opens.includes(extension)
+        ) ??
+        answers[0] ??
+        null
+      );
+    },
+    fallback,
     formats: ordered,
   };
 }
