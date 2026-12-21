@@ -63,7 +63,7 @@ $mobile-breakpoint: 768px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: $spacing-lg $spacing-xl;
+  padding: $spacing-lg $spacing-xl $spacing-sm;
 
   .modal-title {
     margin: 0;
@@ -75,7 +75,7 @@ $mobile-breakpoint: 768px;
 
 // Modal body
 .modal-body {
-  padding: $spacing-xl;
+  padding: $spacing-sm $spacing-xl $spacing-lg;
   overflow-y: auto;
   flex: 1;
 
@@ -87,7 +87,7 @@ $mobile-breakpoint: 768px;
 
 // Modal footer
 .modal-footer {
-  padding: $spacing-lg $spacing-xl;
+  padding: $spacing-md $spacing-xl $spacing-lg;
   display: flex;
   justify-content: flex-end;
   gap: $spacing-md;
@@ -106,7 +106,7 @@ $mobile-breakpoint: 768px;
   line-height: 1;
   position: relative;
   right: -$spacing-sm;
-  top: -$spacing-md;
+  top: 0;
 
   &:hover {
     background-color: $background-hover;
@@ -147,9 +147,15 @@ $mobile-breakpoint: 768px;
     margin: $spacing-sm;
   }
 
-  .modal-header,
-  .modal-body,
+  .modal-header {
+    padding: $spacing-md $spacing-lg $spacing-xs;
+  }
+
+  .modal-body {
+    padding: $spacing-xs $spacing-lg $spacing-md;
+  }
+
   .modal-footer {
-    padding: $spacing-lg;
+    padding: $spacing-sm $spacing-lg $spacing-md;
   }
 }

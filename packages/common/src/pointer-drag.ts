@@ -29,6 +29,12 @@ export interface PointerDragOptions {
   thresholdPx?: number;
   onDrop: (item: HTMLElement, target: HTMLElement, position?: PointerDropPosition) => void;
   /**
+   * Optional predicate for whether `item` may begin a drag on pointerdown.
+   * When it returns false, no drag session starts (no ghost, no `drag-source`,
+   * and normal clicks pass straight through).
+   */
+  canDrag?: (item: HTMLElement) => boolean;
+  /**
    * Optional predicate for whether `item` may drop on `target`. When it returns
    * false the target is treated as no target: no `drag-over` affordance and no
    * `onDrop` (e.g. a folder cannot move into its own descendant).
@@ -327,6 +333,7 @@ export function enablePointerDrag(container: HTMLElement, options: PointerDragOp
     if (interactive) return;
     const item = (pointer.target as HTMLElement).closest(options.itemSelector);
     if (!item || !container.contains(item)) return;
+    if (options.canDrag && !options.canDrag(item as HTMLElement)) return;
 
     session = {
       item: item as HTMLElement,

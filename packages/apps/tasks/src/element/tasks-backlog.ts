@@ -74,6 +74,7 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     this.disposeDrag = enablePointerDrag(this, {
       itemSelector: '.backlog-row',
       targetSelector: '.backlog-row, .backlog-list',
+      canDrag: () => isTagFilterEmpty(this.activeTagFilter),
       canDrop: (item, target) => isTagFilterEmpty(this.activeTagFilter) && target !== item,
       dropPosition: (_item, target, point) => {
         if (!target.classList.contains('backlog-row')) return null;
