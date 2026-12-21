@@ -53,8 +53,9 @@ Recorded in the [Stage 8 brief](../../tasks/stage8/phase1/briefs/tasks_app_redes
 
 ## Phase 2: Stage-only routing, `/backlog` pool view, and `"Phase N"` row labels (`stage8-phase2-complete`)
 
-Range: 2026-12-18 – 2026-12-19 (`2efa336`..`2f8faed`). One feature merge
-([#275](https://github.com/stillpointlab/surfaces/pull/275): 20 files changed, +615/−170). Note:
+Range: 2026-12-18 – 2026-12-19 (`2efa336`..`efea3e5`). Two merges
+([#275](https://github.com/stillpointlab/surfaces/pull/275): 20 files changed, +615/−170; and
+Phase 2 closeout [#276](https://github.com/stillpointlab/surfaces/pull/276)). Note:
 `docs/tasks/tasks.yaml`'s `current:` pointer remains on Stage 7 Phase 5 while Stage 7 close is
 tracked separately.
 
@@ -95,9 +96,9 @@ tracked separately.
 
 ## Phase 3: Boolean tag filter engine and `<spl-tasks-filter>` (`stage8-phase3-complete`)
 
-Range: 2026-12-19 (`2f8faed`..`6034140`, plus closeout PR). One feature merge
-([#278](https://github.com/stillpointlab/surfaces/pull/278): 13 files changed, +1,621/−10) plus
-Phase 3 closeout and follow-up drain.
+Range: 2026-12-19 (`efea3e5`..`0e758bd`). Two merges
+([#278](https://github.com/stillpointlab/surfaces/pull/278): 13 files changed, +1,621/−10; and
+Phase 3 closeout and follow-up drain [#279](https://github.com/stillpointlab/surfaces/pull/279)).
 
 ### Shipped
 
@@ -140,13 +141,14 @@ Phase 3 closeout and follow-up drain.
 
 ## Phase 4: Unified Sheet Matrix, `/backlog` page, confirm modals, and feel-check polish (`stage8-phase4-complete`)
 
-Range: 2026-12-19 (`0e758bd`..`c7e6e95`, plus closeout PR). Six merges
+Range: 2026-12-19 (`0e758bd`..`a4eb45b`). Seven merges
 ([#282](https://github.com/stillpointlab/surfaces/pull/282),
 [#283](https://github.com/stillpointlab/surfaces/pull/283),
 [#285](https://github.com/stillpointlab/surfaces/pull/285),
 [#287](https://github.com/stillpointlab/surfaces/pull/287),
 [#288](https://github.com/stillpointlab/surfaces/pull/288),
-[#289](https://github.com/stillpointlab/surfaces/pull/289)). Updated `docs/tasks/tasks.yaml`'s
+[#289](https://github.com/stillpointlab/surfaces/pull/289),
+[#292](https://github.com/stillpointlab/surfaces/pull/292)). Updated `docs/tasks/tasks.yaml`'s
 `current:` pointer to Stage 8 Phase 5 (Stage 7 closed at `stage7-complete`).
 
 ### Shipped
@@ -211,8 +213,9 @@ Range: 2026-12-19 (`0e758bd`..`c7e6e95`, plus closeout PR). Six merges
 
 ## Phase 5: Light/dark theme polish, responsive layout, release walk, and Stage 8 validation (`stage8-phase5-complete`)
 
-Range: 2026-12-19 (`a4eb45b`..`50a6791`, plus closeout PR). One Tasks polish & validation merge
-([#297](https://github.com/stillpointlab/surfaces/pull/297)). Updated `docs/tasks/tasks.yaml`'s
+Range: 2026-12-19 (`a4eb45b`..`4e3a0cb`). Two merges
+([#297](https://github.com/stillpointlab/surfaces/pull/297) and Phase 5 closeout
+[#298](https://github.com/stillpointlab/surfaces/pull/298)). Updated `docs/tasks/tasks.yaml`'s
 `current:` pointer to Stage 8 Phase 6.
 
 ### Shipped
@@ -259,10 +262,11 @@ Range: 2026-12-19 (`a4eb45b`..`50a6791`, plus closeout PR). One Tasks polish & v
 
 ## Phase 6: Context Manager adoption (+ quick-win backlog pin bump) and post-redesign seed audit (`stage8-phase6-complete`)
 
-Range: 2026-12-19 (`4e3a0cb`..`eefaaa5`, plus closeout PR; and
+Range: 2026-12-19 (`4e3a0cb`..`6c3e13b`; and
 [stillpointlab/context-manager#1412](https://github.com/stillpointlab/context-manager/pull/1412)).
-Two merges: [context-manager#1412](https://github.com/stillpointlab/context-manager/pull/1412) and
-[surfaces#300](https://github.com/stillpointlab/surfaces/pull/300).
+Three merges: [context-manager#1412](https://github.com/stillpointlab/context-manager/pull/1412),
+[surfaces#300](https://github.com/stillpointlab/surfaces/pull/300), and Phase 6 closeout
+[surfaces#301](https://github.com/stillpointlab/surfaces/pull/301).
 
 ### Shipped
 
@@ -330,15 +334,16 @@ Two merges: [context-manager#1412](https://github.com/stillpointlab/context-mana
 
 ## Phase 7: Backlog items outside the tasks app (`stage8-phase7-complete`)
 
-Range: 2026-12-19 – 2026-12-20 (`bef3ddc`..`0016e34`, and Context Manager's pin,
+Range: 2026-12-19 – 2026-12-20 (`bef3ddc`..`1553bf2`, and Context Manager's pin,
 [context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)). Worked
 alongside Phases 4–6 by a second agent, on a list Jamie agreed: anything that fits inside a phase,
-one task per pull request, nothing in `packages/apps/tasks`. Thirty-nine merges in surfaces
+one task per pull request, nothing in `packages/apps/tasks`. Forty merges in surfaces
 ([#290](https://github.com/stillpointlab/surfaces/pull/290),
 [#291](https://github.com/stillpointlab/surfaces/pull/291),
 [#293](https://github.com/stillpointlab/surfaces/pull/293)–[#296](https://github.com/stillpointlab/surfaces/pull/296),
 [#299](https://github.com/stillpointlab/surfaces/pull/299),
-[#303](https://github.com/stillpointlab/surfaces/pull/303)–[#334](https://github.com/stillpointlab/surfaces/pull/334))
+[#303](https://github.com/stillpointlab/surfaces/pull/303)–[#334](https://github.com/stillpointlab/surfaces/pull/334),
+[#336](https://github.com/stillpointlab/surfaces/pull/336))
 and, in Context Manager,
 [context-manager#1411](https://github.com/stillpointlab/context-manager/pull/1411) and the pin.
 
@@ -516,15 +521,16 @@ to `e30f7df`:
 
 ---
 
-## Phase 8: Four specs built before the close (`stage8-phase8-complete`)
+## Phase 8: Four specs built before the close, hand validations, and pre-close polish (`stage8-phase8-complete`)
 
-Range: 2026-12-20 (`1553bf2`..`35d43bf`, and Context Manager's pin,
-[context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417)). Phase 7 left
-eight specs written and not built. Jamie put five in this phase, to build before the stage closes,
-pin into Context Manager and release; he answered each spec's questions in turn. Four are built and
-one went back to the pool. Eight merges in surfaces
-([#337](https://github.com/stillpointlab/surfaces/pull/337)–[#344](https://github.com/stillpointlab/surfaces/pull/344)),
-nothing in `packages/apps/tasks`.
+Range: 2026-12-20 – 2026-12-21 (`1553bf2`..`28e69b3`, and Context Manager's pins,
+[context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417) plus the final
+Stage 8 pin). Phase 7 left eight specs written and not built. Jamie put five in this phase, to build
+before the stage closes, pin into Context Manager and release; he answered each spec's questions in
+turn. Four are built and one went back to the pool. Followed by Jamie's manual Stage 8 and Phase
+7–8 hand validations, small polish fixes, Apache 2.0 attribution on `@stillpointlab/spl-icon`, and
+pre-close rulings. Seventeen merges in surfaces
+([#337](https://github.com/stillpointlab/surfaces/pull/337)–[#353](https://github.com/stillpointlab/surfaces/pull/353)).
 
 ### Shipped
 
@@ -562,9 +568,39 @@ nothing in `packages/apps/tasks`.
   opened two larger questions, whether `.git` is shown and edited and
   [a served folder that holds several repositories](../../tasks/unassigned/seeds/a-served-folder-that-holds-several-repositories.md);
   the spec is back in the pool with what was said and found.
-- Phase 7's changelog section and the move of the eight specs
+- Phase 7's changelog section, Phase 8's spec moves, and initial Phase 8 changelog
   ([#336](https://github.com/stillpointlab/surfaces/pull/336),
-  [#337](https://github.com/stillpointlab/surfaces/pull/337)).
+  [#337](https://github.com/stillpointlab/surfaces/pull/337),
+  [#345](https://github.com/stillpointlab/surfaces/pull/345)).
+- **Hand validations, polish fixes, licence notice, and pre-close rulings (`#346`–`#353`):**
+  - Jamie walked and signed off
+    [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md)
+    ([#346](https://github.com/stillpointlab/surfaces/pull/346)), flagging two small Tasks polish
+    issues.
+  - **Stage 8 validation polish** ([#347](https://github.com/stillpointlab/surfaces/pull/347)):
+    fixed `.board-settings-pickers` horizontal flex layout and tightened stacked `<modal-dialog>`
+    header/body/footer padding (`board.scss`, `modal.scss`), added `canDrag` to
+    `enablePointerDrag` (`packages/common/src/pointer-drag.ts`), and blocked initiating drag
+    reordering on `/backlog` while a tag filter is active (`tasks-backlog.ts`, `backlog.scss`).
+  - **Cancel pointer drag on `Escape`**
+    ([#348](https://github.com/stillpointlab/surfaces/pull/348)): added capture-phase `Escape`
+    handling to `enablePointerDrag` (`packages/common/src/pointer-drag.ts`) so pressing `Escape`
+    cancels an active drag cleanly without dropping, dismissing surrounding UI, or firing a
+    trailing synthetic card click on pointer release.
+  - **Reflections, rulings, and seeds**
+    ([#349](https://github.com/stillpointlab/surfaces/pull/349),
+    [#350](https://github.com/stillpointlab/surfaces/pull/350),
+    [#352](https://github.com/stillpointlab/surfaces/pull/352)): Jamie wrote
+    [reflections.md](reflections.md); recorded all 2026-12-21 rulings across Phase 7/8 reviews,
+    spikes, and follow-ups and filed the resulting seeds in `docs/tasks/unassigned/seeds/`
+    (including [ignore-passes-over-blank-lines-too.md](../../tasks/unassigned/seeds/ignore-passes-over-blank-lines-too.md));
+    created and signed off
+    [phases-7-and-8-by-hand.test.md](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md)
+    ([#353](https://github.com/stillpointlab/surfaces/pull/353)).
+  - **Material Design icon attribution**
+    ([#351](https://github.com/stillpointlab/surfaces/pull/351)): added Apache 2.0
+    `LICENSE-APACHE-2.0`, `NOTICE`, README attribution, and bundle licence header to
+    `@stillpointlab/spl-icon`.
 
 ### Decisions
 
@@ -599,8 +635,14 @@ nothing in `packages/apps/tasks`.
   [context-manager#1414](https://github.com/stillpointlab/context-manager/pull/1414), pass twice
   through, 30 of 30 walk files each time, with their standalone lane. The diff page was driven by
   script in Chromium and Firefox, 24 checks.
-- **Not tried:** Safari, and a Firefox window (headless only). What is left for a hand is on
-  [a card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md), with phase 7's.
+- **Hand validation (2026-12-21):** Jamie signed off both
+  [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md)
+  ([#346](https://github.com/stillpointlab/surfaces/pull/346), including Firefox light/dark and
+  narrow viewports) and
+  [phases-7-and-8-by-hand.test.md](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md)
+  ([#353](https://github.com/stillpointlab/surfaces/pull/353), in Safari on Context Manager prod and
+  the local host). Verified `#347` and `#348` with `npm run build`, Vitest (`pointer-drag`,
+  `modal-dialog`, `tasks`), `typecheck`, `lint`, `format`, `check-tokens`, and `check:tasks`.
 - **Released** 2026-12-21: Context Manager `fa94632b` went to production with the pin and the
   rewritten walks. Jamie's own inventory was renamed to `zones/` by a pull request in its
   repository after the release; a search of every repository found no other to rename.
