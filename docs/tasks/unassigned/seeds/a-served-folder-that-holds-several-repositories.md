@@ -48,3 +48,10 @@ and at most one repository: the one the served folder is in.
 - Whether `.git` is ever shown and edited. The port refuses that folder on purpose
   (`paths.ts`): a write there runs code at the next git command, and an app writes through the
   same port a person does. Jamie: "there are valid cases I want to edit files in .git".
+
+## Since (2026-12-21)
+
+Jamie's thinking moved from this case to the whole: git that follows the selected file, found by
+walking up to a `.git`, with a menu and a Commit pill that are that repository's. It is on
+[git in the local host, revisited](git-in-the-local-host-revisited.md), and this seed is one of
+the things that work would answer.

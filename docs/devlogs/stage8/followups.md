@@ -116,6 +116,10 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     ([#342](https://github.com/stillpointlab/surfaces/pull/342)–[#344](https://github.com/stillpointlab/surfaces/pull/344))
     and Context Manager's side is in its pin,
     [context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417).
+  - 2026-12-21, the files git ignores: still not ruled, and no longer waiting on its own. Jamie's
+    thought is that git in the local host should follow the selected file, with a reasonable
+    range of git tools, and that the hidden files come with that work. Kept on the seed
+    [git in the local host, revisited](../../tasks/unassigned/seeds/git-in-the-local-host-revisited.md).
 - 2026-12-20 (backlog batch): the rulings the reviews and spikes ask for are on their cards: the md
   editor's remaining round-trip findings (MD-H3, MD-H5, MD-H6, MD-P1, MD-P2,
   [a save without an edit](../../tasks/stage8/phase7/reviews/a-save-without-an-edit.md)), the dark
