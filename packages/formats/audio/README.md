@@ -22,7 +22,11 @@ preview.setSource('/files/talk.mp3', 'talk.mp3');
   [streaming spike](../../../docs/tasks/stage6/phase1/spikes/a-video-player-that-streams.md) heard
   play in both Chromium and Firefox (`.aiff` played in neither). It needs a URL the host gives
   it, not the file's text, and `apply` calls `setSource(url, <file name>)`. Importing it defines
-  no element; its `load()` resolves to `./preview` itself.
+  no element; its `load()` resolves to `./preview` itself. Its `knows` (`src/knows.ts`) tells a
+  file of sound under another ending, or none, by its first bytes: Ogg (`OggS`), FLAC (`fLaC`), a
+  WAVE (`RIFF….WAVE`), an MP3 by its `ID3` tag or its first frame, an AAC stream, and an MP4 whose
+  brand says sound (`M4A `). WebM and Matroska are left to the video format: their mark does not
+  say what is inside, and the video preview plays a file of sound alone.
 
 `AudioPreviewElement` extends `UrlPreviewElement`, the contract in `common` every preview given a
 URL answers to: `setSource(src, name)` and the ready signal. Nothing is added to it until a host

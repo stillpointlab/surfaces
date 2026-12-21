@@ -62,7 +62,8 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
   registry's rule (`FormatRegistry` in `common`): a file that is refused as text (`HOST_NOT_TEXT`,
   or `HOST_FILE_TOO_LARGE`) is asked for its first 512 bytes, one ranged request of the raw route
   (`head` on `HostClient`), and opens in the format that knows them. So a segment of a stream
-  under `.ts`, TypeScript's ending, opens in the video preview, and a TypeScript file costs no
+  under `.ts`, TypeScript's ending, opens in the video preview; a picture, a sound, a film or a
+  PDF under another ending, or none, opens in its own preview; and a TypeScript file costs no
   request it did not cost before. Where no format knows the bytes, the refusal is said as it
   was. The tree, the Changes switch and a rename still go by the ending.
 - **Git.** The page asks `GET /api/git` once. In a repository the tree's marks are the

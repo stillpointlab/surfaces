@@ -38,7 +38,13 @@ describeFormatDescriptor(
     load: (element) =>
       element.shadowRoot?.querySelector('video')?.dispatchEvent(new Event('loadedmetadata')),
     // What `knows` tells: a segment of a stream. Two packets and a part are enough.
-    heads: [...SEGMENTS, SEGMENTS[0].slice(0, 200)],
+    heads: [
+      ...SEGMENTS,
+      SEGMENTS[0].slice(0, 200),
+      ...['clip.mp4', 'clip.mov', 'clip.webm', 'clip.mkv'].map((name) =>
+        new Uint8Array(readFileSync(join(import.meta.dirname, '../dev/media', name))).slice(0, 512)
+      ),
+    ],
   }
 );
 
