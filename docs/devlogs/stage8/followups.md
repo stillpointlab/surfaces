@@ -151,6 +151,8 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     [the seed](../../tasks/unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md), with
     [its three plain tasks](../../tasks/unassigned/seeds/the-borrowed-classes-listed-and-checked.md)
     apart.
+  - **Deferred** 2026-12-21 (Jamie), a PDF signature: not ruled. Signing a PDF, drawn or
+    digital, is on the back burner until a client asks; both seeds are at the bottom of the pool.
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
   - **Seeded** 2026-12-21:

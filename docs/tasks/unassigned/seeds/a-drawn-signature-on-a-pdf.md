@@ -71,3 +71,20 @@ Jamie, on a remembered signature: "no memory is fine (let's capture for pdf edit
 - The [spike](../../stage6/phase4/spikes/signing-a-pdf.md), its findings and "Decided".
 - [Very basic media editors](basic-media-editors.md), where an editor's contract for bytes is
   asked.
+
+## Deferred (Jamie, 2026-12-21)
+
+"I think I want to defer pdf signing for now since it feels like a can of worms. My original
+idea was just to drop in a signature without digital signing, not try to do a full secure
+docusign kind of flow. But even dragging a signature image onto a signed line isn't really MVP
+for me. I thought that might be a really easy first binary file edit candidate but now we have
+the basic image editor so there is no urgency here. Let's throw this one way back on the back
+burner and revisit if I get any clients that ask for it"
+
+So this is at the bottom of the pool, with the other PDF signature seed, until a client asks.
+
+One thing the second spike found, kept here for the day this comes back: saving a drawn
+signature onto a PDF that is already digitally signed makes a strict reader reject the earlier
+signature ([a PDF signature that can be verified](../../stage8/phase7/spikes/a-pdf-signature-that-can-be-verified.md),
+finding 5). The warning's words should say so, and the order that works is to draw first and
+sign digitally last.

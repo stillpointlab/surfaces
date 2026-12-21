@@ -269,6 +269,11 @@ Context Manager was changed.
 3. When signing is built, which key first? Recommended: a `.p12` file the person chooses.
 4. The drawn signature's warning: strengthen its words as finding 5 says? Recommended: yes.
 
+**Deferred 2026-12-21 (Jamie), not ruled.** Signing a PDF, drawn or digital, goes "way back on
+the back burner", to "revisit if I get any clients that ask for it": it "feels like a can of
+worms", and the image editor has since been the first editor of a binary file. Both seeds are at
+the bottom of the pool with his words.
+
 ## Not checked
 
 - **Safari, and any reader a person would use:** Adobe's, Preview on a Mac, a browser's own.
