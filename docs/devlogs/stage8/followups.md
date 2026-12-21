@@ -163,6 +163,7 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   extra request per file. A binary file of plain ASCII under an ending no format claims then opens
   as text. **Open:** Jamie's to confirm, or to ask for the spec's order back
   ([#343](https://github.com/stillpointlab/surfaces/pull/343)).
+  - **Ruled** 2026-12-21 (Jamie): "text first should stand".
 - 2026-12-20 (the same): Context Manager still finds a format by a file's name alone. A medium
   under the wrong ending opens in its own preview in the local host and not there. **Open:** its
   own task in Context Manager, with the cost of the ranged request to GitHub weighed.
