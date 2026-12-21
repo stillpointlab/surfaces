@@ -1,6 +1,9 @@
 // The descriptor suite over the `./format` entry alone, so the suite sees the tag
 // as importing it left it: one file per extension the format opens, each with a
 // URL and no text.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { createFormatRegistry } from '@stillpointlab/common-format/format';
 import { describeFormatDescriptor } from '@stillpointlab/common-format/testing';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -14,6 +17,10 @@ beforeAll(() => {
 
 const ENDINGS = ['.mp3', '.wav', '.flac', '.ogg', '.oga', '.opus', '.m4a', '.aac', '.weba'];
 
+/** The first 512 bytes of the package's own samples: what `knows` is tried on. */
+const headOf = (name: string) =>
+  new Uint8Array(readFileSync(join(import.meta.dirname, '../dev/media', name))).slice(0, 512);
+
 describeFormatDescriptor(
   audioFormat,
   ENDINGS.map((ending) => ({ path: `media/tone${ending}`, url: `/files/media/tone${ending}` })),
@@ -21,6 +28,8 @@ describeFormatDescriptor(
   {
     load: (element) =>
       element.shadowRoot?.querySelector('audio')?.dispatchEvent(new Event('loadedmetadata')),
+    // One per mark: a tag, a WAVE, FLAC, Ogg, an MP4 of sound, an AAC stream.
+    heads: ['tone.mp3', 'tone.wav', 'tone.flac', 'tone.ogg', 'tone.m4a', 'tone.aac'].map(headOf),
   }
 );
 

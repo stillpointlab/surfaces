@@ -27,7 +27,9 @@ preview.setSource('/files/talk.mp4', 'talk.mp4');
   the sync byte `0x47` at the start of two packets or more. A host that follows the registry's
   rule gives the preview such a file, and the preview says "This is one segment of a stream. Open
   its playlist to play it." It asks nothing of the browser for one. Whether a segment could play
-  alone was not tried.
+  alone was not tried. The same `knows` tells a film under another ending, or none: an MP4 or a
+  QuickTime movie by its `ftyp` box (but for the brands of a picture or of sound alone, which
+  the image and audio formats tell), and Matroska or WebM by the EBML mark.
   It needs a URL the host gives it, not the file's text (a playlist too, though it is text), and
   `apply` calls `setSource(url, <file name>)`. Importing it defines no element; its `load()`
   resolves to `./preview` itself.

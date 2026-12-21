@@ -261,7 +261,10 @@ file's text, and `apply` calls `setSource(url, <file name>)` on either element. 
 `{ tag: 'image-editor' }`, has no `needs` of its own: it is given the URL too. Importing it defines
 no element and loads no engine; each `load()` resolves to the package's own `./preview` or
 `./editor` module, so an element is never defined twice, and the preview loads nothing of the
-editor. The build splits so that it can: `format.js` imports `preview.js` and `editor.js` itself,
+editor. Its `knows` (`src/knows.ts`) tells a picture under another ending, or none, by its
+signature: a PNG, JPEG, GIF, WebP, AVIF or bitmap. An SVG is not told, being text. The signatures
+are written there apart from `shared/headers.ts`, which reads sizes too, so that the entry stays
+under 2 KB; `src/knows.test.ts` holds the two to the same answer over every sample. The build splits so that it can: `format.js` imports `preview.js` and `editor.js` itself,
 and shared code goes to `dist/chunks/`, which `sideEffects` lists. `src/entries.test.ts` and
 `src/build.test.ts` keep the entries light, and `src/format.test.ts` runs
 `describeFormatDescriptor` over it.

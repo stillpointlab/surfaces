@@ -1,6 +1,6 @@
 ---
 column: in-progress
-pr: 343
+pr: 344
 created: 2026-12-20T01:39:00-07:00
 tags: [formats, feature, host-contract]
 ---
@@ -9,8 +9,9 @@ tags: [formats, feature, host-contract]
 
 _Stage 8, phase 8. From the seed [a format told by a file's bytes](../seeds/a-format-told-by-a-files-bytes.md).
 Jamie answered the five questions on 2026-12-20. It is built in three steps, each a pull request:
-step 1 is [#342](https://github.com/stillpointlab/surfaces/pull/342) and step 2
-[#343](https://github.com/stillpointlab/surfaces/pull/343). See "Jamie's answers" and
+step 1 is [#342](https://github.com/stillpointlab/surfaces/pull/342), step 2
+[#343](https://github.com/stillpointlab/surfaces/pull/343) and step 3
+[#344](https://github.com/stillpointlab/surfaces/pull/344). See "Jamie's answers" and
 "As built": the rule of when the bytes are read is not the one written under step 1 below._
 
 ## High-level goal
@@ -222,3 +223,34 @@ The questions as they were asked:
   to the player, which says the browser cannot play it. The tree, the Changes switch and a rename
   still go by the ending. `.mts` is not claimed. Whether a segment plays alone is still not tried.
 - Walked in the built local host, Chromium and Firefox. Safari not tried.
+
+### Step 3 (2026-12-20, [#344](https://github.com/stillpointlab/surfaces/pull/344)): the other media
+
+- A `knows` for pdf, image, audio and video, each in a `src/knows.ts` of its own. No host code
+  changed: the local host has followed the rule since step 2.
+- **Containers two formats share.** `ftyp` opens a film's MP4, an `.m4a` and an AVIF. The image
+  format takes the AVIF brands, audio the brands of sound, and video passes both over, so the
+  answer does not hang on the order a host registers them in.
+- **WebM and Matroska go to the video format**, sound alone too: the mark does not say what is
+  inside, and the video preview plays such a file under its note.
+- **The image's check is the signatures alone**, written apart from `readHeader`, which the spec
+  named: that reader also reads sizes, and would have made the `./format` entry several times
+  its size. A test holds the two to the same answer over every sample. An SVG is not told, being
+  text, and a bitmap needs its header's size field as well as `BM`.
+- **MPEG audio layer I is not told:** its first two bytes are a UTF-16 text file's byte order
+  mark.
+- **Checked** over every sample file in the four packages through the local host's real
+  registry, and walked in the built host, Chromium and Firefox: eight files under a wrong ending
+  or none each open in their own preview. Safari not tried.
+
+### Left after the three steps
+
+- **Context Manager does not follow the rule yet.** It calls `find` alone, so a segment and a
+  file under a wrong ending open there as they did. Following it is a task for its repository:
+  a file it cannot read as text is then asked for its first 512 bytes through its bytes route,
+  which is one more request of GitHub for such a file, and none for a file that is text.
+- Whether a `.ts` segment can play alone (Jamie: "I can't recall exactly if a .ts has enough data
+  to play").
+- A segment under another ending is given to the player, which cannot play it.
+- The tree, the Changes switch and a rename go by the ending.
+- A file that is not text by kind and still reads as text opens as text.

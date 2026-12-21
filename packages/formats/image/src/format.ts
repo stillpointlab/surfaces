@@ -5,6 +5,8 @@
 // the URL the preview is given.
 import { fileNameOf } from '@stillpointlab/common-format/format';
 
+import { isImage } from './knows';
+
 import type { UrlPreviewElement } from '@stillpointlab/common-format';
 import type { FormatDescriptor } from '@stillpointlab/common-format/format';
 
@@ -13,6 +15,8 @@ export const imageFormat: FormatDescriptor = {
   // Context Manager's image extensions at e82fd321, so both hosts class a path
   // the same way.
   opens: ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.bmp', '.svg'],
+  // A file under another ending, or none, is this format's by its first bytes.
+  knows: isImage,
   needs: 'url',
   preview: { tag: 'image-preview', load: () => import('./preview/index') },
   editor: { tag: 'image-editor', load: () => import('./editor/index') },

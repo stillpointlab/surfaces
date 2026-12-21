@@ -5,12 +5,16 @@
 // `pdfFormat` with one import of this entry and one entry in its registry's list.
 import { fileNameOf } from '@stillpointlab/common-format/format';
 
+import { isPdf } from './knows';
+
 import type { PdfPreviewElement } from './preview/pdf-preview';
 import type { FormatDescriptor } from '@stillpointlab/common-format/format';
 
 export const pdfFormat: FormatDescriptor = {
   id: 'pdf',
   opens: ['.pdf'],
+  // A file under another ending, or none, is this format's by its first bytes.
+  knows: isPdf,
   needs: 'url',
   preview: { tag: 'pdf-preview', load: () => import('./preview/index') },
   /** The URL is the source; the file's name labels the pages. */

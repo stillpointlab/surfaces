@@ -1,6 +1,9 @@
 // The descriptor suite over the `./format` entry alone, so the suite sees the tag
 // as importing it left it: a file the format opens, with a URL and no text.
 // pdf.js and the worker are stood in for, as in the element's own tests.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { createFormatRegistry } from '@stillpointlab/common-format/format';
 import { describeFormatDescriptor } from '@stillpointlab/common-format/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +18,10 @@ vi.mock('./worker/start', async () => ({
 
 afterEach(() => resetEngine());
 
+/** The first 512 bytes of the package's own samples: what `knows` is tried on. */
+const headOf = (name: string) =>
+  new Uint8Array(readFileSync(join(import.meta.dirname, '../dev/media', name))).slice(0, 512);
+
 describeFormatDescriptor(
   pdfFormat,
   [
@@ -24,6 +31,7 @@ describeFormatDescriptor(
   // jsdom draws nothing: open the document the element waits for.
   {
     load: (element) => answer(element.getAttribute('src') ?? '', new FakeDocument(1)),
+    heads: ['text.pdf', 'password.pdf', 'dense.pdf'].map(headOf),
   }
 );
 

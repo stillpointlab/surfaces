@@ -19,7 +19,8 @@ preview.setSource('/files/report.pdf', 'report.pdf');
 - `./format`: `pdfFormat`, the descriptor a host registers (see
   `@stillpointlab/common-format/format`). It opens `.pdf`, needs a URL the host gives it, not the
   file's text, and `apply` calls `setSource(url, <file name>)`. Importing it defines no element;
-  its `load()` resolves to `./preview` itself.
+  its `load()` resolves to `./preview` itself. Its `knows` (`src/knows.ts`) tells a PDF under
+  another ending, or none, by `%PDF-` at its first byte.
 - `./worker`: pdf.js's worker, `dist/worker.js` (see "Workers" in the root README). A host loads
   nothing of it by hand: the preview starts it, and a host's build follows the preview to it.
 
