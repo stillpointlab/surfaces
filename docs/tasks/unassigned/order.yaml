@@ -97,6 +97,9 @@
 # From the drain's sixth batch (2026-11-21, Jamie). The shared whitespace handling was built
 # in stage 8's phase 8; his second idea of that day was left out and is kept here.
 - unassigned/seeds/the-diffs-two-counts.md
+# Found by Jamie walking stage 8's hand-check card (2026-12-21): Ignore passes over spaces and
+# tabs within a line, as `git diff -w` does, and an added empty line still counts.
+- unassigned/seeds/ignore-passes-over-blank-lines-too.md
 # Found walking that change in Firefox (2026-12-20); it was there before it.
 - unassigned/seeds/a-second-changes-view-opened-at-once-lands-on-the-preview.md
 
