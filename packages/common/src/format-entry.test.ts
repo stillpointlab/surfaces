@@ -9,6 +9,7 @@ describe('the ./format entry', () => {
     const entry = await import('@stillpointlab/common-format/format');
 
     expect(Object.keys(entry).sort()).toEqual([
+      'HEAD_BYTES',
       'createFormatRegistry',
       'extensionOf',
       'fileNameOf',

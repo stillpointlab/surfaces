@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { extensionOf, needsOf } from '../format';
+import { extensionOf, HEAD_BYTES, needsOf } from '../format';
 
 import { settled } from './support';
 
@@ -14,6 +14,67 @@ export interface FormatDescriptorOptions {
    * `load` on its rendered media here. Default: nothing.
    */
   load?: (element: HTMLElement) => void;
+  /**
+   * For a descriptor with `knows`: the first bytes of files of the format, at
+   * least one, and one per mark `knows` tells its files by. Each is the start
+   * of a real file, cut at `HEAD_BYTES` or shorter.
+   */
+  heads?: readonly Uint8Array[];
+}
+
+/** 512 bytes of prose: what `knows` must answer no to. */
+const PROSE = new TextEncoder()
+  .encode('The quick brown fox jumps over the lazy dog, and then walks home. '.repeat(8))
+  .slice(0, HEAD_BYTES);
+
+/**
+ * What is wrong with a descriptor's `knows` and `mayOpen`, in words, or nothing:
+ * the suite's check, apart from the suite so it can be run against a descriptor
+ * that breaks a rule. `heads` are the starts of files of the format.
+ */
+export function knowsProblems(
+  format: Pick<FormatDescriptor, 'id' | 'opens' | 'knows' | 'mayOpen'>,
+  heads: readonly Uint8Array[] = []
+): string[] {
+  const problems: string[] = [];
+  const { knows } = format;
+  for (const extension of format.mayOpen ?? []) {
+    if (format.opens.includes(extension)) {
+      problems.push(`"${extension}" is in both opens and mayOpen`);
+    }
+  }
+  if (!knows) {
+    if (format.mayOpen?.length) problems.push('mayOpen without knows');
+    if (heads.length > 0) problems.push('heads given for a descriptor without knows');
+    return problems;
+  }
+  if (heads.length === 0) problems.push('knows without a head to try it on');
+  const ask = (head: Uint8Array, what: string): boolean | null => {
+    try {
+      const answer: unknown = knows(head);
+      if (typeof answer !== 'boolean') problems.push(`knows answered ${String(answer)} to ${what}`);
+      return answer === true;
+    } catch (error) {
+      problems.push(`knows threw on ${what}: ${String(error)}`);
+      return null;
+    }
+  };
+  if (ask(new Uint8Array(0), 'an empty head')) problems.push('knows says yes to an empty head');
+  if (ask(PROSE, '512 bytes of text')) problems.push('knows says yes to 512 bytes of text');
+  if (ask(new Uint8Array(HEAD_BYTES), '512 zero bytes')) {
+    problems.push('knows says yes to 512 zero bytes');
+  }
+  for (const [index, head] of heads.entries()) {
+    if (head.length > HEAD_BYTES) {
+      problems.push(`head ${index} is ${head.length} bytes, more than ${HEAD_BYTES}`);
+    }
+    if (ask(head, `head ${index}`) === false) problems.push(`knows says no to head ${index}`);
+    // A file shorter than the head: every length from none to all of it.
+    for (let length = 0; length < head.length; length += 1) {
+      ask(head.subarray(0, length), `the first ${length} bytes of head ${index}`);
+    }
+  }
+  return [...new Set(problems)];
 }
 
 /**
@@ -24,7 +85,7 @@ export interface FormatDescriptorOptions {
  * per setter `apply` chooses between); each has `text` where an entry needs
  * text and `url` where one needs a URL (`needsOf`), both for a descriptor whose
  * editor needs other than its preview. Each entry is given what it needs alone,
- * as a host gives it.
+ * as a host gives it. A descriptor with `knows` gives `options.heads` too.
  */
 export function describeFormatDescriptor(
   format: FormatDescriptor,
@@ -63,6 +124,12 @@ export function describeFormatDescriptor(
         }
       }
     });
+
+    if (format.knows || format.mayOpen || options.heads) {
+      it('knows its own files by their first bytes, says no to text and never throws', () => {
+        expect(knowsProblems(format, options.heads)).toEqual([]);
+      });
+    }
 
     for (const [role, entry] of entries) {
       it(`${role}.load() defines <${entry.tag}>, and loads one module`, async () => {

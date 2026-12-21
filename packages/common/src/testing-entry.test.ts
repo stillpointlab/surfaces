@@ -27,6 +27,7 @@ describe('the ./testing entry', () => {
       'describeUrlPreviewContract',
       'expectNoHostileMarkup',
       'hostile',
+      'knowsProblems',
       'mount',
       'pending',
       'rawSurface',
