@@ -127,6 +127,9 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   ([#323](https://github.com/stillpointlab/surfaces/pull/323)).
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
+  - **Seeded** 2026-12-21:
+    [a theme switch in the local host](../../tasks/unassigned/seeds/a-theme-switch-in-the-local-host.md),
+    ranked in `docs/tasks/unassigned/order.yaml`.
 - 2026-12-20 (walks, [#321](https://github.com/stillpointlab/surfaces/pull/321),
   [#328](https://github.com/stillpointlab/surfaces/pull/328)): 12 steps of the sheet plan and 3 of
   the inventory plan are open on the walk copies, and the three sheet fixes
@@ -136,6 +139,8 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   browser, in a Firefox window, or with a screen reader. The Ctrl-click and ⌘-click hint, the
   editor's pictures and the sheet grid's clipboard keys are the ones to try by hand.
   - **Carried** to Jamie's final walk before `stage8-complete`.
+  - 2026-12-21: the steps are on
+    [a card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md), with phase 8's.
 - 2026-12-20 (Context Manager's pin,
   [context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)): Context
   Manager's tasks walks (`e2e/walks`, 30 steps) were written for the board before this stage's
@@ -148,6 +153,8 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
 - 2026-12-20 (the same pin): a followed link opens a tab of its own there, where the local host
   stays in its pane: Jamie's to confirm. Its 48 `<spl-icon>` tags have not been looked at for
   `decorative` (a seed in that repository's pool).
+  - 2026-12-21: the link is a step on
+    [the card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md).
 
 ## Phase 8
 
@@ -159,11 +166,22 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
 - 2026-12-20 (the same): Context Manager still finds a format by a file's name alone. A medium
   under the wrong ending opens in its own preview in the local host and not there. **Open:** its
   own task in Context Manager, with the cost of the ranged request to GitHub weighed.
+  - 2026-12-21: no card holds it yet. Context Manager's pool is where it belongs; a seed is
+    proposed there.
 - 2026-12-20 (the inventory says zone): what still says room is on
   [a seed](../../tasks/unassigned/seeds/the-last-places-that-say-room.md). Jamie's own inventory
   repositories need their `rooms` folder renamed to `zones` before they open at the new pin; the
   fixture in `stillpointlab/scratch` is renamed.
+  - **Resolved** 2026-12-21: the pin was released (Context Manager `fa94632b`), and Jamie's
+    hardware inventory was renamed by a pull request in its own repository once the release had
+    finished, merged the same day. Every repository in the organization and Jamie's own were
+    searched on their default branch for an `inventory.yaml` or a `rooms/` folder; no other
+    inventory needed it. Between the release and that merge the inventory opened with no zones.
 - 2026-12-20 (tabs or spaces): no control in the toolbar yet, by Jamie's answer; the editor follows
   the file and its host's default.
+  - **Seeded** 2026-12-21:
+    [an indent control in the code editor's toolbar](../../tasks/unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md).
 - 2026-12-20 (phase 8): none of the four was tried in Safari, or in a Firefox window.
   - **Carried** to Jamie's final walk before `stage8-complete`.
+  - 2026-12-21: the steps are on
+    [a card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md).
