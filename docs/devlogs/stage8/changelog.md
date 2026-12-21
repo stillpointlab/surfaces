@@ -513,3 +513,94 @@ to `e30f7df`:
 ### Deferred
 
 - See [followups.md](followups.md#phase-7).
+
+---
+
+## Phase 8: Four specs built before the close (`stage8-phase8-complete`)
+
+Range: 2026-12-20 (`1553bf2`..`35d43bf`, and Context Manager's pin,
+[context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417)). Phase 7 left
+eight specs written and not built. Jamie put five in this phase, to build before the stage closes,
+pin into Context Manager and release; he answered each spec's questions in turn. Four are built and
+one went back to the pool. Eight merges in surfaces
+([#337](https://github.com/stillpointlab/surfaces/pull/337)–[#344](https://github.com/stillpointlab/surfaces/pull/344)),
+nothing in `packages/apps/tasks`.
+
+### Shipped
+
+- [The inventory says zone in its URL and its folder](../../tasks/stage8/phase8/specs/the-inventory-says-zone-in-its-url-and-its-folder.md)
+  ([#338](https://github.com/stillpointlab/surfaces/pull/338)): the zone files are in `zones/`
+  beside the manifest and a zone's page is `/zone/<slug>`. No redirect from `/room/` and no reading
+  of a `rooms/` folder: the inventory is behind a flag only Jamie has on. `INVENTORY_ZONES_DIR` and
+  `zonesDir` replace `INVENTORY_ROOMS_DIR` and `roomsDir`, and four codes say
+  `INVENTORY_ZONE_…`. The examples moved. What still says room is on
+  [a seed](../../tasks/unassigned/seeds/the-last-places-that-say-room.md); the v1 export keeps its
+  `room` column on purpose.
+- [The diff's whitespace handling in one place](../../tasks/stage8/phase8/specs/the-diffs-whitespace-handling-in-one-place.md)
+  ([#339](https://github.com/stillpointlab/surfaces/pull/339)): a new entry,
+  `@stillpointlab/code-format/diff-options`, holds the three whitespace choices (`compare`,
+  `ignore`, `show`), the attributes each sets on `<code-diff>`, and a note for what the view cannot
+  mark: two sides that differ in whitespace alone, or in their line endings. The local host's
+  Changes view uses it.
+- [Tabs or spaces in the code editor](../../tasks/stage8/phase8/specs/tabs-or-spaces-in-the-code-editor.md)
+  ([#340](https://github.com/stillpointlab/surfaces/pull/340)): the editor reads a file's own
+  indentation and the Tab key follows it. A file with none takes a default by its name (a tab for
+  Go, a Makefile and `.tsv`; four spaces for Python and Rust; two otherwise), which a host may set
+  with `indent-default`, or fix with `indent`. No toolbar control yet.
+- [A format told by a file's bytes](../../tasks/stage8/phase8/specs/a-format-told-by-a-files-bytes.md),
+  in three steps. The contract ([#342](https://github.com/stillpointlab/surfaces/pull/342)): a
+  format may give `knows(head)` over a file's first 512 bytes and `mayOpen` for the endings it
+  shares, and the registry answers `asksBytes(path)` and `tell(path, head)`. The first user
+  ([#343](https://github.com/stillpointlab/surfaces/pull/343)): a `.ts` file that is an MPEG
+  transport stream segment opens in the video preview, which says it is one segment of a stream,
+  and the local host reads a file's head with a ranged request. The rest
+  ([#344](https://github.com/stillpointlab/surfaces/pull/344)): the PDF, image, audio and video
+  formats each know their own bytes, so a medium under the wrong ending, or none, opens in its own
+  preview.
+- [The files git ignores shown in the tree](../../tasks/unassigned/specs/the-files-git-ignores-shown-in-the-tree.md)
+  was **not built** ([#341](https://github.com/stillpointlab/surfaces/pull/341)). Jamie's answers
+  opened two larger questions, whether `.git` is shown and edited and
+  [a served folder that holds several repositories](../../tasks/unassigned/seeds/a-served-folder-that-holds-several-repositories.md);
+  the spec is back in the pool with what was said and found.
+- Phase 7's changelog section and the move of the eight specs
+  ([#336](https://github.com/stillpointlab/surfaces/pull/336),
+  [#337](https://github.com/stillpointlab/surfaces/pull/337)).
+
+### Decisions
+
+- **Text first, bytes second** ([#343](https://github.com/stillpointlab/surfaces/pull/343)). The
+  spec had a host read a file's head before anything else wherever a format might be told by
+  bytes. Jamie asked what that costs a host whose files come over a network, where it is one more
+  request per file. The rule was turned round: a host opens a file by its name as before, and reads
+  the head only where a format asks for it (`asksBytes`, false for every file today) or where the
+  read as text is refused. The cost is that a binary file made of plain ASCII, under an ending no
+  format claims, opens as text. The builder's call, said in the pull request; Jamie merged it as
+  it was.
+- A format's `knows` is a few signatures and no parser, so a format's `./format` entry stays under
+  2 KB ([#344](https://github.com/stillpointlab/surfaces/pull/344)).
+- The inventory's rename keeps no compatibility: no redirect, no second folder name read
+  (Jamie, [#338](https://github.com/stillpointlab/surfaces/pull/338)).
+
+### Testing & review
+
+- Every pull request passed CI's `check` and `browser-projects`, and `browser` where the changed
+  package has a browser project.
+- Each change was driven by script on the built local host in headless Chromium and Firefox: the
+  zone's pages and folder, the diff's three whitespace choices and its note, 25 steps of Tab and
+  Vim `>>` across five kinds of file and an empty one, and eight media files under wrong endings. The local host's
+  registry is tested over every format's samples under `.bin`, no ending, `.json` and another
+  medium's ending (54 tests).
+- **Context Manager
+  ([context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417)):** the zone export moved to
+  `/export/zone/<slug>.csv`, and the diff page took `diff-options`, with the note. `build`,
+  `typecheck`, `lint`, `format` and `check-doc-links` clean; 437 test files, 6,520 tests. On the
+  slot after a reset: the inventory walks pass, 38 of 38, and the tasks walks, rewritten for the
+  redesign by Gemini in
+  [context-manager#1414](https://github.com/stillpointlab/context-manager/pull/1414), pass twice
+  through, 30 of 30 walk files each time, with their standalone lane. The diff page was driven by
+  script in Chromium and Firefox, 24 checks.
+- **Not tried:** Safari, and a Firefox window (headless only).
+
+### Deferred
+
+- See [followups.md](followups.md#phase-8).

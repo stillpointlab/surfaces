@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 344
 created: 2026-12-20T01:39:00-07:00
 tags: [formats, feature, host-contract]
