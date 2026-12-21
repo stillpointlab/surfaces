@@ -103,6 +103,15 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   ([#315](https://github.com/stillpointlab/surfaces/pull/315)) and the PDF preview's find
   ([#333](https://github.com/stillpointlab/surfaces/pull/333)). Phase 7 then holds no card that
   is not `done`. **Open:** four of phase 8's five specs still wait on answers.
+- 2026-12-20 (phase 8): the zone, the diff's whitespace and tabs or spaces are built and merged
+  ([#338](https://github.com/stillpointlab/surfaces/pull/338),
+  [#339](https://github.com/stillpointlab/surfaces/pull/339),
+  [#340](https://github.com/stillpointlab/surfaces/pull/340)). **The files git ignores went back
+  to the pool** (Jamie): his answers opened two larger questions, `.git` shown and edited, and a
+  served folder that holds several repositories, and he wants time to think. The spec is in
+  `docs/tasks/unassigned/specs/` with what was said and found, and the second question has a
+  seed. **Open:** phase 8 has one spec left, a format told by a file's bytes, waiting on answers;
+  Context Manager's side of the three built ones waits for its next pin.
 - 2026-12-20 (backlog batch): the rulings the reviews and spikes ask for are on their cards: the md
   editor's remaining round-trip findings (MD-H3, MD-H5, MD-H6, MD-P1, MD-P2,
   [a save without an edit](../../tasks/stage8/phase7/reviews/a-save-without-an-edit.md)), the dark

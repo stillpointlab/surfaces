@@ -51,6 +51,11 @@
 # From the stage 7 release review's L15 (Jamie, 2026-12-08): a file git ignores has no
 # row in the tree.
 - unassigned/seeds/files-the-tree-hides-shown.md
+# Its spec, written in stage 8's backlog batch and not built: back here on 2026-12-20
+# (Jamie), waiting on his ruling on .git and on a folder of several repositories.
+- unassigned/specs/the-files-git-ignores-shown-in-the-tree.md
+# From Jamie's answers to that spec (2026-12-20): the nested case.
+- unassigned/seeds/a-served-folder-that-holds-several-repositories.md
 
 # From Jamie's stage 5 validation, published from Context Manager (2026-11-23).
 - unassigned/seeds/a-format-step-for-published-pull-requests.md
