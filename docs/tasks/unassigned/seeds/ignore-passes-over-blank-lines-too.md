@@ -32,13 +32,13 @@ so the comparison keeps every line break and takes out only what is inside a lin
 
 In the built local host, in Chromium, with the choice set to Ignore:
 
-| The file's change | Marked? |
-| --- | --- |
-| Spaces added at a line's end | No |
-| Spaces added at a line's start | No |
-| A space added inside a word | No |
-| An empty line added between two lines | Yes |
-| Two empty lines added at the file's end | Yes |
+| The file's change                                     | Marked?              |
+| ----------------------------------------------------- | -------------------- |
+| Spaces added at a line's end                          | No                   |
+| Spaces added at a line's start                        | No                   |
+| A space added inside a word                           | No                   |
+| An empty line added between two lines                 | Yes                  |
+| Two empty lines added at the file's end               | Yes                  |
 | Spaces at one line's end and a real change on another | Only the real change |
 
 Firefox agreed on the first case, and Jamie saw the same in Safari on the local host and in
