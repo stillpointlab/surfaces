@@ -1,6 +1,6 @@
 # Stage 8: Tasks App Redesign Reflections
 
-**Date:** 2026-12-19
+**Date:** 2026-12-21
 
 > Human-led, written at stage close. Agents review (typos, unsubstantiated claims) and may propose
 > attributed notes for the agent-observations section, but never draft or rewrite the human's prose;
@@ -10,15 +10,27 @@
 
 ## Challenges
 
-- _Major unexpected hurdles: what caused delays, required workarounds, or changed the approach._
+- Still working out coord issues between two agents working in the same repo on the same task board
+  - The pace is just different, agents start to question where to put their tasks, not clear on when
+    things should close
+  - I'm starting to consider alternative work arrangements, e.g. tie stage/phase to agents rather
+    than projects? For surfaces I might break out the tasks into each format/app so I can have one
+    agent work on Tasks while another works on the local host or a format
 
 ---
 
 ## Learnings & reflections
 
-- _Technical takeaways._
-- _AI workflow takeaways: what worked with agents, what did not, what changed in the process._
-- _Process observations: cadence, tooling, energy/burnout, quality trends._
+- Neon was able to pick up the receipt ledger pretty well without too much instruction
+  - Receipts are pretty valuable and managing them over phases seems ideal
+  - There is still a bit of book keeping on my side but it is getting better. Mostly I just have to
+    decide on when to close the ticket
+  - Observing PR merges is a nice feature, I also need to add the ability to observe deploys since
+    agents often want to gate marking receipts as delivered until they are prod deployed
+- The mockups Gemini did before we did any building, as well as some mockups for interface tweaks
+  like the filter bar, were very useful in avoiding re-work later
+- Once again, the simple smoke test walkthroughs found and fixed basic issues (mostly visual
+  tweaks).
 
 ---
 
@@ -73,4 +85,16 @@ may strike any of them._
 
 ## Looking ahead
 
-- _What this stage implies for the next: goals, process changes to specify, risks to watch._
+- I want to improve the review process using templates. Right now I am reviewing in a couple of
+  ways:
+  - Review code changes in github then merge in github
+  - Follow test task walkthroughs and add feedback
+
+  and I want to move more of that into CM. For example, if I improve the code diff I can do the code
+  review in CM and establish some rules (e.g. I don't have to review task card frontmatter updates).
+
+- I need to improve the task edit flow, if I open a review file, for example, from the task
+  dashboard, it is not unlocked so I can edit it (e.g. check off tasks or add notes). Instead I have
+  to unlock from the project page and open from the unlocked file menu.
+  - This would be addressed if we make tests more like templates that are filled in and put that
+    editing experience directly into the task app instead of navigating to the edit page
