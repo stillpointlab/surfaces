@@ -1,5 +1,13 @@
 /// <reference lib="dom" />
 
+/*!
+ * @license
+ * Some of the icon shapes in this file were taken from, or drawn after, Google's Material
+ * Design icons (https://github.com/google/material-design-icons), licensed under the Apache
+ * License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0
+ * See NOTICE and LICENSE-APACHE-2.0 in @stillpointlab/spl-icon-component.
+ */
+
 // An icon: one glyph from `icon.scss`, chosen by `icon-name`, drawn as a mask over
 // `currentColor`. Moved from Context Manager.
 //

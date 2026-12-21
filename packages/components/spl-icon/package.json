@@ -21,7 +21,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE",
+    "LICENSE-APACHE-2.0"
   ],
   "scripts": {
     "gen:styles": "node ../../../tooling/gen-styles.ts .",

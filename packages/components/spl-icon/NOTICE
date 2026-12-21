@@ -1,0 +1,14 @@
+@stillpointlab/spl-icon-component
+
+This package is under the MIT licence of the surfaces repository, with one exception.
+
+The icon shapes (the SVG paths in src/icon.scss, and the same paths in the built files) include
+some that were taken from, or drawn after, Google's Material Design icons:
+
+    https://github.com/google/material-design-icons
+
+Those icons are licensed under the Apache License, Version 2.0. A copy of that licence is in
+LICENSE-APACHE-2.0, beside this file.
+
+Which of the icons are Material's was not recorded when they were added, and some were drawn for
+this project. A path taken from Material's set may have been changed from the original.
