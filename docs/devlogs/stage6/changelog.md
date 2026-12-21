@@ -268,7 +268,7 @@ Jamie's, all on 2026-11-26:
 - **The faults the runner spike noticed in Context Manager are filed there:** "let's add them
   there" ([context-manager#1315](https://github.com/stillpointlab/context-manager/pull/1315)).
 - **Byte detection where two formats share an ending is seeded,** from his question on a `.ts`
-  segment: [a format told by a file's bytes](../../tasks/unassigned/seeds/a-format-told-by-a-files-bytes.md).
+  segment: [a format told by a file's bytes](../../tasks/stage8/phase8/seeds/a-format-told-by-a-files-bytes.md).
 - **Playlists from other servers "one day",** perhaps with Context Manager in the desktop app:
   his note is in the seed that was there.
 

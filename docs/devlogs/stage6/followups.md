@@ -144,7 +144,7 @@ entries (the [media previews brief](../../tasks/stage6/phase1/briefs/media_previ
 - 2026-11-26 (HLS): a `.ts` segment in the tree opens as code and is refused as not text. A
   folder of segments shows as a list of such files.
   - Closed 2026-11-26 for now, with a seed for telling a format by a file's bytes where endings
-    collide: [a format told by a file's bytes](../../tasks/unassigned/seeds/a-format-told-by-a-files-bytes.md)
+    collide: [a format told by a file's bytes](../../tasks/stage8/phase8/seeds/a-format-told-by-a-files-bytes.md)
     (Jamie: "happy to defer for now - but if it is possible we should seed it for later").
 - 2026-11-26 (HLS): the port of the browser tests' server cannot be set from the command line
   (`tooling/vitest.ts`).

@@ -1,4 +1,6 @@
 ---
+column: in-progress
+pr: 342
 created: 2026-11-26T17:20:00-07:00
 tags: [formats, feature, host-contract]
 ---
@@ -15,10 +17,10 @@ possible we should seed it for later".
 
 It is possible. What follows is the claude agent's reading, not a design Jamie has agreed.
 
-A spec was written on 2026-12-20, not built:
-[a format told by a file's bytes](../../stage8/phase8/specs/a-format-told-by-a-files-bytes.md).
-It keeps `find` as it is, adds two optional members to a descriptor and two to the registry,
-and puts five questions to Jamie.
+A spec was written on 2026-12-20, and Jamie answered its five questions the same day:
+[a format told by a file's bytes](../specs/a-format-told-by-a-files-bytes.md). It keeps `find` as
+it is and adds two optional members to a descriptor and two to the registry. It is being built
+in three steps, the first in [#342](https://github.com/stillpointlab/surfaces/pull/342).
 
 ## A path
 
@@ -52,5 +54,5 @@ and puts five questions to Jamie.
 ## Read with
 
 - `packages/common/src/format.ts` (`createFormatRegistry`, `FormatDescriptor`).
-- The [HLS spec](../../stage6/phase3/specs/video-plays-hls.md), "Known and left" and its "As
+- The [HLS spec](../../../stage6/phase3/specs/video-plays-hls.md), "Known and left" and its "As
   built" on `.ts` segments.

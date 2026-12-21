@@ -1,18 +1,16 @@
 ---
-column: todo
+column: in-progress
+pr: 342
 created: 2026-12-20T01:39:00-07:00
 tags: [formats, feature, host-contract]
 ---
 
 # Spec: a format told by a file's bytes
 
-_One of stage 8's small backlog tasks, on the list Jamie agreed on 2026-12-19: a spec first, since
-it changes the registry's contract. From the seed
-[a format told by a file's bytes](../../../unassigned/seeds/a-format-told-by-a-files-bytes.md).
-Not built. It asks Jamie five things, each with the answer it recommends._
-
-_Stage 8, phase 8 (Jamie, 2026-12-20): to be built before the stage closes, once its questions are
-answered._
+_Stage 8, phase 8. From the seed [a format told by a file's bytes](../seeds/a-format-told-by-a-files-bytes.md).
+Jamie answered the five questions on 2026-12-20. It is built in three steps, each a pull request:
+step 1 is [#342](https://github.com/stillpointlab/surfaces/pull/342). See "Jamie's answers" and
+"As built": the rule of when the bytes are read is not the one written under step 1 below._
 
 ## High-level goal
 
@@ -129,7 +127,25 @@ Each step is one pull request and stands without the next.
 - **Context Manager.** `find` does not change, so its pin moves with no change there; until it
   follows the rule, a `.ts` segment opens there as it does now. Noted for its own task.
 
-## Questions for Jamie, each with a recommended answer
+## Jamie's answers (2026-12-20)
+
+1. **`mayOpen` beside `opens`:** "mayOpen sounds fine".
+2. **A file no format opens by its ending:** "yes, although I thought we were doing this
+   already?" Not yet. The host's server already tells text from what is not text, by reading the
+   file, and that is the refusal a segment gets today. The image format reads a picture's kind
+   and size from its head once it has been chosen. Nothing chooses a format by the bytes.
+3. **A bare `.ts` segment:** "I think that message is fine, I can't recall exactly if a .ts has
+   enough data to play". Whether one plays alone is still not tried.
+4. **Which formats first:** "recommendation fine".
+5. **512 bytes:** "yes, it's best effort and we can deal with bugs if they come".
+
+And a question of his: "For the extra read, would that result in an extra gh request for repos
+in CM?" Not from this work: Context Manager calls `find` alone, which does not change. Once it
+followed the rule as written under step 1, yes, for every `.ts` file and every file whose ending
+no format opens: its bytes route passes a range on to GitHub. That is why the rule was built the
+other way round; see "As built".
+
+The questions as they were asked:
 
 1. **`mayOpen` beside `opens`, or two formats allowed to share an ending in `opens`?**
    Recommended: `mayOpen`. `find` then stays exactly as it is, for Context Manager and for
@@ -159,3 +175,30 @@ Each step is one pull request and stands without the next.
   each.
 - Step 3: one sample of each kind under `.bin` and under no ending.
 - Safari is Jamie's, as ever.
+
+## As built
+
+### Step 1 (2026-12-20, [#342](https://github.com/stillpointlab/surfaces/pull/342)): the contract
+
+- `knows`, `mayOpen`, `HEAD_BYTES`, `asksBytes` and `tell` as written, and `find` untouched.
+- **The rule of when to read the bytes is turned round**, after Jamie's question about the
+  extra read. The read as text already says a file is not text, so a host:
+  1. takes `find(path)`, or the fallback;
+  2. reads the head first only where `asksBytes(path)`;
+  3. where its format is given text and the file is refused as not text, or as too large to be
+     text, reads the head then and takes `tell(path, head)`. Where that is `null` the refusal
+     stands.
+
+  `asksBytes` is true only where no read as text would settle it: what would open the file is
+  given a URL and another format's `mayOpen` has the ending, or nothing would open the file at
+  all. With the formats there are it is false for every file. So a TypeScript file, a `Makefile`
+  and every other text file cost no read but their own, where the spec's rule cost each a
+  512-byte request; a segment or a video under `.bin` costs the refused read and then the head.
+
+- **What that gives up:** a file that is not text by kind and is still valid UTF-8 with no NUL
+  byte (an all-ASCII PDF under `.bin`) opens as text. **What it gains:** a text file that starts
+  with a mark's letters (`%PDF-`, `RIFF`) is never asked.
+- `tell` reads a `knows` that throws as no. Creating a registry throws for a `mayOpen` with no
+  `knows`, and for an ending in both `opens` and `mayOpen`.
+- The suite's check is also a function of its own, `knowsProblems(format, heads)`, so it can be
+  run against a descriptor that breaks a rule.
