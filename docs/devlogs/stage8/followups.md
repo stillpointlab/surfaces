@@ -166,8 +166,8 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
 - 2026-12-20 (the same): Context Manager still finds a format by a file's name alone. A medium
   under the wrong ending opens in its own preview in the local host and not there. **Open:** its
   own task in Context Manager, with the cost of the ranged request to GitHub weighed.
-  - 2026-12-21: no card holds it yet. Context Manager's pool is where it belongs; a seed is
-    proposed there.
+  - 2026-12-21: a seed is proposed for Context Manager's pool, where it belongs
+    ([context-manager#1426](https://github.com/stillpointlab/context-manager/pull/1426)).
 - 2026-12-20 (the inventory says zone): what still says room is on
   [a seed](../../tasks/unassigned/seeds/the-last-places-that-say-room.md). Jamie's own inventory
   repositories need their `rooms` folder renamed to `zones` before they open at the new pin; the
