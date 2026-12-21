@@ -35,6 +35,15 @@ reader prefers reduced motion).
 
 An unknown name has no mask, so the element draws a filled square.
 
+### Where the shapes come from
+
+Some of the icons' paths were taken from, or drawn after, Google's
+[Material Design icons](https://github.com/google/material-design-icons), which are under the
+Apache License 2.0. Which ones was not recorded, and some were drawn for this project. The
+package's [`NOTICE`](NOTICE) says so and [`LICENSE-APACHE-2.0`](LICENSE-APACHE-2.0) is a copy of
+that licence; both are published with the package, and the built file carries a comment that
+names them. The rest of the package is under the repository's MIT licence.
+
 ## Slots, events and tokens
 
 None. It renders `role="button"` and `tabindex="0"`, and clicks reach the host as ordinary click
