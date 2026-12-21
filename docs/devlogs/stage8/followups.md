@@ -125,6 +125,10 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   ([#319](https://github.com/stillpointlab/surfaces/pull/319)), one look for buttons and fields
   ([#322](https://github.com/stillpointlab/surfaces/pull/322)) and a PDF signature
   ([#323](https://github.com/stillpointlab/surfaces/pull/323)).
+  - **Ruled** 2026-12-21 (Jamie), the md editor: the order is MD-H3 and MD-H6, then the gap
+    after a block, then the block's spelling; an empty link (MD-H5) is kept and shown with a small
+    marker. Its open findings are four seeds in the pool and the rest is on
+    [a save keeps the rest of the file](../../tasks/unassigned/seeds/a-save-keeps-the-file.md).
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
   - **Seeded** 2026-12-21:

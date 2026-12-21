@@ -204,6 +204,16 @@ Not about a save; each is how strict a reader is, and may be meant.
 
 For Jamie to rule on and order. None is built here.
 
+**Ruled 2026-12-21 (Jamie).** The order for md: MD-H3 and MD-H6, then P1, then P2. MD-H5: keep
+the empty link and show a small marker for it. The open items are seeds in the pool, where he
+looks for tasks:
+[two neighbouring lists stay two](../../../unassigned/seeds/two-neighbouring-lists-stay-two.md),
+[a heading in a list item stays in the list](../../../unassigned/seeds/a-heading-in-a-list-item-stays-in-the-list.md),
+[an empty link is kept and shown](../../../unassigned/seeds/an-empty-link-is-kept-and-shown.md),
+[the gap after an edited block](../../../unassigned/seeds/the-gap-after-an-edited-block.md), and
+the rest on [a save keeps the rest of the file](../../../unassigned/seeds/a-save-keeps-the-file.md).
+The boxes below stay as they were on 2026-12-20; the seeds are where the work is tracked.
+
 ### P0 — content lost on a save
 
 - [x] **MD-H1, H2, H4, H5, H7, H8, H9, H10:** the serializer and the editor's document each lose

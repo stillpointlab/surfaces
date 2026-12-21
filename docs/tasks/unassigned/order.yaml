@@ -119,6 +119,12 @@
 - unassigned/seeds/context-manager-on-the-runner.md
 
 # From stage 4's follow-ups (2026-11-14).
+# The md editor's open findings from the review "a save without an edit", pulled out as seeds
+# (Jamie, 2026-12-21), in the order he agreed. The seed below them holds what is left.
+- unassigned/seeds/two-neighbouring-lists-stay-two.md
+- unassigned/seeds/a-heading-in-a-list-item-stays-in-the-list.md
+- unassigned/seeds/an-empty-link-is-kept-and-shown.md
+- unassigned/seeds/the-gap-after-an-edited-block.md
 - unassigned/seeds/a-save-keeps-the-file.md
 - unassigned/seeds/dark-scheme-pass.md
 
