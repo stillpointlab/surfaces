@@ -80,6 +80,12 @@ may strike any of them._
   `followups.md`, with only two manual browser eyeballs left for sign-off), and the post-redesign
   seed audit (`surfaces#300`) closed three completed/superseded seeds (`board-theme-pass`,
   `task-title-polish`, `card-context-menu`) instead of leaving stale cards in `unassigned/`.
+- (gemini) Rewriting Context Manager's 31 tasks-view e2e walks (`context-manager#1414`, plus fresh
+  manifest-relative fixture commits in `stillpointlab/scratch`) and addressing the three small
+  polish catches from Jamie's Stage 8 validation walkthrough (`surfaces#347`–`#348`: Board settings
+  flex spacing, blocking filtered `/backlog` drag start via `canDrag`, and `Escape`-to-cancel drag)
+  reinforced two lessons: host e2e walks should move in lockstep with app redesigns, and real-hand
+  smoke checks still catch subtle CSS/pointer-interaction details that unit tests miss.
 - (claude) The spec for the inventory's rename looked for every inventory with a code search of
   the organisation and of Jamie's account. It found four, all fixtures and examples, and said a
   search might miss one. It missed the only real one, Jamie's own. On the closing day a listing of

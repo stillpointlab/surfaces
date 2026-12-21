@@ -75,6 +75,13 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   dark-mode contrast was hardened in CSS.
   - **Carried** to [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md)
     (Section 5) for Jamie's manual Firefox eyeball check.
+  - **Resolved** 2026-12-21 ([#346](https://github.com/stillpointlab/surfaces/pull/346),
+    [#347](https://github.com/stillpointlab/surfaces/pull/347),
+    [#348](https://github.com/stillpointlab/surfaces/pull/348)): Jamie walked and signed off
+    [stage-8-validation.test.md](../../tasks/stage8/phase5/tests/stage-8-validation.test.md)
+    (including Section 5 Firefox light/dark and narrow viewports); the two polish findings (Board
+    settings modal spacing and filtered `/backlog` drag start) plus `Escape`-to-cancel drag were
+    fixed in #347 and #348.
 
 ## Phase 6
 
@@ -180,6 +187,14 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   - **Carried** to Jamie's final walk before `stage8-complete`.
   - 2026-12-21: the steps are on
     [a card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md), with phase 8's.
+  - **Resolved (Safari & Mac keys)** 2026-12-21
+    ([#353](https://github.com/stillpointlab/surfaces/pull/353),
+    [#352](https://github.com/stillpointlab/surfaces/pull/352)): Jamie walked and signed off
+    [phases-7-and-8-by-hand.test.md](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md)
+    in Safari on Context Manager prod and the local host; the Ignore whitespace blank-line finding
+    was seeded in
+    [ignore-passes-over-blank-lines-too.md](../../tasks/unassigned/seeds/ignore-passes-over-blank-lines-too.md).
+    Screen reader remains untested.
 - 2026-12-20 (Context Manager's pin,
   [context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)): Context
   Manager's tasks walks (`e2e/walks`, 30 steps) were written for the board before this stage's
@@ -226,3 +241,8 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   - **Carried** to Jamie's final walk before `stage8-complete`.
   - 2026-12-21: the steps are on
     [a card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md).
+  - **Resolved (Safari)** 2026-12-21 ([#353](https://github.com/stillpointlab/surfaces/pull/353),
+    [#352](https://github.com/stillpointlab/surfaces/pull/352)): Jamie walked and signed off
+    [phases-7-and-8-by-hand.test.md](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md)
+    in Safari; the Ignore whitespace blank-line finding was seeded in
+    [ignore-passes-over-blank-lines-too.md](../../tasks/unassigned/seeds/ignore-passes-over-blank-lines-too.md).
