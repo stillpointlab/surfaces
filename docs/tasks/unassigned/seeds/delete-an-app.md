@@ -47,3 +47,37 @@ keeps a deleted image by link, so an app with a picture is one step that undo br
 with an app's files shown, Delete… on a folder above the app deletes the app with it, unasked.
 Context Manager keeps a record of each instance and offers Remove once its manifest is gone.
 Nothing is built.
+
+## Jamie's rulings (2026-12-21)
+
+He weighed the write-up's effects one by one. What a spec starts from:
+
+1. **What Delete takes, in a folder: the whole folder.** "sounds reasonable, but there should be
+   a detailed confirmation showing the user what is lost". The confirmation is the condition.
+2. **An app at the served root: its own files and nothing else**, listed. "sounds fine".
+3. **Undo.** It is one step and it is lost when the server stops. No undo across a restart is
+   asked for: "I'm not sure we would support that now". What the write-up recommended is a line
+   in the same confirmation: how many of the files are new or changed since the last commit,
+   since those are the ones git cannot bring back.
+4. **It comes back locked after an undo.** "leave".
+5. **A folder's delete that takes an app inside it:** the confirmation names the app. "same as
+   1 - it's reasonable as long as we give a detailed confirmation".
+6. **The open page stays where it is.** "leave".
+7. **Who may ask: a person, from the app's row**, locked or not. "agree".
+8. **Where it lives: the local host alone**, with no change to the lifecycle contract; Context
+   Manager's delete is its own task. "agree".
+
+So the centre of the build is one confirmation dialog that shows what is lost: the files, which
+of them are not the app's own, which are new or changed since the last commit, and any app
+inside a folder being deleted.
+
+## A recommended order, not a commitment
+
+Jamie: "we don't have to commit at the seed stage but fine to add as recommendation". The
+write-up's three steps, each a small pull request:
+
+1. A folder's confirmation names an app inside it. It stands alone, and it mends the one thing
+   that surprises a person today.
+2. "Delete…" on an app's row, in a folder: the whole folder as one step, with the detailed
+   confirmation.
+3. The same for an app at the root, by its own files.

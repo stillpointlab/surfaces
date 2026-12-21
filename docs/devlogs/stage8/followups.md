@@ -138,6 +138,9 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     ([#351](https://github.com/stillpointlab/surfaces/pull/351)). The spike's three build tasks
     and the tracing are on
     [how the icons are made](../../tasks/unassigned/seeds/how-the-icons-are-made.md).
+  - **Ruled** 2026-12-21 (Jamie), deleting an app: the write-up's recommendations stand, with a
+    detailed confirmation of what is lost as the condition. On
+    [delete an app](../../tasks/unassigned/seeds/delete-an-app.md), with a recommended order.
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
   - **Seeded** 2026-12-21:
