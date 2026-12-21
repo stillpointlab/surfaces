@@ -112,6 +112,10 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   `docs/tasks/unassigned/specs/` with what was said and found, and the second question has a
   seed. **Open:** phase 8 has one spec left, a format told by a file's bytes, waiting on answers;
   Context Manager's side of the three built ones waits for its next pin.
+  - **Resolved** 2026-12-20: the bytes spec is built
+    ([#342](https://github.com/stillpointlab/surfaces/pull/342)–[#344](https://github.com/stillpointlab/surfaces/pull/344))
+    and Context Manager's side is in its pin,
+    [context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417).
 - 2026-12-20 (backlog batch): the rulings the reviews and spikes ask for are on their cards: the md
   editor's remaining round-trip findings (MD-H3, MD-H5, MD-H6, MD-P1, MD-P2,
   [a save without an edit](../../tasks/stage8/phase7/reviews/a-save-without-an-edit.md)), the dark
@@ -138,6 +142,28 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   redesign and fail at step 02, which looks for an "Unassigned" column. The tasks app does not
   differ between the two pins, so the pin is not held by it. **Open:** the walks rewritten for the
   redesign, in Context Manager; Jamie has offered it to Gemini, which built the redesign.
+  - **Resolved** 2026-12-20: Gemini rewrote them in
+    [context-manager#1414](https://github.com/stillpointlab/context-manager/pull/1414). Walked at
+    the next pin: 30 of 30 walk files, twice, and the standalone lane.
 - 2026-12-20 (the same pin): a followed link opens a tab of its own there, where the local host
   stays in its pane: Jamie's to confirm. Its 48 `<spl-icon>` tags have not been looked at for
   `decorative` (a seed in that repository's pool).
+
+## Phase 8
+
+- 2026-12-20 (a format told by a file's bytes): the rule a host follows was turned round from the
+  spec's, to text first and bytes second, so that a host whose files come over a network pays no
+  extra request per file. A binary file of plain ASCII under an ending no format claims then opens
+  as text. **Open:** Jamie's to confirm, or to ask for the spec's order back
+  ([#343](https://github.com/stillpointlab/surfaces/pull/343)).
+- 2026-12-20 (the same): Context Manager still finds a format by a file's name alone. A medium
+  under the wrong ending opens in its own preview in the local host and not there. **Open:** its
+  own task in Context Manager, with the cost of the ranged request to GitHub weighed.
+- 2026-12-20 (the inventory says zone): what still says room is on
+  [a seed](../../tasks/unassigned/seeds/the-last-places-that-say-room.md). Jamie's own inventory
+  repositories need their `rooms` folder renamed to `zones` before they open at the new pin; the
+  fixture in `stillpointlab/scratch` is renamed.
+- 2026-12-20 (tabs or spaces): no control in the toolbar yet, by Jamie's answer; the editor follows
+  the file and its host's default.
+- 2026-12-20 (phase 8): none of the four was tried in Safari, or in a Firefox window.
+  - **Carried** to Jamie's final walk before `stage8-complete`.

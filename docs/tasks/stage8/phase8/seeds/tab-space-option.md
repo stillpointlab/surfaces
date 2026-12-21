@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 pr: 340
 title: 'Code editor: tab/space option'
 tags: [feature, formats, quick-win]
