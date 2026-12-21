@@ -1,5 +1,5 @@
 ---
-column: todo
+column: done
 created: 2026-12-21T13:20:00-07:00
 tags: [formats, apps, polish]
 ---
@@ -18,36 +18,37 @@ tags: [formats, apps, polish]
 
 ## 1. Context Manager on production, in Safari
 
-- [ ] **Inventory.** Your own inventory opens with its zones and its total. A zone's address
-      says `/zone/<slug>`.
-- [ ] "Download zone CSV" on a zone downloads `<slug>.csv`.
-- [ ] **Diff page**, on a file with a draft: the Whitespace choices read Ignore, Normal and Visual,
+- [x] **Inventory.** Your own inventory opens with its zones and its total. A zone's address says
+      `/zone/<slug>`.
+- [x] "Download zone CSV" on a zone downloads `<slug>.csv`.
+- [x] **Diff page**, on a file with a draft: the Whitespace choices read Ignore, Normal and Visual,
       and each changes the view. A choice made before the release is still the one selected.
-- [ ] A draft that changes only spaces or tabs shows "The two sides differ in whitespace alone."
+- [x] A draft that changes only spaces or tabs shows "The two sides differ in whitespace alone."
       between the labels and the diff.
-- [ ] **Code editor.** In a file indented with tabs, Tab types a tab. In a file indented with four
+- [x] **Code editor.** In a file indented with tabs, Tab types a tab. In a file indented with four
       spaces, Tab adds four and Shift+Tab takes four.
-- [ ] **md editor.** Rest the pointer on a link: the hint reads "⌘-click to follow". ⌘-click
-      follows it, in a tab of its own, where the local host stays in its pane (Jamie, 2026-12-21:
-      "new tab is what I prefer").
-- [ ] A picture that sits beside a note in its repository shows in the editor.
-- [ ] **Sheet editor.** ⌘C and ⌘V copy and paste cells in the grid, and to and from a spreadsheet
+- [x] **md editor.** Rest the pointer on a link: the hint reads "⌘-click to follow". ⌘-click follows
+      it, in a tab of its own, where the local host stays in its pane (Jamie, 2026-12-21: "new tab
+      is what I prefer").
+- [x] A picture that sits beside a note in its repository shows in the editor.
+- [x] **Sheet editor.** ⌘C and ⌘V copy and paste cells in the grid, and to and from a spreadsheet
       application.
 
 ## 2. The local host, in Safari
 
 Serve any folder that is a git repository, with a file changed in it.
 
-- [ ] **Changes view.** The three whitespace choices change the diff, and a change in whitespace
+- [x] **Changes view.** The three whitespace choices change the diff, and a change in whitespace
       alone shows the note.
-- [ ] **A format told by bytes.** Copy a picture to `picture.bin` and a PDF to `paper.json`: each
+  - NOTE: it works for space at the end of a line but not for new empty new lines
+- [x] **A format told by bytes.** Copy a picture to `picture.bin` and a PDF to `paper.json`: each
       opens in its own preview.
-- [ ] A `.ts` file that is a segment of a video stream opens in the video preview, which says
-      "This is one segment of a stream. Open its playlist to play it." A TypeScript file still
-      opens as code.
-- [ ] **md editor.** ⌘-click on a link to another file of the folder opens that file in the pane.
+- [x] A `.ts` file that is a segment of a video stream opens in the video preview, which says "This
+      is one segment of a stream. Open its playlist to play it." A TypeScript file still opens as
+      code.
+- [x] **md editor.** ⌘-click on a link to another file of the folder opens that file in the pane.
 
 ## Sign-off
 
-- [ ] Every step passes, or each failure is written in the
+- [x] Every step passes, or each failure is written in the
       [follow-up log](../../../../devlogs/stage8/followups.md) before the stage is tagged.
