@@ -641,7 +641,7 @@ spl-task-board.dragging .board-card {
   }
 
   #board-settings-dialog .form-help:first-child {
-    margin-bottom: $spacing-md;
+    margin: 0 0 $spacing-md;
   }
 
   .board-settings-list {
@@ -735,6 +735,7 @@ spl-task-board.dragging .board-card {
 
   .board-settings-pickers {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: $spacing-md $spacing-lg;
 

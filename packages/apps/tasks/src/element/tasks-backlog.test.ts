@@ -478,6 +478,29 @@ describe('<spl-tasks-backlog>', () => {
     });
     nativeConfirm.mockRestore();
   });
+
+  it('blocks initiating drag-and-drop while a tag filter is active', () => {
+    const el = mount();
+    const parsed = parseTagFilter('apps');
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    el.tagFilter = parsed;
+    const row = el.querySelector<HTMLElement>(`.backlog-row[data-path="${P1}"]`)!;
+    expect(row.classList.contains('backlog-row--filtered')).toBe(true);
+
+    row.dispatchEvent(
+      new MouseEvent('pointerdown', { bubbles: true, clientX: 20, clientY: 20, button: 0 })
+    );
+    document.dispatchEvent(
+      new MouseEvent('pointermove', { bubbles: true, clientX: 20, clientY: 80, button: 0 })
+    );
+    expect(document.querySelector('.drag-ghost')).toBeNull();
+    expect(row.classList.contains('drag-source')).toBe(false);
+    document.dispatchEvent(
+      new MouseEvent('pointerup', { bubbles: true, clientX: 20, clientY: 80, button: 0 })
+    );
+    expect(host).not.toHaveBeenCalled();
+  });
 });
 
 describeAppElementContract<SharedTaskBacklogState, TasksBacklog>('spl-tasks-backlog', {

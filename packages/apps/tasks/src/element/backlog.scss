@@ -183,6 +183,7 @@ spl-tasks-backlog {
 
     &.backlog-row--filtered {
       cursor: pointer;
+      touch-action: auto;
     }
 
     &.backlog-row--tracked {
@@ -525,7 +526,7 @@ spl-tasks-backlog.dragging .backlog-row {
   }
 
   #board-settings-dialog .form-help:first-child {
-    margin-bottom: $spacing-md;
+    margin: 0 0 $spacing-md;
   }
 
   .board-settings-list {
@@ -619,6 +620,7 @@ spl-tasks-backlog.dragging .backlog-row {
 
   .board-settings-pickers {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: $spacing-md $spacing-lg;
 

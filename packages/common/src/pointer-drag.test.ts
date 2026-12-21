@@ -358,4 +358,25 @@ describe('enablePointerDrag', () => {
       cancelSpy.mockRestore();
     }
   });
+
+  it('canDrag=false prevents starting a drag session (no ghost, no drag-source, no onDrop)', () => {
+    const { container, card, column } = buildBoard();
+    const onDrop = vi.fn();
+    enablePointerDrag(container, {
+      itemSelector: '.card',
+      targetSelector: '.col',
+      canDrag: () => false,
+      onDrop,
+      elementFromPoint: (x) => (x > 100 ? column : card),
+    });
+
+    card.dispatchEvent(pointer('pointerdown', 10, 10));
+    document.dispatchEvent(pointer('pointermove', 150, 20));
+    expect(document.querySelector('.drag-ghost')).toBeNull();
+    expect(card.classList.contains('drag-source')).toBe(false);
+    expect(column.classList.contains('drag-over')).toBe(false);
+
+    document.dispatchEvent(pointer('pointerup', 150, 20));
+    expect(onDrop).not.toHaveBeenCalled();
+  });
 });
