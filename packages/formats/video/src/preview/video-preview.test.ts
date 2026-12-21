@@ -76,6 +76,30 @@ describe('video-preview', () => {
     expect(mediaOf(el)).toBeNull();
   });
 
+  it('names one segment of a stream, plays nothing of it and is ready at once', async () => {
+    const report = vi.fn();
+    setErrorHandler(report);
+    const el = create();
+    el.setSource('/api/raw/films/talk/index0.ts?rev=1', 'index0.ts');
+    document.body.append(el);
+    await el.whenReady();
+
+    expect(statusOf(el)?.textContent).toBe(
+      'This is one segment of a stream. Open its playlist to play it.'
+    );
+    expect(statusOf(el)?.getAttribute('role')).toBeNull();
+    expect(mediaOf(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector('video')).toBeNull();
+    expect(report).not.toHaveBeenCalled();
+
+    // Another file after it plays as any does, and no source says so again.
+    el.setSource('/files/clip.webm', 'clip.webm');
+    expect(mediaOf(el)?.getAttribute('src')).toBe('/files/clip.webm');
+    el.setSource('');
+    await el.whenReady();
+    expect(statusOf(el)?.textContent).toBe('No video selected.');
+  });
+
   it('shows a player labelled with the name, covered until the length is known', async () => {
     const el = create();
     el.setSource('/files/clip.webm', 'clip.webm');

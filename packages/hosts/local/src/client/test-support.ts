@@ -44,6 +44,13 @@ export interface FakeHost extends HostClient {
   readonly gets: string[];
   /** The paths asked for with no read (`probe`). */
   readonly probes: string[];
+  /** The paths whose first bytes were asked for (`head`). */
+  readonly headReads: string[];
+  /**
+   * A file's first bytes, for `head`: by default three bytes that are not text
+   * for a `BINARY` file, and a text file's own.
+   */
+  readonly firstBytes: Map<string, Uint8Array>;
   readonly puts: PortChange[][];
   /** Each put's options, beside `puts`. */
   readonly putOptions: (PutOptions | undefined)[];
@@ -175,6 +182,8 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
     versions,
     gets: [],
     probes: [],
+    headReads: [],
+    firstBytes: new Map(),
     puts: [],
     putOptions: [],
     bytesPuts: [],
@@ -299,6 +308,17 @@ export function fakeHost(files: Record<string, string | typeof BINARY>): FakeHos
         host.sizes.get(path) ?? (content === BINARY ? 3 : new TextEncoder().encode(content).length);
       const validator = versions.get(path) ?? null;
       return options?.size ? { ok: true, validator, size } : { ok: true, validator };
+    },
+    async head(path): Promise<Result<{ validator: string | null; head: Uint8Array }>> {
+      host.headReads.push(path);
+      if (!disk.has(path)) return { ok: false, code: 'HOST_FILE_NOT_FOUND', message: 'none' };
+      const content = disk.get(path)!;
+      const head =
+        host.firstBytes.get(path) ??
+        (content === BINARY
+          ? new Uint8Array([0x00, 0xff, 0x00])
+          : new TextEncoder().encode(content).subarray(0, 512));
+      return { ok: true, validator: versions.get(path) ?? null, head };
     },
     urlFor: (path, validator) => `${rawAddress(path)}${validator ? `?rev=${validator}` : ''}`,
     async putBytes(path, bytes, how, options) {

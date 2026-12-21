@@ -5,6 +5,8 @@
 // `fetch` or `EventSource` (an ESLint rule in the root config fails any other).
 // A later spec adds a method here, never a second way to reach the server.
 
+import { HEAD_BYTES } from '@stillpointlab/common-format/format';
+
 import { MAX_BYTES_BODY } from '../server/limits';
 
 import type {
@@ -72,6 +74,13 @@ export interface HostClient {
     path: string,
     options?: { size?: boolean }
   ): Promise<Result<{ validator: string | null; size?: number }>>;
+  /**
+   * The file's first bytes, at most `HEAD_BYTES` of them and none for an empty
+   * file, with its `validator` as `probe` answers it: what a format is told by
+   * where its ending does not settle it (`FormatRegistry`'s rule). One ranged
+   * request of the raw route.
+   */
+  head(path: string): Promise<Result<{ validator: string | null; head: Uint8Array }>>;
   /**
    * A URL an element can load the file from, in ranges; an address relative to
    * it resolves to the file's neighbour. Given the `validator` `probe` answered,
@@ -266,6 +275,11 @@ export function createHttpClient(base = ''): HostClient {
     }
     const early = answered?.(response);
     if (early) return early;
+    return answerOf<T>(response);
+  }
+
+  /** A response's JSON as the `Result` it is, or a refusal for one that is not. */
+  async function answerOf<T extends object>(response: Response): Promise<Result<T>> {
     const body = (await response.json().catch(() => null)) as Result<T> | null;
     if (body === null || typeof body !== 'object' || typeof body.ok !== 'boolean') {
       return {
@@ -310,6 +324,40 @@ export function createHttpClient(base = ''): HostClient {
             : { ok: true as const, validator, size: Number(size) };
         }
       ),
+    // As `probe`, for the first bytes in place of the first one, and read. An
+    // empty file's 416 is a file with no bytes. No more is kept than was asked
+    // for, whatever is sent.
+    head: async (path) => {
+      let response: Response;
+      try {
+        response = await call(rawAddress(path), {
+          cache: 'no-store',
+          headers: { range: `bytes=0-${HEAD_BYTES - 1}` },
+        });
+      } catch (error) {
+        return {
+          ok: false,
+          code: UNREACHABLE,
+          message: `The host could not be reached (${error}).`,
+        };
+      }
+      if (response.status !== 416 && !response.ok) return answerOf(response);
+      const validator = response.headers.get('etag');
+      if (response.status === 416) {
+        void response.body?.cancel().catch(() => undefined);
+        return { ok: true, validator, head: new Uint8Array(0) };
+      }
+      try {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        return { ok: true, validator, head: bytes.subarray(0, HEAD_BYTES) };
+      } catch (error) {
+        return {
+          ok: false,
+          code: UNREACHABLE,
+          message: `The file's first bytes did not arrive (${error}).`,
+        };
+      }
+    },
     // The server reads the address's path alone, and no query: `rev` is for the
     // browser's caches, which key a copy by the whole address.
     urlFor: (path, validator) =>

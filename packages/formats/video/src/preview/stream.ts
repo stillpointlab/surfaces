@@ -44,3 +44,18 @@ export function isPlaylist(src: string): boolean {
   }
   return path.toLowerCase().endsWith('.m3u8');
 }
+
+/**
+ * Whether `src` names one segment of a stream, an MPEG-TS file under `.ts`: by
+ * its path's ending, as `isPlaylist` reads a playlist's. A host gives the
+ * preview such a file where its bytes say so (the descriptor's `mayOpen`).
+ */
+export function isSegment(src: string): boolean {
+  let path: string;
+  try {
+    path = new URL(src, document.baseURI).pathname;
+  } catch {
+    return false;
+  }
+  return path.toLowerCase().endsWith('.ts');
+}
