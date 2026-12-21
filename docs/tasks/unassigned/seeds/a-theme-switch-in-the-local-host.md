@@ -22,6 +22,7 @@ Three choices: follow the system, light, dark. The choice is kept in the browser
 local host's stylesheet reads the system's scheme (looked for on 2026-12-21): the formats and apps
 take their colours from the shared tokens, and the dev harness already sets them from a "Dark"
 box. So the host sets the tokens under a class as well as under the media query.
+Context Manager already does it this way: its dark values sit under `html[data-theme='dark']`.
 
 ## Jamie's word (2026-12-21)
 

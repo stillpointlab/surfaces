@@ -18,6 +18,12 @@ sheet, xmdl, image, pdf, audio, video), the Changes view, the host's own page wi
 dialogs, and the inventory app. The tasks app is left out: it is stage 8's, and its own phase did
 its dark pass. Context Manager is left out: it has no dark scheme.
 
+**Corrected 2026-12-21.** Context Manager does have a dark theme: `html[data-theme='dark']` in
+its `src/client/styles/_base.scss`, since 2026-07. The sentence above is wrong, and so is the
+task list's "only the light values show". This audit did not open Context Manager, so whether
+DK-1 and DK-2, which are in the formats' own styles, show in its dark theme is not known. It is
+on the pool's seed as something to look at.
+
 Overall: **the dark scheme holds.** The grounds, the text, the borders, the notices and the
 dialogs all come from the theme's tokens, and almost all of it reads. Of about 6,000 things
 measured in each browser, about 90 fall short of their line in dark. Most are the same few

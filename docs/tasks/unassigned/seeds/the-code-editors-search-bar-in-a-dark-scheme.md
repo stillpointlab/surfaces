@@ -17,3 +17,6 @@ the template's raw text, where they are a `<code-editor>`.
 The code format's theme gives `.cm-panels` a ground and a colour and says nothing of
 `.cm-textfield` or `.cm-button`, so CodeMirror's own light rules apply. The fix is those two
 from the theme's tokens. One file.
+
+Measured in the local host alone. Context Manager has a dark theme of its own with its own token
+values, and the audit did not open it: whether this shows there is to try.

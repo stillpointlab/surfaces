@@ -145,6 +145,12 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     in the next stage, as
     [a seed at the top of the pool](../../tasks/unassigned/seeds/the-local-host-lists-once-a-request.md);
     keeping the listing stays its own seed and needs a spec.
+  - **Ruled** 2026-12-21 (Jamie), one look for buttons and fields: the local host's look is the
+    shared one, the functional colours stay close to Context Manager's set, a form message is
+    neutral until `.error`, and Context Manager overrides through `--spl-` variables. On
+    [the seed](../../tasks/unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md), with
+    [its three plain tasks](../../tasks/unassigned/seeds/the-borrowed-classes-listed-and-checked.md)
+    apart.
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
   - **Seeded** 2026-12-21:

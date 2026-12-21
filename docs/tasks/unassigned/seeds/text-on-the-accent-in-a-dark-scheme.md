@@ -22,3 +22,6 @@ text on it is dark in the dark scheme. A dark text on this blue would be 7.49.
 With it, a neighbour that is low in both schemes: the chosen match of a search is drawn on
 `--spl-focus-ring` as a solid ground, 2.14 in dark and 2.84 in light. The theme file's own
 fallback for it is a translucent blue; the local host's token is solid.
+
+Measured in the local host alone. Context Manager has a dark theme of its own with its own token
+values, and the audit did not open it: whether this shows there is to try.

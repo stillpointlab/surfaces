@@ -44,3 +44,9 @@ noticed anything so I'm leaning ok on this". No seed.
 What is left of this seed is what the audit did not look at: Safari, the harness's own theme
 file, what the browser draws itself (an open select's list, a date field's calendar, the film
 player's menu), Vim's visual mode, printing, and a forced-colours setting.
+
+And **Context Manager in its dark theme.** This seed's first paragraph and the audit both say it
+has no dark scheme. That is wrong (found on 2026-12-21): it has had one since 2026-07,
+`html[data-theme='dark']` in its base styles, with its own values for the shared tokens. The
+audit never opened it. The code editor's search bar (DK-1) and the text on the accent (DK-2) are
+in the formats' own styles, so they may show there too: to try on its real pages, first.
