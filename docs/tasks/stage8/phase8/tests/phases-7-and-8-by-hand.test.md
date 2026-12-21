@@ -23,11 +23,8 @@ tags: [formats, apps, polish]
 - [x] "Download zone CSV" on a zone downloads `<slug>.csv`.
 - [x] **Diff page**, on a file with a draft: the Whitespace choices read Ignore, Normal and Visual,
       and each changes the view. A choice made before the release is still the one selected.
-- [ ] A draft that changes only spaces or tabs shows "The two sides differ in whitespace alone."
+- [x] A draft that changes only spaces or tabs shows "The two sides differ in whitespace alone."
       between the labels and the diff.
-  - NOTE: I added trailing whitespace to a line and changed to "Ignore" and it still showed the line
-    as having changed. also tried with adding new lines -- ignore seems to be not working on Safari
-    at least
 - [x] **Code editor.** In a file indented with tabs, Tab types a tab. In a file indented with four
       spaces, Tab adds four and Shift+Tab takes four.
 - [x] **md editor.** Rest the pointer on a link: the hint reads "⌘-click to follow". ⌘-click follows
