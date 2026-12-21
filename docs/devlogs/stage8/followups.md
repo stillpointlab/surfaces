@@ -129,6 +129,10 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     after a block, then the block's spelling; an empty link (MD-H5) is kept and shown with a small
     marker. Its open findings are four seeds in the pool and the rest is on
     [a save keeps the rest of the file](../../tasks/unassigned/seeds/a-save-keeps-the-file.md).
+  - **Ruled** 2026-12-21 (Jamie), the dark scheme's fix list: the order is DK-1, then DK-3 with
+    DK-5 and DK-6, then DK-2, then DK-4 as a chequer in the image views alone. The edges of
+    fields are left. Four seeds in the pool, listed on
+    [a dark scheme pass](../../tasks/unassigned/seeds/dark-scheme-pass.md).
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
   - **Seeded** 2026-12-21:

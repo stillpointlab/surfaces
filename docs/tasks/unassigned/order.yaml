@@ -126,6 +126,12 @@
 - unassigned/seeds/an-empty-link-is-kept-and-shown.md
 - unassigned/seeds/the-gap-after-an-edited-block.md
 - unassigned/seeds/a-save-keeps-the-file.md
+# The dark scheme audit's fix list, pulled out as seeds in the order Jamie agreed (2026-12-21).
+# The seed below them holds what the audit did not look at.
+- unassigned/seeds/the-code-editors-search-bar-in-a-dark-scheme.md
+- unassigned/seeds/three-small-dark-scheme-fixes.md
+- unassigned/seeds/text-on-the-accent-in-a-dark-scheme.md
+- unassigned/seeds/a-chequer-behind-a-transparent-picture.md
 - unassigned/seeds/dark-scheme-pass.md
 
 # From stage 8's close (2026-12-21): two things deferred there that had no card. The indent
