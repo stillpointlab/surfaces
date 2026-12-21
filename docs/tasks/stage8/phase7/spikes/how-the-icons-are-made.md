@@ -125,6 +125,11 @@ Three small tasks, each a pull request, and one thing for Jamie to rule.
 4. **For Jamie: the icons' origin and licence.** If they are Material's, the package wants the
    Apache notice beside its own. If some are not, which.
 
+**Ruled 2026-12-21 (Jamie):** add the notice, worded as "some". He has not tracked where each
+icon came from. Built in [#351](https://github.com/stillpointlab/surfaces/pull/351). Tasks 1 to
+3, and the tracing, are on the pool's seed,
+[how the icons are made](../../../unassigned/seeds/how-the-icons-are-made.md).
+
 Left as it is: the method. Masks give no request, no markup, one element for every host and
 `currentColor`. The day an icon wants two colours, its own SVG in the element (C) is the way,
 and it can sit beside the masks for that icon alone.

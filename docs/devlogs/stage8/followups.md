@@ -133,6 +133,11 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     DK-5 and DK-6, then DK-2, then DK-4 as a chequer in the image views alone. The edges of
     fields are left. Four seeds in the pool, listed on
     [a dark scheme pass](../../tasks/unassigned/seeds/dark-scheme-pass.md).
+  - **Ruled** 2026-12-21 (Jamie), the icons' licence: add the Apache notice, worded as "some",
+    since where each icon came from was not tracked
+    ([#351](https://github.com/stillpointlab/surfaces/pull/351)). The spike's three build tasks
+    and the tracing are on
+    [how the icons are made](../../tasks/unassigned/seeds/how-the-icons-are-made.md).
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
   - **Seeded** 2026-12-21:
