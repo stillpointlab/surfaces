@@ -1,6 +1,10 @@
 # Backlog pool priority order: top = highest priority. One flat ranking;
 # comments are grouping hints only.
 
+# At the top by Jamie's word (2026-12-21): "a small change with nice return which can slot into
+# next stage". Two fixes from the listing spike, no spec.
+- unassigned/seeds/the-local-host-lists-once-a-request.md
+
 # The other candidate for stage 7 (Jamie, 2026-11-25). Stage 7 opened on very basic
 # media editors, 2026-12-03; the media manager would sit on them.
 - unassigned/seeds/media-manager.md

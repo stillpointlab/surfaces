@@ -141,6 +141,10 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   - **Ruled** 2026-12-21 (Jamie), deleting an app: the write-up's recommendations stand, with a
     detailed confirmation of what is lost as the condition. On
     [delete an app](../../tasks/unassigned/seeds/delete-an-app.md), with a recommended order.
+  - **Ruled** 2026-12-21 (Jamie), the listing's limits: the two fixes that keep nothing go ahead
+    in the next stage, as
+    [a seed at the top of the pool](../../tasks/unassigned/seeds/the-local-host-lists-once-a-request.md);
+    keeping the listing stays its own seed and needs a spec.
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
   - **Seeded** 2026-12-21:

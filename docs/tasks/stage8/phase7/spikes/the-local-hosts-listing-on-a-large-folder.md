@@ -143,6 +143,13 @@ fresh as it is today.
 For Jamie to rule: whether 1 and 2 go ahead as plain fixes with no spec, since they change no
 behaviour, and 3 waits until a folder this large is someone's real one.
 
+**Ruled 2026-12-21 (Jamie):** yes to 1 and 2, as plain fixes, in the next stage and not this
+one: "I am draining to try and close out this stage". They are a seed at the top of the pool,
+[the local host lists once a request](../../../unassigned/seeds/the-local-host-lists-once-a-request.md).
+Step 3 stays apart, "since it requires spec", on
+[the local host keeps its listing](../../../unassigned/seeds/the-local-host-keeps-its-listing.md),
+with step 4.
+
 ## Not measured
 
 - A cold cache, a spinning disk, a network folder, a Mac or Windows.
