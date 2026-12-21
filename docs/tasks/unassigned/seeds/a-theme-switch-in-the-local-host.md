@@ -7,8 +7,7 @@ tags: [local-host, polish]
 
 An idea from stage 8's backlog batch (Claude, 2026-12-19), listed there as waiting on Jamie's
 go-ahead and never started. It was only a line in
-[stage 8's follow-ups](../../../devlogs/stage8/followups.md#phase-7), so it is here to be ranked
-or struck.
+[stage 8's follow-ups](../../../devlogs/stage8/followups.md#phase-7), so it is here to be ranked.
 
 ## What is there
 
@@ -19,14 +18,20 @@ to do.
 
 ## The idea
 
-A control in the local host's page with three choices: follow the system, light, dark. The choice
-is kept in the browser.
+Three choices: follow the system, light, dark. The choice is kept in the browser. Nothing but the
+local host's stylesheet reads the system's scheme (looked for on 2026-12-21): the formats and apps
+take their colours from the shared tokens, and the dev harness already sets them from a "Dark"
+box. So the host sets the tokens under a class as well as under the media query.
+
+## Jamie's word (2026-12-21)
+
+"seed is fine, it is something I will want but it may go into a Settings for the surfaces app".
+So it is wanted, it is not for now, and its place may be a settings page of the host, not a
+control on the page itself.
 
 ## Before starting
 
-- Jamie has not said he wants it.
 - It edits the local host's `page.scss` and `theme.css`. Stage 8's phase 5 reworked both for the
   tasks app, so read them as they are now.
-- Whether the formats and apps follow a scheme the page sets, or only the system's, was not
-  looked at. [The dark scheme pass](dark-scheme-pass.md) over the remaining formats and the
-  inventory is still open, and a switch makes its gaps easier to reach.
+- It has not been tried. [The dark scheme pass](dark-scheme-pass.md) over the remaining formats
+  and the inventory is still open, and a switch makes its gaps easier to reach.

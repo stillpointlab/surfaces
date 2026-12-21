@@ -130,6 +130,8 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   - **Seeded** 2026-12-21:
     [a theme switch in the local host](../../tasks/unassigned/seeds/a-theme-switch-in-the-local-host.md),
     ranked in `docs/tasks/unassigned/order.yaml`.
+  - **Ruled** 2026-12-21 (Jamie): a seed is right; he will want it, perhaps in a settings page of
+    the surfaces app.
 - 2026-12-20 (walks, [#321](https://github.com/stillpointlab/surfaces/pull/321),
   [#328](https://github.com/stillpointlab/surfaces/pull/328)): 12 steps of the sheet plan and 3 of
   the inventory plan are open on the walk copies, and the three sheet fixes
