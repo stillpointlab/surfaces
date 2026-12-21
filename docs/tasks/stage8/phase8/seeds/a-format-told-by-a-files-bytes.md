@@ -1,6 +1,6 @@
 ---
 column: in-progress
-pr: 342
+pr: 343
 created: 2026-11-26T17:20:00-07:00
 tags: [formats, feature, host-contract]
 ---
@@ -20,7 +20,8 @@ It is possible. What follows is the claude agent's reading, not a design Jamie h
 A spec was written on 2026-12-20, and Jamie answered its five questions the same day:
 [a format told by a file's bytes](../specs/a-format-told-by-a-files-bytes.md). It keeps `find` as
 it is and adds two optional members to a descriptor and two to the registry. It is being built
-in three steps, the first in [#342](https://github.com/stillpointlab/surfaces/pull/342).
+in three steps: [#342](https://github.com/stillpointlab/surfaces/pull/342), then
+[#343](https://github.com/stillpointlab/surfaces/pull/343).
 
 ## A path
 

@@ -1,6 +1,6 @@
 ---
 column: in-progress
-pr: 342
+pr: 343
 created: 2026-12-20T01:39:00-07:00
 tags: [formats, feature, host-contract]
 ---
@@ -9,7 +9,8 @@ tags: [formats, feature, host-contract]
 
 _Stage 8, phase 8. From the seed [a format told by a file's bytes](../seeds/a-format-told-by-a-files-bytes.md).
 Jamie answered the five questions on 2026-12-20. It is built in three steps, each a pull request:
-step 1 is [#342](https://github.com/stillpointlab/surfaces/pull/342). See "Jamie's answers" and
+step 1 is [#342](https://github.com/stillpointlab/surfaces/pull/342) and step 2
+[#343](https://github.com/stillpointlab/surfaces/pull/343). See "Jamie's answers" and
 "As built": the rule of when the bytes are read is not the one written under step 1 below._
 
 ## High-level goal
@@ -202,3 +203,22 @@ The questions as they were asked:
   `knows`, and for an ending in both `opens` and `mayOpen`.
 - The suite's check is also a function of its own, `knowsProblems(format, heads)`, so it can be
   run against a descriptor that breaks a rule.
+
+### Step 2 (2026-12-20, [#343](https://github.com/stillpointlab/surfaces/pull/343)): `.ts`
+
+- The video format has `mayOpen: ['.ts']` and a `knows` for an MPEG transport stream
+  (`src/knows.ts`). **Two packets at least:** the sync byte at byte 0 and at each of 188 and 376
+  the head reaches, and a head of one packet or less is not told. The spec had byte 0 alone
+  enough for a short file, which a file holding a `G` would pass.
+- The preview names a segment by its address's ending (`isSegment`, beside `isPlaylist`), makes
+  no player and is ready at once.
+- The local host follows the rule with a new `head(path)` on `HostClient`: one ranged request,
+  `bytes=0-511`, whose answer carries the validator, so a file told by its bytes is not probed
+  again. Its `probe` is as it was.
+- **The requests, measured on the walk:** a TypeScript file, one read as text and nothing else,
+  as before; a segment, the refused read and one read of 512 bytes; bytes no format knows, the
+  same two and then the old refusal.
+- **Known and left:** a segment under another ending (`seg.bin`) is told by its bytes and given
+  to the player, which says the browser cannot play it. The tree, the Changes switch and a rename
+  still go by the ending. `.mts` is not claimed. Whether a segment plays alone is still not tried.
+- Walked in the built local host, Chromium and Firefox. Safari not tried.

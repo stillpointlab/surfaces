@@ -21,7 +21,13 @@ preview.setSource('/files/talk.mp4', 'talk.mp4');
   every ending the
   [streaming spike](../../../docs/tasks/stage6/phase1/spikes/a-video-player-that-streams.md) saw
   play in both Chromium and Firefox. It does not open `.ogv`: both browsers have dropped Theora
-  and play such a file's sound alone. It opens `.m3u8`, an HLS playlist, and not its segments.
+  and play such a file's sound alone. It opens `.m3u8`, an HLS playlist. A segment of a stream
+  under `.ts` is not opened by its ending, which is TypeScript's: the descriptor has
+  `mayOpen: ['.ts']` and a `knows` (`src/knows.ts`) that is true for an MPEG transport stream,
+  the sync byte `0x47` at the start of two packets or more. A host that follows the registry's
+  rule gives the preview such a file, and the preview says "This is one segment of a stream. Open
+  its playlist to play it." It asks nothing of the browser for one. Whether a segment could play
+  alone was not tried.
   It needs a URL the host gives it, not the file's text (a playlist too, though it is text), and
   `apply` calls `setSource(url, <file name>)`. Importing it defines no element; its `load()`
   resolves to `./preview` itself.

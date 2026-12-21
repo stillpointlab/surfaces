@@ -5,7 +5,7 @@
 import { setErrorHandler } from '@stillpointlab/common-format';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isPlaylist } from './stream';
+import { isPlaylist, isSegment } from './stream';
 
 import './video-preview';
 
@@ -93,6 +93,22 @@ describe('isPlaylist', () => {
     ['blob:http://localhost/0c4b7c52-1f4e-4a55-9b9a-6f0f7b5e8a11', false],
   ])('%s is a playlist: %s', (src, playlist) => {
     expect(isPlaylist(src)).toBe(playlist);
+  });
+});
+
+describe('isSegment', () => {
+  it.each([
+    ['/api/raw/films/talk/index0.ts', true],
+    ['/api/raw/films/talk/index0.ts?rev=1a2b-3c4d', true],
+    ['/api/raw/films/talk/INDEX0.TS', true],
+    ['index0.ts', true],
+    ['/api/raw/films/talk/index.m3u8', false],
+    ['/api/raw/films/talk.mp4?rev=x.ts', false],
+    ['/api/raw?path=films%2Findex0.ts', false],
+    ['/api/raw/films/index0.ts.mp4', false],
+    ['/api/raw/films/index0.mts', false],
+  ])('%s is a segment: %s', (src, segment) => {
+    expect(isSegment(src)).toBe(segment);
   });
 });
 

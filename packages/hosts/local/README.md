@@ -57,6 +57,14 @@ files in `dist/client` with relative paths, so a desktop shell can load the same
 - **The address** names what is open: `#/file/<path>` for the preview, `#/edit/<path>` for the
   editor and `#/diff/<path>` for the Changes view, each segment percent-encoded. Back and
   forward work, and a reload opens the same file.
+- **Which format opens a file** is its ending's, by the registry (`find`, and code for a file no
+  format opens), and its first bytes' where the ending does not settle it. The page follows the
+  registry's rule (`FormatRegistry` in `common`): a file that is refused as text (`HOST_NOT_TEXT`,
+  or `HOST_FILE_TOO_LARGE`) is asked for its first 512 bytes, one ranged request of the raw route
+  (`head` on `HostClient`), and opens in the format that knows them. So a segment of a stream
+  under `.ts`, TypeScript's ending, opens in the video preview, and a TypeScript file costs no
+  request it did not cost before. Where no format knows the bytes, the refusal is said as it
+  was. The tree, the Changes switch and a rename still go by the ending.
 - **Git.** The page asks `GET /api/git` once. In a repository the tree's marks are the
   statuses (`GET /api/status`), read again on a `changed` or `status` event, and a `changed` or
   `moved` file in a format that takes text offers **Changes** beside Preview and Edit: `<code-diff>`

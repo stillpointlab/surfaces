@@ -15,7 +15,7 @@ import {
 } from '@stillpointlab/common-format';
 
 import { previewStyles } from './preview.styles';
-import { isPlaylist } from './stream';
+import { isPlaylist, isSegment } from './stream';
 
 import type { StartEngine, StreamEngine } from './stream';
 import type { UrlPreviewElement } from '@stillpointlab/common-format';
@@ -37,6 +37,9 @@ const FAILED: Record<MediaFailure, string> = {
 
 /** What it says for a file whose server gave no answer to the question of which failure it was. */
 const TIMED_OUT = "Couldn't load this video. The server didn't answer in time.";
+
+/** What it says for one segment of a stream, which it does not try to play. */
+const SEGMENT = 'This is one segment of a stream. Open its playlist to play it.';
 
 /** What it says above a player whose picture the browser cannot show. */
 const NO_PICTURE = "This browser can't show this video's picture. Its sound plays.";
@@ -92,6 +95,8 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
   // The engine feeding `media` a stream; null for a file, and until it has loaded.
   private engine: StreamEngine | null = null;
   private shown = '';
+  /** The source is one segment of a stream: named, and not played. */
+  private segment = false;
 
   static get observedAttributes(): string[] {
     return ['src', 'name'];
@@ -163,8 +168,10 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
     if (src !== this.shown || (src && !this.media)) {
       this.letGo();
       this.shown = src;
-      this.media = src ? this.createMedia(src) : null;
-      this.state = src ? 'loading' : 'empty';
+      // A segment is named for what it is, and nothing is asked of the browser.
+      this.segment = src !== '' && isSegment(src);
+      this.media = src && !this.segment ? this.createMedia(src) : null;
+      this.state = this.media ? 'loading' : 'empty';
     }
     this.render();
     // A reconnect keeps media that has loaded or failed, so it settles at once.
@@ -226,6 +233,7 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
     this.letGo();
     this.media = null;
     this.shown = '';
+    this.segment = false;
     this.state = 'empty';
     this.render();
   }
@@ -277,7 +285,9 @@ export class VideoPreview extends HTMLElement implements VideoPreviewElement {
    */
   private render(): void {
     if (!this.media) {
-      this.frame.replaceChildren(createStatus('empty', 'No video selected.'));
+      this.frame.replaceChildren(
+        createStatus('empty', this.segment ? SEGMENT : 'No video selected.')
+      );
       return;
     }
     if (this.state === 'failed') {

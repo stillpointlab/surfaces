@@ -808,28 +808,62 @@ export class FilePane {
     // text, for the fallback.
     const editing = (known: FormatDescriptor) =>
       request.view === 'edit' && Boolean(known.editor) && !this.lockedBy(path);
-    let edit = matched ? editing(matched) : false;
+    const givenUrl = (known: FormatDescriptor) =>
+      needsOf(known, editing(known) ? 'editor' : 'preview') === 'url';
+    // The registry's rule of when a file's first bytes say its format. Before
+    // the open, only where no read as text would settle it; the head's answer
+    // carries the validator, so the file is asked once.
+    let asked = false;
+    if (registry.asksBytes(path)) {
+      const there = await client.head(path);
+      if (this.stale(request)) return;
+      if (there.ok) {
+        format = registry.tell(path, there.head) ?? format;
+        validator = there.validator;
+        asked = true;
+      }
+    }
     // An element that takes a URL loads the file itself, and says so if it cannot.
     // Its validator is asked first, unread: what a later change is compared to.
-    if (matched && needsOf(matched, edit ? 'editor' : 'preview') === 'url') {
-      const there = await client.probe(path);
-      if (this.stale(request)) return;
-      if (there.ok) validator = there.validator;
+    if (format && givenUrl(format)) {
+      if (!asked) {
+        const there = await client.probe(path);
+        if (this.stale(request)) return;
+        if (there.ok) validator = there.validator;
+      }
     } else {
       const got = await client.get(path);
       if (this.stale(request)) return;
-      if (!got.ok) {
-        const message =
-          got.code === 'HOST_NOT_TEXT'
-            ? matched
-              ? words.formatNotText
-              : words.cannotOpen.notText
-            : cannotOpen(got.code, got.message);
-        return this.showMessage(path, request.view, message);
+      if (got.ok) {
+        text = got.text;
+        version = got.version;
+      } else {
+        // The rule's last step: a file that cannot be read as text is asked
+        // what it is, and opens in the format its bytes say. No format of text
+        // is told so, and where none is told the refusal stands.
+        let told: FormatDescriptor | null = null;
+        if (got.code === 'HOST_NOT_TEXT' || got.code === 'HOST_FILE_TOO_LARGE') {
+          const there = await client.head(path);
+          if (this.stale(request)) return;
+          if (there.ok) {
+            told = registry.tell(path, there.head);
+            if (told && givenUrl(told)) validator = there.validator;
+            else told = null;
+          }
+        }
+        if (!told) {
+          const message =
+            got.code === 'HOST_NOT_TEXT'
+              ? matched
+                ? words.formatNotText
+                : words.cannotOpen.notText
+              : cannotOpen(got.code, got.message);
+          return this.showMessage(path, request.view, message);
+        }
+        format = told;
       }
-      text = got.text;
-      version = got.version;
     }
+    let edit = format ? editing(format) : false;
     if (!format) {
       format = registry.fallback;
       if (!format) return this.showMessage(path, request.view, words.cannotOpen.notText);
