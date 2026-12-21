@@ -169,6 +169,46 @@ export function enablePointerDrag(container: HTMLElement, options: PointerDragOp
       ? (options.autoScroll.maxSpeedPx ?? DEFAULT_SCROLL_MAX_SPEED_PX)
       : DEFAULT_SCROLL_MAX_SPEED_PX;
   let session: DragSession | null = null;
+  let clearPendingCancel: (() => void) | null = null;
+
+  const swallowNextItemClick = (): void => {
+    const onClick = (clickEvent: Event): void => {
+      const clickedItem = (clickEvent.target as HTMLElement).closest(options.itemSelector);
+      if (!clickedItem || !container.contains(clickedItem)) return;
+      clickEvent.stopPropagation();
+      clickEvent.preventDefault();
+    };
+    container.addEventListener('click', onClick, { capture: true, once: true });
+    // Clear on the next macrotask if no synthetic click fired after pointerup
+    // (e.g. pointer released outside the container).
+    setTimeout(() => {
+      container.removeEventListener('click', onClick, true);
+    }, 0);
+  };
+
+  const armCancelRelease = (pointerId: number): void => {
+    clearPendingCancel?.();
+    const clear = (): void => {
+      document.removeEventListener('pointerup', onRelease);
+      document.removeEventListener('pointercancel', onAbort);
+      document.removeEventListener('pointerdown', onAbort);
+      if (clearPendingCancel === clear) {
+        clearPendingCancel = null;
+      }
+    };
+    const onRelease = (e: PointerEvent): void => {
+      if ((e.pointerId ?? 0) !== pointerId) return;
+      clear();
+      swallowNextItemClick();
+    };
+    const onAbort = (): void => {
+      clear();
+    };
+    clearPendingCancel = clear;
+    document.addEventListener('pointerup', onRelease);
+    document.addEventListener('pointercancel', onAbort);
+    document.addEventListener('pointerdown', onAbort);
+  };
 
   const findTarget = (x: number, y: number): HTMLElement | null => {
     const hovered = hitTest(x, y);
@@ -274,6 +314,7 @@ export function enablePointerDrag(container: HTMLElement, options: PointerDragOp
     document.removeEventListener('pointermove', onPointerMove);
     document.removeEventListener('pointerup', onPointerUp);
     document.removeEventListener('pointercancel', onPointerCancel);
+    document.removeEventListener('keydown', onKeyDown, true);
   };
 
   const onPointerMove = (e: PointerEvent): void => {
@@ -299,16 +340,7 @@ export function enablePointerDrag(container: HTMLElement, options: PointerDragOp
     if (dragged) {
       // Browsers fire a click after pointerup; swallow it so a drop doesn't
       // also select (or double-click-open) the dragged card.
-      container.addEventListener(
-        'click',
-        (clickEvent) => {
-          const clickedItem = (clickEvent.target as HTMLElement).closest(options.itemSelector);
-          if (!clickedItem || !container.contains(clickedItem)) return;
-          clickEvent.stopPropagation();
-          clickEvent.preventDefault();
-        },
-        { capture: true, once: true }
-      );
+      swallowNextItemClick();
       if (target) {
         if (options.dropPosition) {
           options.onDrop(item, target, position ?? undefined);
@@ -322,6 +354,20 @@ export function enablePointerDrag(container: HTMLElement, options: PointerDragOp
   const onPointerCancel = (e: PointerEvent): void => {
     if (!session || (e.pointerId ?? 0) !== session.pointerId) return;
     cleanup();
+  };
+
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (!session || e.key !== 'Escape') return;
+    const dragged = session.ghost !== null;
+    const { pointerId } = session;
+    if (dragged) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    cleanup();
+    if (dragged) {
+      armCancelRelease(pointerId);
+    }
   };
 
   const onPointerDown = (e: Event): void => {
@@ -351,11 +397,13 @@ export function enablePointerDrag(container: HTMLElement, options: PointerDragOp
     document.addEventListener('pointermove', onPointerMove);
     document.addEventListener('pointerup', onPointerUp);
     document.addEventListener('pointercancel', onPointerCancel);
+    document.addEventListener('keydown', onKeyDown, true);
   };
 
   container.addEventListener('pointerdown', onPointerDown);
   return () => {
     cleanup();
+    clearPendingCancel?.();
     container.removeEventListener('pointerdown', onPointerDown);
   };
 }

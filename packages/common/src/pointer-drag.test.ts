@@ -379,4 +379,104 @@ describe('enablePointerDrag', () => {
     document.dispatchEvent(pointer('pointerup', 150, 20));
     expect(onDrop).not.toHaveBeenCalled();
   });
+
+  it('Escape cancels an active drag cleanly without dropping or firing a trailing card click', () => {
+    const { container, card, column } = buildBoard();
+    const onDrop = vi.fn();
+    const onClick = vi.fn();
+    const onBubbleEscape = vi.fn();
+    card.addEventListener('click', onClick);
+    document.addEventListener('keydown', onBubbleEscape);
+    try {
+      enablePointerDrag(container, {
+        itemSelector: '.card',
+        targetSelector: '.col',
+        onDrop,
+        dropPosition: () => 'before',
+        elementFromPoint: (x) => (x > 100 ? column : card),
+      });
+
+      card.dispatchEvent(pointer('pointerdown', 10, 10));
+      document.dispatchEvent(pointer('pointermove', 150, 10));
+      expect(document.querySelector('.drag-ghost')).not.toBeNull();
+      expect(card.classList.contains('drag-source')).toBe(true);
+      expect(column.classList.contains('drag-over')).toBe(true);
+      expect(column.getAttribute('data-drop-position')).toBe('before');
+      expect(container.classList.contains('dragging')).toBe(true);
+
+      const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      document.dispatchEvent(esc);
+      expect(esc.defaultPrevented).toBe(true);
+      expect(onBubbleEscape).not.toHaveBeenCalled();
+      expect(document.querySelector('.drag-ghost')).toBeNull();
+      expect(card.classList.contains('drag-source')).toBe(false);
+      expect(column.classList.contains('drag-over')).toBe(false);
+      expect(column.hasAttribute('data-drop-position')).toBe(false);
+      expect(container.classList.contains('dragging')).toBe(false);
+      expect(document.body.style.userSelect).toBe('');
+
+      // Further pointer movement and release do not restart the drag or drop.
+      document.dispatchEvent(pointer('pointermove', 160, 10));
+      expect(document.querySelector('.drag-ghost')).toBeNull();
+      document.dispatchEvent(pointer('pointerup', 160, 10));
+      expect(onDrop).not.toHaveBeenCalled();
+
+      // Synthetic click immediately following the cancelled release is swallowed.
+      card.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(onClick).not.toHaveBeenCalled();
+
+      // A later intentional click works normally.
+      card.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(onClick).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', onBubbleEscape);
+    }
+  });
+
+  it('ignores non-Escape keys while dragging', () => {
+    const { container, card, column } = buildBoard();
+    const onDrop = vi.fn();
+    enablePointerDrag(container, {
+      itemSelector: '.card',
+      targetSelector: '.col',
+      onDrop,
+      elementFromPoint: (x) => (x > 100 ? column : card),
+    });
+
+    card.dispatchEvent(pointer('pointerdown', 10, 10));
+    document.dispatchEvent(pointer('pointermove', 150, 10));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    expect(document.querySelector('.drag-ghost')).not.toBeNull();
+
+    document.dispatchEvent(pointer('pointerup', 150, 10));
+    expect(onDrop).toHaveBeenCalledTimes(1);
+  });
+
+  it('Escape before crossing the drag threshold cancels the pending session without blocking Escape', () => {
+    const { container, card, column } = buildBoard();
+    const onDrop = vi.fn();
+    const onBubbleEscape = vi.fn();
+    document.addEventListener('keydown', onBubbleEscape);
+    try {
+      enablePointerDrag(container, {
+        itemSelector: '.card',
+        targetSelector: '.col',
+        onDrop,
+        elementFromPoint: () => column,
+      });
+
+      card.dispatchEvent(pointer('pointerdown', 10, 10));
+      const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      document.dispatchEvent(esc);
+      expect(esc.defaultPrevented).toBe(false);
+      expect(onBubbleEscape).toHaveBeenCalledTimes(1);
+
+      document.dispatchEvent(pointer('pointermove', 150, 10));
+      expect(document.querySelector('.drag-ghost')).toBeNull();
+      document.dispatchEvent(pointer('pointerup', 150, 10));
+      expect(onDrop).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', onBubbleEscape);
+    }
+  });
 });
