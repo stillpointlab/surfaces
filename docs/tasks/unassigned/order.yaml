@@ -16,6 +16,10 @@
 # From the media editors brief's fourth answer (Jamie, 2026-12-03): one JPEG profile
 # for now, and a spike later on export controls.
 - unassigned/seeds/export-as-with-its-settings.md
+# Broken out of it by Jamie's answers to the spike (2026-12-21), kept together and in order:
+# the colour profile after the first pass, then an encoder of our own, which wants a spike.
+- unassigned/seeds/a-pictures-colour-profile-kept.md
+- unassigned/seeds/an-image-encoder-of-our-own.md
 
 # From the image spike's third answer (Jamie, 2026-12-03): a worker, deferred.
 - unassigned/seeds/the-image-editor-works-off-the-main-thread.md

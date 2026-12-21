@@ -43,3 +43,34 @@ The spike is [Export As and its settings](../../stage8/phase7/spikes/export-as-a
 It answers the four questions above, tried the two settings Jamie placed here, and ends with a
 build in three steps and five questions for him. This seed stays in the pool as the build's, until
 he rules on them.
+
+## Jamie's rulings (2026-12-21)
+
+On the spike's five questions:
+
+1. **Where the settings live: in the editor.** "yes, would be in the image format editor". The
+   host's path dialog and its write are used as they are.
+2. **One button.** "Save a copy" becomes "Export as…", opening on today's values, so accepting
+   it as it stands writes what "Save a copy" writes now.
+3. **The metadata tick starts off.** "default off is fine". When it is on, the position starts
+   off too.
+4. **An encoder of our own: not now**, with candidates named for a later spike. Its own seed:
+   [an image encoder of our own](an-image-encoder-of-our-own.md).
+5. **Colour beyond sRGB: not in the first pass.** "other profiles could be seeds of their own".
+   Its own seed: [a picture's colour profile, kept](a-pictures-colour-profile-kept.md).
+
+No rank was asked for: "let's just leave on existing seed, or if breaking out into other seeds
+make sense keep them together in order".
+
+## What this seed is now
+
+The spike's first two steps, each its own task, with no dependency in either:
+
+1. **Export As with what the browsers do.** In the editor: the type (PNG, JPEG, WebP), a quality
+   for JPEG and for lossy WebP, lossless WebP as a tick, and the size the file will be. A type
+   the browser answers with a PNG is left out of the list.
+2. **Keep the metadata.** A tick, off at first, and under it "without the position". The build
+   zeroes the position's bytes, drops the thumbnail, rewrites the stored size, and says in the
+   README what it keeps (EXIF, XMP, the profile, the DPI) and what it does not (IPTC).
+
+Not tried by the spike: Safari, a camera's own files, a phone's HDR photo, a CMYK JPEG.
