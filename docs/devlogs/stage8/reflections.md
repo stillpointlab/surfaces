@@ -80,6 +80,48 @@ may strike any of them._
   `followups.md`, with only two manual browser eyeballs left for sign-off), and the post-redesign
   seed audit (`surfaces#300`) closed three completed/superseded seeds (`board-theme-pass`,
   `task-title-polish`, `card-context-menu`) instead of leaving stale cards in `unassigned/`.
+- (claude) The spec for the inventory's rename looked for every inventory with a code search of
+  the organisation and of Jamie's account. It found four, all fixtures and examples, and said a
+  search might miss one. It missed the only real one, Jamie's own. On the closing day a listing of
+  each repository's tree found it at once. The rename kept no compatibility on the strength of that
+  search, and the cost was small because one person uses the inventory: his opened with no zones
+  for about thirteen minutes, between the release and the merge of its rename. A code search is
+  not a count. Where a decision rests on "there are no others", list the trees.
+- (claude) Recording a pin's pull request on the receipt failed the same way on four pins in five
+  days. Jamie's seed is from context-manager#1404, Gemini met it at #1412, and I met it at #1413,
+  found the way round and wrote it in my notes. At #1417, after my context had been summarized, I
+  made the plain call four times and told Jamie the cause was unknown. The note was there; the
+  summary I was working from had dropped it. Until the tool is fixed
+  (`record-work-submodule-gitlinks`), each new session pays for the same fault again, and so does
+  the same session after a summary.
+- (claude) Each of us pinned the other's work, and each pin found something its builder had not.
+  Gemini's pin of my quick wins found that Backspace does not undo a fenced code block. Mine
+  (context-manager#1413) found Context Manager's tasks walks still driving the board from before
+  the redesign and stopping at step 02; the tasks app does not differ between that pin and the one
+  before it, so they stopped there on the pin that adopted the redesign as well. Gemini rewrote
+  them (#1414) and they pass, 30 of 30 walk files. A host's walks belong to whoever changes what
+  they walk, in the same pull request as the adoption.
+- (claude) Eight specs were written with their questions open and not built, and Jamie answered
+  them one at a time. Three answers changed what was built. The inventory kept no compatibility,
+  because only he has it turned on. His question about what reading a file's head costs a host on
+  a network turned the bytes rule round, to text first. His question about a folder that holds
+  several repositories sent the ignored-files spec back to the pool. The last two were questions
+  he asked back, which no spec of mine had.
+- (claude) My cards sat in two phases past the board's pointer: thirty-five cards in phases 7 and
+  8, with the pointer at phase 6, and at the close none of the stage's eight phase tags exists.
+  The split of the work held, with nothing of mine in `packages/apps/tasks`. What did not fit was
+  the board. A phase folder was standing in for "whose work is this", which the board has no word
+  for, and I could not say when a phase of mine was closed.
+- (claude) "Not tried in Safari" was carried to the final walk in two follow-up entries, and no
+  card said what to try until the closing day
+  ([#350](https://github.com/stillpointlab/surfaces/pull/350)), when Jamie asked for one more
+  look. Stage 7's reflections say the same of that stage: written down, and not acted on. Two
+  deferred things, an indent control and a theme switch, were also only a sentence in a spec and a
+  line in the log. A deferral is not kept until it is a card.
+- (claude) I waited for the production release by watching its run on GitHub, and nothing on the
+  receipt says the pin was released. The pull request that renamed Jamie's inventory could not be
+  recorded at all: Context Manager cannot read that repository. The receipt ends at the merge and
+  at the project's own repositories, and this work ended one step past both.
 
 ---
 
