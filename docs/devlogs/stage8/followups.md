@@ -155,6 +155,7 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   `decorative` (a seed in that repository's pool).
   - 2026-12-21: the link is a step on
     [the card](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md).
+  - **Ruled** 2026-12-21 (Jamie): "new tab is what I prefer". It stays as built.
 
 ## Phase 8
 

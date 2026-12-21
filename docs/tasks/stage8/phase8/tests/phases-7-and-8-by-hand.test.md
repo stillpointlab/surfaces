@@ -28,8 +28,8 @@ tags: [formats, apps, polish]
 - [ ] **Code editor.** In a file indented with tabs, Tab types a tab. In a file indented with four
       spaces, Tab adds four and Shift+Tab takes four.
 - [ ] **md editor.** Rest the pointer on a link: the hint reads "⌘-click to follow". ⌘-click
-      follows it, in a tab of its own. That it opens a new tab here, where the local host stays
-      in its pane, is yours to confirm.
+      follows it, in a tab of its own, where the local host stays in its pane (Jamie, 2026-12-21:
+      "new tab is what I prefer").
 - [ ] A picture that sits beside a note in its repository shows in the editor.
 - [ ] **Sheet editor.** ⌘C and ⌘V copy and paste cells in the grid, and to and from a spreadsheet
       application.
