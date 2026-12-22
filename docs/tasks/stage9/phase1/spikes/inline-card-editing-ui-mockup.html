@@ -1,0 +1,2711 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tasks App — Stage 9 Inline Card Editing Mockup</title>
+    <style>
+      /* Surfaces design tokens scoped on .spl-app (matching packages/common/src/styles/_tokens.scss)
+         with automatic host theme sync plus manual Light / Dark preview toggle. */
+      .spl-app[data-theme='light'] {
+        --spl-background-primary: #ffffff;
+        --spl-background-secondary: #f5f5f5;
+        --spl-background-muted: #f8f8f8;
+        --spl-background-hover: #eceef1;
+        --spl-background-selected: #eef4f2;
+        --spl-header-bg: #f6f8fa;
+        --spl-surface-overlay: #ffffff;
+
+        --spl-text-primary: #111111;
+        --spl-text-secondary: #333333;
+        --spl-text-color: #3d4147;
+        --spl-text-muted: #666c75;
+
+        --spl-border-color: #e5e7eb;
+        --spl-border-light: #d8dce2;
+        --spl-border-dark: #c4c9d2;
+
+        --spl-primary-color: #2f6b5b;
+        --spl-primary-blue: #0969da;
+        --spl-button-bg: #2f6b5b;
+        --spl-button-text: #ffffff;
+        --spl-focus-ring: #0969da;
+
+        --spl-error-color: #cf222e;
+        --spl-error-bg: #ffebe9;
+        --spl-warning-color: #9a6700;
+        --spl-warning-bg: #fff8c5;
+        --spl-success-color: #1a7f37;
+        --spl-success-bg: #dafbe1;
+        --spl-alert-color: #d9662b;
+        --spl-gold-color: #b98a24;
+        --spl-code-bg: #f3f4f6;
+        --spl-diff-add-bg: #e6ffec;
+        --spl-diff-del-bg: #ffebe9;
+        --spl-popover-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+      }
+
+      .spl-app[data-theme='dark'] {
+        --spl-background-primary: #16181d;
+        --spl-background-secondary: #101216;
+        --spl-background-muted: #1b1e25;
+        --spl-background-hover: #252933;
+        --spl-background-selected: #1c2b27;
+        --spl-header-bg: #1c2028;
+        --spl-surface-overlay: #20242d;
+
+        --spl-text-primary: #f0f2f5;
+        --spl-text-secondary: #d4d8e0;
+        --spl-text-color: #c5cbd6;
+        --spl-text-muted: #8b94a5;
+
+        --spl-border-color: #282d37;
+        --spl-border-light: #333946;
+        --spl-border-dark: #454e60;
+
+        --spl-primary-color: #4aa089;
+        --spl-primary-blue: #58a6ff;
+        --spl-button-bg: #357a68;
+        --spl-button-text: #ffffff;
+        --spl-focus-ring: #58a6ff;
+
+        --spl-error-color: #f87171;
+        --spl-error-bg: rgba(248, 113, 113, 0.14);
+        --spl-warning-color: #e3b341;
+        --spl-warning-bg: rgba(227, 179, 65, 0.14);
+        --spl-success-color: #4ade80;
+        --spl-success-bg: rgba(74, 222, 128, 0.14);
+        --spl-alert-color: #fb923c;
+        --spl-gold-color: #eab308;
+        --spl-code-bg: #222630;
+        --spl-diff-add-bg: rgba(74, 222, 128, 0.13);
+        --spl-diff-del-bg: rgba(248, 113, 113, 0.13);
+        --spl-popover-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+
+      .spl-app {
+        min-height: 100vh;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-size: 13px;
+        line-height: 1.45;
+        background: var(--spl-background-secondary);
+        color: var(--spl-text-primary);
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Mockup control strip (clearly labeled as prototype controls, not app chrome) */
+      .proto-bar {
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        padding: 6px 14px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+      }
+
+      .proto-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .proto-tag {
+        padding: 1px 6px;
+        border-radius: 3px;
+        background: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+
+      .segmented {
+        display: inline-flex;
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 4px;
+        overflow: hidden;
+        background: var(--spl-background-muted);
+      }
+
+      .segmented button {
+        border: none;
+        border-right: 1px solid var(--spl-border-light);
+        background: transparent;
+        color: var(--spl-text-muted);
+        padding: 3px 9px;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .segmented button:last-child {
+        border-right: none;
+      }
+
+      .segmented button:hover:not(:disabled) {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+      }
+
+      .segmented button.is-active {
+        background: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .segmented button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      /* Main page shell (matches spl-tasks-app shell.scss) */
+      .page {
+        width: 100%;
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 12px 16px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .box {
+        background: var(--spl-background-primary);
+        border: 1px solid var(--spl-border-light);
+        border-radius: 6px;
+      }
+
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      .muted {
+        color: var(--spl-text-muted);
+      }
+
+      .small {
+        font-size: 12px;
+      }
+
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .row-between {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: var(--spl-text-primary);
+      }
+
+      .btn {
+        padding: 3px 9px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-dark);
+        background: var(--spl-background-muted);
+        color: var(--spl-text-primary);
+        font-size: 12px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--spl-background-hover);
+      }
+
+      .btn:focus-visible {
+        outline: 2px solid var(--spl-focus-ring);
+        outline-offset: 1px;
+      }
+
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: var(--spl-button-bg);
+        border-color: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--spl-button-bg);
+        filter: brightness(1.09);
+      }
+
+      .btn-dashed {
+        border-style: dashed;
+        background: transparent;
+        color: var(--spl-text-muted);
+      }
+
+      .btn-dashed:hover {
+        color: var(--spl-text-primary);
+      }
+
+      .btn-ghost {
+        border: none;
+        background: transparent;
+        color: var(--spl-text-muted);
+        padding: 2px 6px;
+        border-radius: 4px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+      }
+
+      .btn-ghost:hover:not(:disabled) {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+      }
+
+      .btn.is-active {
+        background: var(--spl-button-bg);
+        border-color: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .count-badge {
+        padding: 0 5px;
+        border-radius: 3px;
+        background: var(--spl-background-secondary);
+        color: var(--spl-text-muted);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .btn.is-active .count-badge {
+        background: rgba(255, 255, 255, 0.22);
+        color: var(--spl-button-text);
+      }
+
+      /* Top bar */
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .repo-title {
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .dirty-summary {
+        font-size: 12px;
+        color: var(--spl-warning-color);
+      }
+
+      /* Merged header section (Stage 8 layout) */
+      .nav-section {
+        padding: 7px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .nav-sep {
+        color: var(--spl-border-dark);
+        margin: 0 2px;
+        user-select: none;
+      }
+
+      .pill-btn {
+        padding: 2px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-light);
+        background: var(--spl-background-muted);
+        color: var(--spl-text-muted);
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .pill-btn:hover {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+      }
+
+      .pill-btn.is-active {
+        border-color: var(--spl-button-bg);
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+        font-weight: 600;
+      }
+
+      /* Workspace container: side-by-side with resizable divider on wide viewports,
+         automatically switching to In-place Page below the breakpoint (1100px). */
+      .workspace {
+        display: flex;
+        gap: 0;
+        align-items: stretch;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .board-pane {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .workspace.is-split .board-pane {
+        flex: 0 0 var(--split-left, 54%);
+        min-width: 340px;
+      }
+
+      .split-divider {
+        display: none;
+        width: 12px;
+        flex: 0 0 12px;
+        cursor: col-resize;
+        position: relative;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        user-select: none;
+      }
+
+      .split-divider::before {
+        content: '';
+        width: 3px;
+        height: 44px;
+        border-radius: 999px;
+        background: var(--spl-border-dark);
+        transition:
+          background-color 0.12s ease,
+          height 0.12s ease;
+      }
+
+      .split-divider:hover::before,
+      .split-divider.is-dragging::before {
+        background: var(--spl-primary-color);
+        height: 72px;
+      }
+
+      .workspace.is-split .split-divider {
+        display: flex;
+      }
+
+      .workspace.is-split .doc-pane {
+        flex: 1 1 0;
+        min-width: 320px;
+        position: sticky;
+        top: 12px;
+        max-height: calc(100vh - 76px);
+      }
+
+      .workspace.is-full-doc .board-pane,
+      .workspace.is-full-doc .split-divider {
+        display: none;
+      }
+
+      .workspace.is-full-doc .doc-pane {
+        flex: 1 1 100%;
+        min-height: 620px;
+      }
+
+      body.is-resizing,
+      body.is-resizing * {
+        cursor: col-resize !important;
+        user-select: none !important;
+      }
+
+      /* Sheet Matrix Table */
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      table.sheet-matrix {
+        width: 100%;
+        min-width: 620px;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+
+      .sheet-matrix thead th {
+        background: var(--spl-header-bg);
+        padding: 6px 10px;
+        text-align: left;
+        font-size: 12px;
+        font-weight: 600;
+        border-bottom: 1px solid var(--spl-border-light);
+      }
+
+      .sheet-matrix thead th + th {
+        border-left: 1px solid var(--spl-border-light);
+      }
+
+      .sheet-matrix tr.phase-header-row td {
+        background: var(--spl-header-bg);
+        padding: 4px 10px;
+        border-top: 1px solid var(--spl-border-light);
+        font-size: 12px;
+      }
+
+      .sheet-matrix tbody > tr.phase-header-row:first-child td {
+        border-top: none;
+      }
+
+      .sheet-matrix tr.phase-cards-row td {
+        vertical-align: top;
+        padding: 0;
+        border-top: 1px solid var(--spl-border-color);
+        background: var(--spl-background-primary);
+      }
+
+      .sheet-matrix tr.phase-cards-row td + td {
+        border-left: 1px solid var(--spl-border-light);
+      }
+
+      .current-tag {
+        padding: 0 5px;
+        border-radius: 3px;
+        border: 1px solid var(--spl-button-bg);
+        background: var(--spl-success-bg);
+        color: var(--spl-success-color);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .empty-cell {
+        padding: 5px 10px;
+        color: var(--spl-text-muted);
+        opacity: 0.35;
+        user-select: none;
+        font-size: 12px;
+      }
+
+      /* Cards: 1-line compact by default, expanding cleanly on single-click selection */
+      .card-item {
+        border-top: 1px solid var(--spl-border-color);
+        background: var(--spl-background-primary);
+        transition: background-color 0.12s ease;
+        user-select: none;
+      }
+
+      .card-item:first-child {
+        border-top: none;
+      }
+
+      .card-item:hover:not(.is-selected) {
+        background: var(--spl-background-hover);
+      }
+
+      .card-item.is-selected {
+        background: var(--spl-background-selected);
+        outline: 1.5px solid var(--spl-primary-color);
+        outline-offset: -1.5px;
+        position: relative;
+        z-index: 1;
+      }
+
+      .card-item.is-open-doc {
+        box-shadow: inset 3px 0 0 var(--spl-primary-blue) !important;
+      }
+
+      /* Kind stripes (matching board.scss) */
+      .kind-stripe-seed {
+        box-shadow: inset 3px 0 0 var(--spl-gold-color);
+      }
+      .kind-stripe-spike {
+        box-shadow: inset 3px 0 0 var(--spl-alert-color);
+      }
+      .kind-stripe-brief {
+        box-shadow: inset 3px 0 0 var(--spl-primary-blue);
+      }
+      .kind-stripe-spec {
+        box-shadow: inset 3px 0 0 var(--spl-error-color);
+      }
+      .kind-stripe-review {
+        box-shadow: inset 3px 0 0 var(--spl-success-color);
+      }
+      .kind-stripe-test {
+        box-shadow: inset 3px 0 0 var(--spl-text-muted);
+      }
+
+      .card-main-row {
+        min-height: 27px;
+        padding: 4px 8px 4px 9px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+
+      .card-item.is-selected .card-main-row {
+        align-items: flex-start;
+        padding-top: 7px;
+        padding-bottom: 4px;
+      }
+
+      .kind-code {
+        width: 20px;
+        flex-shrink: 0;
+        text-align: center;
+        font-size: 11px;
+        text-transform: uppercase;
+        color: var(--spl-text-muted);
+      }
+
+      .card-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--spl-text-primary);
+      }
+
+      .card-item.is-selected .card-title {
+        white-space: normal;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+
+      .status-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .dot-dirty {
+        color: var(--spl-warning-color);
+        font-weight: 700;
+      }
+
+      .dot-blocked {
+        color: var(--spl-error-color);
+      }
+
+      .pr-chip {
+        padding: 0 4px;
+        border-radius: 3px;
+        border: 1px solid var(--spl-border-dark);
+        color: var(--spl-primary-blue);
+        font-size: 11px;
+        line-height: 1.35;
+      }
+
+      .pr-chip.merged {
+        border-color: var(--spl-success-color);
+        color: var(--spl-success-color);
+      }
+
+      .pr-chip.checkin {
+        border-color: var(--spl-alert-color);
+        color: var(--spl-alert-color);
+        font-weight: 600;
+      }
+
+      .row-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+
+      .icon-btn {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--spl-text-muted);
+        border-radius: 4px;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .icon-btn:hover {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+        border-color: var(--spl-border-light);
+      }
+
+      .icon-btn.icon-btn-accent {
+        color: var(--spl-button-text);
+        background: var(--spl-button-bg);
+        border-color: var(--spl-button-bg);
+      }
+
+      .icon-btn.icon-btn-accent:hover {
+        filter: brightness(1.1);
+      }
+
+      .card-item:not(.is-selected) .menu-trigger {
+        opacity: 0.4;
+      }
+
+      .card-item:hover .menu-trigger,
+      .card-item.is-selected .menu-trigger {
+        opacity: 1;
+      }
+
+      /* Expanded card detail drawer (inside the selected card) */
+      .card-detail {
+        padding: 2px 10px 9px 35px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12px;
+        cursor: default;
+      }
+
+      .card-excerpt {
+        margin: 0;
+        color: var(--spl-text-secondary);
+        font-size: 12px;
+        line-height: 1.45;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .card-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .tag-chip {
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px solid var(--spl-border-light);
+        background: var(--spl-background-primary);
+        color: var(--spl-text-secondary);
+        font-size: 11px;
+      }
+
+      .meta-pill {
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 11px;
+        background: var(--spl-background-primary);
+        border: 1px solid var(--spl-border-light);
+        color: var(--spl-text-muted);
+      }
+
+      .meta-pill.is-warning {
+        background: var(--spl-warning-bg);
+        border-color: var(--spl-warning-color);
+        color: var(--spl-warning-color);
+      }
+
+      .meta-pill.is-error {
+        background: var(--spl-error-bg);
+        border-color: var(--spl-error-color);
+        color: var(--spl-error-color);
+      }
+
+      .meta-pill.is-success {
+        background: var(--spl-success-bg);
+        border-color: var(--spl-success-color);
+        color: var(--spl-success-color);
+      }
+
+      .card-detail-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        padding-top: 4px;
+        border-top: 1px solid var(--spl-border-color);
+      }
+
+      .card-path {
+        font-size: 11px;
+        color: var(--spl-text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 100%;
+      }
+
+      .card-detail-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      /* Backlog view */
+      .backlog-header {
+        padding: 6px 10px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        font-size: 12px;
+      }
+
+      .rank-num {
+        width: 22px;
+        text-align: right;
+        color: var(--spl-text-muted);
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+
+      /* =========================================================================
+         In-app Document Pane (Surfaces <md-preview> / <md-editor> / Changes diff)
+         ========================================================================= */
+      .doc-pane {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .doc-pane.hidden {
+        display: none;
+      }
+
+      .doc-header {
+        padding: 8px 12px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .doc-header-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .doc-title-stack {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .doc-title-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .doc-title {
+        font-weight: 600;
+        font-size: 13px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .doc-path-line {
+        font-size: 11px;
+        color: var(--spl-text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .doc-header-right {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .unsaved-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: var(--spl-warning-bg);
+        color: var(--spl-warning-color);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .doc-body {
+        flex: 1;
+        overflow-y: auto;
+        background: var(--spl-background-primary);
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Surfaces <md-editor> look (matches packages/formats/md/src/editor/editor.scss) */
+      .md-editor-shell {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 460px;
+      }
+
+      .md-editor-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 10px;
+        background: var(--spl-background-muted);
+        border-bottom: 1px solid var(--spl-border-light);
+      }
+
+      .tb-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .tb-sep {
+        width: 1px;
+        height: 18px;
+        background: var(--spl-border-light);
+        margin: 0 4px;
+      }
+
+      .tb-btn {
+        min-width: 26px;
+        height: 24px;
+        padding: 0 6px;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        background: transparent;
+        color: var(--spl-text-color);
+        font-size: 12px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .tb-btn:hover {
+        background: var(--spl-background-primary);
+        border-color: var(--spl-border-light);
+        color: var(--spl-text-primary);
+      }
+
+      .tb-spacer {
+        flex: 1;
+      }
+
+      .raw-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--spl-text-secondary);
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .md-editor-surface {
+        flex: 1;
+        padding: 16px 24px 24px;
+        max-width: 860px;
+        width: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      /* Frontmatter chip in editor (matches .md-frontmatter-chip in editor.scss) */
+      .md-fm-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border: 1px solid var(--spl-border-light);
+        border-radius: 999px;
+        background: var(--spl-background-muted);
+        color: var(--spl-text-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px;
+        cursor: pointer;
+        align-self: flex-start;
+      }
+
+      .md-fm-chip:hover {
+        background: var(--spl-background-hover);
+        border-color: var(--spl-border-dark);
+        color: var(--spl-text-primary);
+      }
+
+      .md-fm-editor {
+        width: 100%;
+        min-height: 92px;
+        padding: 8px 10px;
+        border: 1px dashed var(--spl-border-dark);
+        border-radius: 5px;
+        background: var(--spl-background-muted);
+        color: var(--spl-text-primary);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+        resize: vertical;
+      }
+
+      .md-fm-editor:focus {
+        outline: 1.5px solid var(--spl-focus-ring);
+        border-color: var(--spl-focus-ring);
+      }
+
+      .md-wysiwyg-area {
+        flex: 1;
+        min-height: 320px;
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid var(--spl-border-color);
+        border-radius: 5px;
+        background: var(--spl-background-primary);
+        color: var(--spl-text-primary);
+        font-size: 13.5px;
+        line-height: 1.65;
+        resize: vertical;
+      }
+
+      .md-wysiwyg-area:focus {
+        outline: 1.5px solid var(--spl-focus-ring);
+        border-color: var(--spl-focus-ring);
+      }
+
+      .md-raw-area {
+        flex: 1;
+        min-height: 440px;
+        width: 100%;
+        padding: 14px 18px;
+        border: none;
+        background: var(--spl-background-primary);
+        color: var(--spl-text-primary);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        resize: vertical;
+      }
+
+      .md-raw-area:focus {
+        outline: none;
+      }
+
+      /* Changes diff view */
+      .diff-wrap {
+        padding: 14px 18px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .diff-line {
+        padding: 1px 8px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .diff-line.add {
+        background: var(--spl-diff-add-bg);
+        color: var(--spl-success-color);
+      }
+
+      .diff-line.del {
+        background: var(--spl-diff-del-bg);
+        color: var(--spl-error-color);
+      }
+
+      .diff-line.ctx {
+        color: var(--spl-text-muted);
+      }
+
+      /* Footer / Guide strip */
+      .footer {
+        padding: 7px 12px;
+        font-size: 12px;
+      }
+
+      .toast {
+        color: var(--spl-primary-blue);
+        font-weight: 500;
+      }
+
+      /* Popover menu & modal dialog */
+      .popover {
+        position: fixed;
+        z-index: 60;
+        min-width: 210px;
+        background: var(--spl-surface-overlay);
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 6px;
+        box-shadow: var(--spl-popover-shadow);
+        padding: 4px 0;
+        font-size: 12px;
+      }
+
+      .popover.hidden {
+        display: none;
+      }
+
+      .popover-header {
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--spl-text-muted);
+      }
+
+      .popover-divider {
+        margin: 4px 0;
+        border-top: 1px solid var(--spl-border-color);
+      }
+
+      .popover-item {
+        width: 100%;
+        border: none;
+        background: transparent;
+        color: var(--spl-text-primary);
+        text-align: left;
+        padding: 5px 10px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .popover-item:hover {
+        background: var(--spl-background-hover);
+      }
+
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 80;
+        padding: 16px;
+      }
+
+      .modal-backdrop.hidden {
+        display: none;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 480px;
+        background: var(--spl-surface-overlay);
+        color: var(--spl-text-primary);
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 8px;
+        box-shadow: var(--spl-popover-shadow);
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .modal-card h3 {
+        margin: 0;
+        font-size: 15px;
+      }
+
+      .modal-card p {
+        margin: 0;
+        color: var(--spl-text-secondary);
+        font-size: 13px;
+      }
+
+      .modal-list {
+        list-style: none;
+        margin: 0;
+        padding: 8px 10px;
+        border: 1px solid var(--spl-border-light);
+        border-radius: 5px;
+        background: var(--spl-background-muted);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 12px;
+      }
+
+      .modal-note {
+        padding: 8px 10px;
+        border-radius: 5px;
+        background: var(--spl-warning-bg);
+        border: 1px solid var(--spl-warning-color);
+        color: var(--spl-warning-color);
+        font-size: 12px;
+      }
+
+      .kbd {
+        display: inline-block;
+        padding: 0 4px;
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 3px;
+        background: var(--spl-background-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        color: var(--spl-text-secondary);
+      }
+
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="spl-app" data-theme="light">
+      <!-- Prototype Control Bar -->
+      <div class="proto-bar">
+        <div class="proto-group">
+          <span class="proto-tag">UI Spike Mockup</span>
+        </div>
+        <div class="proto-group">
+          <div class="segmented" role="group" aria-label="Simulated host environment">
+            <button
+              type="button"
+              id="host-cm"
+              class="is-active"
+              title="Simulates Context Manager (tracked cards link on edit, PR check-in)"
+            >
+              Host: Context Manager
+            </button>
+            <button
+              type="button"
+              id="host-local"
+              title="Simulates Surfaces Local Runner (direct disk save, git commit)"
+            >
+              Host: Local Runner
+            </button>
+          </div>
+          <button type="button" id="btn-theme" class="btn">☾ Dark</button>
+        </div>
+      </div>
+
+      <!-- Simulated <spl-tasks-app> Shell -->
+      <div class="page">
+        <header class="topbar">
+          <div class="topbar-left">
+            <span class="repo-title">Tasks</span>
+            <span id="host-location" class="small mono muted">stillpointlab/surfaces</span>
+          </div>
+          <div class="row">
+            <button id="btn-refresh" type="button" class="btn">⟳ Refresh</button>
+            <button id="btn-settings" type="button" class="btn">⚙ Settings</button>
+            <span id="dirty-summary" class="dirty-summary hidden"></span>
+            <button id="btn-checkin" type="button" class="btn btn-primary hidden"></button>
+          </div>
+        </header>
+
+        <!-- Merged Stage + Phase header (hidden only when in full-page document view) -->
+        <section id="nav-section" class="box nav-section">
+          <nav class="row-between">
+            <div class="row" id="nav-tabs"></div>
+            <span id="card-counter" class="small muted"></span>
+          </nav>
+          <div class="row-between">
+            <div class="row" id="phase-filter-bar"></div>
+          </div>
+        </section>
+
+        <!-- Workspace: Board + Resizable Divider + Inline Document Editor -->
+        <div id="workspace" class="workspace">
+          <main id="board-pane" class="board-pane"></main>
+          <div
+            id="split-divider"
+            class="split-divider"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize board and editor panes"
+            title="Drag to resize · Double-click to reset"
+          ></div>
+          <section id="doc-pane" class="box doc-pane hidden" aria-label="Task document"></section>
+        </div>
+
+        <footer class="box footer row-between muted">
+          <span class="small">Tasks App — Stage 9 UI prototype</span>
+          <span id="toast" class="toast"></span>
+        </footer>
+      </div>
+
+      <div id="popover-menu" class="popover hidden"></div>
+      <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+    </div>
+
+    <script>
+      const COLUMNS = [
+        { id: 'todo', label: 'Todo' },
+        { id: 'in-progress', label: 'In progress' },
+        { id: 'done', label: 'Done' },
+      ];
+
+      const KIND_BADGE = {
+        seed: 'sd',
+        spike: 'sk',
+        brief: 'b',
+        spec: 'sp',
+        review: 'r',
+        test: 't',
+      };
+
+      const STAGES = [
+        {
+          stage: 8,
+          label: 'Stage 8',
+          phases: [
+            {
+              phase: 5,
+              isCurrent: false,
+              cards: [
+                {
+                  id: 's8p5-1',
+                  kind: 'spec',
+                  title: 'Light/dark theme polish and local validation',
+                  path: 'docs/tasks/stage8/phase5/specs/light-dark-theme-and-local-validation.md',
+                  col: 'done',
+                  tags: ['apps', 'polish'],
+                  tracked: true,
+                  pr: '#292',
+                  prState: 'merged',
+                  completed: '2026-12-20',
+                  frontmatter:
+                    'column: done\npr: stillpointlab/surfaces#292\ncompleted: 2026-12-20\ntags: [apps, polish]',
+                  body:
+                    '# Spec: Light/dark theme polish and local validation\n\n' +
+                    'Verified every Stage 8 surface across light and dark `--spl-*` schemes in both local runner and Context Manager.\n\n' +
+                    '## Highlights\n' +
+                    '- Unified Sheet Matrix borders and kind stripes meet AA contrast in both schemes.\n' +
+                    '- Responsive horizontal scroll preserves column legibility on narrow viewports.\n' +
+                    '- Drag-and-drop cancels cleanly on `Escape`.',
+                },
+                {
+                  id: 's8p5-2',
+                  kind: 'test',
+                  title: 'Stage 8 validation walk (local + CM)',
+                  path: 'docs/tasks/stage8/phase5/tests/stage-8-validation.test.md',
+                  col: 'done',
+                  tags: ['apps', 'docs'],
+                  tracked: true,
+                  completed: '2026-12-20',
+                  frontmatter: 'column: done\ncompleted: 2026-12-20\ntags: [apps, docs]',
+                  body:
+                    '# Test plan: Stage 8 validation\n\n' +
+                    'Walked end-to-end behind the Context Manager feature flag:\n\n' +
+                    '- [x] Stage-only landing & `/backlog` navigation\n' +
+                    '- [x] Infix boolean tag filter synced with visual builder\n' +
+                    '- [x] Unified Sheet Matrix drag across columns & phases',
+                },
+              ],
+            },
+            {
+              phase: 6,
+              isCurrent: false,
+              cards: [
+                {
+                  id: 's8p6-1',
+                  kind: 'spec',
+                  title: 'Context Manager adopts Stage 8 Tasks redesign',
+                  path: 'docs/tasks/stage8/phase6/specs/context-manager-adopts-tasks-redesign.md',
+                  col: 'done',
+                  tags: ['apps', 'host-contract', 'code'],
+                  tracked: true,
+                  pr: '#1412',
+                  prState: 'merged',
+                  completed: '2026-12-19',
+                  frontmatter:
+                    'column: done\npr: stillpointlab/context-manager#1412\ncompleted: 2026-12-19\ntags: [apps, host-contract, code]',
+                  body:
+                    '# Spec: Context Manager adopts Stage 8 Tasks redesign\n\n' +
+                    'Bumped `packages/surfaces` pin and added `{ type: "pool" }` overlay support for `/backlog`.\n\n' +
+                    '> Currently gated behind a Context Manager feature flag while preparing for general rollout.',
+                },
+              ],
+            },
+          ],
+        },
+        {
+          stage: 9,
+          label: 'Stage 9',
+          phases: [
+            {
+              phase: 1,
+              isCurrent: true,
+              cards: [
+                {
+                  id: 's9p1-1',
+                  kind: 'spike',
+                  title: 'Inline card preview & unlocked Markdown editing UI',
+                  path: 'docs/tasks/stage9/phase1/spikes/inline-card-editing-ui.md',
+                  col: 'in-progress',
+                  tags: ['apps', 'feature', 'polish'],
+                  tracked: true,
+                  frontmatter:
+                    'column: in-progress\ncreated: 2026-12-22\ntags: [apps, feature, polish]',
+                  body:
+                    '# Spike: Inline card preview & unlocked Markdown editing UI\n\n' +
+                    '## Question\n' +
+                    'How should viewing and editing a task card feel inside `<spl-tasks-app>` so it works identically in **Context Manager** and **Local Runner**, without hitting the locked-app wall?\n\n' +
+                    '## Proposed Gestures\n' +
+                    '- **Single click** selects the card and expands it in place (tags, file path, excerpt, status, plus `Preview` and `Edit` icons).\n' +
+                    '- **Double click** opens the card in `<md-preview>` inside the Tasks app.\n' +
+                    '- **Edit** replaces `<md-preview>` in place with `<md-editor>` (WYSIWYG + Raw + collapsible frontmatter chip) — never read-only/locked.\n' +
+                    '- **Back / Close** returns to the exact Stage, Phase filter, Tag filter, and selected card.\n\n' +
+                    '## Open Questions\n' +
+                    '1. Should the document view replace the board in place (File Explorer style) or open in a split side panel?\n' +
+                    '2. When editing a `tracked` card in CM, should linking happen on entering Edit or on first Save?',
+                },
+                {
+                  id: 's9p1-2',
+                  kind: 'spike',
+                  title: 'Git PR amendment & agent review follow-up flow',
+                  path: 'docs/tasks/stage9/phase1/spikes/git-pr-amendment-flow.md',
+                  col: 'todo',
+                  tags: ['apps', 'host-contract', 'major-feature'],
+                  tracked: false,
+                  dirty: true,
+                  checkinPr: '#318',
+                  frontmatter:
+                    'column: todo\ncreated: 2026-12-22\ntags: [apps, host-contract, major-feature]',
+                  body:
+                    '# Spike: Git PR amendment & agent review follow-up flow\n\n' +
+                    '## Problem\n' +
+                    'Today, publishing a card edit in Context Manager creates a fresh PR. If an agent reviews that PR or pushes commits to its branch, Jamie cannot amend the card onto that open PR from the Tasks app.\n\n' +
+                    '## Areas to explore\n' +
+                    '- Detecting an open PR for a card or check-in batch and offering **Push to open PR #N** vs **Open new PR**.\n' +
+                    '- Pulling/refreshing agent commits made on the PR branch before editing.\n' +
+                    '- Aligning CM PR-branch awareness with Local Runner branch switching (`git-in-the-local-host-revisited.md`).',
+                },
+                {
+                  id: 's9p1-3',
+                  kind: 'brief',
+                  title: 'Stage 9: In-app task editing & iterative git workflow',
+                  path: 'docs/tasks/stage9/phase1/briefs/in_app_editing_and_git.md',
+                  col: 'todo',
+                  tags: ['apps', 'feature', 'major-feature'],
+                  tracked: true,
+                  blocked: 'Waiting on UI & Git spikes',
+                  frontmatter:
+                    'column: todo\nblocked: Waiting on UI & Git spikes\ntags: [apps, feature, major-feature]',
+                  body:
+                    '# Brief: In-app task editing & iterative git workflow\n\n' +
+                    'Distill both Stage 9 spikes into an ordered sequence of UI phases (`N`) followed by Git integration phases (`M`).\n\n' +
+                    '```yaml\n' +
+                    'phases:\n' +
+                    '  - phase2: Single-click card selection & expanded detail view\n' +
+                    '  - phase3: In-app <md-preview> & unlocked <md-editor> surface\n' +
+                    '  - phase4: Context Manager & Local Runner host adoption\n' +
+                    '  - phase5+: Git PR amendment & branch-aware check-in\n' +
+                    '```',
+                },
+              ],
+            },
+            {
+              phase: 2,
+              isCurrent: false,
+              cards: [
+                {
+                  id: 's9p2-1',
+                  kind: 'spec',
+                  title: 'Expandable selected card row (Stage Matrix & Backlog)',
+                  path: 'docs/tasks/stage9/phase2/specs/expandable-selected-card.md',
+                  col: 'todo',
+                  tags: ['apps', 'polish'],
+                  tracked: true,
+                  frontmatter: 'column: todo\ntags: [apps, polish]',
+                  body:
+                    '# Spec: Expandable selected card row\n\n' +
+                    'Single-clicking a card highlights and expands it in place without breaking pointer drag or double-click.\n\n' +
+                    '- Shows full title, tags, file path, status metadata, and Preview / Edit buttons.\n' +
+                    '- Works identically in `<spl-task-board>` and `<spl-tasks-backlog>`.',
+                },
+                {
+                  id: 's9p2-2',
+                  kind: 'spec',
+                  title: 'In-app Markdown Preview and unlocked Editor view',
+                  path: 'docs/tasks/stage9/phase2/specs/in-app-markdown-editor.md',
+                  col: 'todo',
+                  tags: ['apps', 'formats', 'host-contract'],
+                  tracked: true,
+                  frontmatter: 'column: todo\ntags: [apps, formats, host-contract]',
+                  body:
+                    '# Spec: In-app Markdown Preview and unlocked Editor view\n\n' +
+                    'Mounts `@stillpointlab/md-format` preview and ProseMirror editor directly inside `<spl-tasks-app>`.\n\n' +
+                    '- Replaces the old `<pre>` tracked-preview modal and CM redirect.\n' +
+                    '- Host ops `read-file` and `write-card-file` bypass the app-folder read-only lock for card `.md` files while keeping `tasks.yaml` and structural deletes protected.',
+                },
+              ],
+            },
+          ],
+        },
+      ];
+
+      const BACKLOG_CARDS = [
+        {
+          id: 'b-1',
+          kind: 'seed',
+          title: 'Edit and Back navigation when opening an app card in local host',
+          path: 'docs/tasks/unassigned/seeds/local-host-card-edit-and-back-nav.md',
+          tags: ['apps', 'polish', 'host-contract'],
+          tracked: true,
+          frontmatter: 'created: 2026-12-19\ntags: [apps, polish, host-contract]',
+          body:
+            '# Edit and Back navigation when opening an app card in local host\n\n' +
+            'From Jamie’s Stage 8 Phase 4 feel check: double-clicking a card in the local host opens a read-only preview with no Edit button and no in-page return to the Tasks board.\n\n' +
+            'Superseded directly by in-app Preview & unlocked Markdown Editor in Stage 9!',
+        },
+        {
+          id: 'b-2',
+          kind: 'seed',
+          title: 'Check-in diff when moving or editing tasks',
+          path: 'docs/tasks/unassigned/seeds/check-in-diff.md',
+          tags: ['feature', 'apps'],
+          tracked: true,
+          frontmatter: 'created: 2026-08-11\ntags: [feature, apps]',
+          body:
+            '# Check-in diff\n\n' +
+            'When moving or editing tasks, show the file diff inside `<checkin-review>` and inside the card’s own Changes tab.',
+        },
+        {
+          id: 'b-3',
+          kind: 'seed',
+          title: 'Git in the local host, revisited',
+          path: 'docs/tasks/unassigned/seeds/git-in-the-local-host-revisited.md',
+          tags: ['feature', 'major-feature'],
+          tracked: true,
+          frontmatter: 'created: 2026-12-21\ntags: [feature, major-feature]',
+          body:
+            '# Git in the local host, revisited\n\n' +
+            'Git should follow the selected file (walking up to `.git`) and expose branch visibility + switching.',
+        },
+        {
+          id: 'b-4',
+          kind: 'seed',
+          title: 'A title for a Tasks app (tasks.yaml label)',
+          path: 'docs/tasks/unassigned/seeds/a-title-for-a-tasks-app.md',
+          tags: ['apps', 'feature'],
+          tracked: true,
+          frontmatter: 'created: 2026-11-22\ntags: [apps, feature]',
+          body:
+            '# A title for a Tasks app\n\n' +
+            'Allow `tasks.yaml` to declare a human-readable instance title instead of labeling every board only by kind.',
+        },
+      ];
+
+      // Capture clean base snapshots for live diffing
+      const BASE_CONTENT = new Map();
+      function fullMarkdownOf(card) {
+        return `---\n${card.frontmatter.trim()}\n---\n\n${card.body}`;
+      }
+      function allCards() {
+        const list = [];
+        for (const s of STAGES) for (const p of s.phases) list.push(...p.cards);
+        list.push(...BACKLOG_CARDS);
+        return list;
+      }
+      for (const c of allCards()) {
+        BASE_CONTENT.set(c.id, fullMarkdownOf(c));
+      }
+      // Make s9p1-2 look like it already has a small local edit compared to base
+      const s9p12 = allCards().find((c) => c.id === 's9p1-2');
+      if (s9p12) {
+        BASE_CONTENT.set(
+          s9p12.id,
+          `---\ncolumn: todo\ncreated: 2026-12-22\ntags: [apps, host-contract]\n---\n\n` +
+            `# Spike: Git PR amendment & agent review follow-up flow\n\n` +
+            `## Problem\nToday, publishing a card edit in Context Manager creates a fresh PR.\n\n` +
+            `## Areas to explore\n- Detecting an open PR for a card.`
+        );
+      }
+
+      // App state
+      const SPLIT_BREAKPOINT_PX = 1100;
+      let activeTab = 'stage:9';
+      let phaseFilter = null;
+      let selectedCardId = 's9p1-1'; // Pre-select one card so Jamie sees the expanded state immediately
+      let hostMode = 'cm'; // 'cm' | 'local'
+      let forceFullPage = false; // Optional expand-to-full-width toggle on wide viewports
+      let splitPercent = 54; // Board width % in side-by-side mode
+
+      // Open document state
+      let openDoc = null;
+      // { cardId, mode: 'edit' | 'diff', rawMode: boolean, fmOpen: boolean, draftFm: string, draftBody: string, draftRaw: string, dirty: boolean }
+
+      function effectiveLayout() {
+        if (window.innerWidth < SPLIT_BREAKPOINT_PX) return 'page';
+        return forceFullPage ? 'page' : 'split';
+      }
+
+      // Theme initialization synced with Antigravity host if embedded
+      let userToggledTheme = false;
+      function detectHostTheme() {
+        if (document.documentElement.classList.contains('light')) return 'light';
+        if (document.documentElement.classList.contains('dark')) return 'dark';
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light';
+      }
+      function applyTheme(theme) {
+        const app = document.getElementById('app');
+        app.dataset.theme = theme;
+        document.getElementById('btn-theme').textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
+      }
+      applyTheme(detectHostTheme());
+      window.addEventListener('themechange', () => {
+        if (!userToggledTheme) applyTheme(detectHostTheme());
+      });
+
+      function escapeHtml(str) {
+        return String(str).replace(
+          /[&<>"']/g,
+          (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]
+        );
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          el.textContent = '';
+        }, 3400);
+      }
+
+      function findCardById(id) {
+        for (const s of STAGES) {
+          for (const p of s.phases) {
+            const c = p.cards.find((x) => x.id === id);
+            if (c) return { card: c, stage: s, phase: p, area: 'stage' };
+          }
+        }
+        const b = BACKLOG_CARDS.find((x) => x.id === id);
+        if (b) return { card: b, area: 'backlog' };
+        return null;
+      }
+
+      function dirtyCards() {
+        return allCards().filter((c) => c.dirty);
+      }
+
+      function excerptOf(body) {
+        const lines = body
+          .split('\n')
+          .map((l) => l.trim())
+          .filter((l) => l && !l.startsWith('#') && !l.startsWith('```') && !l.startsWith('>'));
+        return lines.slice(0, 2).join(' ').replace(/[*_`]/g, '');
+      }
+
+      function parseFrontmatterKeys(fmText) {
+        const rows = [];
+        for (const line of fmText.split('\n')) {
+          const m = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+          if (m) rows.push([m[1], m[2].trim()]);
+        }
+        return rows;
+      }
+
+      function splitRawMarkdown(raw) {
+        const m = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+        if (!m) return { fm: '', body: raw.trimStart() };
+        return { fm: m[1].trim(), body: m[2].replace(/^\n+/, '') };
+      }
+
+      // Simple line-level diff for the Changes tab
+      function buildDiffLines(baseText, curText) {
+        const a = baseText.split('\n');
+        const b = curText.split('\n');
+        const max = Math.max(a.length, b.length);
+        const rows = [];
+        for (let i = 0; i < max; i++) {
+          if (a[i] === b[i]) {
+            rows.push({ kind: 'ctx', text: '  ' + (b[i] ?? '') });
+          } else {
+            if (a[i] !== undefined) rows.push({ kind: 'del', text: '- ' + a[i] });
+            if (b[i] !== undefined) rows.push({ kind: 'add', text: '+ ' + b[i] });
+          }
+        }
+        return rows;
+      }
+
+      // Unsaved-changes guard when leaving edit mode or switching cards
+      function confirmUnsaved(onProceed) {
+        if (!openDoc || !openDoc.dirty) {
+          onProceed();
+          return;
+        }
+        openModal({
+          title: 'Unsaved edits',
+          body: 'This task document has unsaved edits in the editor. Save them before leaving, or discard?',
+          actions: [
+            { label: 'Keep editing', cls: 'btn', onClick: closeModal },
+            {
+              label: 'Discard changes',
+              cls: 'btn',
+              onClick: () => {
+                openDoc.dirty = false;
+                closeModal();
+                onProceed();
+              },
+            },
+            {
+              label: 'Save & continue',
+              cls: 'btn btn-primary',
+              onClick: () => {
+                saveOpenDoc();
+                closeModal();
+                onProceed();
+              },
+            },
+          ],
+        });
+      }
+
+      function openCardDoc(cardId, mode = 'edit') {
+        const found = findCardById(cardId);
+        if (!found) return;
+        const doOpen = () => {
+          selectedCardId = cardId;
+          const c = found.card;
+          openDoc = {
+            cardId,
+            mode,
+            rawMode: false,
+            fmOpen: false,
+            draftFm: c.frontmatter,
+            draftBody: c.body,
+            draftRaw: fullMarkdownOf(c),
+            dirty: false,
+          };
+          renderAll();
+          if (mode === 'edit') {
+            setTimeout(() => {
+              const area = document.querySelector('.md-wysiwyg-area, .md-raw-area');
+              if (area) area.focus();
+            }, 30);
+          }
+        };
+        if (openDoc && openDoc.cardId === cardId) {
+          if (openDoc.mode === mode) return;
+          if (openDoc.mode === 'edit' && openDoc.dirty && mode !== 'edit') {
+            confirmUnsaved(() => {
+              const c = found.card;
+              openDoc.draftFm = c.frontmatter;
+              openDoc.draftBody = c.body;
+              openDoc.draftRaw = fullMarkdownOf(c);
+              openDoc.mode = mode;
+              renderAll();
+            });
+            return;
+          }
+          openDoc.mode = mode;
+          renderAll();
+          return;
+        }
+        confirmUnsaved(doOpen);
+      }
+
+      function closeCardDoc() {
+        confirmUnsaved(() => {
+          openDoc = null;
+          forceFullPage = false;
+          renderAll();
+          showToast('Returned to Tasks board — selection & filters preserved');
+        });
+      }
+
+      function saveOpenDoc() {
+        if (!openDoc) return;
+        const found = findCardById(openDoc.cardId);
+        if (!found) return;
+        const c = found.card;
+
+        if (openDoc.rawMode) {
+          const split = splitRawMarkdown(openDoc.draftRaw);
+          openDoc.draftFm = split.fm;
+          openDoc.draftBody = split.body;
+        } else {
+          openDoc.draftRaw = `---\n${openDoc.draftFm.trim()}\n---\n\n${openDoc.draftBody}`;
+        }
+
+        c.frontmatter = openDoc.draftFm.trim();
+        c.body = openDoc.draftBody;
+
+        // Live-sync frontmatter metadata back onto the card!
+        const kv = Object.fromEntries(parseFrontmatterKeys(c.frontmatter));
+        if (kv.column && COLUMNS.some((col) => col.id === kv.column)) {
+          c.col = kv.column;
+        }
+        if (kv.tags) {
+          const parsed = kv.tags
+            .replace(/^\[|\]$/g, '')
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean);
+          c.tags = parsed;
+        }
+        if (kv.blocked) c.blocked = kv.blocked;
+        else delete c.blocked;
+
+        // Update title from first H1 if present
+        const h1 = c.body.match(/^#\s+(.+)$/m);
+        if (h1) c.title = h1[1].replace(/^(Spike|Spec|Brief|Test plan):\s*/i, '').trim();
+
+        const wasTracked = !!c.tracked;
+        c.tracked = false;
+        c.dirty = fullMarkdownOf(c) !== BASE_CONTENT.get(c.id);
+        openDoc.dirty = false;
+
+        renderAll();
+        if (hostMode === 'cm') {
+          showToast(
+            wasTracked
+              ? 'Linked tracked card & saved local draft (ready for Check in)'
+              : 'Saved local draft in Context Manager (ready for Check in)'
+          );
+        } else {
+          showToast('Saved to disk in Local Runner (ready to Commit)');
+        }
+      }
+
+      // Popover & Modal helpers
+      function closePopover() {
+        document.getElementById('popover-menu').classList.add('hidden');
+      }
+      function openPopover(anchorEl, items) {
+        const menu = document.getElementById('popover-menu');
+        menu.innerHTML = items
+          .map((item, idx) => {
+            if (item.divider) return `<div class="popover-divider"></div>`;
+            if (item.header) return `<div class="popover-header">${escapeHtml(item.header)}</div>`;
+            return `<button type="button" class="popover-item" data-idx="${idx}">
+              <span>${escapeHtml(item.label)}</span>
+              ${item.hint ? `<span class="muted">${escapeHtml(item.hint)}</span>` : ''}
+            </button>`;
+          })
+          .join('');
+        const rect = anchorEl.getBoundingClientRect();
+        menu.classList.remove('hidden');
+        const left = Math.min(rect.right - 210, window.innerWidth - 220);
+        const top = Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8);
+        menu.style.left = `${Math.max(8, left)}px`;
+        menu.style.top = `${Math.max(8, top)}px`;
+        menu.querySelectorAll('button[data-idx]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const it = items[Number(btn.dataset.idx)];
+            closePopover();
+            if (it.action) it.action();
+          };
+        });
+      }
+      document.addEventListener('click', closePopover);
+
+      function closeModal() {
+        document.getElementById('modal-backdrop').classList.add('hidden');
+      }
+      function openModal({ title, body, listHtml = '', noteHtml = '', actions = [] }) {
+        const back = document.getElementById('modal-backdrop');
+        back.innerHTML = `
+          <div class="modal-card" role="dialog" aria-modal="true">
+            <h3>${escapeHtml(title)}</h3>
+            <p>${body}</p>
+            ${listHtml}
+            ${noteHtml}
+            <div class="row" style="justify-content:flex-end;margin-top:4px;">
+              ${actions
+                .map(
+                  (a, idx) =>
+                    `<button type="button" class="${a.cls}" data-modal-act="${idx}">${escapeHtml(a.label)}</button>`
+                )
+                .join('')}
+            </div>
+          </div>`;
+        back.classList.remove('hidden');
+        back.onclick = (e) => {
+          if (e.target === back) closeModal();
+        };
+        back.querySelectorAll('[data-modal-act]').forEach((btn) => {
+          btn.onclick = () => actions[Number(btn.dataset.modalAct)].onClick();
+        });
+      }
+
+      // Render Topbar
+      function renderTopbar() {
+        document.getElementById('host-location').textContent =
+          hostMode === 'cm' ? 'stillpointlab/surfaces · CM' : '~/code/surfaces · Local Runner';
+        const dirty = dirtyCards();
+        const summary = document.getElementById('dirty-summary');
+        const btn = document.getElementById('btn-checkin');
+        if (dirty.length > 0) {
+          summary.classList.remove('hidden');
+          summary.textContent = `${dirty.length} uncommitted change${dirty.length === 1 ? '' : 's'}`;
+          btn.classList.remove('hidden');
+          btn.textContent =
+            hostMode === 'cm' ? `Check in (${dirty.length})` : `Commit (${dirty.length})`;
+        } else {
+          summary.classList.add('hidden');
+          btn.classList.add('hidden');
+        }
+      }
+
+      // Render Nav + Phase strip
+      function renderNav() {
+        const navSection = document.getElementById('nav-section');
+        const hideNavForFullDoc = openDoc && effectiveLayout() === 'page';
+        navSection.classList.toggle('hidden', !!hideNavForFullDoc);
+        if (hideNavForFullDoc) return;
+
+        const nav = document.getElementById('nav-tabs');
+        const stageBtns = STAGES.map((s) => {
+          const id = `stage:${s.stage}`;
+          const active = activeTab === id ? ' is-active' : '';
+          const hasCurrent = s.phases.some((p) => p.isCurrent);
+          return `<button type="button" data-tab="${id}" class="btn${active}">${s.label}${hasCurrent ? ' ★' : ''}</button>`;
+        }).join('');
+        const backlogActive = activeTab === 'backlog' ? ' is-active' : '';
+        nav.innerHTML = `${stageBtns}<span class="nav-sep">|</span><button type="button" data-tab="backlog" class="btn${backlogActive}">Backlog <span class="count-badge">${BACKLOG_CARDS.length}</span></button><button type="button" id="btn-new-stage" class="btn btn-dashed">+ Stage</button>`;
+        nav.querySelectorAll('button[data-tab]').forEach((b) => {
+          b.onclick = () => {
+            activeTab = b.dataset.tab;
+            phaseFilter = null;
+            renderAll();
+          };
+        });
+        document.getElementById('btn-new-stage').onclick = () =>
+          showToast('Would create Stage 10 via tasks core op');
+
+        const bar = document.getElementById('phase-filter-bar');
+        if (activeTab === 'backlog') {
+          bar.innerHTML = `<span class="small muted">Unassigned pool · ordered list (<span class="mono">unassigned/order.yaml</span>)</span>`;
+        } else {
+          const stageNum = Number(activeTab.split(':')[1]);
+          const stage = STAGES.find((s) => s.stage === stageNum);
+          const pills = [
+            `<button type="button" data-phase="all" class="pill-btn${phaseFilter === null ? ' is-active' : ''}">All phases</button>`,
+            ...stage.phases.map(
+              (p) =>
+                `<button type="button" data-phase="${p.phase}" class="pill-btn${phaseFilter === p.phase ? ' is-active' : ''}">P${p.phase}${p.isCurrent ? ' ★' : ''} (${p.cards.length})</button>`
+            ),
+          ];
+          bar.innerHTML = `<span class="small muted">Phase:</span>${pills.join('')}`;
+          bar.querySelectorAll('button[data-phase]').forEach((btn) => {
+            btn.onclick = () => {
+              phaseFilter = btn.dataset.phase === 'all' ? null : Number(btn.dataset.phase);
+              renderAll();
+            };
+          });
+        }
+      }
+
+      function statusBadgesHtml(c) {
+        const parts = [];
+        if (c.dirty)
+          parts.push(`<span class="dot-dirty" title="Uncommitted local change">●</span>`);
+        if (c.blocked)
+          parts.push(
+            `<span class="dot-blocked" title="Blocked: ${escapeHtml(c.blocked)}">⛔</span>`
+          );
+        if (c.checkinPr) {
+          parts.push(
+            `<span class="pr-chip checkin mono" title="Open check-in PR (Git spike target)">PR ${escapeHtml(c.checkinPr)}</span>`
+          );
+        } else if (c.pr) {
+          parts.push(
+            `<span class="pr-chip mono${c.prState === 'merged' ? ' merged' : ''}">${escapeHtml(c.pr)}</span>`
+          );
+        }
+        return parts.join('');
+      }
+
+      function cardHtml(c, extraLeadHtml = '') {
+        const isSelected = selectedCardId === c.id;
+        const isOpenDoc = openDoc && openDoc.cardId === c.id;
+        const kindLabel = c.kind.charAt(0).toUpperCase() + c.kind.slice(1);
+
+        const detailHtml = isSelected
+          ? `
+          <div class="card-detail" data-detail-for="${c.id}">
+            <p class="card-excerpt">${escapeHtml(excerptOf(c.body))}</p>
+            <div class="card-meta-row">
+              <span class="meta-pill">${escapeHtml(kindLabel)}</span>
+              ${
+                c.dirty
+                  ? `<span class="meta-pill is-warning">● Local draft</span>`
+                  : c.tracked && hostMode === 'cm'
+                    ? `<span class="meta-pill">Tracked in repo</span>`
+                    : `<span class="meta-pill is-success">In sync</span>`
+              }
+              ${c.blocked ? `<span class="meta-pill is-error">⛔ ${escapeHtml(c.blocked)}</span>` : ''}
+              ${c.completed ? `<span class="meta-pill">Done ${escapeHtml(c.completed)}</span>` : ''}
+              ${c.tags.map((t) => `<span class="tag-chip mono">${escapeHtml(t)}</span>`).join('')}
+            </div>
+            <div class="card-detail-footer">
+              <div class="card-detail-actions">
+                <button type="button" class="btn btn-primary" data-card-edit="${c.id}" title="Edit Markdown document">
+                  ✎ Edit
+                </button>
+              </div>
+            </div>
+          </div>`
+          : '';
+
+        return `
+          <div class="card-item kind-stripe-${c.kind}${isSelected ? ' is-selected' : ''}${isOpenDoc ? ' is-open-doc' : ''}" data-card-id="${c.id}">
+            <div class="card-main-row" data-card-row="${c.id}">
+              ${extraLeadHtml}
+              <span class="kind-code mono">${KIND_BADGE[c.kind] || c.kind[0]}</span>
+              <span class="card-title">${escapeHtml(c.title)}</span>
+              <span class="status-group">${statusBadgesHtml(c)}</span>
+              <span class="row-actions">
+                <button type="button" class="icon-btn menu-trigger" data-card-menu="${c.id}" title="Card actions" aria-label="Card actions">⋯</button>
+              </span>
+            </div>
+            ${detailHtml}
+          </div>`;
+      }
+
+      // Render Board or Backlog
+      function renderBoardPane() {
+        const pane = document.getElementById('board-pane');
+        if (activeTab === 'backlog') {
+          document.getElementById('card-counter').textContent =
+            `${BACKLOG_CARDS.length} backlog items`;
+          pane.innerHTML = `
+            <div class="box" style="overflow:hidden;">
+              <div class="backlog-header row-between">
+                <div><strong>Backlog</strong></div>
+                <button type="button" class="btn" id="btn-new-seed">+ New seed</button>
+              </div>
+              <div>
+                ${BACKLOG_CARDS.map((c, idx) =>
+                  cardHtml(c, `<span class="rank-num mono">${idx + 1}</span>`)
+                ).join('')}
+              </div>
+            </div>`;
+          document.getElementById('btn-new-seed').onclick = () =>
+            showToast('Would create a new seed and open it directly in the Markdown editor');
+          wireCardInteractions(pane);
+          return;
+        }
+
+        const stageNum = Number(activeTab.split(':')[1]);
+        const stage = STAGES.find((s) => s.stage === stageNum);
+        const phases =
+          phaseFilter === null ? stage.phases : stage.phases.filter((p) => p.phase === phaseFilter);
+
+        let total = 0;
+        const colTotals = Object.fromEntries(COLUMNS.map((c) => [c.id, 0]));
+        phases.forEach((p) =>
+          p.cards.forEach((c) => {
+            total++;
+            if (colTotals[c.col] !== undefined) colTotals[c.col]++;
+          })
+        );
+        document.getElementById('card-counter').textContent =
+          `${total} ${total === 1 ? 'card' : 'cards'}`;
+
+        const headerCols = COLUMNS.map(
+          (col) => `
+          <th>
+            <div class="row-between">
+              <span>${col.label}</span>
+              <span class="muted" style="font-weight:400;">${colTotals[col.id]}</span>
+            </div>
+          </th>`
+        ).join('');
+
+        const rowsHtml = phases
+          .map((p) => {
+            const headRow = `
+              <tr class="phase-header-row">
+                <td colspan="${COLUMNS.length}">
+                  <div class="row-between">
+                    <div class="row">
+                      <strong>Phase ${p.phase}</strong>
+                      ${p.isCurrent ? `<span class="current-tag">★ current</span>` : ''}
+                      <span class="muted">${p.cards.length} ${p.cards.length === 1 ? 'card' : 'cards'}</span>
+                    </div>
+                  </div>
+                </td>
+              </tr>`;
+            const cells = COLUMNS.map((col) => {
+              const cards = p.cards.filter((c) => c.col === col.id);
+              return `<td>${
+                cards.length === 0
+                  ? `<div class="empty-cell">—</div>`
+                  : cards.map((c) => cardHtml(c)).join('')
+              }</td>`;
+            }).join('');
+            return `${headRow}<tr class="phase-cards-row">${cells}</tr>`;
+          })
+          .join('');
+
+        pane.innerHTML = `
+          <div class="box table-wrap">
+            <table class="sheet-matrix">
+              <thead><tr>${headerCols}</tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>`;
+
+        wireCardInteractions(pane);
+      }
+
+      function wireCardInteractions(container) {
+        container.querySelectorAll('[data-card-row]').forEach((row) => {
+          const id = row.dataset.cardRow;
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            selectedCardId = selectedCardId === id ? null : id;
+            renderBoardPane();
+          });
+        });
+
+        container.querySelectorAll('[data-card-edit]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            openCardDoc(btn.dataset.cardEdit, 'edit');
+          };
+        });
+
+        container.querySelectorAll('[data-card-menu]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.cardMenu;
+            const found = findCardById(id);
+            if (!found) return;
+            const c = found.card;
+            const items = [
+              { header: c.title.slice(0, 28) },
+              { label: 'Edit document', hint: 'Enter', action: () => openCardDoc(id, 'edit') },
+              { divider: true },
+            ];
+            if (found.area === 'stage') {
+              items.push({ header: 'Move column' });
+              for (const col of COLUMNS) {
+                if (col.id !== c.col) {
+                  items.push({
+                    label: `→ ${col.label}`,
+                    action: () => {
+                      c.col = col.id;
+                      c.frontmatter = c.frontmatter.replace(/^column:\s*.+$/m, `column: ${col.id}`);
+                      c.dirty = fullMarkdownOf(c) !== BASE_CONTENT.get(c.id);
+                      renderAll();
+                      showToast(`Moved to ${col.label}`);
+                    },
+                  });
+                }
+              }
+            } else {
+              items.push({
+                label: 'Promote to Stage 9 · Phase 1',
+                action: () => showToast('Would promote backlog card into Stage 9 Phase 1'),
+              });
+            }
+            openPopover(btn, items);
+          };
+        });
+      }
+
+      // Render Document Editor / Changes pane
+      function renderDocPane() {
+        const ws = document.getElementById('workspace');
+        const docEl = document.getElementById('doc-pane');
+        if (!openDoc) {
+          ws.className = 'workspace';
+          docEl.classList.add('hidden');
+          docEl.innerHTML = '';
+          return;
+        }
+
+        const mode = effectiveLayout();
+        ws.style.setProperty('--split-left', `${splitPercent}%`);
+        ws.className = `workspace ${mode === 'page' ? 'is-full-doc' : 'is-split'}`;
+        docEl.classList.remove('hidden');
+
+        const found = findCardById(openDoc.cardId);
+        if (!found) return;
+        const c = found.card;
+        const backLabel = activeTab === 'backlog' ? 'Backlog' : `Stage ${activeTab.split(':')[1]}`;
+        const hasChanges = fullMarkdownOf(c) !== BASE_CONTENT.get(c.id);
+        const canSplit = window.innerWidth >= SPLIT_BREAKPOINT_PX;
+
+        const headerHtml = `
+          <header class="doc-header">
+            <div class="doc-header-left">
+              ${
+                mode === 'page'
+                  ? `<button type="button" id="doc-back" class="btn">← Back to ${escapeHtml(backLabel)}</button>`
+                  : `<button type="button" id="doc-close" class="btn" title="Close editor panel">✕ Close</button>`
+              }
+              <span class="kind-code mono" style="border:1px solid var(--spl-border-light);border-radius:3px;padding:1px 4px;width:auto;">${KIND_BADGE[c.kind] || c.kind[0]}</span>
+              <div class="doc-title-stack">
+                <div class="doc-title-line">
+                  <span class="doc-title">${escapeHtml(c.title)}</span>
+                  ${openDoc.dirty ? `<span class="unsaved-badge">● Unsaved</span>` : ''}
+                </div>
+                <span class="doc-path-line mono">${escapeHtml(c.path)}</span>
+              </div>
+            </div>
+            <div class="doc-header-right">
+              <div class="segmented" role="group" aria-label="Document view">
+                <button type="button" data-doc-mode="edit" class="${openDoc.mode === 'edit' ? 'is-active' : ''}">Edit</button>
+                <button type="button" data-doc-mode="diff" class="${openDoc.mode === 'diff' ? 'is-active' : ''}" ${hasChanges ? '' : 'disabled title="No uncommitted changes yet"'}>Changes</button>
+              </div>
+              ${
+                openDoc.mode === 'edit'
+                  ? `<button type="button" id="doc-save" class="btn btn-primary" ${openDoc.dirty ? '' : 'disabled'}>Save</button>`
+                  : ''
+              }
+              ${
+                canSplit
+                  ? `<button type="button" id="doc-toggle-expand" class="icon-btn" title="${
+                      mode === 'split' ? 'Expand editor full width' : 'Return to side-by-side split'
+                    }">${mode === 'split' ? '⤢' : '⤡'}</button>`
+                  : ''
+              }
+            </div>
+          </header>`;
+
+        let bodyHtml = '';
+        if (openDoc.mode === 'edit') {
+          const fmSummary = parseFrontmatterKeys(openDoc.draftFm)
+            .slice(0, 3)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(' · ');
+
+          if (openDoc.rawMode) {
+            bodyHtml = `
+              <div class="md-editor-shell">
+                <div class="md-editor-toolbar">
+                  <span class="small muted mono">Raw Markdown + YAML frontmatter</span>
+                  <span class="tb-spacer"></span>
+                  <label class="raw-toggle">
+                    <input type="checkbox" id="toggle-raw" checked />
+                    Raw
+                  </label>
+                </div>
+                <textarea id="raw-textarea" class="md-raw-area" spellcheck="false">${escapeHtml(openDoc.draftRaw)}</textarea>
+              </div>`;
+          } else {
+            bodyHtml = `
+              <div class="md-editor-shell">
+                <div class="md-editor-toolbar">
+                  <div class="tb-group">
+                    <button type="button" class="tb-btn" data-insert="## " title="Heading 2">H2</button>
+                    <button type="button" class="tb-btn" data-insert="### " title="Heading 3">H3</button>
+                  </div>
+                  <span class="tb-sep"></span>
+                  <div class="tb-group">
+                    <button type="button" class="tb-btn" data-wrap="**" title="Bold"><strong>B</strong></button>
+                    <button type="button" class="tb-btn" data-wrap="*" title="Italic"><em>I</em></button>
+                    <button type="button" class="tb-btn mono" data-wrap="\`" title="Inline code">&lt;/&gt;</button>
+                  </div>
+                  <span class="tb-sep"></span>
+                  <div class="tb-group">
+                    <button type="button" class="tb-btn" data-insert="- " title="Bullet list">• List</button>
+                    <button type="button" class="tb-btn" data-insert="- [ ] " title="Checklist">☑ Task</button>
+                    <button type="button" class="tb-btn" data-insert="> " title="Blockquote">“ Quote</button>
+                  </div>
+                  <span class="tb-spacer"></span>
+                  <label class="raw-toggle" title="Switch between ProseMirror WYSIWYG and Raw Markdown">
+                    <input type="checkbox" id="toggle-raw" />
+                    Raw
+                  </label>
+                </div>
+                <div class="md-editor-surface">
+                  <button type="button" id="btn-fm-chip" class="md-fm-chip" title="Toggle frontmatter YAML editor">
+                    <span>${openDoc.fmOpen ? '▾' : '▸'}</span>
+                    <strong>FRONTMATTER</strong>
+                    <span>${escapeHtml(fmSummary || 'empty')}</span>
+                  </button>
+                  ${
+                    openDoc.fmOpen
+                      ? `<textarea id="fm-textarea" class="md-fm-editor" spellcheck="false">${escapeHtml(openDoc.draftFm)}</textarea>`
+                      : ''
+                  }
+                  <textarea id="body-textarea" class="md-wysiwyg-area">${escapeHtml(openDoc.draftBody)}</textarea>
+                  <div class="row-between small muted">
+                    <span>Simulated <code>&lt;md-editor&gt;</code> (ProseMirror WYSIWYG in real build) · <span class="kbd">⌘S</span> / <span class="kbd">Ctrl+S</span> to save</span>
+                    ${
+                      openDoc.dirty
+                        ? `<button type="button" id="doc-revert" class="btn-ghost">Revert unsaved</button>`
+                        : ''
+                    }
+                  </div>
+                </div>
+              </div>`;
+          }
+        } else if (openDoc.mode === 'diff') {
+          const base = BASE_CONTENT.get(c.id) || '';
+          const cur = fullMarkdownOf(c);
+          const rows = buildDiffLines(base, cur);
+          bodyHtml = `
+            <div class="diff-wrap">
+              <div class="small muted" style="margin-bottom:8px;">
+                Diff against synced upstream version (<code>${escapeHtml(c.path)}</code>)
+              </div>
+              ${rows
+                .map((r) => `<div class="diff-line ${r.kind}">${escapeHtml(r.text)}</div>`)
+                .join('')}
+            </div>`;
+        }
+
+        docEl.innerHTML = `${headerHtml}<div class="doc-body">${bodyHtml}</div>`;
+
+        // Wire doc header controls
+        const backBtn = document.getElementById('doc-back');
+        if (backBtn) backBtn.onclick = closeCardDoc;
+        const closeBtn = document.getElementById('doc-close');
+        if (closeBtn) closeBtn.onclick = closeCardDoc;
+        const toggleExpandBtn = document.getElementById('doc-toggle-expand');
+        if (toggleExpandBtn) {
+          toggleExpandBtn.onclick = () => {
+            forceFullPage = !forceFullPage;
+            renderAll();
+          };
+        }
+
+        docEl.querySelectorAll('[data-doc-mode]').forEach((btn) => {
+          btn.onclick = () => openCardDoc(openDoc.cardId, btn.dataset.docMode);
+        });
+
+        const saveBtn = document.getElementById('doc-save');
+        if (saveBtn) saveBtn.onclick = saveOpenDoc;
+
+        const revertBtn = document.getElementById('doc-revert');
+        if (revertBtn) {
+          revertBtn.onclick = () => {
+            openDoc.draftFm = c.frontmatter;
+            openDoc.draftBody = c.body;
+            openDoc.draftRaw = fullMarkdownOf(c);
+            openDoc.dirty = false;
+            renderDocPane();
+            showToast('Reverted unsaved editor changes');
+          };
+        }
+
+        const fmChip = document.getElementById('btn-fm-chip');
+        if (fmChip) {
+          fmChip.onclick = () => {
+            openDoc.fmOpen = !openDoc.fmOpen;
+            renderDocPane();
+          };
+        }
+
+        const toggleRaw = document.getElementById('toggle-raw');
+        if (toggleRaw) {
+          toggleRaw.onchange = () => {
+            if (toggleRaw.checked) {
+              openDoc.draftRaw = `---\n${openDoc.draftFm.trim()}\n---\n\n${openDoc.draftBody}`;
+              openDoc.rawMode = true;
+            } else {
+              const split = splitRawMarkdown(openDoc.draftRaw);
+              openDoc.draftFm = split.fm;
+              openDoc.draftBody = split.body;
+              openDoc.rawMode = false;
+            }
+            renderDocPane();
+          };
+        }
+
+        const markDirty = () => {
+          if (!openDoc.dirty) {
+            openDoc.dirty = true;
+            const sb = document.getElementById('doc-save');
+            if (sb) sb.disabled = false;
+            const titleLine = docEl.querySelector('.doc-title-line');
+            if (titleLine && !titleLine.querySelector('.unsaved-badge')) {
+              const badge = document.createElement('span');
+              badge.className = 'unsaved-badge';
+              badge.textContent = '● Unsaved';
+              titleLine.appendChild(badge);
+            }
+          }
+        };
+
+        const fmArea = document.getElementById('fm-textarea');
+        if (fmArea) {
+          fmArea.oninput = () => {
+            openDoc.draftFm = fmArea.value;
+            markDirty();
+          };
+        }
+
+        const bodyArea = document.getElementById('body-textarea');
+        if (bodyArea) {
+          bodyArea.oninput = () => {
+            openDoc.draftBody = bodyArea.value;
+            markDirty();
+          };
+        }
+
+        const rawArea = document.getElementById('raw-textarea');
+        if (rawArea) {
+          rawArea.oninput = () => {
+            openDoc.draftRaw = rawArea.value;
+            markDirty();
+          };
+        }
+
+        docEl.querySelectorAll('[data-insert]').forEach((tb) => {
+          tb.onclick = () => {
+            const area = document.getElementById('body-textarea');
+            if (!area) return;
+            const s = area.selectionStart;
+            const prefix = tb.dataset.insert;
+            area.value = area.value.slice(0, s) + prefix + area.value.slice(s);
+            openDoc.draftBody = area.value;
+            area.focus();
+            area.setSelectionRange(s + prefix.length, s + prefix.length);
+            markDirty();
+          };
+        });
+
+        docEl.querySelectorAll('[data-wrap]').forEach((tb) => {
+          tb.onclick = () => {
+            const area = document.getElementById('body-textarea');
+            if (!area) return;
+            const s = area.selectionStart;
+            const e = area.selectionEnd;
+            const w = tb.dataset.wrap;
+            const sel = area.value.slice(s, e) || 'text';
+            area.value = area.value.slice(0, s) + w + sel + w + area.value.slice(e);
+            openDoc.draftBody = area.value;
+            area.focus();
+            area.setSelectionRange(s + w.length, s + w.length + sel.length);
+            markDirty();
+          };
+        });
+      }
+
+      function syncProtoControls() {
+        document.getElementById('host-cm').classList.toggle('is-active', hostMode === 'cm');
+        document.getElementById('host-local').classList.toggle('is-active', hostMode === 'local');
+      }
+
+      function renderAll() {
+        renderTopbar();
+        renderNav();
+        renderBoardPane();
+        renderDocPane();
+      }
+
+      // Responsive layout sync on viewport resize
+      let lastEffective = effectiveLayout();
+      window.addEventListener('resize', () => {
+        const next = effectiveLayout();
+        if (next !== lastEffective) {
+          lastEffective = next;
+          if (openDoc) renderAll();
+        }
+      });
+
+      // Resizable side-by-side divider
+      const dividerEl = document.getElementById('split-divider');
+      dividerEl.addEventListener('dblclick', () => {
+        splitPercent = 54;
+        document.getElementById('workspace').style.setProperty('--split-left', `${splitPercent}%`);
+      });
+      dividerEl.addEventListener('pointerdown', (e) => {
+        if (effectiveLayout() !== 'split' || !openDoc) return;
+        e.preventDefault();
+        dividerEl.setPointerCapture(e.pointerId);
+        dividerEl.classList.add('is-dragging');
+        document.body.classList.add('is-resizing');
+        const ws = document.getElementById('workspace');
+        const rect = ws.getBoundingClientRect();
+
+        const onMove = (ev) => {
+          const pct = ((ev.clientX - rect.left) / rect.width) * 100;
+          splitPercent = Math.max(28, Math.min(72, pct));
+          ws.style.setProperty('--split-left', `${splitPercent}%`);
+        };
+        const onUp = () => {
+          dividerEl.classList.remove('is-dragging');
+          document.body.classList.remove('is-resizing');
+          dividerEl.removeEventListener('pointermove', onMove);
+          dividerEl.removeEventListener('pointerup', onUp);
+          dividerEl.removeEventListener('pointercancel', onUp);
+        };
+        dividerEl.addEventListener('pointermove', onMove);
+        dividerEl.addEventListener('pointerup', onUp);
+        dividerEl.addEventListener('pointercancel', onUp);
+      });
+
+      // Wire top & prototype buttons
+      document.getElementById('host-cm').onclick = () => {
+        hostMode = 'cm';
+        syncProtoControls();
+        renderAll();
+        showToast('Switched simulation to Context Manager host');
+      };
+      document.getElementById('host-local').onclick = () => {
+        hostMode = 'local';
+        syncProtoControls();
+        renderAll();
+        showToast('Switched simulation to Local Runner host');
+      };
+      document.getElementById('btn-theme').onclick = () => {
+        userToggledTheme = true;
+        const cur = document.getElementById('app').dataset.theme;
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+      };
+      document.getElementById('btn-refresh').onclick = () =>
+        showToast('Refreshed repository & board state');
+      document.getElementById('btn-settings').onclick = () =>
+        showToast('Board settings edits tasks.yaml (still guarded from raw file edits)');
+
+      document.getElementById('btn-checkin').onclick = () => {
+        const list = dirtyCards();
+        const hasOpenPr = list.some((c) => c.checkinPr);
+        const listHtml = `<ul class="modal-list">${list
+          .map(
+            (c) =>
+              `<li class="row-between"><span class="mono">${escapeHtml(c.path)}</span>${
+                c.checkinPr
+                  ? `<span class="pr-chip checkin mono">open ${escapeHtml(c.checkinPr)}</span>`
+                  : `<span class="muted">modified</span>`
+              }</li>`
+          )
+          .join('')}</ul>`;
+
+        const noteHtml =
+          hostMode === 'cm' && hasOpenPr
+            ? `<div class="modal-note"><strong>Git integration spike teaser:</strong> One of these cards already has open PR <code>#318</code>. Today CM always opens a brand-new PR — in the Git spike we’ll design amending onto an open PR &amp; syncing agent commits.</div>`
+            : '';
+
+        openModal({
+          title: hostMode === 'cm' ? 'Check in board changes (PR)' : 'Commit changes locally (git)',
+          body:
+            hostMode === 'cm'
+              ? 'These card edits were made directly inside the Tasks app without unlocking the app folder:'
+              : 'Local Runner commits your saved card edits directly on the active branch:',
+          listHtml,
+          noteHtml,
+          actions: [
+            { label: 'Cancel', cls: 'btn', onClick: closeModal },
+            {
+              label: hostMode === 'cm' ? 'Open Pull Request' : 'Commit to branch',
+              cls: 'btn btn-primary',
+              onClick: () => {
+                for (const c of list) {
+                  BASE_CONTENT.set(c.id, fullMarkdownOf(c));
+                  c.dirty = false;
+                  if (hostMode === 'cm' && !c.checkinPr) c.checkinPr = '#321';
+                }
+                closeModal();
+                renderAll();
+                showToast(
+                  hostMode === 'cm'
+                    ? 'Checked in — Pull Request opened'
+                    : 'Committed changes to local git branch'
+                );
+              },
+            },
+          ],
+        });
+      };
+
+      // Spatial 2D keyboard navigation helpers
+      function visiblePhasesForActiveStage() {
+        const stageNum = Number(activeTab.split(':')[1]);
+        const stage = STAGES.find((s) => s.stage === stageNum);
+        if (!stage) return [];
+        return phaseFilter === null
+          ? stage.phases
+          : stage.phases.filter((p) => p.phase === phaseFilter);
+      }
+
+      function selectCardAndScroll(id) {
+        selectedCardId = id;
+        renderBoardPane();
+        const el = document.querySelector(`[data-card-id="${id}"]`);
+        if (el) el.scrollIntoView({ block: 'nearest' });
+      }
+
+      function moveSelection(dir) {
+        if (activeTab === 'backlog') {
+          if (!BACKLOG_CARDS.length) return;
+          if (dir === 'left' || dir === 'right') return;
+          const idx = BACKLOG_CARDS.findIndex((c) => c.id === selectedCardId);
+          if (idx === -1) {
+            selectCardAndScroll(BACKLOG_CARDS[0].id);
+            return;
+          }
+          const nextIdx =
+            dir === 'down' ? Math.min(BACKLOG_CARDS.length - 1, idx + 1) : Math.max(0, idx - 1);
+          selectCardAndScroll(BACKLOG_CARDS[nextIdx].id);
+          return;
+        }
+
+        const phases = visiblePhasesForActiveStage();
+        if (!phases.length) return;
+
+        // Locate currently selected card's phase & column
+        let curPhaseIdx = -1;
+        let curColIdx = -1;
+        for (let pi = 0; pi < phases.length; pi++) {
+          const found = phases[pi].cards.find((c) => c.id === selectedCardId);
+          if (found) {
+            curPhaseIdx = pi;
+            curColIdx = COLUMNS.findIndex((col) => col.id === found.col);
+            break;
+          }
+        }
+
+        // If nothing selected yet, pick the top card of the first non-empty column in the first phase
+        if (curPhaseIdx === -1 || curColIdx === -1) {
+          for (const col of COLUMNS) {
+            for (const p of phases) {
+              const first = p.cards.find((c) => c.col === col.id);
+              if (first) {
+                selectCardAndScroll(first.id);
+                return;
+              }
+            }
+          }
+          return;
+        }
+
+        if (dir === 'down' || dir === 'up') {
+          // Stay in the SAME column across visible phases
+          const colId = COLUMNS[curColIdx].id;
+          const colCards = [];
+          for (const p of phases) {
+            for (const c of p.cards) {
+              if (c.col === colId) colCards.push(c);
+            }
+          }
+          const idx = colCards.findIndex((c) => c.id === selectedCardId);
+          const nextIdx =
+            dir === 'down' ? Math.min(colCards.length - 1, idx + 1) : Math.max(0, idx - 1);
+          if (colCards[nextIdx]) selectCardAndScroll(colCards[nextIdx].id);
+          return;
+        }
+
+        if (dir === 'left' || dir === 'right') {
+          // Stay in the SAME phase, move to the top card of the next non-empty column
+          const step = dir === 'right' ? 1 : -1;
+          const phase = phases[curPhaseIdx];
+          for (let ci = curColIdx + step; ci >= 0 && ci < COLUMNS.length; ci += step) {
+            const firstInCol = phase.cards.find((c) => c.col === COLUMNS[ci].id);
+            if (firstInCol) {
+              selectCardAndScroll(firstInCol.id);
+              return;
+            }
+          }
+        }
+      }
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+          if (openDoc && openDoc.mode === 'edit') {
+            e.preventDefault();
+            saveOpenDoc();
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          if (!document.getElementById('modal-backdrop').classList.contains('hidden')) {
+            closeModal();
+            return;
+          }
+          if (openDoc) {
+            closeCardDoc();
+            return;
+          }
+          if (selectedCardId) {
+            selectedCardId = null;
+            renderBoardPane();
+          }
+          return;
+        }
+        if (inInput) return;
+        const canNavBoard = !openDoc || effectiveLayout() === 'split';
+        if (e.key === 'Enter' && selectedCardId && canNavBoard) {
+          e.preventDefault();
+          openCardDoc(selectedCardId, 'edit');
+        } else if (e.key.toLowerCase() === 'e' && selectedCardId && canNavBoard) {
+          e.preventDefault();
+          openCardDoc(selectedCardId, 'edit');
+        } else if (canNavBoard && e.key === 'ArrowDown') {
+          e.preventDefault();
+          moveSelection('down');
+        } else if (canNavBoard && e.key === 'ArrowUp') {
+          e.preventDefault();
+          moveSelection('up');
+        } else if (canNavBoard && e.key === 'ArrowRight') {
+          e.preventDefault();
+          moveSelection('right');
+        } else if (canNavBoard && e.key === 'ArrowLeft') {
+          e.preventDefault();
+          moveSelection('left');
+        }
+      });
+
+      renderAll();
+    </script>
+  </body>
+</html>
