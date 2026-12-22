@@ -1,7 +1,7 @@
 # Stage 8: Tasks App Redesign Changelog
 
-- **Dates:** 2026-12-18 – (open)
-- **Stage Tag:** TBD _(filled with `stage8-complete` at stage close)_
+- **Dates:** 2026-12-18 – 2026-12-21
+- **Stage Tag:** `stage8-complete`, on the merge of the stage's close
 
 > Agent-drafted from evidence (merged PRs, git history, task cards). Appended per phase at phase
 > close. Regenerable at any time; see [devlogs](../README.md). Reflections do NOT belong here — they
@@ -524,13 +524,15 @@ to `e30f7df`:
 ## Phase 8: Four specs built before the close, hand validations, and pre-close polish (`stage8-phase8-complete`)
 
 Range: 2026-12-20 – 2026-12-21 (`1553bf2`..`28e69b3`, and Context Manager's pins,
-[context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417) plus the final
-Stage 8 pin). Phase 7 left eight specs written and not built. Jamie put five in this phase, to build
-before the stage closes, pin into Context Manager and release; he answered each spec's questions in
-turn. Four are built and one went back to the pool. Followed by Jamie's manual Stage 8 and Phase
-7–8 hand validations, small polish fixes, Apache 2.0 attribution on `@stillpointlab/spl-icon`, and
-pre-close rulings. Seventeen merges in surfaces
-([#337](https://github.com/stillpointlab/surfaces/pull/337)–[#353](https://github.com/stillpointlab/surfaces/pull/353)).
+[context-manager#1417](https://github.com/stillpointlab/context-manager/pull/1417) and
+[context-manager#1427](https://github.com/stillpointlab/context-manager/pull/1427)). Phase 7 left
+eight specs written and not built. Jamie put five in this phase, to build before the stage closes,
+pin into Context Manager and release; he answered each spec's questions in turn. Four are built and
+one went back to the pool. Followed by Jamie's manual Stage 8 and Phase 7–8 hand validations, small
+polish fixes, Apache 2.0 attribution on `@stillpointlab/spl-icon`, and pre-close rulings. Seventeen
+merges in surfaces
+([#337](https://github.com/stillpointlab/surfaces/pull/337)–[#353](https://github.com/stillpointlab/surfaces/pull/353)),
+plus devlogs closeout ([#354](https://github.com/stillpointlab/surfaces/pull/354)).
 
 ### Shipped
 
@@ -646,6 +648,19 @@ pre-close rulings. Seventeen merges in surfaces
 - **Released** 2026-12-21: Context Manager `fa94632b` went to production with the pin and the
   rewritten walks. Jamie's own inventory was renamed to `zones/` by a pull request in its
   repository after the release; a search of every repository found no other to rename.
+- **Full `surfaces` CI on `main` (`workflow_dispatch`, 2026-12-21):**
+  [run 50921921088](https://github.com/stillpointlab/surfaces/actions/runs/50921921088) passed
+  (`check` 3m12s, `browser-projects` 6s, `browser` 1m9s across every package's browser tests).
+- **Final Stage 8 Context Manager pin and release
+  ([context-manager#1427](https://github.com/stillpointlab/context-manager/pull/1427), 2026-12-21):**
+  bumped `packages/surfaces` to `28e69b3` (`stage8-phase8-complete`, carrying `#347`, `#348`, and
+  `#351`), added the `mysql2` override (`^3.27.0` under `prisma`) for `GHSA-f763-mv98-7rv9` (0
+  vulnerabilities), and guarded `unifiedDiff` against large-hunk stack overflows. Verified 439/439
+  unit test files (6,643/6,643 tests), 31/31 tasks walk files (`00`–`30` plus the standalone
+  `28 → 15 → 16` lane, 9m26s), and 38/38 inventory walk tests (7m29s) after fresh `e2e:reset`s;
+  CI passed (`5m27s`) and production release `904a3f97`
+  ([run 50941324490](https://github.com/stillpointlab/context-manager/actions/runs/50941324490))
+  completed cleanly with production smoke tests passing.
 
 ### Deferred
 
