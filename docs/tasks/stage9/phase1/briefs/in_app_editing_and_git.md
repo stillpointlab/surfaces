@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 created: 2026-12-22T16:03:00-07:00
 tags: [apps, feature, polish, host-contract, major-feature]
 ---
@@ -43,8 +43,8 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
 
 - **Single-click selection & inline expansion (Stage Matrix & Backlog):**
   - Single-click highlights and expands a card vertically in place without interfering with drag:
-    full unwrapped title, 2-line body excerpt, status/kind pills, tags (no file path), and a single
-    **`✎ Edit`** button in the expanded footer.
+    full unwrapped title, 2-line body excerpt (preserving headings as bold so they stand out),
+    status/kind pills, tags (no file path), and a single **`✎ Edit`** button in the expanded footer.
   - Double-click and separate read-only Preview are removed; `Enter` on a selected card opens Edit.
   - Spatial 2D keyboard navigation: `↑`/`↓` moves within the **same column across visible phases**
     (or up/down `/backlog`); `←`/`→` jumps to the **top card of the adjacent non-empty column in the
@@ -58,6 +58,8 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
   - **Narrow viewports (`< 1100px`):** Automatically switches to an **in-place full view** with
     **`← Back to Stage N`** / **`← Back to Backlog`** (preserving Stage, Phase filter, Tag filter,
     and selected card).
+  - **URL & browser Back support:** Opening a card reflects cleanly in the URL (e.g.,
+    `?card=<relPath>`) so browser Back closes the editor and reloads restore the open card.
   - Works identically and unlocked in both **Context Manager** and **Local Runner** — retiring CM's
     `.tracked-preview` `<pre>` modal and read-only redirect while keeping `tasks.yaml`,
     `order.yaml`, and structural folder operations protected by the app lock.
@@ -66,8 +68,10 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
 
 ### Part B — PR-aware editing, per-card push, and upgraded Check-in (Context Manager + `surfaces`)
 
-- **Works for both CM-opened AND agent-opened PRs:** Context Manager tracks open repo PRs touching
-  task cards and exposes their branch, head SHA, and open state on the board/editor.
+- **Works for both CM-opened AND agent-opened PRs:** Context Manager discovers open repo PRs
+  touching task cards during Refresh (cached per connection, bounded like
+  `MAX_PR_LOOKUPS_PER_REFRESH`) and exposes their branch, head SHA, and open state on the board and
+  editor.
 - **Agent commit sync & conflict resolution:**
   - When an open PR advances and the local card has **no local edits**, CM auto-adopts the newer
     bytes with a quiet sync notice.
@@ -78,7 +82,8 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
   - Editor header offers **`↑ Push to PR #N`** / **`↑ Push to new PR`** opening a compact dialog
     that commits **only that card** (leaving unrelated board moves/reorders local) with a unified
     2-option destination picker: **Push commit to an open PR** (dropdown defaulted to the card's
-    current PR) vs **Open a new pull request**.
+    current PR, or most recently updated PR if multiple open PRs touch it) vs **Open a new pull
+    request**.
 - **Upgraded `<checkin-review>` v2 (batch Check-in dialog):**
   - Groups dirty files by open PR (`Open PR #N`, `Not on an open PR yet`) with per-row expandable
     inline **`Diff ▾`** (folding in [check-in-diff](../../../unassigned/seeds/check-in-diff.md)).
@@ -86,24 +91,37 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
     additions); blocks when selection spans multiple open PRs with one-click filter chips + manual
     checkboxes; flags diverged rows with **`Uncheck diverged`** and an inline **`Resolve…`** link
     that jumps straight to the split conflict view.
+- **Minimal linking footprint in Context Manager:** Tracked cards link only on **first Save** (never
+  on opening Edit), and CM releases/unlinks (sets dormant) any linked task file as soon as its
+  merged state is observed upstream and matches the local copy (including amended and agent-opened
+  PRs) so the project file explorer stays uncluttered.
 
-### Proposed phase plan
+### Phase plan (settled 2026-12-22)
 
-| Phase | Repo(s)           | Focus                                                                                                                                        |
-| ----- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `surfaces`        | UI spike + mockup, Git spike + mockup, this brief, and implementation specs for Phases 2–7                                                   |
-| 2     | `surfaces`        | UI 1: `SharedTaskCard.excerpt` projection, single-click card selection & inline expansion (Stage Matrix + Backlog), 2D keyboard navigation   |
-| 3     | `surfaces`        | UI 2: In-app `<md-editor>` + `<code-diff>` `[Edit \| Changes]` pane, responsive `1100px` split/in-place layout + resizable divider, host ops |
-| 4     | `surfaces` + CM   | UI 3: Local Runner & Context Manager unlocked card read/write adoption, pin bump, retire legacy modal/redirect, **mid-stage UI feel check**  |
-| 5     | `surfaces`        | Git 1: Upgraded `<checkin-review>` v2 (PR groups, inline diffs, split-PR block, `Resolve…`), editor per-card push dialog & conflict strip    |
-| 6     | `context-manager` | Git 2: `GitHubClient.updateBranchRef` (`force: false`), `headRef`, open-PR discovery (CM + agent), auto-adopt/diverge, ledger multi-commit   |
-| 7     | `context-manager` | Git 3: Wire Tasks check-in, per-card push, and conflict actions (`Take PR` / `Take mine`) end-to-end, pin bump, Stage 9 validation walk      |
+Keeping Context Manager integration cleanly at the end of the `surfaces` work avoids mid-stage CM
+release bottlenecks while still providing a fast mid-stage UI feel check in Local Runner at the end
+of Phase 4:
+
+| Phase | Repo              | Focus                                                                                                                                           |
+| ----- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `surfaces`        | UI spike + mockup, Git spike + mockup, this brief, and implementation specs for Phases 2–7                                                      |
+| 2     | `surfaces`        | UI 1: `SharedTaskCard.excerpt` projection (bold headings), single-click card selection & inline expansion (Stage Matrix + Backlog), 2D key nav  |
+| 3     | `surfaces`        | UI 2: In-app `<md-editor>` + `<code-diff>` `[Edit \| Changes]` pane, responsive `1100px` split/in-place + resizable divider, `?card=` URL state |
+| 4     | `surfaces`        | UI 3: Local Runner unlocked card read/write host ops (retiring `FilePane` read-only detour) + **mid-stage UI feel check**                       |
+| 5     | `surfaces`        | Git 1: Upgraded `<checkin-review>` v2 (PR groups, inline diffs, split-PR block, `Resolve…`), editor per-card push dialog & conflict strip       |
+| 6     | `context-manager` | Git 2 + UI backend: `bySystem` card read/write (link on first Save + eager post-merge release), `updateBranchRef`, `headRef`, open-PR discovery |
+| 7     | `context-manager` | Final adoption: `surfaces` pin bump, wire inline editor + PR check-in + per-card push + conflict actions end-to-end, Stage 9 validation walk    |
 
 ## Constraints
 
 - **Never force-push:** All PR amendments are standard forward commits on top of the PR branch's
   latest `headSha` using `PATCH /git/refs/heads/{branch}` with `force: false`. A concurrent push
   refuses cleanly (`PR_HEAD_MOVED` / 409) and prompts a refresh/conflict check.
+- **Mixed task + code PR safety:** Amending a task card on an agent PR that also modifies non-task
+  code files commits only the task card path(s) onto that PR branch's tree, leaving all non-task
+  files untouched. _(Future guardrail: if PR merge controls are ever added to Context Manager /
+  Tasks app UI, they must warn/guard against merging non-task code changes when the user only
+  intended to update tasks.)_
 - **No full merge editor in Stage 9:** Keep conflict resolution to side-by-side `<code-diff>` +
   `Take PR` / `Take mine` / `Cancel`; hunk-level merging via `@codemirror/merge` is seeded
   separately ([interactive-merge-view](../../../unassigned/seeds/interactive-merge-view.md)).
@@ -116,24 +134,23 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
 - **Zero data-format breaking changes** and full light/dark `--spl-*` token hygiene across both
   hosts.
 
-## Open questions
+## Decided (2026-12-22)
 
-1. **Tracked-card linking moment in Context Manager (UI):** When opening a `tracked` card in the
-   in-app editor in Context Manager, should CM link/create the local digital good & draft on **first
-   Save** (recommended — opening Edit and closing without saving leaves no empty drafts) or as soon
-   as you enter Edit?
-2. **URL state & browser Back when editing a card (UI):** Should opening a card update the URL
-   (e.g., `?card=<relPath>`) so browser Back closes the editor and reload keeps it open, or stay
-   purely transient shell state?
-3. **Card excerpt projection cap (UI):** For `SharedTaskCard.excerpt`, is stripping frontmatter,
-   headings, and code fences and projecting the first ~200 plain-text characters (clamped to 2 lines
-   in CSS) good?
-4. **Discovering agent-opened PRs & multi-PR cards (Git):** Should CM discover open repo PRs
-   touching task paths during **Refresh** (cached per connection, bounded like
-   `MAX_PR_LOOKUPS_PER_REFRESH`)? And if **two open PRs** both touch the _same_ card, is listing
-   both in the destination dropdown (defaulting to the most recently updated PR) the right behavior?
-5. **Agent PRs that also modify non-task code files (Git):** Confirm that when amending a task card
-   on an agent PR that also touches code files, CM commits only the task card changes on top of that
-   PR branch's tree (leaving all non-task files on the PR branch untouched).
-6. **Phase cadence:** Does the 7-phase plan above (Phases 2–4 UI + mid-stage feel check, then Phases
-   5–7 Git) match the breakdown you want before I write the implementation specs?
+1. **Link on first Save + eager post-merge release (CM):** Tracked cards never link just from
+   opening Edit; linking happens on first Save, and CM unlinks/releases (marks dormant) as soon as
+   the merged file is observed upstream matching the local copy, eliminating linked-file clutter in
+   the explorer.
+2. **URL & browser Back support:** Opening a card updates the URL (`?card=<relPath>`) so browser
+   Back closes the editor and reloads restore it cleanly.
+3. **Excerpt formatting:** Project up to ~200 characters (clamped to 2 lines in CSS) from the card
+   body (skipping frontmatter and code fences), keeping Markdown headings styled **bold** so they
+   stand out.
+4. **Open-PR discovery & multi-PR cards:** Discover open repo PRs touching task paths during
+   Refresh (cached & bounded like `MAX_PR_LOOKUPS_PER_REFRESH`); when multiple open PRs touch the
+   same card, list all of them in the destination dropdown defaulted to the most recently updated
+   PR.
+5. **Mixed agent PRs:** Pushing forward commits onto an agent PR's branch tree safely preserves
+   unrelated code files; future merge UI (out of scope here) will need explicit mixed-PR guardrails.
+6. **CM integration at the end of Stage 9 (Phases 6–7):** Keep `surfaces` work uninterrupted across
+   Phases 2–5 (with a Local Runner mid-stage UI feel check at Phase 4) so CM pin/release overhead
+   happens once at the end in Phases 6–7.
