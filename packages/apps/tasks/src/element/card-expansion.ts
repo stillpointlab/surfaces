@@ -1,4 +1,6 @@
 /// <reference lib="dom" />
+import '@stillpointlab/spl-icon-component';
+
 import { html, render } from '@stillpointlab/common-format/html';
 
 import { hasUncommittedChange } from '../checkinRequest.js';
@@ -19,50 +21,6 @@ export const CARD_CONTENT_REQUEST_EVENT = 'card-content-request';
 
 export const MIN_PIN_HEIGHT = 48;
 export const MAX_PIN_HEIGHT = 420;
-
-const EDIT_ICON_SVG = html`<svg
-  width="13"
-  height="13"
-  viewBox="0 0 16 16"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="1.5"
-  stroke-linecap="round"
-  stroke-linejoin="round"
-  aria-hidden="true"
->
-  <path d="M11.5 2.5L13.5 4.5L5.5 12.5L2.5 13.5L3.5 10.5L11.5 2.5Z" />
-</svg>`;
-
-const PIN_OUTLINE_SVG = html`<svg
-  width="13"
-  height="13"
-  viewBox="0 0 16 16"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="1.5"
-  stroke-linecap="round"
-  stroke-linejoin="round"
-  aria-hidden="true"
->
-  <path d="M9.5 2.5L13.5 6.5L11 9L11.5 11.5L9.5 10L6 10.5L5.5 7L8 4.5L9.5 2.5Z" />
-  <path d="M5.5 10.5L2.5 13.5" />
-</svg>`;
-
-const PIN_FILLED_SVG = html`<svg
-  width="13"
-  height="13"
-  viewBox="0 0 16 16"
-  fill="currentColor"
-  stroke="currentColor"
-  stroke-width="1.3"
-  stroke-linecap="round"
-  stroke-linejoin="round"
-  aria-hidden="true"
->
-  <path d="M9.5 2.5L13.5 6.5L11 9L11.5 11.5L9.5 10L6 10.5L5.5 7L8 4.5L9.5 2.5Z" />
-  <path d="M5.5 10.5L2.5 13.5" fill="none" />
-</svg>`;
 
 function pinsStorageKey(storageKey: string): string {
   return `spl-tasks:pins:${storageKey || 'default'}`;
@@ -224,7 +182,7 @@ export function renderExpandedHeaderButtons(options: {
       data-path="${path}"
       aria-label="Edit ${displayTitle}"
       title="Edit document"
-    >${EDIT_ICON_SVG}</button
+    ><spl-icon icon-name="edit-pencil" data-size="small" data-padding="none" decorative></spl-icon></button
     ><button
       type="button"
       class="card-icon-btn card-pin-btn${isPinned ? ' is-pinned-active' : ''}"
@@ -233,7 +191,7 @@ export function renderExpandedHeaderButtons(options: {
       aria-label="${isPinned ? 'Unpin card' : 'Pin card open'}"
       aria-pressed="${isPinned ? 'true' : 'false'}"
       title="${isPinned ? 'Unpin card' : 'Pin card open'}"
-    >${isPinned ? PIN_FILLED_SVG : PIN_OUTLINE_SVG}</button>`;
+    ><spl-icon icon-name="${isPinned ? 'pin-filled' : 'pin'}" data-size="small" data-padding="none" decorative></spl-icon></button>`;
 }
 
 export function renderCardDetail(

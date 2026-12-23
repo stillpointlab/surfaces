@@ -389,8 +389,10 @@ describe('TaskBoard component', () => {
     expect(expanded.querySelector('.card-tag')?.textContent).toBe('ui');
     expect(expanded.querySelector('.card-detail-footer')).toBeNull();
     expect(expanded.querySelector('.card-path')).toBeNull();
-    expect(expanded.querySelector('.card-edit-btn svg')).not.toBeNull();
-    expect(expanded.querySelector('.card-pin-btn svg')).not.toBeNull();
+    expect(expanded.querySelector('.card-edit-btn spl-icon')?.getAttribute('icon-name')).toBe(
+      'edit-pencil'
+    );
+    expect(expanded.querySelector('.card-pin-btn spl-icon')?.getAttribute('icon-name')).toBe('pin');
 
     // Header Edit icon dispatches edit-card.
     expanded.querySelector<HTMLButtonElement>('.card-edit-btn')!.click();
@@ -776,6 +778,9 @@ describe('TaskBoard component', () => {
       (el.querySelector(sel(11)) as HTMLElement).click();
       el.querySelector<HTMLButtonElement>(`${sel(11)} .card-pin-btn`)!.click();
       expect(el.querySelector(sel(11))?.classList.contains('is-pinned')).toBe(true);
+      expect(el.querySelector(`${sel(11)} .card-pin-btn spl-icon`)?.getAttribute('icon-name')).toBe(
+        'pin-filled'
+      );
       expect(el.querySelector(`${sel(11)} .pin-resize-handle`)).not.toBeNull();
 
       // Selecting another card leaves card 11 expanded (pinned) without selection.

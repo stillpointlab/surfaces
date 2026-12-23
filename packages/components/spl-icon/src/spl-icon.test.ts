@@ -49,6 +49,14 @@ describe('<spl-icon>', () => {
 
     expect(icon.shadowRoot!.querySelector('.icon')!.getAttribute('data-icon')).toBe('trash');
   });
+
+  it('ships mask glyphs for edit-pencil, pin, and pin-filled', () => {
+    const css = mount({ 'icon-name': 'pin' }).shadowRoot!.querySelector('style')!.textContent ?? '';
+
+    expect(css).toMatch(/\[data-icon=['"]?edit-pencil['"]?\]/);
+    expect(css).toMatch(/\[data-icon=['"]?pin['"]?\]/);
+    expect(css).toMatch(/\[data-icon=['"]?pin-filled['"]?\]/);
+  });
 });
 
 describe('<spl-icon decorative>', () => {
