@@ -1,0 +1,2971 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tasks App — Stage 9 Inline Editing, Pinning &amp; Backlog Mockup</title>
+    <style>
+      .spl-app[data-theme='light'] {
+        --spl-background-primary: #ffffff;
+        --spl-background-secondary: #f5f5f5;
+        --spl-background-muted: #f8f8f8;
+        --spl-background-hover: #eceef1;
+        --spl-background-selected: #eef4f2;
+        --spl-background-pinned: #fafbfc;
+        --spl-header-bg: #f6f8fa;
+        --spl-surface-overlay: #ffffff;
+
+        --spl-text-primary: #111111;
+        --spl-text-secondary: #333333;
+        --spl-text-color: #3d4147;
+        --spl-text-muted: #666c75;
+
+        --spl-border-color: #e5e7eb;
+        --spl-border-light: #d8dce2;
+        --spl-border-dark: #c4c9d2;
+
+        --spl-primary-color: #2f6b5b;
+        --spl-primary-blue: #0969da;
+        --spl-button-bg: #2f6b5b;
+        --spl-button-text: #ffffff;
+        --spl-focus-ring: #0969da;
+
+        --spl-error-color: #cf222e;
+        --spl-error-bg: #ffebe9;
+        --spl-warning-color: #9a6700;
+        --spl-warning-bg: #fff8c5;
+        --spl-success-color: #1a7f37;
+        --spl-success-bg: #dafbe1;
+        --spl-alert-color: #d9662b;
+        --spl-gold-color: #b98a24;
+        --spl-code-bg: #f3f4f6;
+        --spl-diff-add-bg: #e6ffec;
+        --spl-diff-del-bg: #ffebe9;
+        --spl-popover-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+      }
+
+      .spl-app[data-theme='dark'] {
+        --spl-background-primary: #16181d;
+        --spl-background-secondary: #101216;
+        --spl-background-muted: #1b1e25;
+        --spl-background-hover: #252933;
+        --spl-background-selected: #1c2b27;
+        --spl-background-pinned: #1a1e26;
+        --spl-header-bg: #1c2028;
+        --spl-surface-overlay: #20242d;
+
+        --spl-text-primary: #f0f2f5;
+        --spl-text-secondary: #d4d8e0;
+        --spl-text-color: #c5cbd6;
+        --spl-text-muted: #8b94a5;
+
+        --spl-border-color: #282d37;
+        --spl-border-light: #333946;
+        --spl-border-dark: #454e60;
+
+        --spl-primary-color: #4aa089;
+        --spl-primary-blue: #58a6ff;
+        --spl-button-bg: #357a68;
+        --spl-button-text: #ffffff;
+        --spl-focus-ring: #58a6ff;
+
+        --spl-error-color: #f87171;
+        --spl-error-bg: rgba(248, 113, 113, 0.14);
+        --spl-warning-color: #e3b341;
+        --spl-warning-bg: rgba(227, 179, 65, 0.14);
+        --spl-success-color: #4ade80;
+        --spl-success-bg: rgba(74, 222, 128, 0.14);
+        --spl-alert-color: #fb923c;
+        --spl-gold-color: #eab308;
+        --spl-code-bg: #222630;
+        --spl-diff-add-bg: rgba(74, 222, 128, 0.13);
+        --spl-diff-del-bg: rgba(248, 113, 113, 0.13);
+        --spl-popover-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+
+      .spl-app {
+        min-height: 100vh;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-size: 13px;
+        line-height: 1.45;
+        background: var(--spl-background-secondary);
+        color: var(--spl-text-primary);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .proto-bar {
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        padding: 6px 14px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+      }
+
+      .proto-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .proto-tag {
+        padding: 1px 6px;
+        border-radius: 3px;
+        background: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+
+      .segmented {
+        display: inline-flex;
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 4px;
+        overflow: hidden;
+        background: var(--spl-background-muted);
+      }
+
+      .segmented button {
+        border: none;
+        border-right: 1px solid var(--spl-border-light);
+        background: transparent;
+        color: var(--spl-text-muted);
+        padding: 3px 9px;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .segmented button:last-child {
+        border-right: none;
+      }
+
+      .segmented button:hover:not(:disabled) {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+      }
+
+      .segmented button.is-active {
+        background: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .segmented button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .page {
+        width: 100%;
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 12px 16px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .box {
+        background: var(--spl-background-primary);
+        border: 1px solid var(--spl-border-light);
+        border-radius: 6px;
+      }
+
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      .muted {
+        color: var(--spl-text-muted);
+      }
+
+      .small {
+        font-size: 12px;
+      }
+
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .row-between {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: var(--spl-text-primary);
+      }
+
+      .btn {
+        padding: 3px 9px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-dark);
+        background: var(--spl-background-muted);
+        color: var(--spl-text-primary);
+        font-size: 12px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--spl-background-hover);
+      }
+
+      .btn:focus-visible {
+        outline: 2px solid var(--spl-focus-ring);
+        outline-offset: 1px;
+      }
+
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: var(--spl-button-bg);
+        border-color: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--spl-button-bg);
+        filter: brightness(1.09);
+      }
+
+      .btn-dashed {
+        border-style: dashed;
+        background: transparent;
+        color: var(--spl-text-muted);
+      }
+
+      .btn-dashed:hover {
+        color: var(--spl-text-primary);
+      }
+
+      .btn-ghost {
+        border: none;
+        background: transparent;
+        color: var(--spl-text-muted);
+        padding: 2px 6px;
+        border-radius: 4px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+      }
+
+      .btn-ghost:hover:not(:disabled) {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+      }
+
+      .btn.is-active {
+        background: var(--spl-button-bg);
+        border-color: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .count-badge {
+        padding: 0 5px;
+        border-radius: 3px;
+        background: var(--spl-background-secondary);
+        color: var(--spl-text-muted);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .btn.is-active .count-badge {
+        background: rgba(255, 255, 255, 0.22);
+        color: var(--spl-button-text);
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .repo-title {
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .dirty-summary {
+        font-size: 12px;
+        color: var(--spl-warning-color);
+      }
+
+      .nav-section {
+        padding: 7px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .nav-sep {
+        color: var(--spl-border-dark);
+        margin: 0 2px;
+        user-select: none;
+      }
+
+      .pill-btn {
+        padding: 2px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-light);
+        background: var(--spl-background-muted);
+        color: var(--spl-text-muted);
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .pill-btn:hover {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+      }
+
+      .pill-btn.is-active {
+        border-color: var(--spl-button-bg);
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+        font-weight: 600;
+      }
+
+      /* Responsive Workspace: side-by-side >= 1100px with resizable divider,
+         in-place full view < 1100px (works identically for Stage AND Backlog). */
+      .workspace {
+        display: flex;
+        gap: 0;
+        align-items: stretch;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .board-pane {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .workspace.is-split .board-pane {
+        flex: 0 0 var(--split-left, 54%);
+        min-width: 340px;
+      }
+
+      .split-divider {
+        display: none;
+        width: 12px;
+        flex: 0 0 12px;
+        cursor: col-resize;
+        position: relative;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        user-select: none;
+      }
+
+      .split-divider::before {
+        content: '';
+        width: 3px;
+        height: 44px;
+        border-radius: 999px;
+        background: var(--spl-border-dark);
+        transition:
+          background-color 0.12s ease,
+          height 0.12s ease;
+      }
+
+      .split-divider:hover::before,
+      .split-divider.is-dragging::before {
+        background: var(--spl-primary-color);
+        height: 72px;
+      }
+
+      .workspace.is-split .split-divider {
+        display: flex;
+      }
+
+      .workspace.is-split .doc-pane {
+        flex: 1 1 0;
+        min-width: 320px;
+        position: sticky;
+        top: 12px;
+        max-height: calc(100vh - 76px);
+      }
+
+      .workspace.is-full-doc .board-pane,
+      .workspace.is-full-doc .split-divider {
+        display: none;
+      }
+
+      .workspace.is-full-doc .doc-pane {
+        flex: 1 1 100%;
+        min-height: 620px;
+      }
+
+      body.is-resizing-x,
+      body.is-resizing-x * {
+        cursor: col-resize !important;
+        user-select: none !important;
+      }
+
+      body.is-resizing-y,
+      body.is-resizing-y * {
+        cursor: ns-resize !important;
+        user-select: none !important;
+      }
+
+      /* Sheet Matrix Table */
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      table.sheet-matrix {
+        width: 100%;
+        min-width: 620px;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+
+      .sheet-matrix thead th {
+        background: var(--spl-header-bg);
+        padding: 6px 10px;
+        text-align: left;
+        font-size: 12px;
+        font-weight: 600;
+        border-bottom: 1px solid var(--spl-border-light);
+      }
+
+      .sheet-matrix thead th + th {
+        border-left: 1px solid var(--spl-border-light);
+      }
+
+      .sheet-matrix tr.phase-header-row td {
+        background: var(--spl-header-bg);
+        padding: 4px 10px;
+        border-top: 1px solid var(--spl-border-light);
+        font-size: 12px;
+      }
+
+      .sheet-matrix tbody > tr.phase-header-row:first-child td {
+        border-top: none;
+      }
+
+      .sheet-matrix tr.phase-cards-row td {
+        vertical-align: top;
+        padding: 0;
+        border-top: 1px solid var(--spl-border-color);
+        background: var(--spl-background-primary);
+      }
+
+      .sheet-matrix tr.phase-cards-row td + td {
+        border-left: 1px solid var(--spl-border-light);
+      }
+
+      .current-tag {
+        padding: 0 5px;
+        border-radius: 3px;
+        border: 1px solid var(--spl-button-bg);
+        background: var(--spl-success-bg);
+        color: var(--spl-success-color);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .sheet-matrix tr.phase-cards-row td.is-empty-selected {
+        background: var(--spl-background-selected);
+        outline: 1.5px solid var(--spl-primary-color);
+        outline-offset: -1.5px;
+      }
+
+      .sheet-matrix tr.phase-cards-row td.is-empty-selected .empty-cell {
+        opacity: 0.85;
+        color: var(--spl-primary-color);
+        font-weight: 600;
+      }
+
+      .empty-cell {
+        padding: 5px 10px;
+        color: var(--spl-text-muted);
+        opacity: 0.35;
+        user-select: none;
+        font-size: 12px;
+      }
+
+      /* Cards: 1-line compact by default; expanded when selected OR pinned */
+      .card-item {
+        border-top: 1px solid var(--spl-border-color);
+        background: var(--spl-background-primary);
+        transition: background-color 0.12s ease;
+        user-select: none;
+        position: relative;
+      }
+
+      .card-item:first-child {
+        border-top: none;
+      }
+
+      .card-item:hover:not(.is-selected):not(.is-pinned) {
+        background: var(--spl-background-hover);
+      }
+
+      /* Pinned but NOT selected: stays open cleanly with subtle pinned surface */
+      .card-item.is-pinned:not(.is-selected) {
+        background: var(--spl-background-pinned);
+      }
+
+      /* Selected (pinned or not): crisp primary outline + selected tint */
+      .card-item.is-selected {
+        background: var(--spl-background-selected);
+        outline: 1.5px solid var(--spl-primary-color);
+        outline-offset: -1.5px;
+        z-index: 1;
+      }
+
+      .card-item.is-open-doc {
+        box-shadow: inset 3px 0 0 var(--spl-primary-blue) !important;
+      }
+
+      .kind-stripe-seed {
+        box-shadow: inset 3px 0 0 var(--spl-gold-color);
+      }
+      .kind-stripe-spike {
+        box-shadow: inset 3px 0 0 var(--spl-alert-color);
+      }
+      .kind-stripe-brief {
+        box-shadow: inset 3px 0 0 var(--spl-primary-blue);
+      }
+      .kind-stripe-spec {
+        box-shadow: inset 3px 0 0 var(--spl-error-color);
+      }
+      .kind-stripe-review {
+        box-shadow: inset 3px 0 0 var(--spl-success-color);
+      }
+      .kind-stripe-test {
+        box-shadow: inset 3px 0 0 var(--spl-text-muted);
+      }
+
+      .card-main-row {
+        min-height: 27px;
+        padding: 4px 8px 4px 9px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+
+      .card-item.is-expanded .card-main-row {
+        align-items: flex-start;
+        padding-top: 7px;
+        padding-bottom: 4px;
+      }
+
+      .kind-code {
+        width: 20px;
+        flex-shrink: 0;
+        text-align: center;
+        font-size: 11px;
+        text-transform: uppercase;
+        color: var(--spl-text-muted);
+      }
+
+      .card-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--spl-text-primary);
+      }
+
+      .card-item.is-expanded .card-title {
+        white-space: normal;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+
+      .status-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .dot-dirty {
+        color: var(--spl-warning-color);
+        font-weight: 700;
+      }
+
+      .dot-blocked {
+        color: var(--spl-error-color);
+      }
+
+      .pr-chip {
+        padding: 0 4px;
+        border-radius: 3px;
+        border: 1px solid var(--spl-border-dark);
+        color: var(--spl-primary-blue);
+        font-size: 11px;
+        line-height: 1.35;
+      }
+
+      .pr-chip.merged {
+        border-color: var(--spl-success-color);
+        color: var(--spl-success-color);
+      }
+
+      .pr-chip.checkin {
+        border-color: var(--spl-alert-color);
+        color: var(--spl-alert-color);
+        font-weight: 600;
+      }
+
+      .row-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+
+      .icon-btn {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--spl-text-muted);
+        border-radius: 4px;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .icon-btn:hover:not(:disabled) {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+        border-color: var(--spl-border-light);
+      }
+
+      .icon-btn:disabled {
+        opacity: 0.3;
+        cursor: not-allowed;
+      }
+
+      .icon-btn.is-pinned-active {
+        color: var(--spl-primary-color);
+        background: var(--spl-background-hover);
+        border-color: var(--spl-primary-color);
+      }
+
+      .card-item:not(.is-expanded) .menu-trigger,
+      .card-item:not(.is-expanded) .backlog-move-btn {
+        opacity: 0.4;
+      }
+
+      .card-item:hover .menu-trigger,
+      .card-item:hover .backlog-move-btn,
+      .card-item.is-expanded .menu-trigger,
+      .card-item.is-expanded .backlog-move-btn {
+        opacity: 1;
+      }
+
+      /* Expanded card detail region (tight bottom padding — no footer bar!) */
+      .card-detail {
+        padding: 2px 10px 6px 35px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 12px;
+        cursor: default;
+      }
+
+      /* Default 2-line excerpt (with bold headings!) */
+      .card-excerpt {
+        margin: 0;
+        color: var(--spl-text-secondary);
+        font-size: 12px;
+        line-height: 1.45;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .card-excerpt strong {
+        color: var(--spl-text-primary);
+        font-weight: 600;
+      }
+
+      /* Pinned card dragged taller: switches smoothly from 2-line excerpt to scrollable rich content */
+      .card-rich-content {
+        overflow-y: auto;
+        padding-right: 4px;
+        color: var(--spl-text-secondary);
+        font-size: 12px;
+        line-height: 1.5;
+        border-left: 2px solid var(--spl-border-color);
+        padding-left: 8px;
+      }
+
+      .card-rich-content h1,
+      .card-rich-content h2,
+      .card-rich-content h3 {
+        margin: 6px 0 3px;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--spl-text-primary);
+      }
+
+      .card-rich-content h1:first-child,
+      .card-rich-content h2:first-child,
+      .card-rich-content p:first-child {
+        margin-top: 0;
+      }
+
+      .card-rich-content p {
+        margin: 0 0 6px;
+      }
+
+      .card-rich-content ul {
+        margin: 0 0 6px;
+        padding-left: 16px;
+      }
+
+      .card-rich-content li {
+        margin: 2px 0;
+      }
+
+      .card-rich-content code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        padding: 0 3px;
+        border-radius: 3px;
+        background: var(--spl-code-bg);
+      }
+
+      .card-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .tag-chip {
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px solid var(--spl-border-light);
+        background: var(--spl-background-primary);
+        color: var(--spl-text-secondary);
+        font-size: 11px;
+      }
+
+      .meta-pill {
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 11px;
+        background: var(--spl-background-primary);
+        border: 1px solid var(--spl-border-light);
+        color: var(--spl-text-muted);
+      }
+
+      .meta-pill.is-warning {
+        background: var(--spl-warning-bg);
+        border-color: var(--spl-warning-color);
+        color: var(--spl-warning-color);
+      }
+
+      .meta-pill.is-error {
+        background: var(--spl-error-bg);
+        border-color: var(--spl-error-color);
+        color: var(--spl-error-color);
+      }
+
+      .meta-pill.is-success {
+        background: var(--spl-success-bg);
+        border-color: var(--spl-success-color);
+        color: var(--spl-success-color);
+      }
+
+      .card-detail-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        padding-top: 4px;
+        border-top: 1px solid var(--spl-border-color);
+      }
+
+      /* Bottom-border vertical resize handle on PINNED cards */
+      .pin-resize-handle {
+        height: 8px;
+        cursor: ns-resize;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        user-select: none;
+        border-bottom: 1px solid transparent;
+      }
+
+      .pin-resize-handle::before {
+        content: '';
+        width: 34px;
+        height: 3px;
+        border-radius: 999px;
+        background: var(--spl-border-dark);
+        opacity: 0.55;
+        transition:
+          width 0.12s ease,
+          opacity 0.12s ease,
+          background-color 0.12s ease;
+      }
+
+      .pin-resize-handle:hover::before,
+      .pin-resize-handle.is-dragging::before {
+        width: 58px;
+        opacity: 1;
+        background: var(--spl-primary-color);
+      }
+
+      /* Backlog view */
+      .backlog-header {
+        padding: 6px 10px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        font-size: 12px;
+      }
+
+      .rank-num {
+        width: 22px;
+        text-align: right;
+        color: var(--spl-text-muted);
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+
+      /* Document Editor / Changes pane */
+      .doc-pane {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .doc-pane.hidden {
+        display: none;
+      }
+
+      .doc-header {
+        padding: 8px 12px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .doc-header-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .doc-title-stack {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .doc-title-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .doc-title {
+        font-weight: 600;
+        font-size: 13px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .doc-path-line {
+        font-size: 11px;
+        color: var(--spl-text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .doc-header-right {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .unsaved-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: var(--spl-warning-bg);
+        color: var(--spl-warning-color);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .doc-body {
+        flex: 1;
+        overflow-y: auto;
+        background: var(--spl-background-primary);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .md-editor-shell {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 460px;
+      }
+
+      .md-editor-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 10px;
+        background: var(--spl-background-muted);
+        border-bottom: 1px solid var(--spl-border-light);
+      }
+
+      .tb-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .tb-sep {
+        width: 1px;
+        height: 18px;
+        background: var(--spl-border-light);
+        margin: 0 4px;
+      }
+
+      .tb-btn {
+        min-width: 26px;
+        height: 24px;
+        padding: 0 6px;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        background: transparent;
+        color: var(--spl-text-color);
+        font-size: 12px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .tb-btn:hover {
+        background: var(--spl-background-primary);
+        border-color: var(--spl-border-light);
+        color: var(--spl-text-primary);
+      }
+
+      .tb-spacer {
+        flex: 1;
+      }
+
+      .raw-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--spl-text-secondary);
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .md-editor-surface {
+        flex: 1;
+        padding: 16px 24px 24px;
+        max-width: 860px;
+        width: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .md-fm-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border: 1px solid var(--spl-border-light);
+        border-radius: 999px;
+        background: var(--spl-background-muted);
+        color: var(--spl-text-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px;
+        cursor: pointer;
+        align-self: flex-start;
+      }
+
+      .md-fm-chip:hover {
+        background: var(--spl-background-hover);
+        border-color: var(--spl-border-dark);
+        color: var(--spl-text-primary);
+      }
+
+      .md-fm-editor {
+        width: 100%;
+        min-height: 92px;
+        padding: 8px 10px;
+        border: 1px dashed var(--spl-border-dark);
+        border-radius: 5px;
+        background: var(--spl-background-muted);
+        color: var(--spl-text-primary);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+        resize: vertical;
+      }
+
+      .md-wysiwyg-area {
+        flex: 1;
+        min-height: 320px;
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid var(--spl-border-color);
+        border-radius: 5px;
+        background: var(--spl-background-primary);
+        color: var(--spl-text-primary);
+        font-size: 13.5px;
+        line-height: 1.65;
+        resize: vertical;
+      }
+
+      .md-raw-area {
+        flex: 1;
+        min-height: 440px;
+        width: 100%;
+        padding: 14px 18px;
+        border: none;
+        background: var(--spl-background-primary);
+        color: var(--spl-text-primary);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        resize: vertical;
+      }
+
+      .diff-wrap {
+        padding: 14px 18px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .diff-line {
+        padding: 1px 8px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .diff-line.add {
+        background: var(--spl-diff-add-bg);
+        color: var(--spl-success-color);
+      }
+
+      .diff-line.del {
+        background: var(--spl-diff-del-bg);
+        color: var(--spl-error-color);
+      }
+
+      .diff-line.ctx {
+        color: var(--spl-text-muted);
+      }
+
+      .footer {
+        padding: 7px 12px;
+        font-size: 12px;
+      }
+
+      .toast {
+        color: var(--spl-primary-blue);
+        font-weight: 500;
+      }
+
+      .popover {
+        position: fixed;
+        z-index: 60;
+        min-width: 210px;
+        background: var(--spl-surface-overlay);
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 6px;
+        box-shadow: var(--spl-popover-shadow);
+        padding: 4px 0;
+        font-size: 12px;
+      }
+
+      .popover.hidden {
+        display: none;
+      }
+
+      .popover-header {
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--spl-text-muted);
+      }
+
+      .popover-divider {
+        margin: 4px 0;
+        border-top: 1px solid var(--spl-border-color);
+      }
+
+      .popover-item {
+        width: 100%;
+        border: none;
+        background: transparent;
+        color: var(--spl-text-primary);
+        text-align: left;
+        padding: 5px 10px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .popover-item:hover {
+        background: var(--spl-background-hover);
+      }
+
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 80;
+        padding: 16px;
+      }
+
+      .modal-backdrop.hidden {
+        display: none;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 480px;
+        background: var(--spl-surface-overlay);
+        color: var(--spl-text-primary);
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 8px;
+        box-shadow: var(--spl-popover-shadow);
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .modal-card h3 {
+        margin: 0;
+        font-size: 15px;
+      }
+
+      .modal-card p {
+        margin: 0;
+        color: var(--spl-text-secondary);
+        font-size: 13px;
+      }
+
+      .modal-list {
+        list-style: none;
+        margin: 0;
+        padding: 8px 10px;
+        border: 1px solid var(--spl-border-light);
+        border-radius: 5px;
+        background: var(--spl-background-muted);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 12px;
+      }
+
+      .shortcut-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.5px;
+      }
+
+      .shortcut-table tr + tr td {
+        border-top: 1px solid var(--spl-border-color);
+      }
+
+      .shortcut-table td {
+        padding: 6px 4px;
+      }
+
+      .shortcut-table td:first-child {
+        white-space: nowrap;
+        padding-right: 14px;
+      }
+
+      .kbd {
+        display: inline-block;
+        padding: 1px 5px;
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 3px;
+        background: var(--spl-background-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        color: var(--spl-text-primary);
+      }
+
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="spl-app" data-theme="light">
+      <div class="proto-bar">
+        <div class="proto-group">
+          <span class="proto-tag">UI Mockup v2</span>
+          <span class="muted small">
+            Try pinning cards (persists on reload), dragging a pinned card’s bottom border, and
+            switching to <strong>Backlog</strong>
+          </span>
+        </div>
+        <div class="proto-group">
+          <button type="button" id="btn-clear-pins" class="btn">Unpin all</button>
+          <div class="segmented" role="group" aria-label="Simulated host environment">
+            <button type="button" id="host-cm" class="is-active">Host: Context Manager</button>
+            <button type="button" id="host-local">Host: Local Runner</button>
+          </div>
+          <button type="button" id="btn-theme" class="btn">☾ Dark</button>
+        </div>
+      </div>
+
+      <div class="page">
+        <header class="topbar">
+          <div class="topbar-left">
+            <span class="repo-title">Tasks</span>
+            <span id="host-location" class="small mono muted">stillpointlab/surfaces · CM</span>
+          </div>
+          <div class="row">
+            <button id="btn-refresh" type="button" class="btn">⟳ Refresh</button>
+            <button id="btn-settings" type="button" class="btn">⚙ Settings</button>
+            <button
+              id="btn-app-menu"
+              type="button"
+              class="btn"
+              title="More actions"
+              aria-label="More actions"
+            >
+              ⋯
+            </button>
+            <span id="dirty-summary" class="dirty-summary hidden"></span>
+            <button id="btn-checkin" type="button" class="btn btn-primary hidden"></button>
+          </div>
+        </header>
+
+        <section id="nav-section" class="box nav-section">
+          <nav class="row-between">
+            <div class="row" id="nav-tabs"></div>
+            <span id="card-counter" class="small muted"></span>
+          </nav>
+          <div class="row-between">
+            <div class="row" id="phase-filter-bar"></div>
+          </div>
+        </section>
+
+        <div id="workspace" class="workspace">
+          <main id="board-pane" class="board-pane"></main>
+          <div
+            id="split-divider"
+            class="split-divider"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize board and editor panes"
+            title="Drag to resize · Double-click to reset"
+          ></div>
+          <section id="doc-pane" class="box doc-pane hidden" aria-label="Task document"></section>
+        </div>
+
+        <footer class="box footer row-between muted">
+          <span class="small">Tasks App — Stage 9 UI prototype (Pinning + Backlog Parity)</span>
+          <span id="toast" class="toast"></span>
+        </footer>
+      </div>
+
+      <div id="popover-menu" class="popover hidden"></div>
+      <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+    </div>
+
+    <script>
+      const PIN_STORAGE_KEY = 'spl-tasks-stage9-mockup-pins-v1';
+      const HEIGHT_STORAGE_KEY = 'spl-tasks-stage9-mockup-pin-heights-v1';
+      const SPLIT_BREAKPOINT_PX = 1100;
+      const MIN_PIN_HEIGHT = 48;
+      const MAX_PIN_HEIGHT = 420;
+
+      const COLUMNS = [
+        { id: 'todo', label: 'Todo' },
+        { id: 'in-progress', label: 'In progress' },
+        { id: 'done', label: 'Done' },
+      ];
+
+      const KIND_BADGE = {
+        seed: 'sd',
+        spike: 'sk',
+        brief: 'b',
+        spec: 'sp',
+        review: 'r',
+        test: 't',
+      };
+
+      const PIN_SVG_OUTLINE =
+        '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5L13.5 6.5L11 9L11.5 11.5L9.5 10L6 10.5L5.5 7L8 4.5L9.5 2.5Z"/><path d="M5.5 10.5L2.5 13.5"/></svg>';
+      const PIN_SVG_FILLED =
+        '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5L13.5 6.5L11 9L11.5 11.5L9.5 10L6 10.5L5.5 7L8 4.5L9.5 2.5Z"/><path d="M5.5 10.5L2.5 13.5" fill="none"/></svg>';
+      const EDIT_SVG =
+        '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 2.5L13.5 4.5L5.5 12.5L2.5 13.5L3.5 10.5L11.5 2.5Z"/></svg>';
+
+      const STAGES = [
+        {
+          stage: 9,
+          label: 'Stage 9',
+          phases: [
+            {
+              phase: 1,
+              isCurrent: true,
+              cards: [
+                {
+                  id: 's9p1-1',
+                  kind: 'spike',
+                  title: 'Inline card selection and unlocked Markdown editing UI',
+                  path: 'docs/tasks/stage9/phase1/spikes/inline-card-editing-ui.md',
+                  col: 'done',
+                  tags: ['apps', 'feature', 'polish'],
+                  tracked: true,
+                  pr: '#356',
+                  prState: 'merged',
+                  frontmatter: 'column: done\ncreated: 2026-12-22\ntags: [apps, feature, polish]',
+                  body:
+                    '# Spike: inline card selection and unlocked Markdown editing UI\n\n' +
+                    '## Settled decisions\n' +
+                    '- Single-click selects and expands a card in place with bold headings in its 2-line excerpt and tags.\n' +
+                    '- Edit-only flow with `[Edit | Changes]` and responsive `1100px` split/in-place breakpoint.\n' +
+                    '- Pinning keeps a card open even when unselected, remembered across refresh.\n\n' +
+                    '## Bottom-border drag on pinned cards\n' +
+                    '- Dragging the bottom border of a pinned card expands its viewport vertically and reveals full Markdown sections (headings, lists, paragraphs) cleanly.\n' +
+                    '- Double-clicking the resize handle resets the pinned card back to compact height.\n\n' +
+                    '## Keyboard navigation\n' +
+                    '- Up/Down stays in the same column across phases (landing on empty cells when a phase has no card in that column).\n' +
+                    '- Shift+Down / Shift+Up jumps directly to the first item of the next/previous phase in the same column.\n' +
+                    '- Left/Right moves across columns in the same phase.',
+                },
+                {
+                  id: 's9p1-2',
+                  kind: 'spike',
+                  title: 'Git PR amendment and agent-review follow-up flow',
+                  path: 'docs/tasks/stage9/phase1/spikes/git-pr-amendment-flow.md',
+                  col: 'in-progress',
+                  tags: ['apps', 'host-contract', 'major-feature'],
+                  tracked: false,
+                  dirty: true,
+                  checkinPr: '#357',
+                  frontmatter:
+                    'column: in-progress\ncreated: 2026-12-22\ntags: [apps, host-contract, major-feature]',
+                  body:
+                    '# Spike: Git PR amendment and agent-review follow-up flow\n\n' +
+                    '## Key findings\n' +
+                    '- Supports amending both CM-opened and agent-opened PRs via `PATCH /git/refs/heads/{branch}` (`force: false`).\n' +
+                    '- Clean agent commits auto-adopt on Refresh with a quiet notice.\n\n' +
+                    '## Conflict resolution\n' +
+                    '- Side-by-side `<code-diff>` with `Take PR`, `Take mine` (forward commit), and `Cancel`.',
+                },
+                {
+                  id: 's9p1-3',
+                  kind: 'brief',
+                  title: 'Stage 9: In-app task card editing & PR amendment flow',
+                  path: 'docs/tasks/stage9/phase1/briefs/in_app_editing_and_git.md',
+                  col: 'in-progress',
+                  tags: ['apps', 'feature', 'major-feature'],
+                  tracked: true,
+                  frontmatter: 'column: in-progress\ntags: [apps, feature, major-feature]',
+                  body:
+                    '# Brief: Stage 9 — In-app task card editing and PR amendment flow\n\n' +
+                    '## Phase plan\n' +
+                    '- Phase 2: Card excerpt (bold headings), single-click expand, pinning, Backlog parity, 2D key nav.\n' +
+                    '- Phase 3: In-app `<md-editor>` + `<code-diff>`, responsive `1100px` split/in-place, `?card=` URL state.',
+                },
+                {
+                  id: 's9p1-4',
+                  kind: 'seed',
+                  title: 'Keyboard shortcuts modal and grid navigation polish',
+                  path: 'docs/tasks/stage9/phase1/seeds/keyboard-shortcuts-modal.md',
+                  col: 'todo',
+                  tags: ['apps', 'polish'],
+                  tracked: true,
+                  frontmatter: 'column: todo\ntags: [apps, polish]',
+                  body:
+                    '# Keyboard shortcuts modal\n\n' +
+                    '## Idea\n' +
+                    '- Expose a `Keyboard shortcuts…` item inside the top-bar `⋯` menu listing all board and editor key commands.',
+                },
+              ],
+            },
+            {
+              phase: 2,
+              isCurrent: false,
+              cards: [
+                // Deliberately leave col 2 ('in-progress') EMPTY in Phase 2 so Jamie can test
+                // arrowing from Phase 1 col 2 -> empty Phase 2 col 2 -> Phase 3 col 2!
+                {
+                  id: 's9p2-1',
+                  kind: 'spec',
+                  title: 'Card excerpt, expandable selection, pinning & 2D keyboard nav',
+                  path: 'docs/tasks/stage9/phase2/specs/card-excerpt-and-expandable-selection.md',
+                  col: 'todo',
+                  tags: ['apps', 'polish', 'code'],
+                  tracked: true,
+                  frontmatter: 'column: todo\ntags: [apps, polish, code]',
+                  body:
+                    '# Spec: Card excerpt, expandable selection, pinning & 2D keyboard nav\n\n' +
+                    '## Scope\n' +
+                    '- Project structured excerpt segments preserving headings as bold.\n' +
+                    '- Expand cards on single-click in both `<spl-task-board>` and `<spl-tasks-backlog>`.\n' +
+                    '- Header Edit & Pin icons; bottom-edge drag on pinned cards reveals full content.',
+                },
+                {
+                  id: 's9p2-2',
+                  kind: 'test',
+                  title: 'Phase 2 keyboard grid & pin persistence checks',
+                  path: 'docs/tasks/stage9/phase2/tests/phase2-grid-checks.test.md',
+                  col: 'done',
+                  tags: ['apps', 'code'],
+                  tracked: true,
+                  frontmatter: 'column: done\ntags: [apps, code]',
+                  body:
+                    '# Phase 2 tests\n\n' +
+                    '## Coverage\n' +
+                    '- Empty-cell selection on Down/Up/Left/Right and Shift+Down/Up.\n' +
+                    '- Pin and height persistence across reloads.',
+                },
+              ],
+            },
+            {
+              phase: 3,
+              isCurrent: false,
+              cards: [
+                {
+                  id: 's9p3-1',
+                  kind: 'spec',
+                  title: 'In-app Markdown editor and diff pane',
+                  path: 'docs/tasks/stage9/phase3/specs/in-app-markdown-editor-and-diff-pane.md',
+                  col: 'in-progress',
+                  tags: ['apps', 'formats', 'host-contract'],
+                  tracked: true,
+                  frontmatter: 'column: in-progress\ntags: [apps, formats, host-contract]',
+                  body:
+                    '# Spec: In-app Markdown editor and diff pane\n\n' +
+                    '## Technical requirements\n' +
+                    '- Mount `<md-editor>` and `<code-diff>` inside `<spl-tasks-app>` for both Stage Matrix and `/backlog`.\n' +
+                    '- Switch automatically between resizable side-by-side (`>= 1100px`) and in-place full view (`< 1100px`).\n' +
+                    '- Sync open card path to `?card=<relPath>` for clean browser Back and reload restoration.',
+                },
+                {
+                  id: 's9p3-2',
+                  kind: 'spec',
+                  title: 'Local Runner unlocked card editing & feel check',
+                  path: 'docs/tasks/stage9/phase4/specs/local-runner-unlocked-card-editing.md',
+                  col: 'in-progress',
+                  tags: ['apps', 'host-contract'],
+                  tracked: true,
+                  frontmatter: 'column: in-progress\ntags: [apps, host-contract]',
+                  body:
+                    '# Spec: Local Runner unlocked card editing\n\n' +
+                    '## Goal\n' +
+                    '- Answer `read-card-file` and `write-card-file` in `packages/hosts/local` without requiring "Show files" unlock.',
+                },
+                {
+                  id: 's9p3-3',
+                  kind: 'spec',
+                  title: 'PR-aware Check-in v2 & per-card quick push UI',
+                  path: 'docs/tasks/stage9/phase5/specs/pr-aware-checkin-and-card-push-ui.md',
+                  col: 'todo',
+                  tags: ['apps', 'feature'],
+                  tracked: true,
+                  frontmatter: 'column: todo\ntags: [apps, feature]',
+                  body:
+                    '# Spec: PR-aware Check-in v2\n\n' +
+                    '## Goal\n' +
+                    '- Group Check-in files by open PR, support inline diffs, split-PR blocking, and per-card push from the editor.',
+                },
+              ],
+            },
+            {
+              phase: 4,
+              isCurrent: false,
+              cards: [
+                {
+                  id: 's9p4-1',
+                  kind: 'spec',
+                  title: 'CM backend: link on first Save & forward-commit PR amendment',
+                  path: 'docs/tasks/stage9/phase6/specs/cm-card-editing-and-pr-amendment-backend.md',
+                  col: 'in-progress',
+                  tags: ['host-contract', 'code'],
+                  tracked: true,
+                  frontmatter: 'column: in-progress\ntags: [host-contract, code]',
+                  body:
+                    '# Spec: CM backend\n\n' +
+                    '## Highlights\n' +
+                    '- Link tracked cards on first Save; eagerly release once merged and matching upstream.\n' +
+                    '- Add `updateBranchRef` (`force: false`) and open-PR discovery.',
+                },
+                {
+                  id: 's9p4-2',
+                  kind: 'spec',
+                  title: 'CM Stage 9 final adoption & validation walk',
+                  path: 'docs/tasks/stage9/phase7/specs/cm-stage9-adoption-and-validation.md',
+                  col: 'done',
+                  tags: ['apps', 'polish'],
+                  tracked: true,
+                  frontmatter: 'column: done\ntags: [apps, polish]',
+                  body:
+                    '# Spec: CM final adoption\n\n' +
+                    '## Checklist\n' +
+                    '- Submodule pin bump, wire host ops, retire legacy modal/redirect, walk validation test plan.',
+                },
+              ],
+            },
+          ],
+        },
+      ];
+
+      let BACKLOG_CARDS = [
+        {
+          id: 'b-1',
+          kind: 'seed',
+          title: 'Interactive merge view in surfaces (@codemirror/merge)',
+          path: 'docs/tasks/unassigned/seeds/interactive-merge-view.md',
+          tags: ['formats', 'code', 'feature', 'apps'],
+          tracked: true,
+          frontmatter: 'created: 2026-12-22\ntags: [formats, code, feature, apps]',
+          body:
+            '# Interactive merge view in surfaces\n\n' +
+            '## Idea\n' +
+            '- Expose `@codemirror/merge` `MergeView` with `revertControls` and an editable right pane via `@stillpointlab/code-format`.\n' +
+            '- Zero new dependencies — `@codemirror/merge` `^6.12.2` is already installed.\n\n' +
+            '## Tasks app integration\n' +
+            '- Upgrades Stage 9’s coarse `Take PR` / `Take mine` conflict resolution to hunk-by-hunk merging when ready.\n' +
+            '- Useful for grooming long specs directly in the Backlog too!',
+        },
+        {
+          id: 'b-2',
+          kind: 'seed',
+          title: 'Git in the local host, revisited',
+          path: 'docs/tasks/unassigned/seeds/git-in-the-local-host-revisited.md',
+          tags: ['feature', 'major-feature'],
+          tracked: true,
+          frontmatter: 'created: 2026-12-21\ntags: [feature, major-feature]',
+          body:
+            '# Git in the local host, revisited\n\n' +
+            '## Direction\n' +
+            '- Git follows the currently selected file (walking parent directories to `.git`) instead of being tied to the served folder.\n' +
+            '- Reasonable range of git tools: visible branch, switching branches, per-card commits.\n\n' +
+            '## Relationship to Stage 9\n' +
+            '- Account for Tasks per-card quick commits and local branch switching alongside CM’s PR amendment flow.',
+        },
+        {
+          id: 'b-3',
+          kind: 'seed',
+          title: 'A title for a Tasks app (tasks.yaml label)',
+          path: 'docs/tasks/unassigned/seeds/a-title-for-a-tasks-app.md',
+          tags: ['apps', 'feature'],
+          tracked: true,
+          frontmatter: 'created: 2026-11-22\ntags: [apps, feature]',
+          body:
+            '# A title for a Tasks app\n\n' +
+            '## Problem\n' +
+            '- File pages and navigation currently label a Tasks instance only by kind.\n\n' +
+            '## Proposed change\n' +
+            '- Add an optional `title:` field in `tasks.yaml` displayed in the top bar and host file tree.',
+        },
+        {
+          id: 'b-4',
+          kind: 'seed',
+          title: 'Phase close ritual (changelog + git tag)',
+          path: 'docs/tasks/unassigned/seeds/phase-close-ritual.md',
+          tags: ['feature', 'apps'],
+          tracked: true,
+          frontmatter: 'created: 2026-08-14\ntags: [feature, apps]',
+          body:
+            '# Phase close ritual\n\n' +
+            '## Workflow\n' +
+            '- Automate or streamline phase close: check open cards, update devlog changelog, advance `tasks.yaml` pointer, and create milestone tag.',
+        },
+      ];
+
+      const BASE_CONTENT = new Map();
+      function fullMarkdownOf(card) {
+        return `---\n${card.frontmatter.trim()}\n---\n\n${card.body}`;
+      }
+      function allCards() {
+        const list = [];
+        for (const s of STAGES) for (const p of s.phases) list.push(...p.cards);
+        list.push(...BACKLOG_CARDS);
+        return list;
+      }
+      for (const c of allCards()) BASE_CONTENT.set(c.id, fullMarkdownOf(c));
+
+      // Persisted pin state & custom heights (survives browser refresh!)
+      function loadPins() {
+        try {
+          const raw = localStorage.getItem(PIN_STORAGE_KEY);
+          if (raw) return new Set(JSON.parse(raw));
+        } catch {}
+        return new Set(['s9p1-1']); // Pre-pin one card on first visit so Jamie sees it immediately
+      }
+      function savePins() {
+        try {
+          localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify([...pinnedIds]));
+        } catch {}
+      }
+      function loadPinHeights() {
+        try {
+          const raw = localStorage.getItem(HEIGHT_STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch {}
+        return {};
+      }
+      function savePinHeights() {
+        try {
+          localStorage.setItem(HEIGHT_STORAGE_KEY, JSON.stringify(pinHeights));
+        } catch {}
+      }
+
+      let pinnedIds = loadPins();
+      let pinHeights = loadPinHeights(); // { [cardId]: number (px height of content area) }
+      let activeTab = 'stage:9';
+      let phaseFilter = null;
+      let selectedCardId = 's9p1-2'; // Start in Phase 1 Col 2 ('in-progress') so Jamie can test ↓ into empty Phase 2 Col 2 -> Phase 3 Col 2!
+      let selectedEmptyCell = null; // { phase: number, colId: string } | null
+      let hostMode = 'cm';
+      let forceFullPage = false;
+      let splitPercent = 54;
+      let openDoc = null;
+
+      function effectiveLayout() {
+        if (window.innerWidth < SPLIT_BREAKPOINT_PX) return 'page';
+        return forceFullPage ? 'page' : 'split';
+      }
+
+      // Theme sync
+      let userToggledTheme = false;
+      function detectHostTheme() {
+        if (document.documentElement.classList.contains('light')) return 'light';
+        if (document.documentElement.classList.contains('dark')) return 'dark';
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light';
+      }
+      function applyTheme(theme) {
+        document.getElementById('app').dataset.theme = theme;
+        document.getElementById('btn-theme').textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
+      }
+      applyTheme(detectHostTheme());
+      window.addEventListener('themechange', () => {
+        if (!userToggledTheme) applyTheme(detectHostTheme());
+      });
+
+      function escapeHtml(str) {
+        return String(str).replace(
+          /[&<>"']/g,
+          (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]
+        );
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          el.textContent = '';
+        }, 3200);
+      }
+
+      function findCardById(id) {
+        for (const s of STAGES) {
+          for (const p of s.phases) {
+            const c = p.cards.find((x) => x.id === id);
+            if (c) return { card: c, stage: s, phase: p, area: 'stage' };
+          }
+        }
+        const b = BACKLOG_CARDS.find((x) => x.id === id);
+        if (b) return { card: b, area: 'backlog' };
+        return null;
+      }
+
+      function dirtyCards() {
+        return allCards().filter((c) => c.dirty);
+      }
+
+      // Structured excerpt preserving headings as bold segments (Brief Decision #3)
+      function excerptHtmlOf(body) {
+        const lines = body.split('\n');
+        const parts = [];
+        let skippedFirstH1 = false;
+        let inCode = false;
+        let charCount = 0;
+
+        for (const raw of lines) {
+          const t = raw.trim();
+          if (t.startsWith('```')) {
+            inCode = !inCode;
+            continue;
+          }
+          if (inCode || !t || t.startsWith('>')) continue;
+          const h = t.match(/^(#{1,6})\s+(.+)$/);
+          if (h) {
+            if (h[1] === '#' && !skippedFirstH1) {
+              skippedFirstH1 = true;
+              continue;
+            }
+            const clean = h[2].replace(/[*_`]/g, '');
+            parts.push(`<strong>${escapeHtml(clean)}:</strong>`);
+            charCount += clean.length + 2;
+          } else {
+            const clean = t
+              .replace(/^[-*]\s+/, '')
+              .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+              .replace(/[*_`]/g, '');
+            parts.push(escapeHtml(clean));
+            charCount += clean.length + 1;
+          }
+          if (charCount >= 210) break;
+        }
+        return parts.join(' ');
+      }
+
+      // Rich Markdown rendering used when a pinned card is dragged taller
+      function richCardBodyHtml(body) {
+        const lines = body.split('\n');
+        const out = [];
+        let inList = false;
+        let skippedFirstH1 = false;
+
+        const inline = (txt) =>
+          escapeHtml(txt)
+            .replace(/`([^`]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+        const closeList = () => {
+          if (inList) {
+            out.push('</ul>');
+            inList = false;
+          }
+        };
+
+        for (const raw of lines) {
+          const t = raw.trim();
+          if (!t) {
+            closeList();
+            continue;
+          }
+          if (t.startsWith('# ') && !skippedFirstH1) {
+            skippedFirstH1 = true;
+            continue;
+          }
+          if (t.startsWith('### ')) {
+            closeList();
+            out.push(`<h3>${inline(t.slice(4))}</h3>`);
+          } else if (t.startsWith('## ')) {
+            closeList();
+            out.push(`<h2>${inline(t.slice(3))}</h2>`);
+          } else if (t.startsWith('# ')) {
+            closeList();
+            out.push(`<h1>${inline(t.slice(2))}</h1>`);
+          } else if (/^[-*]\s+/.test(t)) {
+            if (!inList) {
+              out.push('<ul>');
+              inList = true;
+            }
+            out.push(`<li>${inline(t.replace(/^[-*]\s+/, ''))}</li>`);
+          } else {
+            closeList();
+            out.push(`<p>${inline(t)}</p>`);
+          }
+        }
+        closeList();
+        return out.join('');
+      }
+
+      function parseFrontmatterKeys(fmText) {
+        const rows = [];
+        for (const line of fmText.split('\n')) {
+          const m = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+          if (m) rows.push([m[1], m[2].trim()]);
+        }
+        return rows;
+      }
+
+      function splitRawMarkdown(raw) {
+        const m = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+        if (!m) return { fm: '', body: raw.trimStart() };
+        return { fm: m[1].trim(), body: m[2].replace(/^\n+/, '') };
+      }
+
+      function buildDiffLines(baseText, curText) {
+        const a = baseText.split('\n');
+        const b = curText.split('\n');
+        const max = Math.max(a.length, b.length);
+        const rows = [];
+        for (let i = 0; i < max; i++) {
+          if (a[i] === b[i]) rows.push({ kind: 'ctx', text: '  ' + (b[i] ?? '') });
+          else {
+            if (a[i] !== undefined) rows.push({ kind: 'del', text: '- ' + a[i] });
+            if (b[i] !== undefined) rows.push({ kind: 'add', text: '+ ' + b[i] });
+          }
+        }
+        return rows;
+      }
+
+      function togglePin(cardId) {
+        if (pinnedIds.has(cardId)) {
+          pinnedIds.delete(cardId);
+          savePins();
+          // Immediately closes if NOT currently selected (stays open if selected)
+          renderBoardPane();
+          showToast(
+            selectedCardId === cardId
+              ? 'Unpinned (stays open while selected)'
+              : 'Unpinned — collapsed immediately'
+          );
+        } else {
+          pinnedIds.add(cardId);
+          savePins();
+          renderBoardPane();
+          showToast('Pinned open (remembered on refresh · drag bottom edge to reveal more)');
+        }
+      }
+
+      function confirmUnsaved(onProceed) {
+        if (!openDoc || !openDoc.dirty) {
+          onProceed();
+          return;
+        }
+        openModal({
+          title: 'Unsaved edits',
+          body: 'This task document has unsaved edits in the editor. Save them before leaving, or discard?',
+          actions: [
+            { label: 'Keep editing', cls: 'btn', onClick: closeModal },
+            {
+              label: 'Discard changes',
+              cls: 'btn',
+              onClick: () => {
+                openDoc.dirty = false;
+                closeModal();
+                onProceed();
+              },
+            },
+            {
+              label: 'Save & continue',
+              cls: 'btn btn-primary',
+              onClick: () => {
+                saveOpenDoc();
+                closeModal();
+                onProceed();
+              },
+            },
+          ],
+        });
+      }
+
+      function openCardDoc(cardId, mode = 'edit') {
+        const found = findCardById(cardId);
+        if (!found) return;
+        const doOpen = () => {
+          selectedCardId = cardId;
+          const c = found.card;
+          openDoc = {
+            cardId,
+            mode,
+            rawMode: false,
+            fmOpen: false,
+            draftFm: c.frontmatter,
+            draftBody: c.body,
+            draftRaw: fullMarkdownOf(c),
+            dirty: false,
+          };
+          renderAll();
+          if (mode === 'edit') {
+            setTimeout(() => {
+              const area = document.querySelector('.md-wysiwyg-area, .md-raw-area');
+              if (area) area.focus();
+            }, 30);
+          }
+        };
+        if (openDoc && openDoc.cardId === cardId) {
+          if (openDoc.mode === mode) return;
+          openDoc.mode = mode;
+          renderAll();
+          return;
+        }
+        confirmUnsaved(doOpen);
+      }
+
+      function closeCardDoc() {
+        confirmUnsaved(() => {
+          openDoc = null;
+          forceFullPage = false;
+          renderAll();
+        });
+      }
+
+      function saveOpenDoc() {
+        if (!openDoc) return;
+        const found = findCardById(openDoc.cardId);
+        if (!found) return;
+        const c = found.card;
+
+        if (openDoc.rawMode) {
+          const split = splitRawMarkdown(openDoc.draftRaw);
+          openDoc.draftFm = split.fm;
+          openDoc.draftBody = split.body;
+        } else {
+          openDoc.draftRaw = `---\n${openDoc.draftFm.trim()}\n---\n\n${openDoc.draftBody}`;
+        }
+
+        c.frontmatter = openDoc.draftFm.trim();
+        c.body = openDoc.draftBody;
+
+        const kv = Object.fromEntries(parseFrontmatterKeys(c.frontmatter));
+        if (kv.column && COLUMNS.some((col) => col.id === kv.column)) c.col = kv.column;
+        if (kv.tags) {
+          c.tags = kv.tags
+            .replace(/^\[|\]$/g, '')
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean);
+        }
+        const h1 = c.body.match(/^#\s+(.+)$/m);
+        if (h1) c.title = h1[1].replace(/^(Spike|Spec|Brief|Test plan):\s*/i, '').trim();
+
+        c.tracked = false;
+        c.dirty = fullMarkdownOf(c) !== BASE_CONTENT.get(c.id);
+        openDoc.dirty = false;
+
+        renderAll();
+        showToast(hostMode === 'cm' ? 'Saved local CM draft' : 'Saved to disk in Local Runner');
+      }
+
+      function closePopover() {
+        document.getElementById('popover-menu').classList.add('hidden');
+      }
+      function openPopover(anchorEl, items) {
+        const menu = document.getElementById('popover-menu');
+        menu.innerHTML = items
+          .map((item, idx) => {
+            if (item.divider) return `<div class="popover-divider"></div>`;
+            if (item.header) return `<div class="popover-header">${escapeHtml(item.header)}</div>`;
+            return `<button type="button" class="popover-item" data-idx="${idx}">
+              <span>${escapeHtml(item.label)}</span>
+              ${item.hint ? `<span class="muted">${escapeHtml(item.hint)}</span>` : ''}
+            </button>`;
+          })
+          .join('');
+        const rect = anchorEl.getBoundingClientRect();
+        menu.classList.remove('hidden');
+        const left = Math.min(rect.right - 210, window.innerWidth - 220);
+        const top = Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8);
+        menu.style.left = `${Math.max(8, left)}px`;
+        menu.style.top = `${Math.max(8, top)}px`;
+        menu.querySelectorAll('button[data-idx]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const it = items[Number(btn.dataset.idx)];
+            closePopover();
+            if (it.action) it.action();
+          };
+        });
+      }
+      document.addEventListener('click', closePopover);
+
+      function closeModal() {
+        document.getElementById('modal-backdrop').classList.add('hidden');
+      }
+      function openModal({ title, body, listHtml = '', actions = [] }) {
+        const back = document.getElementById('modal-backdrop');
+        back.innerHTML = `
+          <div class="modal-card" role="dialog" aria-modal="true">
+            <h3>${escapeHtml(title)}</h3>
+            <p>${body}</p>
+            ${listHtml}
+            <div class="row" style="justify-content:flex-end;margin-top:4px;">
+              ${actions
+                .map(
+                  (a, idx) =>
+                    `<button type="button" class="${a.cls}" data-modal-act="${idx}">${escapeHtml(a.label)}</button>`
+                )
+                .join('')}
+            </div>
+          </div>`;
+        back.classList.remove('hidden');
+        back.onclick = (e) => {
+          if (e.target === back) closeModal();
+        };
+        back.querySelectorAll('[data-modal-act]').forEach((btn) => {
+          btn.onclick = () => actions[Number(btn.dataset.modalAct)].onClick();
+        });
+      }
+
+      function renderTopbar() {
+        document.getElementById('host-location').textContent =
+          hostMode === 'cm' ? 'stillpointlab/surfaces · CM' : '~/code/surfaces · Local Runner';
+        const dirty = dirtyCards();
+        const summary = document.getElementById('dirty-summary');
+        const btn = document.getElementById('btn-checkin');
+        if (dirty.length > 0) {
+          summary.classList.remove('hidden');
+          summary.textContent = `${dirty.length} uncommitted change${dirty.length === 1 ? '' : 's'}`;
+          btn.classList.remove('hidden');
+          btn.textContent =
+            hostMode === 'cm' ? `Check in (${dirty.length})` : `Commit (${dirty.length})`;
+        } else {
+          summary.classList.add('hidden');
+          btn.classList.add('hidden');
+        }
+      }
+
+      function renderNav() {
+        const navSection = document.getElementById('nav-section');
+        const hideNavForFullDoc = openDoc && effectiveLayout() === 'page';
+        navSection.classList.toggle('hidden', !!hideNavForFullDoc);
+        if (hideNavForFullDoc) return;
+
+        const nav = document.getElementById('nav-tabs');
+        const stageBtns = STAGES.map((s) => {
+          const id = `stage:${s.stage}`;
+          const active = activeTab === id ? ' is-active' : '';
+          const hasCurrent = s.phases.some((p) => p.isCurrent);
+          return `<button type="button" data-tab="${id}" class="btn${active}">${s.label}${hasCurrent ? ' ★' : ''}</button>`;
+        }).join('');
+        const backlogActive = activeTab === 'backlog' ? ' is-active' : '';
+        nav.innerHTML = `${stageBtns}<span class="nav-sep">|</span><button type="button" data-tab="backlog" class="btn${backlogActive}">Backlog <span class="count-badge">${BACKLOG_CARDS.length}</span></button>`;
+        nav.querySelectorAll('button[data-tab]').forEach((b) => {
+          b.onclick = () => {
+            activeTab = b.dataset.tab;
+            phaseFilter = null;
+            renderAll();
+          };
+        });
+
+        const bar = document.getElementById('phase-filter-bar');
+        if (activeTab === 'backlog') {
+          bar.innerHTML = `<span class="small muted">Unassigned pool · ordered list (<span class="mono">unassigned/order.yaml</span>)</span>`;
+        } else {
+          const stageNum = Number(activeTab.split(':')[1]);
+          const stage = STAGES.find((s) => s.stage === stageNum);
+          const pills = [
+            `<button type="button" data-phase="all" class="pill-btn${phaseFilter === null ? ' is-active' : ''}">All phases</button>`,
+            ...stage.phases.map(
+              (p) =>
+                `<button type="button" data-phase="${p.phase}" class="pill-btn${phaseFilter === p.phase ? ' is-active' : ''}">P${p.phase}${p.isCurrent ? ' ★' : ''} (${p.cards.length})</button>`
+            ),
+          ];
+          bar.innerHTML = `<span class="small muted">Phase:</span>${pills.join('')}`;
+          bar.querySelectorAll('button[data-phase]').forEach((btn) => {
+            btn.onclick = () => {
+              phaseFilter = btn.dataset.phase === 'all' ? null : Number(btn.dataset.phase);
+              renderAll();
+            };
+          });
+        }
+      }
+
+      function statusBadgesHtml(c) {
+        const parts = [];
+        if (c.dirty)
+          parts.push(`<span class="dot-dirty" title="Uncommitted local change">●</span>`);
+        if (c.blocked)
+          parts.push(
+            `<span class="dot-blocked" title="Blocked: ${escapeHtml(c.blocked)}">⛔</span>`
+          );
+        if (c.checkinPr) {
+          parts.push(`<span class="pr-chip checkin mono">PR ${escapeHtml(c.checkinPr)}</span>`);
+        } else if (c.pr) {
+          parts.push(
+            `<span class="pr-chip mono${c.prState === 'merged' ? ' merged' : ''}">${escapeHtml(c.pr)}</span>`
+          );
+        }
+        return parts.join('');
+      }
+
+      function cardHtml(c, options = {}) {
+        const { extraLeadHtml = '', backlogIndex = null, backlogTotal = 0 } = options;
+        const isSelected = selectedCardId === c.id;
+        const isPinned = pinnedIds.has(c.id);
+        const isExpanded = isSelected || isPinned;
+        const isOpenDoc = openDoc && openDoc.cardId === c.id;
+        const kindLabel = c.kind.charAt(0).toUpperCase() + c.kind.slice(1);
+        const customH = isPinned && pinHeights[c.id] ? pinHeights[c.id] : null;
+
+        const contentHtml = customH
+          ? `<div class="card-rich-content" data-rich-for="${c.id}" style="height:${customH}px;">${richCardBodyHtml(c.body)}</div>`
+          : `<p class="card-excerpt">${excerptHtmlOf(c.body)}</p>`;
+
+        const detailHtml = isExpanded
+          ? `
+          <div class="card-detail" data-detail-for="${c.id}">
+            ${contentHtml}
+            <div class="card-meta-row">
+              <span class="meta-pill">${escapeHtml(kindLabel)}</span>
+              ${
+                c.dirty
+                  ? `<span class="meta-pill is-warning">● Local draft</span>`
+                  : c.tracked && hostMode === 'cm'
+                    ? `<span class="meta-pill">Tracked in repo</span>`
+                    : `<span class="meta-pill is-success">In sync</span>`
+              }
+              ${c.tags.map((t) => `<span class="tag-chip mono">${escapeHtml(t)}</span>`).join('')}
+            </div>
+          </div>`
+          : '';
+
+        const resizeHandleHtml = isPinned
+          ? `<div class="pin-resize-handle" data-pin-resize="${c.id}" title="Drag to reveal more task content · Double-click to reset height"></div>`
+          : '';
+
+        const backlogMoveBtns =
+          backlogIndex !== null
+            ? `<button type="button" class="icon-btn backlog-move-btn" data-backlog-up="${backlogIndex}" title="Move up" ${backlogIndex === 0 ? 'disabled' : ''}>↑</button>
+               <button type="button" class="icon-btn backlog-move-btn" data-backlog-down="${backlogIndex}" title="Move down" ${backlogIndex === backlogTotal - 1 ? 'disabled' : ''}>↓</button>`
+            : '';
+
+        const editBtnHtml = isExpanded
+          ? `<button type="button" class="icon-btn" data-card-edit="${c.id}" title="Edit Markdown document" aria-label="Edit ${escapeHtml(c.title)}">${EDIT_SVG}</button>`
+          : '';
+
+        const pinBtnHtml = isExpanded
+          ? `<button type="button" class="icon-btn${isPinned ? ' is-pinned-active' : ''}" data-card-pin="${c.id}" title="${isPinned ? 'Unpin card' : 'Pin card open (persists on refresh)'}" aria-pressed="${isPinned ? 'true' : 'false'}">${isPinned ? PIN_SVG_FILLED : PIN_SVG_OUTLINE}</button>`
+          : '';
+
+        return `
+          <div class="card-item kind-stripe-${c.kind}${isSelected ? ' is-selected' : ''}${isPinned ? ' is-pinned' : ''}${isExpanded ? ' is-expanded' : ''}${isOpenDoc ? ' is-open-doc' : ''}" data-card-id="${c.id}">
+            <div class="card-main-row" data-card-row="${c.id}">
+              ${extraLeadHtml}
+              <span class="kind-code mono">${KIND_BADGE[c.kind] || c.kind[0]}</span>
+              <span class="card-title">${escapeHtml(c.title)}</span>
+              <span class="status-group">${statusBadgesHtml(c)}</span>
+              <span class="row-actions">
+                ${backlogMoveBtns}
+                ${editBtnHtml}
+                ${pinBtnHtml}
+                <button type="button" class="icon-btn menu-trigger" data-card-menu="${c.id}" title="Card actions" aria-label="Card actions">⋯</button>
+              </span>
+            </div>
+            ${detailHtml}
+            ${resizeHandleHtml}
+          </div>`;
+      }
+
+      function renderBoardPane() {
+        const pane = document.getElementById('board-pane');
+        if (activeTab === 'backlog') {
+          document.getElementById('card-counter').textContent =
+            `${BACKLOG_CARDS.length} backlog items`;
+          pane.innerHTML = `
+            <div class="box" style="overflow:hidden;">
+              <div class="backlog-header row-between">
+                <div><strong>Backlog</strong></div>
+                <button type="button" class="btn" id="btn-new-seed">+ New seed</button>
+              </div>
+              <div>
+                ${BACKLOG_CARDS.map((c, idx) =>
+                  cardHtml(c, {
+                    extraLeadHtml: `<span class="rank-num mono">${idx + 1}</span>`,
+                    backlogIndex: idx,
+                    backlogTotal: BACKLOG_CARDS.length,
+                  })
+                ).join('')}
+              </div>
+            </div>`;
+          document.getElementById('btn-new-seed').onclick = () =>
+            showToast('Would create a new seed and open it in the Markdown editor');
+          wireCardInteractions(pane);
+          return;
+        }
+
+        const stageNum = Number(activeTab.split(':')[1]);
+        const stage = STAGES.find((s) => s.stage === stageNum);
+        const phases =
+          phaseFilter === null ? stage.phases : stage.phases.filter((p) => p.phase === phaseFilter);
+
+        let total = 0;
+        const colTotals = Object.fromEntries(COLUMNS.map((c) => [c.id, 0]));
+        phases.forEach((p) =>
+          p.cards.forEach((c) => {
+            total++;
+            if (colTotals[c.col] !== undefined) colTotals[c.col]++;
+          })
+        );
+        document.getElementById('card-counter').textContent =
+          `${total} ${total === 1 ? 'card' : 'cards'}`;
+
+        const headerCols = COLUMNS.map(
+          (col) => `
+          <th>
+            <div class="row-between">
+              <span>${col.label}</span>
+              <span class="muted" style="font-weight:400;">${colTotals[col.id]}</span>
+            </div>
+          </th>`
+        ).join('');
+
+        const rowsHtml = phases
+          .map((p) => {
+            const headRow = `
+              <tr class="phase-header-row">
+                <td colspan="${COLUMNS.length}">
+                  <div class="row-between">
+                    <div class="row">
+                      <strong>Phase ${p.phase}</strong>
+                      ${p.isCurrent ? `<span class="current-tag">★ current</span>` : ''}
+                      <span class="muted">${p.cards.length} ${p.cards.length === 1 ? 'card' : 'cards'}</span>
+                    </div>
+                  </div>
+                </td>
+              </tr>`;
+            const cells = COLUMNS.map((col) => {
+              const cards = p.cards.filter((c) => c.col === col.id);
+              const isEmptySelected =
+                cards.length === 0 &&
+                selectedEmptyCell &&
+                selectedEmptyCell.phase === p.phase &&
+                selectedEmptyCell.colId === col.id;
+              return `<td data-cell-phase="${p.phase}" data-cell-col="${col.id}" class="${isEmptySelected ? 'is-empty-selected' : ''}">${
+                cards.length === 0
+                  ? `<div class="empty-cell">—</div>`
+                  : cards.map((c) => cardHtml(c)).join('')
+              }</td>`;
+            }).join('');
+            return `${headRow}<tr class="phase-cards-row">${cells}</tr>`;
+          })
+          .join('');
+
+        pane.innerHTML = `
+          <div class="box table-wrap">
+            <table class="sheet-matrix">
+              <thead><tr>${headerCols}</tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>`;
+
+        wireCardInteractions(pane);
+      }
+
+      function wireCardInteractions(container) {
+        container.querySelectorAll('[data-card-row]').forEach((row) => {
+          const id = row.dataset.cardRow;
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            selectedEmptyCell = null;
+            selectedCardId = selectedCardId === id ? null : id;
+            renderBoardPane();
+          });
+        });
+
+        container.querySelectorAll('td[data-cell-phase]').forEach((cell) => {
+          cell.addEventListener('click', (e) => {
+            if (e.target.closest('[data-card-id]') || e.target.closest('button')) return;
+            selectedCardId = null;
+            selectedEmptyCell = {
+              phase: Number(cell.dataset.cellPhase),
+              colId: cell.dataset.cellCol,
+            };
+            renderBoardPane();
+          });
+        });
+
+        container.querySelectorAll('[data-card-pin]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            togglePin(btn.dataset.cardPin);
+          };
+        });
+
+        container.querySelectorAll('[data-card-edit]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            openCardDoc(btn.dataset.cardEdit, 'edit');
+          };
+        });
+
+        container.querySelectorAll('[data-backlog-up]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const i = Number(btn.dataset.backlogUp);
+            if (i > 0) {
+              [BACKLOG_CARDS[i - 1], BACKLOG_CARDS[i]] = [BACKLOG_CARDS[i], BACKLOG_CARDS[i - 1]];
+              renderBoardPane();
+            }
+          };
+        });
+
+        container.querySelectorAll('[data-backlog-down]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const i = Number(btn.dataset.backlogDown);
+            if (i < BACKLOG_CARDS.length - 1) {
+              [BACKLOG_CARDS[i], BACKLOG_CARDS[i + 1]] = [BACKLOG_CARDS[i + 1], BACKLOG_CARDS[i]];
+              renderBoardPane();
+            }
+          };
+        });
+
+        // Bottom-border vertical drag on PINNED cards to reveal more content!
+        container.querySelectorAll('[data-pin-resize]').forEach((handle) => {
+          const cardId = handle.dataset.pinResize;
+          handle.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            delete pinHeights[cardId];
+            savePinHeights();
+            renderBoardPane();
+            showToast('Reset pinned card height to compact excerpt');
+          });
+          handle.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handle.setPointerCapture(e.pointerId);
+            handle.classList.add('is-dragging');
+            document.body.classList.add('is-resizing-y');
+
+            const startY = e.clientY;
+            let richEl = container.querySelector(`[data-rich-for="${cardId}"]`);
+            let startH = pinHeights[cardId] || 42;
+
+            // Transition smoothly from 2-line excerpt to scrollable rich content on first drag
+            if (!richEl) {
+              const found = findCardById(cardId);
+              const detail = container.querySelector(`[data-detail-for="${cardId}"]`);
+              const excerpt = detail?.querySelector('.card-excerpt');
+              if (found && excerpt) {
+                startH = Math.max(38, excerpt.getBoundingClientRect().height);
+                const div = document.createElement('div');
+                div.className = 'card-rich-content';
+                div.dataset.richFor = cardId;
+                div.style.height = `${startH}px`;
+                div.innerHTML = richCardBodyHtml(found.card.body);
+                excerpt.replaceWith(div);
+                richEl = div;
+              }
+            }
+
+            const onMove = (ev) => {
+              const delta = ev.clientY - startY;
+              const nextH = Math.max(
+                MIN_PIN_HEIGHT,
+                Math.min(MAX_PIN_HEIGHT, Math.round(startH + delta))
+              );
+              if (richEl) richEl.style.height = `${nextH}px`;
+              pinHeights[cardId] = nextH;
+            };
+
+            const onUp = () => {
+              handle.classList.remove('is-dragging');
+              document.body.classList.remove('is-resizing-y');
+              handle.removeEventListener('pointermove', onMove);
+              handle.removeEventListener('pointerup', onUp);
+              handle.removeEventListener('pointercancel', onUp);
+              // Snap back to compact 2-line excerpt if dragged all the way back to minimum
+              if ((pinHeights[cardId] || 0) <= MIN_PIN_HEIGHT + 4) {
+                delete pinHeights[cardId];
+                savePinHeights();
+                renderBoardPane();
+              } else {
+                savePinHeights();
+              }
+            };
+
+            handle.addEventListener('pointermove', onMove);
+            handle.addEventListener('pointerup', onUp);
+            handle.addEventListener('pointercancel', onUp);
+          });
+        });
+
+        container.querySelectorAll('[data-card-menu]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.cardMenu;
+            const found = findCardById(id);
+            if (!found) return;
+            const c = found.card;
+            const isPinned = pinnedIds.has(id);
+            const items = [
+              { header: c.title.slice(0, 28) },
+              { label: 'Edit document', hint: 'Enter', action: () => openCardDoc(id, 'edit') },
+              { label: isPinned ? 'Unpin card' : 'Pin card open', action: () => togglePin(id) },
+            ];
+            openPopover(btn, items);
+          };
+        });
+      }
+
+      function renderDocPane() {
+        const ws = document.getElementById('workspace');
+        const docEl = document.getElementById('doc-pane');
+        if (!openDoc) {
+          ws.className = 'workspace';
+          docEl.classList.add('hidden');
+          docEl.innerHTML = '';
+          return;
+        }
+
+        const mode = effectiveLayout();
+        ws.style.setProperty('--split-left', `${splitPercent}%`);
+        ws.className = `workspace ${mode === 'page' ? 'is-full-doc' : 'is-split'}`;
+        docEl.classList.remove('hidden');
+
+        const found = findCardById(openDoc.cardId);
+        if (!found) return;
+        const c = found.card;
+        const backLabel = activeTab === 'backlog' ? 'Backlog' : `Stage ${activeTab.split(':')[1]}`;
+        const hasChanges = fullMarkdownOf(c) !== BASE_CONTENT.get(c.id);
+        const canSplit = window.innerWidth >= SPLIT_BREAKPOINT_PX;
+
+        const headerHtml = `
+          <header class="doc-header">
+            <div class="doc-header-left">
+              ${
+                mode === 'page'
+                  ? `<button type="button" id="doc-back" class="btn">← Back to ${escapeHtml(backLabel)}</button>`
+                  : `<button type="button" id="doc-close" class="btn" title="Close editor panel">✕ Close</button>`
+              }
+              <span class="kind-code mono" style="border:1px solid var(--spl-border-light);border-radius:3px;padding:1px 4px;width:auto;">${KIND_BADGE[c.kind] || c.kind[0]}</span>
+              <div class="doc-title-stack">
+                <div class="doc-title-line">
+                  <span class="doc-title">${escapeHtml(c.title)}</span>
+                  ${openDoc.dirty ? `<span class="unsaved-badge">● Unsaved</span>` : ''}
+                </div>
+                <span class="doc-path-line mono">${escapeHtml(c.path)}</span>
+              </div>
+            </div>
+            <div class="doc-header-right">
+              <div class="segmented" role="group" aria-label="Document view">
+                <button type="button" data-doc-mode="edit" class="${openDoc.mode === 'edit' ? 'is-active' : ''}">Edit</button>
+                <button type="button" data-doc-mode="diff" class="${openDoc.mode === 'diff' ? 'is-active' : ''}" ${hasChanges ? '' : 'disabled'}>Changes</button>
+              </div>
+              ${
+                openDoc.mode === 'edit'
+                  ? `<button type="button" id="doc-save" class="btn btn-primary" ${openDoc.dirty ? '' : 'disabled'}>Save</button>`
+                  : ''
+              }
+              ${
+                canSplit
+                  ? `<button type="button" id="doc-toggle-expand" class="icon-btn" title="${
+                      mode === 'split' ? 'Expand editor full width' : 'Return to side-by-side split'
+                    }">${mode === 'split' ? '⤢' : '⤡'}</button>`
+                  : ''
+              }
+            </div>
+          </header>`;
+
+        let bodyHtml = '';
+        if (openDoc.mode === 'edit') {
+          const fmSummary = parseFrontmatterKeys(openDoc.draftFm)
+            .slice(0, 3)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(' · ');
+
+          if (openDoc.rawMode) {
+            bodyHtml = `
+              <div class="md-editor-shell">
+                <div class="md-editor-toolbar">
+                  <span class="small muted mono">Raw Markdown + YAML frontmatter</span>
+                  <span class="tb-spacer"></span>
+                  <label class="raw-toggle"><input type="checkbox" id="toggle-raw" checked /> Raw</label>
+                </div>
+                <textarea id="raw-textarea" class="md-raw-area" spellcheck="false">${escapeHtml(openDoc.draftRaw)}</textarea>
+              </div>`;
+          } else {
+            bodyHtml = `
+              <div class="md-editor-shell">
+                <div class="md-editor-toolbar">
+                  <div class="tb-group">
+                    <button type="button" class="tb-btn" data-insert="## ">H2</button>
+                    <button type="button" class="tb-btn" data-insert="### ">H3</button>
+                  </div>
+                  <span class="tb-sep"></span>
+                  <div class="tb-group">
+                    <button type="button" class="tb-btn" data-wrap="**"><strong>B</strong></button>
+                    <button type="button" class="tb-btn" data-wrap="*"><em>I</em></button>
+                    <button type="button" class="tb-btn mono" data-wrap="\`">&lt;/&gt;</button>
+                  </div>
+                  <span class="tb-sep"></span>
+                  <div class="tb-group">
+                    <button type="button" class="tb-btn" data-insert="- ">• List</button>
+                  </div>
+                  <span class="tb-spacer"></span>
+                  <label class="raw-toggle"><input type="checkbox" id="toggle-raw" /> Raw</label>
+                </div>
+                <div class="md-editor-surface">
+                  <button type="button" id="btn-fm-chip" class="md-fm-chip">
+                    <span>${openDoc.fmOpen ? '▾' : '▸'}</span>
+                    <strong>FRONTMATTER</strong>
+                    <span>${escapeHtml(fmSummary || 'empty')}</span>
+                  </button>
+                  ${
+                    openDoc.fmOpen
+                      ? `<textarea id="fm-textarea" class="md-fm-editor" spellcheck="false">${escapeHtml(openDoc.draftFm)}</textarea>`
+                      : ''
+                  }
+                  <textarea id="body-textarea" class="md-wysiwyg-area">${escapeHtml(openDoc.draftBody)}</textarea>
+                </div>
+              </div>`;
+          }
+        } else {
+          const rows = buildDiffLines(BASE_CONTENT.get(c.id) || '', fullMarkdownOf(c));
+          bodyHtml = `<div class="diff-wrap">${rows
+            .map((r) => `<div class="diff-line ${r.kind}">${escapeHtml(r.text)}</div>`)
+            .join('')}</div>`;
+        }
+
+        docEl.innerHTML = `${headerHtml}<div class="doc-body">${bodyHtml}</div>`;
+
+        const backBtn = document.getElementById('doc-back');
+        if (backBtn) backBtn.onclick = closeCardDoc;
+        const closeBtn = document.getElementById('doc-close');
+        if (closeBtn) closeBtn.onclick = closeCardDoc;
+        const toggleExpandBtn = document.getElementById('doc-toggle-expand');
+        if (toggleExpandBtn) {
+          toggleExpandBtn.onclick = () => {
+            forceFullPage = !forceFullPage;
+            renderAll();
+          };
+        }
+        docEl.querySelectorAll('[data-doc-mode]').forEach((btn) => {
+          btn.onclick = () => openCardDoc(openDoc.cardId, btn.dataset.docMode);
+        });
+        const saveBtn = document.getElementById('doc-save');
+        if (saveBtn) saveBtn.onclick = saveOpenDoc;
+        const fmChip = document.getElementById('btn-fm-chip');
+        if (fmChip) {
+          fmChip.onclick = () => {
+            openDoc.fmOpen = !openDoc.fmOpen;
+            renderDocPane();
+          };
+        }
+        const toggleRaw = document.getElementById('toggle-raw');
+        if (toggleRaw) {
+          toggleRaw.onchange = () => {
+            if (toggleRaw.checked) {
+              openDoc.draftRaw = `---\n${openDoc.draftFm.trim()}\n---\n\n${openDoc.draftBody}`;
+              openDoc.rawMode = true;
+            } else {
+              const split = splitRawMarkdown(openDoc.draftRaw);
+              openDoc.draftFm = split.fm;
+              openDoc.draftBody = split.body;
+              openDoc.rawMode = false;
+            }
+            renderDocPane();
+          };
+        }
+        const markDirty = () => {
+          if (!openDoc.dirty) {
+            openDoc.dirty = true;
+            const sb = document.getElementById('doc-save');
+            if (sb) sb.disabled = false;
+            const titleLine = docEl.querySelector('.doc-title-line');
+            if (titleLine && !titleLine.querySelector('.unsaved-badge')) {
+              const badge = document.createElement('span');
+              badge.className = 'unsaved-badge';
+              badge.textContent = '● Unsaved';
+              titleLine.appendChild(badge);
+            }
+          }
+        };
+        const fmArea = document.getElementById('fm-textarea');
+        if (fmArea) {
+          fmArea.oninput = () => {
+            openDoc.draftFm = fmArea.value;
+            markDirty();
+          };
+        }
+        const bodyArea = document.getElementById('body-textarea');
+        if (bodyArea) {
+          bodyArea.oninput = () => {
+            openDoc.draftBody = bodyArea.value;
+            markDirty();
+          };
+        }
+        const rawArea = document.getElementById('raw-textarea');
+        if (rawArea) {
+          rawArea.oninput = () => {
+            openDoc.draftRaw = rawArea.value;
+            markDirty();
+          };
+        }
+      }
+
+      function renderAll() {
+        renderTopbar();
+        renderNav();
+        renderBoardPane();
+        renderDocPane();
+      }
+
+      // Responsive layout sync on viewport resize
+      let lastEffective = effectiveLayout();
+      window.addEventListener('resize', () => {
+        const next = effectiveLayout();
+        if (next !== lastEffective) {
+          lastEffective = next;
+          if (openDoc) renderAll();
+        }
+      });
+
+      // Resizable side-by-side divider (works for both Stage AND Backlog!)
+      const dividerEl = document.getElementById('split-divider');
+      dividerEl.addEventListener('dblclick', () => {
+        splitPercent = 54;
+        document.getElementById('workspace').style.setProperty('--split-left', `${splitPercent}%`);
+      });
+      dividerEl.addEventListener('pointerdown', (e) => {
+        if (effectiveLayout() !== 'split' || !openDoc) return;
+        e.preventDefault();
+        dividerEl.setPointerCapture(e.pointerId);
+        dividerEl.classList.add('is-dragging');
+        document.body.classList.add('is-resizing-x');
+        const ws = document.getElementById('workspace');
+        const rect = ws.getBoundingClientRect();
+
+        const onMove = (ev) => {
+          const pct = ((ev.clientX - rect.left) / rect.width) * 100;
+          splitPercent = Math.max(28, Math.min(72, pct));
+          ws.style.setProperty('--split-left', `${splitPercent}%`);
+        };
+        const onUp = () => {
+          dividerEl.classList.remove('is-dragging');
+          document.body.classList.remove('is-resizing-x');
+          dividerEl.removeEventListener('pointermove', onMove);
+          dividerEl.removeEventListener('pointerup', onUp);
+          dividerEl.removeEventListener('pointercancel', onUp);
+        };
+        dividerEl.addEventListener('pointermove', onMove);
+        dividerEl.addEventListener('pointerup', onUp);
+        dividerEl.addEventListener('pointercancel', onUp);
+      });
+
+      // Spatial 2D keyboard navigation (Stage Matrix + Backlog)
+      function visiblePhasesForActiveStage() {
+        const stageNum = Number(activeTab.split(':')[1]);
+        const stage = STAGES.find((s) => s.stage === stageNum);
+        if (!stage) return [];
+        return phaseFilter === null
+          ? stage.phases
+          : stage.phases.filter((p) => p.phase === phaseFilter);
+      }
+
+      function selectCardAndScroll(id) {
+        selectedEmptyCell = null;
+        selectedCardId = id;
+        renderBoardPane();
+        const el = document.querySelector(`[data-card-id="${id}"]`);
+        if (el) el.scrollIntoView({ block: 'nearest' });
+      }
+
+      function selectEmptyAndScroll(phase, colId) {
+        selectedCardId = null;
+        selectedEmptyCell = { phase, colId };
+        renderBoardPane();
+        const el = document.querySelector(
+          `td[data-cell-phase="${phase}"][data-cell-col="${colId}"]`
+        );
+        if (el) el.scrollIntoView({ block: 'nearest' });
+      }
+
+      function selectCellAt(phases, phaseIdx, colIdx, edge = 'first') {
+        const phase = phases[phaseIdx];
+        const col = COLUMNS[colIdx];
+        if (!phase || !col) return;
+        const cards = phase.cards.filter((c) => c.col === col.id);
+        if (cards.length === 0) {
+          selectEmptyAndScroll(phase.phase, col.id);
+        } else {
+          selectCardAndScroll(edge === 'last' ? cards[cards.length - 1].id : cards[0].id);
+        }
+      }
+
+      function locateCurrentGridPos(phases) {
+        if (selectedEmptyCell) {
+          const phaseIdx = phases.findIndex((p) => p.phase === selectedEmptyCell.phase);
+          const colIdx = COLUMNS.findIndex((c) => c.id === selectedEmptyCell.colId);
+          if (phaseIdx !== -1 && colIdx !== -1) {
+            return { phaseIdx, colIdx, cardIdxInCell: -1, cellCards: [] };
+          }
+        }
+        if (selectedCardId) {
+          for (let pi = 0; pi < phases.length; pi++) {
+            const found = phases[pi].cards.find((c) => c.id === selectedCardId);
+            if (found) {
+              const colIdx = COLUMNS.findIndex((col) => col.id === found.col);
+              const cellCards = phases[pi].cards.filter((c) => c.col === found.col);
+              const cardIdxInCell = cellCards.findIndex((c) => c.id === selectedCardId);
+              return { phaseIdx: pi, colIdx, cardIdxInCell, cellCards };
+            }
+          }
+        }
+        return null;
+      }
+
+      function moveSelection(dir) {
+        if (activeTab === 'backlog') {
+          if (!BACKLOG_CARDS.length || dir === 'left' || dir === 'right') return;
+          const idx = BACKLOG_CARDS.findIndex((c) => c.id === selectedCardId);
+          if (idx === -1) return selectCardAndScroll(BACKLOG_CARDS[0].id);
+          const nextIdx =
+            dir === 'down' ? Math.min(BACKLOG_CARDS.length - 1, idx + 1) : Math.max(0, idx - 1);
+          selectCardAndScroll(BACKLOG_CARDS[nextIdx].id);
+          return;
+        }
+
+        const phases = visiblePhasesForActiveStage();
+        if (!phases.length) return;
+        const pos = locateCurrentGridPos(phases);
+        if (!pos) {
+          selectCellAt(phases, 0, 0, 'first');
+          return;
+        }
+
+        const { phaseIdx, colIdx, cardIdxInCell, cellCards } = pos;
+        if (dir === 'down') {
+          if (cardIdxInCell !== -1 && cardIdxInCell + 1 < cellCards.length) {
+            selectCardAndScroll(cellCards[cardIdxInCell + 1].id);
+          } else if (phaseIdx + 1 < phases.length) {
+            selectCellAt(phases, phaseIdx + 1, colIdx, 'first');
+          }
+        } else if (dir === 'up') {
+          if (cardIdxInCell > 0) {
+            selectCardAndScroll(cellCards[cardIdxInCell - 1].id);
+          } else if (phaseIdx - 1 >= 0) {
+            selectCellAt(phases, phaseIdx - 1, colIdx, 'last');
+          }
+        } else if (dir === 'right') {
+          if (colIdx + 1 < COLUMNS.length) {
+            selectCellAt(phases, phaseIdx, colIdx + 1, 'first');
+          }
+        } else if (dir === 'left') {
+          if (colIdx - 1 >= 0) {
+            selectCellAt(phases, phaseIdx, colIdx - 1, 'first');
+          }
+        }
+      }
+
+      function openShortcutsModal() {
+        openModal({
+          title: 'Keyboard shortcuts',
+          body: 'Navigate and edit tasks directly from the keyboard (inactive while typing in an input or editor):',
+          listHtml: `
+            <table class="shortcut-table">
+              <tr><td><span class="kbd">↑</span> / <span class="kbd">↓</span></td><td>Move within the same column across phases, landing on empty cells when blank (or up/down Backlog)</td></tr>
+              <tr><td><span class="kbd">Shift</span> + <span class="kbd">↓</span> / <span class="kbd">↑</span></td><td>Jump directly to the first item (or empty cell) of the next / previous phase in the same column</td></tr>
+              <tr><td><span class="kbd">←</span> / <span class="kbd">→</span></td><td>Move to the top item (or empty cell) of the adjacent column in the same phase</td></tr>
+              <tr><td><span class="kbd">Enter</span></td><td>Open the selected task in the Markdown editor (no-op on an empty cell)</td></tr>
+              <tr><td><span class="kbd">⌘S</span> / <span class="kbd">Ctrl+S</span></td><td>Save the open task document</td></tr>
+              <tr><td><span class="kbd">Esc</span></td><td>Close editor (prompts if unsaved), close dialog, or collapse selection</td></tr>
+            </table>`,
+          actions: [{ label: 'Close', cls: 'btn btn-primary', onClick: closeModal }],
+        });
+      }
+
+      function jumpPhaseInColumn(step) {
+        if (activeTab === 'backlog') return;
+        const phases = visiblePhasesForActiveStage();
+        if (!phases.length) return;
+        const pos = locateCurrentGridPos(phases);
+        if (!pos) {
+          selectCellAt(phases, 0, 0, 'first');
+          return;
+        }
+        const nextPhaseIdx = pos.phaseIdx + step;
+        if (nextPhaseIdx >= 0 && nextPhaseIdx < phases.length) {
+          selectCellAt(phases, nextPhaseIdx, pos.colIdx, 'first');
+        }
+      }
+
+      document.addEventListener('keydown', (e) => {
+        const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+          if (openDoc && openDoc.mode === 'edit') {
+            e.preventDefault();
+            saveOpenDoc();
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          if (!document.getElementById('modal-backdrop').classList.contains('hidden')) {
+            closeModal();
+            return;
+          }
+          if (openDoc) {
+            closeCardDoc();
+            return;
+          }
+          if (selectedCardId || selectedEmptyCell) {
+            selectedCardId = null;
+            selectedEmptyCell = null;
+            renderBoardPane();
+          }
+          return;
+        }
+        if (inInput) return;
+        const canNavBoard = !openDoc || effectiveLayout() === 'split';
+        if ((e.key === 'Enter' || e.key.toLowerCase() === 'e') && selectedCardId && canNavBoard) {
+          e.preventDefault();
+          openCardDoc(selectedCardId, 'edit');
+        } else if (canNavBoard && e.shiftKey && e.key === 'ArrowDown') {
+          e.preventDefault();
+          jumpPhaseInColumn(1);
+        } else if (canNavBoard && e.shiftKey && e.key === 'ArrowUp') {
+          e.preventDefault();
+          jumpPhaseInColumn(-1);
+        } else if (canNavBoard && e.key === 'ArrowDown') {
+          e.preventDefault();
+          moveSelection('down');
+        } else if (canNavBoard && e.key === 'ArrowUp') {
+          e.preventDefault();
+          moveSelection('up');
+        } else if (canNavBoard && e.key === 'ArrowRight') {
+          e.preventDefault();
+          moveSelection('right');
+        } else if (canNavBoard && e.key === 'ArrowLeft') {
+          e.preventDefault();
+          moveSelection('left');
+        }
+      });
+
+      document.getElementById('btn-app-menu').onclick = (e) => {
+        e.stopPropagation();
+        openPopover(e.currentTarget, [
+          { label: 'Keyboard shortcuts…', action: openShortcutsModal },
+          { divider: true },
+          {
+            label: 'Unpin all cards',
+            action: () => {
+              pinnedIds.clear();
+              pinHeights = {};
+              savePins();
+              savePinHeights();
+              renderBoardPane();
+              showToast('Cleared all pinned cards');
+            },
+          },
+        ]);
+      };
+
+      document.getElementById('btn-clear-pins').onclick = () => {
+        pinnedIds.clear();
+        pinHeights = {};
+        savePins();
+        savePinHeights();
+        renderBoardPane();
+        showToast('Cleared all pinned cards');
+      };
+      document.getElementById('host-cm').onclick = () => {
+        hostMode = 'cm';
+        document.getElementById('host-cm').classList.add('is-active');
+        document.getElementById('host-local').classList.remove('is-active');
+        renderAll();
+      };
+      document.getElementById('host-local').onclick = () => {
+        hostMode = 'local';
+        document.getElementById('host-local').classList.add('is-active');
+        document.getElementById('host-cm').classList.remove('is-active');
+        renderAll();
+      };
+      document.getElementById('btn-theme').onclick = () => {
+        userToggledTheme = true;
+        const cur = document.getElementById('app').dataset.theme;
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+      };
+      document.getElementById('btn-refresh').onclick = () =>
+        showToast('Refreshed repository state');
+      document.getElementById('btn-settings').onclick = () => showToast('Opened Board Settings');
+      document.getElementById('btn-checkin').onclick = () =>
+        showToast(`Opened Check in for ${dirtyCards().length} dirty file(s)`);
+
+      renderAll();
+    </script>
+  </body>
+</html>
