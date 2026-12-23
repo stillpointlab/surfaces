@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-22T19:22:00-07:00
 tags: [apps, feature, polish, code]
 ---
@@ -157,17 +157,17 @@ keyboard navigation (including empty cells and `Shift+↑`/`Shift+↓` phase jum
 
 ## Acceptance / completion checklist
 
-- [ ] `parseCardProjection` projects `excerpt` with bold heading segments capped at ~200 chars,
+- [x] `parseCardProjection` projects `excerpt` with bold heading segments capped at ~200 chars,
       skipping frontmatter and fenced code blocks, covered by unit tests in `cardProjection.test.ts`.
-- [ ] Single-clicking any card (tracked or linked) on Stage Matrix or Backlog expands it in place
+- [x] Single-clicking any card (tracked or linked) on Stage Matrix or Backlog expands it in place
       with unwrapped title, 2-line bold-heading excerpt, status pills, tags, and compact header
       SVG **Edit** + **Pin** icons (no footer bar, no file path, no double-click, no inline help
       text).
-- [ ] Pinning persists in `localStorage` across refresh on Stage Matrix and Backlog; unpinning
+- [x] Pinning persists in `localStorage` across refresh on Stage Matrix and Backlog; unpinning
       collapses immediately unless selected; bottom-border drag on pinned cards resizes smoothly
       (with double-click reset and `localStorage` persistence) without interfering with card drag.
-- [ ] Spreadsheet-style 2D keyboard navigation (`↑`/`↓`, `Shift+↓`/`Shift+↑`, `←`/`→`, empty-cell
+- [x] Spreadsheet-style 2D keyboard navigation (`↑`/`↓`, `Shift+↓`/`Shift+↑`, `←`/`→`, empty-cell
       selection with `Enter` no-op, `Escape` deselect) works on Stage Matrix and Backlog, covered
       by unit tests.
-- [ ] Top-bar `⋯` menu opens the **`Keyboard shortcuts…`** modal and **`Unpin all cards`**.
-- [ ] All styles use `--spl-*` tokens; `npm run check` passes across `surfaces`.
+- [x] Top-bar `⋯` menu opens the **`Keyboard shortcuts…`** modal and **`Unpin all cards`**.
+- [x] All styles use `--spl-*` tokens; `npm run check` passes across `surfaces`.

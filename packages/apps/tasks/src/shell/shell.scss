@@ -212,4 +212,42 @@ spl-tasks-app {
       color: $primary-blue;
     }
   }
+
+  .tasks-shortcut-intro {
+    margin: 0 0 $spacing-sm;
+    color: $text-secondary;
+    font-size: 0.85rem;
+  }
+
+  .tasks-shortcut-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+
+    tr + tr td {
+      border-top: 1px solid $border-color;
+    }
+
+    td {
+      padding: 6px 4px;
+      color: $text-primary;
+      vertical-align: top;
+    }
+
+    td:first-child {
+      white-space: nowrap;
+      padding-right: 14px;
+    }
+  }
+
+  .tasks-kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border: 1px solid $border-dark;
+    border-radius: $border-radius-sm;
+    background-color: $background-muted;
+    color: $text-primary;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+  }
 }

@@ -525,4 +525,48 @@ describe('projectCardEntry', () => {
       title: 'A',
     });
   });
+
+  it('passes structured excerpt segments through board, stage, backlog, and held projections', () => {
+    const richDoc = [
+      '---',
+      'column: briefed',
+      'title: Rich card',
+      '---',
+      '',
+      '# Rich card',
+      '',
+      '## Goal',
+      'Keep **bold headings** inside the excerpt.',
+    ].join('\n');
+    const expectedExcerpt = [
+      { text: 'Goal', bold: true as const },
+      { text: 'Keep bold headings inside the excerpt.' },
+    ];
+
+    const s = snapshot(
+      { [IDEA]: richDoc, [POOL_A]: richDoc },
+      {
+        paths: [MANIFEST, IDEA, TASK, POOL_A],
+        projections: {
+          [TASK]: {
+            column: 'done',
+            title: 'Cached',
+            tags: null,
+            meta: {},
+            excerpt: expectedExcerpt,
+          },
+        },
+      }
+    );
+
+    const board = projectTasksBoard(s, PHASE)!;
+    expect(board.cards.find((c) => c.path === IDEA)?.excerpt).toEqual(expectedExcerpt);
+    expect(board.cards.find((c) => c.path === TASK)?.excerpt).toEqual(expectedExcerpt);
+
+    const stage = projectTasksStage(s, 1)!;
+    expect(stage.phases[0]?.cards.find((c) => c.path === IDEA)?.excerpt).toEqual(expectedExcerpt);
+
+    const backlog = projectTasksBacklog(s)!;
+    expect(backlog.pool.cards.find((c) => c.path === POOL_A)?.excerpt).toEqual(expectedExcerpt);
+  });
 });

@@ -11,6 +11,8 @@ const ICONS = [
   'dots-vertical',
   'back-arrow',
   'edit-pencil',
+  'pin',
+  'pin-filled',
   'gear',
   'profile',
   'ai-model',

@@ -219,6 +219,7 @@ describe('TaskBoard component', () => {
   afterEach(() => {
     stopHost();
     document.body.innerHTML = '';
+    window.localStorage.clear();
     host.mockReset();
     delete (document as { elementFromPoint?: unknown }).elementFromPoint;
   });
@@ -356,16 +357,52 @@ describe('TaskBoard component', () => {
     expect(el.querySelector(`${sel(11)} a.card-badge--pr`)).not.toBeNull();
   });
 
-  it('marks a card selected on click and dispatches open-card on double-click', () => {
-    const el = mount();
-    let opened: { path: string } | null = null;
-    el.addEventListener('open-card', (e) => {
-      opened = (e as CustomEvent).detail;
+  it('expands a card inline on single click, collapses on second click, and dispatches edit-card from header Edit button', () => {
+    const state: SharedTaskBoardState = {
+      ...STATE,
+      cards: STATE.cards.map((c) =>
+        c.path === P[12]
+          ? {
+              ...c,
+              excerpt: [{ text: 'Goal', bold: true }, { text: 'Implement passwordless login.' }],
+            }
+          : c
+      ),
+    };
+    const el = mount(state);
+    const editEvents: { path: string }[] = [];
+    el.addEventListener('edit-card', (e) => {
+      editEvents.push((e as CustomEvent).detail as { path: string });
     });
+
+    // Single click selects and expands inline with bold-heading excerpt, pills, tags, and header SVG Edit + Pin icons.
     (el.querySelector(sel(12)) as HTMLElement).click();
-    expect(el.querySelector(sel(12))?.classList.contains('selected')).toBe(true);
-    (el.querySelector(sel(12)) as HTMLElement).click();
-    expect(opened).toEqual({ path: P[12] });
+    const expanded = el.querySelector<HTMLElement>(sel(12))!;
+    expect(expanded.classList.contains('selected')).toBe(true);
+    expect(expanded.classList.contains('is-expanded')).toBe(true);
+    expect(expanded.querySelector('.card-excerpt strong')?.textContent).toBe('Goal');
+    expect(expanded.querySelector('.card-excerpt')?.textContent).toContain(
+      'Implement passwordless login.'
+    );
+    expect(expanded.querySelector('.meta-pill--kind')?.textContent).toBe('Spec');
+    expect(expanded.querySelector('.meta-pill--warning')?.textContent).toContain('Local draft');
+    expect(expanded.querySelector('.card-tag')?.textContent).toBe('ui');
+    expect(expanded.querySelector('.card-detail-footer')).toBeNull();
+    expect(expanded.querySelector('.card-path')).toBeNull();
+    expect(expanded.querySelector('.card-edit-btn spl-icon')?.getAttribute('icon-name')).toBe(
+      'edit-pencil'
+    );
+    expect(expanded.querySelector('.card-pin-btn spl-icon')?.getAttribute('icon-name')).toBe('pin');
+
+    // Header Edit icon dispatches edit-card.
+    expanded.querySelector<HTMLButtonElement>('.card-edit-btn')!.click();
+    expect(editEvents).toEqual([{ path: P[12] }]);
+
+    // Clicking the selected card row again collapses it (no synthetic double-click).
+    (el.querySelector(`${sel(12)} .card-main-row`) as HTMLElement).click();
+    expect(el.querySelector(sel(12))?.classList.contains('selected')).toBe(false);
+    expect(el.querySelector(sel(12))?.classList.contains('is-expanded')).toBe(false);
+    expect(editEvents).toHaveLength(1);
   });
 
   it('renders a failure message and stays pending until it has state', () => {
@@ -395,32 +432,25 @@ describe('TaskBoard component', () => {
     const trackedCard = (el: TaskBoard): HTMLElement =>
       el.querySelector('.board-card--tracked') as HTMLElement;
 
-    it('renders tracked cards with a repo badge and no card menu', () => {
+    it('renders tracked cards with a repo badge, expands on single click, and dispatches edit-card', () => {
       const el = mount(withTracked());
       expect(trackedCard(el).querySelector('.card-title')?.textContent).toBe('Tracked spec');
       expect(trackedCard(el).querySelector('.card-badge--tracked')?.textContent).toBe('repo');
-      expect(trackedCard(el).querySelector('.card-menu-btn')).toBeNull();
-    });
 
-    it('opens a read-only preview on click and dispatches open-card on Edit in app', async () => {
-      host.mockResolvedValueOnce(ok({ content: '# Tracked body' }));
-      const el = mount(withTracked());
+      // Single-click selects and expands tracked cards inline (no tracked-preview modal).
       trackedCard(el).click();
-      expect(el.querySelector('.tracked-preview-loading')).not.toBeNull();
-      await flush();
-
-      expect(host).toHaveBeenCalledWith({ type: 'read-file', path: TRACKED_PATH });
-      expect(el.querySelector('.tracked-preview-content')?.textContent).toBe('# Tracked body');
-
-      let opened: { path: string } | null = null;
-      el.addEventListener('open-card', (e) => {
-        opened = (e as CustomEvent).detail;
-      });
-      (el.querySelector('.tracked-preview-edit') as HTMLElement).click();
-      expect(opened).toEqual({ path: TRACKED_PATH });
-
-      (el.querySelector('.tracked-preview-close') as HTMLElement).click();
+      expect(trackedCard(el).classList.contains('selected')).toBe(true);
+      expect(trackedCard(el).classList.contains('is-expanded')).toBe(true);
+      expect(trackedCard(el).querySelector('.meta-pill--tracked')?.textContent).toBe(
+        'Tracked in repo'
+      );
       expect(el.querySelector('.tracked-preview')).toBeNull();
+      expect(host).not.toHaveBeenCalled();
+
+      const edits: { path: string }[] = [];
+      el.addEventListener('edit-card', (e) => edits.push((e as CustomEvent).detail));
+      trackedCard(el).querySelector<HTMLButtonElement>('.card-edit-btn')!.click();
+      expect(edits).toEqual([{ path: TRACKED_PATH }]);
     });
 
     it('dragging a tracked card across cells sends move and settles on the linked card', async () => {
@@ -562,12 +592,16 @@ describe('TaskBoard component', () => {
       });
       (el.querySelector(`.card-menu-btn${sel(12)}`) as HTMLElement).click();
       expect(items.map((i) => i.id)).toEqual([
+        'edit-card',
+        'toggle-pin',
         'set-title',
         'set-tags',
         'move-to-stage',
         'move-file:pool',
       ]);
       expect(items.map((i) => i.label)).toEqual([
+        'Edit document',
+        'Pin card open',
         'Edit title…',
         'Edit tags…',
         'Move to stage…',
@@ -734,6 +768,174 @@ describe('TaskBoard component', () => {
       (el.querySelector('.board-checkin') as HTMLElement).click();
       expect(detail!.stage).toBe(1);
       expect(detail!.cards.map((c) => c.path)).toEqual([P[12], P[22]]);
+    });
+  });
+
+  describe('persistent card pinning and bottom-border drag resize', () => {
+    it('persists pinned cards in localStorage across remount and collapses unpinned cards immediately unless selected', () => {
+      const el = mountStage();
+      // Select card 11 and pin it.
+      (el.querySelector(sel(11)) as HTMLElement).click();
+      el.querySelector<HTMLButtonElement>(`${sel(11)} .card-pin-btn`)!.click();
+      expect(el.querySelector(sel(11))?.classList.contains('is-pinned')).toBe(true);
+      expect(el.querySelector(`${sel(11)} .card-pin-btn spl-icon`)?.getAttribute('icon-name')).toBe(
+        'pin-filled'
+      );
+      expect(el.querySelector(`${sel(11)} .pin-resize-handle`)).not.toBeNull();
+
+      // Selecting another card leaves card 11 expanded (pinned) without selection.
+      (el.querySelector(sel(12)) as HTMLElement).click();
+      expect(el.querySelector(sel(11))?.classList.contains('selected')).toBe(false);
+      expect(el.querySelector(sel(11))?.classList.contains('is-expanded')).toBe(true);
+
+      // Remounting with the same storage-key restores the pinned card.
+      el.remove();
+      const remounted = mountStage();
+      expect(remounted.querySelector(sel(11))?.classList.contains('is-pinned')).toBe(true);
+      expect(remounted.querySelector(sel(11))?.classList.contains('is-expanded')).toBe(true);
+
+      // Unpinning while unselected collapses immediately.
+      remounted.querySelector<HTMLButtonElement>(`${sel(11)} .card-pin-btn`)!.click();
+      expect(remounted.querySelector(sel(11))?.classList.contains('is-pinned')).toBe(false);
+      expect(remounted.querySelector(sel(11))?.classList.contains('is-expanded')).toBe(false);
+
+      // Pinning and unpinning while selected keeps it expanded until deselected.
+      (remounted.querySelector(sel(12)) as HTMLElement).click();
+      remounted.querySelector<HTMLButtonElement>(`${sel(12)} .card-pin-btn`)!.click();
+      remounted.querySelector<HTMLButtonElement>(`${sel(12)} .card-pin-btn`)!.click();
+      expect(remounted.querySelector(sel(12))?.classList.contains('is-pinned')).toBe(false);
+      expect(remounted.querySelector(sel(12))?.classList.contains('is-expanded')).toBe(true);
+    });
+
+    it('resizes a pinned card via bottom-border drag without triggering card drag, emits card-content-request, and resets on dblclick', () => {
+      const el = mountStage();
+      const contentRequests: { path: string }[] = [];
+      el.addEventListener('card-content-request', (e) => {
+        contentRequests.push((e as CustomEvent).detail as { path: string });
+      });
+
+      (el.querySelector(sel(11)) as HTMLElement).click();
+      el.querySelector<HTMLButtonElement>(`${sel(11)} .card-pin-btn`)!.click();
+      const handle = el.querySelector<HTMLElement>(`${sel(11)} .pin-resize-handle`)!;
+
+      handle.dispatchEvent(
+        new MouseEvent('pointerdown', { clientX: 10, clientY: 100, bubbles: true, button: 0 })
+      );
+      document.dispatchEvent(
+        new MouseEvent('pointermove', { clientX: 10, clientY: 220, bubbles: true, button: 0 })
+      );
+      // Must NOT start a pointer card drag.
+      expect(document.querySelector('.drag-ghost')).toBeNull();
+      expect(el.classList.contains('dragging')).toBe(false);
+      expect(contentRequests).toEqual([{ path: P[11] }]);
+
+      document.dispatchEvent(
+        new MouseEvent('pointerup', { clientX: 10, clientY: 220, bubbles: true, button: 0 })
+      );
+      const expandedContent = el.querySelector<HTMLElement>(`${sel(11)} .card-expanded-content`)!;
+      expect(expandedContent).not.toBeNull();
+      expect(expandedContent.style.height).toBe('168px');
+
+      // Persists custom height across remount.
+      el.remove();
+      const remounted = mountStage();
+      expect(
+        remounted.querySelector<HTMLElement>(`${sel(11)} .card-expanded-content`)?.style.height
+      ).toBe('168px');
+
+      // Double-clicking the resize handle resets to compact excerpt.
+      remounted
+        .querySelector<HTMLElement>(`${sel(11)} .pin-resize-handle`)!
+        .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(remounted.querySelector(`${sel(11)} .card-expanded-content`)).toBeNull();
+
+      // unpinAll clears all pins.
+      remounted.unpinAll();
+      expect(remounted.querySelector(sel(11))?.classList.contains('is-pinned')).toBe(false);
+    });
+  });
+
+  describe('spreadsheet-style 2D keyboard navigation', () => {
+    const key = (k: string, opts: KeyboardEventInit = {}): void => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...opts }));
+    };
+
+    it('navigates across cards, empty cells, columns, Shift+phase jumps, Enter, and Escape', () => {
+      const state: SharedTaskStageState = {
+        ...STAGE_STATE,
+        phases: [
+          {
+            phase: 1,
+            path: 'docs/tasks/stage1/phase1',
+            label: 'Phase 1',
+            cards: [
+              { ...STATE.cards[0]!, path: P[11], column: 'briefed' },
+              { ...STATE.cards[1]!, path: P[12], column: 'in-progress' },
+            ],
+          },
+          {
+            phase: 2,
+            path: 'docs/tasks/stage1/phase2',
+            label: 'Phase 2',
+            cards: [{ ...STAGE_STATE.phases[1]!.cards[0]!, path: P[14], column: 'briefed' }],
+          },
+        ],
+      };
+      const el = mountStage(state);
+      const edits: { path: string }[] = [];
+      el.addEventListener('edit-card', (e) => edits.push((e as CustomEvent).detail));
+
+      // First ArrowDown selects top-left cell's first card (Phase 1, briefed -> P[11]).
+      key('ArrowDown');
+      expect(el.querySelector(sel(11))?.classList.contains('selected')).toBe(true);
+
+      // ArrowRight moves to Phase 1, in-progress -> P[12].
+      key('ArrowRight');
+      expect(el.querySelector(sel(12))?.classList.contains('selected')).toBe(true);
+
+      // ArrowDown moves from Phase 1 in-progress to Phase 2 in-progress (EMPTY cell!).
+      key('ArrowDown');
+      const p2InProgress = el.querySelector('td[data-phase="2"][data-column-id="in-progress"]')!;
+      expect(p2InProgress.classList.contains('is-empty-selected')).toBe(true);
+
+      // Enter on an empty cell is a no-op.
+      key('Enter');
+      expect(edits).toEqual([]);
+
+      // ArrowLeft moves to Phase 2, briefed -> P[14].
+      key('ArrowLeft');
+      expect(el.querySelector(sel(14))?.classList.contains('selected')).toBe(true);
+
+      // Enter on a card dispatches edit-card.
+      key('Enter');
+      expect(edits).toEqual([{ path: P[14] }]);
+
+      // Shift+ArrowUp jumps directly to Phase 1, briefed -> P[11].
+      key('ArrowUp', { shiftKey: true });
+      expect(el.querySelector(sel(11))?.classList.contains('selected')).toBe(true);
+
+      // Pin P[11], then Escape clears selection while keeping pinned card expanded.
+      el.querySelector<HTMLButtonElement>(`${sel(11)} .card-pin-btn`)!.click();
+      key('Escape');
+      expect(el.querySelector(sel(11))?.classList.contains('selected')).toBe(false);
+      expect(el.querySelector(sel(11))?.classList.contains('is-expanded')).toBe(true);
+    });
+
+    it('ignores keystrokes while typing in an input or when a modal-dialog is open', () => {
+      const el = mountStage();
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      input.focus();
+      key('ArrowDown');
+      expect(el.querySelector('.board-card.selected')).toBeNull();
+      input.remove();
+
+      const modal = document.createElement('modal-dialog');
+      modal.setAttribute('is-open', '');
+      document.body.appendChild(modal);
+      key('ArrowDown');
+      expect(el.querySelector('.board-card.selected')).toBeNull();
+      modal.remove();
     });
   });
 });

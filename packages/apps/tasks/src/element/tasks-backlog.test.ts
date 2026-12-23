@@ -131,6 +131,7 @@ describe('<spl-tasks-backlog>', () => {
   afterEach(() => {
     stopHost();
     document.body.innerHTML = '';
+    window.localStorage.clear();
     host.mockReset();
     delete (document as { elementFromPoint?: unknown }).elementFromPoint;
   });
@@ -149,7 +150,7 @@ describe('<spl-tasks-backlog>', () => {
     expect(rows[0]!.querySelector('.card-tag')).toBeNull();
     expect(rows[1]!.querySelector('.card-badge--dirty')?.textContent).toBe('●');
     expect(rows[2]!.querySelector('.card-badge--tracked')?.textContent).toBe('repo');
-    expect(rows[2]!.querySelector('.card-menu-btn')).toBeNull();
+    expect(el.querySelector('.backlog-header-hint')).toBeNull();
 
     const newBtn = el.querySelector<HTMLButtonElement>('.backlog-new-card')!;
     expect(newBtn.textContent).toBe('+ New seed');
@@ -352,7 +353,13 @@ describe('<spl-tasks-backlog>', () => {
     });
 
     el.querySelector<HTMLButtonElement>(`.card-menu-btn[data-path="${P1}"]`)!.click();
-    expect(items.map((i) => i.id)).toEqual(['set-title', 'set-tags', 'move-to-stage']);
+    expect(items.map((i) => i.id)).toEqual([
+      'edit-card',
+      'toggle-pin',
+      'set-title',
+      'set-tags',
+      'move-to-stage',
+    ]);
 
     el.dispatchEvent(
       new CustomEvent('options-menu-select', { detail: { itemId: 'move-to-stage' } })
@@ -390,24 +397,53 @@ describe('<spl-tasks-backlog>', () => {
     expect(el.querySelector(`[data-path="${P1}"]`)).toBeNull();
   });
 
-  it('selects on click, dispatches open-card on double-click, and previews tracked rows', async () => {
-    const el = mount();
-    let opened: { path: string } | null = null;
-    el.addEventListener('open-card', (e) => {
-      opened = (e as CustomEvent).detail;
-    });
+  it('expands linked and tracked rows on single click, supports pinning/resize, and navigates via keyboard', () => {
+    const state = copy(STATE);
+    state.pool.cards[0]!.excerpt = [{ text: 'Idea', bold: true }, { text: 'First seed excerpt.' }];
+    const el = mount(state);
+    el.setAttribute('storage-key', 'backlog-test');
+    const edits: { path: string }[] = [];
+    el.addEventListener('edit-card', (e) => edits.push((e as CustomEvent).detail));
 
-    const row1 = el.querySelector<HTMLElement>(`[data-path="${P1}"]`)!;
+    // Single-click expands linked card with excerpt, tags, Edit + Pin icons (no footer/path).
+    const row1 = el.querySelector<HTMLElement>(`.backlog-row[data-path="${P1}"]`)!;
     row1.click();
-    expect(el.querySelector(`[data-path="${P1}"]`)?.classList.contains('selected')).toBe(true);
-    el.querySelector<HTMLElement>(`[data-path="${P1}"]`)!.click();
-    expect(opened).toEqual({ path: P1 });
+    expect(
+      el.querySelector(`.backlog-row[data-path="${P1}"]`)?.classList.contains('selected')
+    ).toBe(true);
+    expect(
+      el.querySelector(`.backlog-row[data-path="${P1}"] .card-excerpt strong`)?.textContent
+    ).toBe('Idea');
+    expect(el.querySelectorAll(`.backlog-row[data-path="${P1}"] .card-tag`).length).toBe(2);
 
-    host.mockResolvedValueOnce(ok({ content: '# Tracked idea body' }));
-    el.querySelector<HTMLElement>(`[data-path="${P3}"]`)!.click();
-    await flush();
-    expect(host).toHaveBeenCalledWith({ type: 'read-file', path: P3 });
-    expect(el.querySelector('.tracked-preview-content')?.textContent).toBe('# Tracked idea body');
+    // Pin row 1 and verify it stays open when selecting tracked row P3.
+    el.querySelector<HTMLButtonElement>(`.backlog-row[data-path="${P1}"] .card-pin-btn`)!.click();
+    el.querySelector<HTMLElement>(`.backlog-row[data-path="${P3}"]`)!.click();
+    expect(
+      el.querySelector(`.backlog-row[data-path="${P1}"]`)?.classList.contains('is-expanded')
+    ).toBe(true);
+    expect(
+      el.querySelector(`.backlog-row[data-path="${P3}"]`)?.classList.contains('selected')
+    ).toBe(true);
+    expect(el.querySelector('.tracked-preview')).toBeNull();
+
+    // Header Edit icon on tracked row dispatches edit-card.
+    el.querySelector<HTMLButtonElement>(`.backlog-row[data-path="${P3}"] .card-edit-btn`)!.click();
+    expect(edits).toEqual([{ path: P3 }]);
+
+    // 1D keyboard nav: ArrowUp moves P3 -> P2, Enter dispatches edit-card, Escape clears selection.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(
+      el.querySelector(`.backlog-row[data-path="${P2}"]`)?.classList.contains('selected')
+    ).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(edits).toEqual([{ path: P3 }, { path: P2 }]);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(el.querySelector('.backlog-row.selected')).toBeNull();
+    // Pinned card P1 stays open after Escape.
+    expect(
+      el.querySelector(`.backlog-row[data-path="${P1}"]`)?.classList.contains('is-expanded')
+    ).toBe(true);
   });
 
   it('dispatches checkin-request with boardLabel "Backlog" and opens Settings', () => {

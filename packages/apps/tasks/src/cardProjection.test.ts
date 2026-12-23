@@ -36,6 +36,7 @@ describe('parseCardProjection', () => {
       title: 'Ship it',
       tags: ['infra', 'ui'],
       meta: { blocked: 'waiting', completed: '2026-07-30', pr: '42' },
+      excerpt: [{ text: 'Body' }],
     });
   });
 
@@ -85,6 +86,89 @@ describe('parseCardProjection', () => {
       expect(projection.tags).toEqual(readTags(content));
       expect(projection.meta).toEqual(readCardMeta(content));
     }
+  });
+
+  describe('excerpt projection', () => {
+    it('skips frontmatter, template blockquotes, HTML comments, fenced code blocks, and leading H1', () => {
+      const content = [
+        '---',
+        'column: todo',
+        'title: Card excerpt',
+        '---',
+        '',
+        '> Template guidance blockquote that should be ignored.',
+        '> Second guidance line.',
+        '',
+        '<!-- Single-line HTML comment -->',
+        '<!-- Multi-line',
+        '     HTML comment -->',
+        '',
+        '# Spec: Card excerpt',
+        '',
+        '## High-level goal',
+        'Upgrade **task cards** with `excerpt` and [inline links](https://example.com/docs).',
+        '',
+        '```ts',
+        'const ignoredCode = true;',
+        '```',
+        '',
+        '~~~yaml',
+        'ignored: fence',
+        '~~~',
+        '',
+        '### Details',
+        '- Preserve *headings* as bold segments.',
+        '- Keep snake_case_names intact.',
+      ].join('\n');
+
+      const projection = parseCardProjection(content, 'column');
+      expect(projection.excerpt).toEqual([
+        { text: 'High-level goal', bold: true },
+        { text: 'Upgrade task cards with excerpt and inline links.' },
+        { text: 'Details', bold: true },
+        { text: 'Preserve headings as bold segments. Keep snake_case_names intact.' },
+      ]);
+    });
+
+    it('caps long excerpts at ~200 characters on a word boundary with an ellipsis', () => {
+      const longBody = [
+        '---',
+        'column: todo',
+        '---',
+        '# Title',
+        '',
+        '## Goal',
+        'Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.',
+        'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.',
+      ].join('\n');
+
+      const projection = parseCardProjection(longBody, 'column');
+      expect(projection.excerpt).toBeDefined();
+      const combined = projection.excerpt!.map((seg) => seg.text).join(' ');
+      expect(combined.length).toBeLessThanOrEqual(200);
+      expect(combined.endsWith('…')).toBe(true);
+      expect(projection.excerpt![0]).toEqual({ text: 'Goal', bold: true });
+      // Must not split mid-word before the ellipsis.
+      const beforeEllipsis = combined.slice(0, -1);
+      const lastWord = beforeEllipsis.split(' ').pop()!;
+      expect(longBody).toContain(lastWord);
+    });
+
+    it('omits excerpt when body has only skipped elements', () => {
+      const content = [
+        '---',
+        'column: todo',
+        '---',
+        '> Only guidance',
+        '<!-- hidden -->',
+        '# Only H1',
+        '```',
+        'code only',
+        '```',
+      ].join('\n');
+
+      expect(parseCardProjection(content, 'column').excerpt).toBeUndefined();
+    });
   });
 });
 

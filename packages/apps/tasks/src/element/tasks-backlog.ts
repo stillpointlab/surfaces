@@ -18,6 +18,22 @@ import { emptyTagFilter, isTagFilterEmpty, matchesTagFilter } from '../tagFilter
 import { taskKindById } from '../types.js';
 
 import { backlogStyles } from './backlog.styles';
+import {
+  CARD_CONTENT_REQUEST_EVENT,
+  clearPinnedState,
+  deepActiveElement,
+  EDIT_CARD_EVENT,
+  hasOpenModal,
+  isTypingInInput,
+  loadPinnedHeights,
+  loadPinnedPaths,
+  renderCardDetail,
+  renderExpandedHeaderButtons,
+  renderPinResizeHandle,
+  savePinnedHeights,
+  savePinnedPaths,
+  startPinResizeDrag,
+} from './card-expansion.js';
 import { BoardDialogs } from './dialogs.js';
 
 import type { TaskBoardCheckinRequest } from '../checkinRequest.js';
@@ -28,7 +44,6 @@ import type { BoardNavContext } from './task-board.js';
 import type { AppElement } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 
-const DOUBLE_CLICK_MS = 400;
 const FILTERED_REORDER_TOOLTIP = 'Clear tag filter to reorder backlog';
 
 /** Raised (bubbling, composed) whenever backlog visible counts, total count, or dirty count change. */
@@ -54,11 +69,12 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
   private listMutationInFlight = false;
 
   private selectedPath: string | null = null;
-  private lastSelectPath: string | null = null;
-  private lastSelectAt = 0;
+  private pinnedPaths = new Set<string>();
+  private pinnedHeights: Record<string, number> = {};
+  private loadedCardContents = new Map<string, string>();
+  private requestedContentPaths = new Set<string>();
   private pendingMenuPath: string | null = null;
   private disposeDrag: (() => void) | null = null;
-  private trackedPreview: { path: string; content: string | null } | null = null;
   private boardDialogs: BoardDialogs | null = null;
   private checkinInFlightPaths = new Set<string>();
 
@@ -68,9 +84,13 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
 
   connectedCallback(): void {
     this.suppressCheckinBar = this.suppressCheckinBar || this.hasAttribute('hide-checkin');
+    this.hydratePins();
     this.render();
+    this.addEventListener('pointerdown', this.handleResizePointerDown, true);
     this.addEventListener('click', this.handleClick);
+    this.addEventListener('dblclick', this.handleDblClick);
     this.addEventListener('options-menu-select', this.handleMenuSelect);
+    document.addEventListener('keydown', this.handleKeyDown);
     this.disposeDrag = enablePointerDrag(this, {
       itemSelector: '.backlog-row',
       targetSelector: '.backlog-row, .backlog-list',
@@ -107,8 +127,11 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
   }
 
   disconnectedCallback(): void {
+    this.removeEventListener('pointerdown', this.handleResizePointerDown, true);
     this.removeEventListener('click', this.handleClick);
+    this.removeEventListener('dblclick', this.handleDblClick);
     this.removeEventListener('options-menu-select', this.handleMenuSelect);
+    document.removeEventListener('keydown', this.handleKeyDown);
     this.disposeDrag?.();
     this.disposeDrag = null;
     this.ready.begin();
@@ -152,6 +175,59 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
   setState(state: SharedTaskBacklogState): void {
     this.notifyReplacedCheckinPr(this.state?.pool.cards ?? null, state.pool.cards);
     this.state = state;
+    this.render();
+  }
+
+  /** Unpin every pinned card and clear stored custom heights for this backlog's storage key. */
+  unpinAll(): void {
+    const hadPins = this.pinnedPaths.size > 0 || Object.keys(this.pinnedHeights).length > 0;
+    this.pinnedPaths.clear();
+    this.pinnedHeights = {};
+    this.requestedContentPaths.clear();
+    clearPinnedState(this.storageKey());
+    if (hadPins && this.isConnected && this.state) this.render();
+  }
+
+  /** Supply lazy-loaded full Markdown content for a pinned custom-height card (wired in Phase 3). */
+  setCardContent(path: string, content: string): void {
+    this.loadedCardContents.set(path, content);
+    if (this.isConnected && this.state && this.pinnedPaths.has(path)) this.render();
+  }
+
+  private storageKey(): string {
+    return this.getAttribute('storage-key') ?? '';
+  }
+
+  private hydratePins(): void {
+    const key = this.storageKey();
+    this.pinnedPaths = loadPinnedPaths(key);
+    this.pinnedHeights = loadPinnedHeights(key);
+  }
+
+  private requestCardContent(path: string): void {
+    if (this.loadedCardContents.has(path) || this.requestedContentPaths.has(path)) return;
+    this.requestedContentPaths.add(path);
+    this.dispatchEvent(
+      new CustomEvent(CARD_CONTENT_REQUEST_EVENT, {
+        detail: { path },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+
+  private togglePin(path: string): void {
+    if (this.pinnedPaths.has(path)) {
+      this.pinnedPaths.delete(path);
+      savePinnedPaths(this.storageKey(), this.pinnedPaths);
+      this.render();
+      return;
+    }
+    this.pinnedPaths.add(path);
+    savePinnedPaths(this.storageKey(), this.pinnedPaths);
+    if (this.pinnedHeights[path] !== undefined) {
+      this.requestCardContent(path);
+    }
     this.render();
   }
 
@@ -260,6 +336,12 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
 
   private kindBadgeOf(kind: string): string {
     return taskKindById(this.kindDefs(), kind)?.badge ?? kind.slice(0, 1);
+  }
+
+  private kindLabelOf(kind: string): string {
+    return (
+      taskKindById(this.kindDefs(), kind)?.label ?? kind.charAt(0).toUpperCase() + kind.slice(1)
+    );
   }
 
   /** Primary creatable kind for the Backlog header button: `seed` when present, else first creatable. */
@@ -419,22 +501,6 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     this.notify(`Updated links in ${fix.fixed} file(s).`, 'success');
   }
 
-  private async openTrackedPreview(path: string): Promise<void> {
-    this.trackedPreview = { path, content: null };
-    this.render();
-    const res = await requestOp<TaskBoardOps, 'read-file'>(this, { type: 'read-file', path });
-    if (this.trackedPreview?.path !== path) return;
-    if (!res.ok) {
-      this.trackedPreview = null;
-      this.render();
-      reportError('Failed to load the tracked file', res);
-      this.notify(res.message || 'Could not load that file.', 'error');
-      return;
-    }
-    this.trackedPreview = { path, content: res.content };
-    this.render();
-  }
-
   private notify(message: string, type: 'info' | 'success' | 'warning' | 'error'): void {
     this.dispatchEvent(
       new CustomEvent('notification', {
@@ -502,8 +568,18 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     const displayTitle = card.frontmatterTitle ?? this.baseName(card.path);
     const kindIndex = this.kindIndexOf(card.kind);
     const tooltip = this.cardTooltip(card);
-    const selected = !card.tracked && this.selectedPath === card.path ? ' selected' : '';
-    const classes = `backlog-row${card.tracked ? ' backlog-row--tracked' : ''}${selected}${filtered ? ' backlog-row--filtered' : ''}`;
+    const isSelected = this.selectedPath === card.path;
+    const isPinned = this.pinnedPaths.has(card.path);
+    const isExpanded = isSelected || isPinned;
+    const customHeight =
+      isPinned && this.pinnedHeights[card.path] !== undefined
+        ? this.pinnedHeights[card.path]!
+        : null;
+    if (customHeight !== null) {
+      this.requestCardContent(card.path);
+    }
+
+    const classes = `backlog-row${card.tracked ? ' backlog-row--tracked' : ''}${isSelected ? ' selected' : ''}${isPinned ? ' is-pinned' : ''}${isExpanded ? ' is-expanded' : ''}${filtered ? ' backlog-row--filtered' : ''}`;
 
     const dirtyBadge =
       !card.tracked && (card.dirty || hasUncommittedChange(card))
@@ -530,75 +606,66 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     const upTitle = filtered ? FILTERED_REORDER_TOOLTIP : 'Move up';
     const downTitle = filtered ? FILTERED_REORDER_TOOLTIP : 'Move down';
 
-    const menuButton = card.tracked
-      ? html``
-      : html`<button type="button" class="backlog-action-btn card-menu-btn" data-action="card-menu" data-path="${card.path}" aria-label="Card actions" aria-haspopup="true">⋯</button>`;
+    const expandedButtons = isExpanded
+      ? renderExpandedHeaderButtons({ path: card.path, displayTitle, isPinned })
+      : html``;
+    const menuButton = html`<button type="button" class="backlog-action-btn card-menu-btn" data-action="card-menu" data-path="${card.path}" aria-label="Card actions" aria-haspopup="true">⋯</button>`;
+
+    const detailHtml = isExpanded
+      ? renderCardDetail(card, {
+          kindLabel: this.kindLabelOf(card.kind),
+          customHeight,
+          fullContent: this.loadedCardContents.get(card.path),
+        })
+      : html``;
+    const resizeHandleHtml = isPinned ? renderPinResizeHandle(card.path) : html``;
 
     return html`
       <li
         class="${classes}"
         data-kind="${card.kind}"
         data-kind-index="${kindIndex}"
-        data-action="${card.tracked ? 'tracked-preview' : 'select'}"
+        data-action="select"
         data-path="${card.path}"
         ${card.tracked ? html`data-tracked="1"` : html``}
         role="button"
         tabindex="0"
+        aria-expanded="${isExpanded ? 'true' : 'false'}"
         title="${tooltip}"
       >
-        <span class="backlog-rank" aria-label="Priority ${rank}">${rank}</span>
-        <span class="card-badge card-badge--kind" title="${card.kind}">${this.kindBadgeOf(card.kind)}</span>
-        <span class="card-title">${displayTitle}</span>
-        <span class="card-status">
-          ${dirtyBadge}${errorBadge}${warnBadge}${blockedBadge}${this.divergedBadge(card)}${this.metaPrBadge(card)}${completedBadge}${this.checkinChip(card)}${trackedBadge}
-        </span>
-        <span class="backlog-row-actions">
-          <button
-            type="button"
-            class="backlog-action-btn"
-            data-action="move-up"
-            data-path="${card.path}"
-            aria-label="Move up"
-            title="${upTitle}"
-            ${upDisabled ? html`disabled` : html``}
-          >↑</button>
-          <button
-            type="button"
-            class="backlog-action-btn"
-            data-action="move-down"
-            data-path="${card.path}"
-            aria-label="Move down"
-            title="${downTitle}"
-            ${downDisabled ? html`disabled` : html``}
-          >↓</button>
-          ${menuButton}
-        </span>
+        <div class="card-main-row">
+          <span class="backlog-rank" aria-label="Priority ${rank}">${rank}</span>
+          <span class="card-badge card-badge--kind" title="${card.kind}">${this.kindBadgeOf(card.kind)}</span>
+          <span class="card-title">${displayTitle}</span>
+          <span class="card-status">
+            ${dirtyBadge}${errorBadge}${warnBadge}${blockedBadge}${this.divergedBadge(card)}${this.metaPrBadge(card)}${completedBadge}${this.checkinChip(card)}${trackedBadge}
+          </span>
+          <span class="backlog-row-actions">
+            <button
+              type="button"
+              class="backlog-action-btn"
+              data-action="move-up"
+              data-path="${card.path}"
+              aria-label="Move up"
+              title="${upTitle}"
+              ${upDisabled ? html`disabled` : html``}
+            >↑</button>
+            <button
+              type="button"
+              class="backlog-action-btn"
+              data-action="move-down"
+              data-path="${card.path}"
+              aria-label="Move down"
+              title="${downTitle}"
+              ${downDisabled ? html`disabled` : html``}
+            >↓</button>
+            ${expandedButtons}
+            ${menuButton}
+          </span>
+        </div>
+        ${detailHtml}
+        ${resizeHandleHtml}
       </li>`;
-  }
-
-  private renderTrackedPreview(): SafeHtml {
-    if (!this.trackedPreview) return html``;
-    const { path, content } = this.trackedPreview;
-    const body =
-      content === null
-        ? html`<p class="tracked-preview-loading">Loading…</p>`
-        : html`<pre class="tracked-preview-content">${content}</pre>`;
-    const editButton =
-      content === null
-        ? html``
-        : html`<button type="button" class="tracked-preview-edit" data-action="tracked-edit" data-path="${path}">Edit in app</button>`;
-    return html`
-      <div class="tracked-preview-backdrop" data-action="close-preview">
-        <section class="tracked-preview" role="dialog" aria-modal="true" aria-label="${path}">
-          <header class="tracked-preview-header">
-            <span class="tracked-preview-path" title="${path}">${path}</span>
-            <span class="tracked-preview-note">Tracked from the repository — read only</span>
-            ${editButton}
-            <button type="button" class="tracked-preview-close" data-action="close-preview" aria-label="Close preview">×</button>
-          </header>
-          ${body}
-        </section>
-      </div>`;
   }
 
   private render(): void {
@@ -653,7 +720,6 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
         <header class="backlog-header">
           <div class="backlog-header-title">
             <strong>Backlog</strong>
-            <span class="backlog-header-hint">(hover row to inspect tags &amp; filename)</span>
           </div>
           <div class="backlog-header-actions">
             ${checkinControls}
@@ -662,8 +728,7 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
         </header>
         ${orderWarning}
         ${listBody}
-      </section>
-      ${this.renderTrackedPreview()}`);
+      </section>`);
 
     this.ready.settle();
     this.emitSummary();
@@ -679,6 +744,14 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     const card = this.findCard(path);
     if (!card) return;
 
+    if (itemId === 'edit-card') {
+      this.emitEditCard(path);
+      return;
+    }
+    if (itemId === 'toggle-pin') {
+      this.togglePin(path);
+      return;
+    }
     if (itemId === 'set-title') {
       this.dialogs().openTitle(path, card.frontmatterTitle ?? this.baseName(card.path));
       return;
@@ -724,26 +797,61 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     }
   };
 
+  private handleResizePointerDown = (e: PointerEvent): void => {
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    const handle = target.closest<HTMLElement>('.pin-resize-handle');
+    if (!handle || !this.contains(handle)) return;
+    startPinResizeDrag(this, handle, e, {
+      getCard: (path) => this.findCard(path),
+      getCurrentHeight: (path) => this.pinnedHeights[path] ?? null,
+      getFullContent: (path) => this.loadedCardContents.get(path),
+      onRequestContent: (path) => this.requestCardContent(path),
+      onCommitHeight: (path, height) => {
+        this.pinnedHeights[path] = height;
+        savePinnedHeights(this.storageKey(), this.pinnedHeights);
+        this.render();
+      },
+      onResetHeight: (path) => {
+        delete this.pinnedHeights[path];
+        savePinnedHeights(this.storageKey(), this.pinnedHeights);
+        this.render();
+      },
+    });
+  };
+
+  private handleDblClick = (e: MouseEvent): void => {
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    const handle = target.closest<HTMLElement>('.pin-resize-handle');
+    if (!handle || !this.contains(handle)) return;
+    const path = handle.dataset.pinResize;
+    if (!path) return;
+    e.stopPropagation();
+    if (this.pinnedHeights[path] !== undefined) {
+      delete this.pinnedHeights[path];
+      savePinnedHeights(this.storageKey(), this.pinnedHeights);
+      this.render();
+    }
+  };
+
   private handleClick = (e: Event): void => {
-    const el = (e.target as HTMLElement).closest('[data-action]') as HTMLElement | null;
-    if (!el || !this.state) return;
+    const target = e.target;
+    if (!(target instanceof HTMLElement) || !this.state) return;
+    if (target.closest('.pin-resize-handle') || target.closest('a')) return;
+
+    const el = target.closest<HTMLElement>('[data-action]');
+    if (!el || !this.contains(el)) return;
     const action = el.dataset.action;
     const path = el.dataset.path ?? null;
 
-    if (action === 'tracked-preview') {
-      void this.openTrackedPreview(path ?? '');
+    if (action === 'edit-card') {
+      if (path) this.emitEditCard(path);
       return;
     }
 
-    if (action === 'tracked-edit') {
-      if (path) this.openCard(path);
-      return;
-    }
-
-    if (action === 'close-preview') {
-      if (el.classList.contains('tracked-preview-backdrop') && e.target !== el) return;
-      this.trackedPreview = null;
-      this.render();
+    if (action === 'toggle-pin') {
+      if (path) this.togglePin(path);
       return;
     }
 
@@ -785,25 +893,32 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
       if (!path) return;
       const card = this.findCard(path);
       if (!card) return;
+      const isPinned = this.pinnedPaths.has(path);
       const hasStages = (this.navInfo?.stages ?? []).some((stage) => stage.phases.length > 0);
       const items = [
-        { id: 'set-title', label: 'Edit title…' },
-        { id: 'set-tags', label: 'Edit tags…' },
-        ...(card.diverged
+        { id: 'edit-card', label: 'Edit document' },
+        { id: 'toggle-pin', label: isPinned ? 'Unpin card' : 'Pin card open' },
+        ...(!card.tracked
           ? [
-              card.diverged === 'content'
-                ? {
-                    id: 'resolve-rebase',
-                    label: 'Update onto latest (keep my metadata)',
-                    disabled: true,
-                    title:
-                      'Your draft edits the body — take latest, or keep your draft and check it in',
-                  }
-                : { id: 'resolve-rebase', label: 'Update onto latest (keep my metadata)' },
-              { id: 'resolve-take-latest', label: 'Take latest (discard my changes)' },
+              { id: 'set-title', label: 'Edit title…' },
+              { id: 'set-tags', label: 'Edit tags…' },
+              ...(card.diverged
+                ? [
+                    card.diverged === 'content'
+                      ? {
+                          id: 'resolve-rebase',
+                          label: 'Update onto latest (keep my metadata)',
+                          disabled: true,
+                          title:
+                            'Your draft edits the body — take latest, or keep your draft and check it in',
+                        }
+                      : { id: 'resolve-rebase', label: 'Update onto latest (keep my metadata)' },
+                    { id: 'resolve-take-latest', label: 'Take latest (discard my changes)' },
+                  ]
+                : []),
+              ...(hasStages ? [{ id: 'move-to-stage', label: 'Move to stage…' }] : []),
             ]
           : []),
-        ...(hasStages ? [{ id: 'move-to-stage', label: 'Move to stage…' }] : []),
       ];
       this.pendingMenuPath = path;
       this.dispatchEvent(
@@ -817,20 +932,63 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     }
 
     if (action !== 'select' || !path) return;
-    const now = Date.now();
-    if (path === this.lastSelectPath && now - this.lastSelectAt < DOUBLE_CLICK_MS) {
-      this.openCard(path);
-      return;
-    }
-    this.lastSelectPath = path;
-    this.lastSelectAt = now;
-    this.selectedPath = path;
+    if (target.closest('.card-detail') && this.selectedPath === path) return;
+    this.selectedPath = this.selectedPath === path ? null : path;
     this.render();
   };
 
-  private openCard(path: string): void {
+  private scrollSelectedIntoView(): void {
+    if (this.selectedPath === null) return;
+    const row = [...this.querySelectorAll<HTMLElement>('.backlog-row')].find(
+      (el) => el.dataset.path === this.selectedPath
+    );
+    row?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  private handleKeyDown = (e: KeyboardEvent): void => {
+    if (!this.isConnected || this.hidden || !this.state) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (isTypingInInput() || hasOpenModal()) return;
+
+    if (e.key === 'Escape') {
+      if (this.selectedPath !== null) {
+        e.preventDefault();
+        this.selectedPath = null;
+        this.render();
+      }
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      const active = deepActiveElement();
+      if (active instanceof HTMLElement && active.closest('button, a')) return;
+      if (this.selectedPath !== null) {
+        e.preventDefault();
+        this.emitEditCard(this.selectedPath);
+      }
+      return;
+    }
+
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const visible = this.poolCards().filter((card) => this.isVisible(card));
+    if (visible.length === 0) return;
+
+    e.preventDefault();
+    const index = visible.findIndex((card) => card.path === this.selectedPath);
+    if (index === -1) {
+      this.selectedPath = visible[0]!.path;
+    } else {
+      const nextIndex =
+        e.key === 'ArrowDown' ? Math.min(visible.length - 1, index + 1) : Math.max(0, index - 1);
+      this.selectedPath = visible[nextIndex]!.path;
+    }
+    this.render();
+    this.scrollSelectedIntoView();
+  };
+
+  private emitEditCard(path: string): void {
     this.dispatchEvent(
-      new CustomEvent('open-card', { detail: { path }, bubbles: true, composed: true })
+      new CustomEvent(EDIT_CARD_EVENT, { detail: { path }, bubbles: true, composed: true })
     );
   }
 }

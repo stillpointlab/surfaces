@@ -23,6 +23,7 @@
  * on a stage view, titled "Tasks check-in: <board>".
  */
 import '@stillpointlab/checkin-review-component';
+import '@stillpointlab/modal-dialog-component';
 import '@stillpointlab/spl-icon-component';
 import '../element/tag-filter.js';
 import '../element/task-board.js';
@@ -42,6 +43,7 @@ import { defineElement } from '@stillpointlab/common-format/elements';
 import { html, render } from '@stillpointlab/common-format/html';
 
 import { checkinCountOf, checkinRequestOf } from '../checkinRequest.js';
+import { clearPinnedState } from '../element/card-expansion.js';
 import { FILTER_CHANGE_EVENT, PHASE_FILTER_CHANGE_EVENT } from '../element/tag-filter.js';
 import { BOARD_SUMMARY_EVENT, CLOSE_REQUEST_EVENT } from '../element/task-board.js';
 import { BACKLOG_SUMMARY_EVENT } from '../element/tasks-backlog.js';
@@ -95,6 +97,7 @@ import type {
   Result,
 } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
+import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 
 /**
  * Raised (bubbling, composed, cancelable) with `{ href }` when a link in the
@@ -229,6 +232,8 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   private strip: TasksNav | null = null;
   private filterEl: TasksFilter | null = null;
   private review: CheckinReview | null = null;
+  private shortcutsDialog: ModalDialog | null = null;
+  private pendingAppMenu = false;
 
   private refreshing = false;
   private settingsUnavailable = false;
@@ -280,6 +285,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
 
   connectedCallback(): void {
     this.addEventListener('click', this.handleClick);
+    this.addEventListener('options-menu-select', this.handleAppMenuSelect);
     // Capture, so the shell claims its two ops before a host's listener on the shell sees them.
     this.addEventListener(APP_OP_EVENT, this.claimOps, true);
     // And so it takes the board's check-in request before a host's listener hears it.
@@ -295,6 +301,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
 
   disconnectedCallback(): void {
     this.removeEventListener('click', this.handleClick);
+    this.removeEventListener('options-menu-select', this.handleAppMenuSelect);
     this.removeEventListener(APP_OP_EVENT, this.claimOps, true);
     this.removeEventListener(CHECKIN_REQUEST_EVENT, this.openCheckin, true);
     this.removeEventListener(CLOSE_REQUEST_EVENT, this.handleCloseRequest, true);
@@ -362,9 +369,10 @@ export class TasksApp extends HTMLElement implements AppShellElement {
         this.styleElement.textContent = shellStyles;
       }
       this.prepend(this.styleElement);
-      // The review outlives the layout: it goes back after each one.
+      // The review and shortcuts modal outlive the layout: they go back after each repaint.
       this.review ??= document.createElement('checkin-review') as CheckinReview;
       this.append(this.review);
+      if (this.shortcutsDialog) this.append(this.shortcutsDialog);
       this.bar = this.querySelector<HTMLElement>(':scope > .tasks-topbar');
       this.board = this.querySelector<TaskBoard>(':scope > .board-layout > spl-task-board');
       this.backlog = this.querySelector<TasksBacklog>(':scope > .board-layout > spl-tasks-backlog');
@@ -423,7 +431,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       return html`<spl-task-board variant="${body}" storage-key="${input.base}" hide-checkin></spl-task-board>`;
     }
     if (body === 'pool') {
-      return html`<spl-tasks-backlog hide-checkin></spl-tasks-backlog>`;
+      return html`<spl-tasks-backlog storage-key="${input.base}" hide-checkin></spl-tasks-backlog>`;
     }
     if (body === 'empty') {
       const docsRoot = docsRootOf(input.extras);
@@ -544,15 +552,22 @@ export class TasksApp extends HTMLElement implements AppShellElement {
           ${
             canSettings
               ? html`<button
-                  type="button"
-                  class="tasks-nav-button tasks-board-settings"
-                  title="${
-                    this.settingsUnavailable
-                      ? SETTINGS_UNAVAILABLE
-                      : 'Board settings — columns, kinds, default and done columns (edits tasks.yaml locally until check-in)'
-                  }"
-                  ${this.settingsUnavailable ? html`disabled` : ''}
-                >⚙ Settings</button>`
+                    type="button"
+                    class="tasks-nav-button tasks-board-settings"
+                    title="${
+                      this.settingsUnavailable
+                        ? SETTINGS_UNAVAILABLE
+                        : 'Board settings — columns, kinds, default and done columns (edits tasks.yaml locally until check-in)'
+                    }"
+                    ${this.settingsUnavailable ? html`disabled` : ''}
+                  >⚙ Settings</button
+                  ><button
+                    type="button"
+                    class="tasks-nav-button tasks-app-menu"
+                    title="More actions"
+                    aria-label="More actions"
+                    aria-haspopup="true"
+                  >⋯</button>`
               : ''
           }
           ${
@@ -845,6 +860,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     if (button && this.bar?.contains(button)) {
       if (button.classList.contains('tasks-refresh')) void this.refreshFromSource();
       else if (button.classList.contains('tasks-board-settings')) this.openSettings();
+      else if (button.classList.contains('tasks-app-menu')) this.openAppMenu(button);
       else if (button.classList.contains('tasks-topbar-checkin')) {
         this.openCheckinWith(this.topBarCheckin);
       }
@@ -864,6 +880,113 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     if (!button) return;
     button.disabled = true;
     button.title = SETTINGS_UNAVAILABLE;
+  }
+
+  private openAppMenu(anchor: HTMLElement): void {
+    this.pendingAppMenu = true;
+    this.dispatchEvent(
+      new CustomEvent('open-options-menu', {
+        detail: {
+          items: [
+            { id: 'keyboard-shortcuts', label: 'Keyboard shortcuts…' },
+            { id: 'unpin-all', label: 'Unpin all cards' },
+          ],
+          anchor,
+        },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+
+  private readonly handleAppMenuSelect = (event: Event): void => {
+    if (event.target !== this || !this.pendingAppMenu) return;
+    this.pendingAppMenu = false;
+    const { itemId } = (event as CustomEvent<{ itemId?: string }>).detail ?? {};
+    if (itemId === 'keyboard-shortcuts') {
+      this.openShortcutsModal();
+      return;
+    }
+    if (itemId === 'unpin-all') {
+      this.unpinAllCards();
+    }
+  };
+
+  private openShortcutsModal(): void {
+    if (!this.shortcutsDialog) {
+      const dialog = document.createElement('modal-dialog') as ModalDialog;
+      dialog.id = 'tasks-shortcuts-dialog';
+      dialog.setAttribute('title', 'Keyboard shortcuts');
+      render(
+        dialog,
+        html`
+          <div slot="body">
+            <p class="tasks-shortcut-intro">
+              Navigate and edit tasks directly from the keyboard (inactive while typing in an input
+              or editor):
+            </p>
+            <table class="tasks-shortcut-table">
+              <tbody>
+                <tr>
+                  <td><kbd class="tasks-kbd">↑</kbd> / <kbd class="tasks-kbd">↓</kbd></td>
+                  <td>
+                    Move within the same column across phases, landing on empty cells when blank (or
+                    up/down Backlog)
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <kbd class="tasks-kbd">Shift</kbd> + <kbd class="tasks-kbd">↓</kbd> /
+                    <kbd class="tasks-kbd">↑</kbd>
+                  </td>
+                  <td>
+                    Jump directly to the first item (or empty cell) of the next / previous phase in
+                    the same column
+                  </td>
+                </tr>
+                <tr>
+                  <td><kbd class="tasks-kbd">←</kbd> / <kbd class="tasks-kbd">→</kbd></td>
+                  <td>
+                    Move to the first item (or empty cell) of the adjacent column in the same phase
+                  </td>
+                </tr>
+                <tr>
+                  <td><kbd class="tasks-kbd">Enter</kbd></td>
+                  <td>Open the selected task in the Markdown editor (no-op on an empty cell)</td>
+                </tr>
+                <tr>
+                  <td><kbd class="tasks-kbd">⌘S</kbd> / <kbd class="tasks-kbd">Ctrl+S</kbd></td>
+                  <td>Save the open task document</td>
+                </tr>
+                <tr>
+                  <td><kbd class="tasks-kbd">Esc</kbd></td>
+                  <td>
+                    Close editor, close dialog, or clear selection (pinned cards remain open)
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div slot="footer">
+            <button type="button" class="button button-primary" id="close-tasks-shortcuts">
+              Close
+            </button>
+          </div>`
+      );
+      dialog
+        .querySelector<HTMLButtonElement>('#close-tasks-shortcuts')
+        ?.addEventListener('click', () => dialog.close());
+      this.shortcutsDialog = dialog;
+    }
+    if (this.shortcutsDialog.parentNode !== this) this.append(this.shortcutsDialog);
+    this.shortcutsDialog.open();
+  }
+
+  private unpinAllCards(): void {
+    this.board?.unpinAll();
+    this.backlog?.unpinAll();
+    if (this.input) clearPinnedState(this.input.base);
+    this.notify('Unpinned all cards.', 'info');
   }
 }
 

@@ -7,7 +7,13 @@
 // `./create-element`, so a page that only shows a board does not load it.
 export { BACKLOG_SUMMARY_EVENT, TasksBacklog } from './tasks-backlog.js';
 export type { TaskBacklogSummary } from './tasks-backlog.js';
-export { BOARD_SUMMARY_EVENT, CLOSE_REQUEST_EVENT, TaskBoard } from './task-board.js';
+export {
+  BOARD_SUMMARY_EVENT,
+  CARD_CONTENT_REQUEST_EVENT,
+  CLOSE_REQUEST_EVENT,
+  EDIT_CARD_EVENT,
+  TaskBoard,
+} from './task-board.js';
 export type {
   BoardNavContext,
   TaskBoardCheckinRequest,
