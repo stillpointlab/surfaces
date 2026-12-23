@@ -1645,6 +1645,61 @@ describe('<spl-tasks-app> in-app card editor, split/in-place layout, lazy conten
       boardOf(el).querySelector(`[data-path="${ONBOARDING}"]`)?.classList.contains('is-open-doc')
     ).toBe(false);
   });
+
+  it('syncs clean open card on external state updates without clobbering unsaved editor edits', async () => {
+    setViewportWidth(1280);
+    const snap = snapshotOf();
+    const openExtras = { ...extrasFor({ stage: 1, phase: null }), openCardPath: ONBOARDING };
+    const el = mountShell(stageInput({ extras: openExtras }), (shell) => {
+      attachHost(shell, snap);
+    });
+    await tick();
+
+    const pane = editorPaneOf(el);
+    expect(pane.currentContent).toBe(FILES[ONBOARDING]);
+    expect(pane.isDirty).toBe(false);
+
+    // External agent edits card on disk while editor is clean -> syncs new bytes on setState.
+    const externalUpdate = card(
+      ['column: in-progress', 'title: Onboarding (agent edit)', 'tags: [apps]'],
+      '# Onboarding (agent edit)\n\nUpdated on disk by an agent.'
+    );
+    snap.files[ONBOARDING] = externalUpdate;
+    el.setState(
+      stageInput({
+        state: tasksCore.project(snap, { type: 'stage', stage: 1 }, {}) as SharedTaskStageState,
+        extras: openExtras,
+      })
+    );
+    await tick();
+
+    expect(pane.currentContent).toBe(externalUpdate);
+    expect(pane.isDirty).toBe(false);
+    expect(pane.querySelector('.card-editor-title')?.textContent).toBe('Onboarding (agent edit)');
+
+    // Now user makes an unsaved local edit, and another external edit lands on disk -> unsaved edit is preserved!
+    const localDraft = card(
+      ['column: in-progress', 'title: My unsaved edit', 'tags: [apps]'],
+      '# My unsaved edit\n\nDo not clobber me.'
+    );
+    emitEdit(el, localDraft);
+    expect(pane.isDirty).toBe(true);
+
+    snap.files[ONBOARDING] = card(
+      ['column: done', 'title: Second external edit', 'tags: [apps]'],
+      '# Second external edit\n\nShould not clobber.'
+    );
+    el.setState(
+      stageInput({
+        state: tasksCore.project(snap, { type: 'stage', stage: 1 }, {}) as SharedTaskStageState,
+        extras: openExtras,
+      })
+    );
+    await tick();
+
+    expect(pane.isDirty).toBe(true);
+    expect(pane.currentContent).toBe(localDraft);
+  });
 });
 
 describe('<spl-tasks-app> hostile input', () => {

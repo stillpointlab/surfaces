@@ -15,6 +15,7 @@ import {
   reorderTaskPool,
   setTaskCardTags,
   setTaskCardTitle,
+  writeTaskCardFile,
 } from './cardOps.js';
 import { planTasksCreate } from './create.js';
 import {
@@ -65,6 +66,7 @@ export type TasksCoreOps = {
   'reorder-pool': { op: { paths: readonly string[] }; result: object };
   'set-title': { op: { path: string; title: string | null }; result: object };
   'set-tags': { op: { path: string; tags: readonly string[] }; result: object };
+  'write-card-file': { op: { path: string; content: string }; result: object };
   /** `now` is the creation time the card is stamped with: the core reads no clock. */
   'create-card': {
     op: { boardPath: string; title: string; kind: string; now: string };
@@ -108,6 +110,8 @@ function applyOp(snapshot: TasksSnapshot, op: AppCoreOp<TasksCoreOps>): Result<o
       return setTaskCardTitle(snapshot, op);
     case 'set-tags':
       return setTaskCardTags(snapshot, op);
+    case 'write-card-file':
+      return writeTaskCardFile(snapshot, op);
     case 'create-card':
       return createTaskCard(snapshot, op);
     case 'fix-references':

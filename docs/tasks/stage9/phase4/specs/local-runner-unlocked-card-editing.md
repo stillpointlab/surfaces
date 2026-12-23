@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-22T19:24:00-07:00
 tags: [apps, host-contract, polish, code]
 ---

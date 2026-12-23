@@ -616,6 +616,9 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     } else if (this.openCardPath !== null) {
       this.editorPane?.updateMeta(this.cardMetaFor(this.openCardPath));
       this.syncWorkspaceLayout();
+      if (this.editorPane?.isLoaded && !this.editorPane.isDirty && !this.editorPane.isSaving) {
+        void this.syncCleanOpenCard(this.openCardPath);
+      }
     }
   }
 
@@ -982,6 +985,44 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       baseContent: res.baseContent ?? null,
       meta: this.cardMetaFor(path),
     });
+  }
+
+  /**
+   * Re-read the open card when the host delivers a fresh page state (e.g. an
+   * external file change on disk, undo/redo, or git commit). Never clobbers
+   * unsaved edits or an in-flight save, and leaves `<md-editor>` untouched
+   * when bytes are identical.
+   */
+  private async syncCleanOpenCard(path: string): Promise<void> {
+    const read = ++this.cardReads;
+    const res = await requestOp<TaskBoardOps, 'read-card-file'>(this, {
+      type: 'read-card-file',
+      path,
+    });
+    if (read !== this.cardReads || this.openCardPath !== path || !this.editorPane) return;
+    if (this.editorPane.isDirty || this.editorPane.isSaving || !this.editorPane.isLoaded) return;
+    if (!res.ok) {
+      const view = this.view();
+      const { card } = findCardAndKinds(this.input?.state, bodyOf(view), path);
+      if (!card) {
+        this.editorPane.setError(res.message || 'Could not load card document.');
+      }
+      return;
+    }
+    const nextBase = res.baseContent ?? null;
+    this.cardContentCache.set(path, res.content);
+    this.board?.setCardContent(path, res.content);
+    this.backlog?.setCardContent(path, res.content);
+    if (res.content !== this.editorPane.currentContent) {
+      this.editorPane.setDocument({
+        path,
+        content: res.content,
+        baseContent: nextBase,
+        meta: this.cardMetaFor(path),
+      });
+    } else if (nextBase !== this.editorPane.baseContent) {
+      this.editorPane.updateBaseContent(nextBase);
+    }
   }
 
   private closeCard(options: { syncUrl: boolean }): void {

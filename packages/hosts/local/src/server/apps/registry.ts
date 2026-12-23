@@ -5,12 +5,12 @@
 // (`src/client/apps/registry.ts`).
 
 import { inventoryModule } from '@stillpointlab/inventory-app';
-import { referencesTo, tasksModule } from '@stillpointlab/tasks-app';
+import { referencesTo, tasksModule, validateTaskCardPath } from '@stillpointlab/tasks-app';
 
-import { nothingToResolve, readFile, scanReferences } from './host-ops';
+import { nothingToResolve, readCardFile, readFile, scanReferences } from './host-ops';
 
 import type { ServerHostOps } from './host-ops';
-import type { AnyAppModule } from '@stillpointlab/common-format/app';
+import type { AnyAppModule, Failure } from '@stillpointlab/common-format/app';
 
 /** The modules a host runs when it is given none. */
 export const DEFAULT_APPS: readonly AnyAppModule[] = [inventoryModule, tasksModule];
@@ -23,6 +23,9 @@ export const DEFAULT_APPS: readonly AnyAppModule[] = [inventoryModule, tasksModu
 export const DEFAULT_HOST_OPS: Readonly<Record<string, ServerHostOps>> = {
   tasks: {
     'read-file': readFile,
+    'read-card-file': readCardFile(
+      validateTaskCardPath as (snapshot: never, path: string) => Failure | null
+    ),
     'scan-references': scanReferences(referencesTo as (snapshot: never, path: string) => string[]),
     resolve: nothingToResolve,
   },

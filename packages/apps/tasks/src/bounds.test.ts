@@ -23,6 +23,7 @@ describe('tasksBounds.op: Context Manager’s cases', () => {
     ['a file move to the pool', { type: 'move-file', path: CARD, target: { pool: true } }],
     ['a title removed', { type: 'set-title', path: CARD, title: null }],
     ['tags cleared', { type: 'set-tags', path: CARD, tags: [] }],
+    ['a card file write', { type: 'write-card-file', path: CARD, content: '# Updated\n' }],
     ['a pool reorder', { type: 'reorder-pool', paths: [CARD] }],
     ['a new card', { type: 'create-card', boardPath: '', title: 'Idea', kind: 'brief' }],
     ['a reference fix', { type: 'fix-references', path: CARD, referencingPaths: ['README.md'] }],
@@ -84,7 +85,6 @@ describe('tasksBounds.op: each limit at its edge', () => {
       'scan-references',
       'read-file',
       'read-card-file',
-      'write-card-file',
       'refresh-stage',
     ]) {
       expect(opOk({ type, path: CARD }), type).toBe(false);
@@ -101,6 +101,7 @@ describe('tasksBounds.op: each limit at its edge', () => {
       { type: 'move-file', path, target: { pool: true } },
       { type: 'set-title', path, title: 'T' },
       { type: 'set-tags', path, tags: [] },
+      { type: 'write-card-file', path, content: '# Card\n' },
       { type: 'fix-references', path, referencingPaths: ['README.md'] },
       { type: 'fix-references', path: CARD, referencingPaths: [path] },
       { type: 'reorder-pool', paths: [path] },
@@ -154,6 +155,23 @@ describe('tasksBounds.op: each limit at its edge', () => {
     expect(tasksBounds.op({ type: 'set-tags', path: CARD, tags: [' code '] })).toMatchObject({
       op: { tags: ['code'] },
     });
+  });
+
+  it('write-card-file: a string content up to 2 MiB, preserving whitespace and rejecting extra keys', () => {
+    expect(opOk({ type: 'write-card-file', path: CARD, content: '' })).toBe(true);
+    expect(
+      tasksBounds.op({ type: 'write-card-file', path: CARD, content: '  # Title  \n' })
+    ).toEqual({
+      ok: true,
+      op: { type: 'write-card-file', path: CARD, content: '  # Title  \n' },
+    });
+    expect(opOk({ type: 'write-card-file', path: CARD, content: x(2 * 1024 * 1024) })).toBe(true);
+    expect(opOk({ type: 'write-card-file', path: CARD, content: x(2 * 1024 * 1024 + 1) })).toBe(
+      false
+    );
+    expect(opOk({ type: 'write-card-file', path: CARD })).toBe(false);
+    expect(opOk({ type: 'write-card-file', path: CARD, content: 123 })).toBe(false);
+    expect(opOk({ type: 'write-card-file', path: CARD, content: '# A', extra: true })).toBe(false);
   });
 
   it('create-card: a board path of up to 1024, a title of 1 to 200, a slug kind', () => {

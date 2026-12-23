@@ -17,7 +17,7 @@ import { taskKindById } from './types.js';
 
 import type { ResolvedTasks, TasksSnapshot } from './projection.js';
 import type { SharedTaskCardKind } from './types.js';
-import type { FileChange, Result } from '@stillpointlab/common-format/app';
+import type { FileChange, Failure, Result } from '@stillpointlab/common-format/app';
 
 /** Where a move sends a card: the pool, or a board's column. */
 export type CardMoveTarget = { pool: true } | { boardPath: string; column: string };
@@ -33,6 +33,87 @@ export interface FoundCard {
 const dirOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
 const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 const isMarkdown = (path: string): boolean => /\.(md|markdown)$/i.test(path);
+const isTemplateFileName = (name: string): boolean => /\.template\.(md|markdown)$/i.test(name);
+
+function templatePathsOf(snapshot: TasksSnapshot, tasks: ResolvedTasks): Set<string> {
+  const paths = new Set<string>();
+  for (const kind of tasks.manifest.kinds) {
+    if (kind.template === undefined) continue;
+    const resolved = resolveTasksPath(snapshot.manifestPath, kind.template);
+    if (resolved !== null) paths.add(resolved);
+  }
+  return paths;
+}
+
+function isInDeclaredKindFolder(tasks: ResolvedTasks, path: string): boolean {
+  const kindDirs = tasks.manifest.kinds.map((kind) => kind.dir);
+  const underHolder = (holderPath: string): boolean =>
+    kindDirs.some((dir) => {
+      const prefix = holderPath === '' ? `${dir}/` : `${holderPath}/${dir}/`;
+      return path.startsWith(prefix);
+    });
+  if (underHolder(tasks.pool.path)) return true;
+  if (tasks.boards.some((board) => underHolder(board.path))) return true;
+  // Also recognize a conventional stage<N>/phase<M>/<kind.dir>/... path whose phase
+  // has no folders yet, so missing cards there answer TASKS_CARD_NOT_FOUND rather than invalid path.
+  const relative = toTasksRelativePath(tasks.manifestPath, path);
+  if (relative !== null) {
+    const segments = relative.split('/');
+    if (segments.length >= 4) {
+      const candidateBoard =
+        tasks.docsRoot === ''
+          ? `${segments[0]}/${segments[1]}`
+          : `${tasks.docsRoot}/${segments[0]}/${segments[1]}`;
+      if (
+        synthesizeBoardForPath(candidateBoard, tasks.docsRoot) !== null &&
+        underHolder(candidateBoard)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Why `path` is outside editable task card scope for this instance, or `null`
+ * when it is a valid card path: must resolve cleanly inside the manifest's
+ * folder (`docsRoot`), end with `.md`/`.markdown`, sit inside a declared kind
+ * folder of a board or the `unassigned/` pool, and never name `tasks.yaml`,
+ * `order.yaml`, or a template file.
+ */
+export function taskCardPathProblem(
+  snapshot: TasksSnapshot,
+  tasks: ResolvedTasks,
+  path: string
+): string | null {
+  const relative = toTasksRelativePath(snapshot.manifestPath, path);
+  if (relative === null) {
+    return `${JSON.stringify(path)} is outside this tasks instance's docs root`;
+  }
+  const name = baseName(relative).toLowerCase();
+  if (name === 'tasks.yaml' || name === 'order.yaml') {
+    return `${JSON.stringify(path)} is a structural tasks file and cannot be edited as a card`;
+  }
+  if (!isMarkdown(relative)) {
+    return `${JSON.stringify(path)} must be a .md or .markdown card file`;
+  }
+  if (templatePathsOf(snapshot, tasks).has(path) || isTemplateFileName(name)) {
+    return `${JSON.stringify(path)} is a template file and cannot be edited as a card`;
+  }
+  if (!isInDeclaredKindFolder(tasks, path)) {
+    return `${JSON.stringify(path)} is not inside a declared task kind folder`;
+  }
+  return null;
+}
+
+/** Validate that `path` is inside editable task card scope for `snapshot`, or return a refusal. */
+export function validateTaskCardPath(snapshot: TasksSnapshot, path: string): Failure | null {
+  const instance = resolvedTasks(snapshot);
+  if (!instance.ok) return instance;
+  const problem = taskCardPathProblem(snapshot, instance.tasks, path);
+  return problem === null ? null : fail('TASKS_INVALID_CARD_PATH', problem);
+}
 
 /** The instance, or the refusal a host answers for a missing or broken manifest. */
 export function resolvedTasks(snapshot: TasksSnapshot): Result<{ tasks: ResolvedTasks }> {
@@ -323,6 +404,27 @@ export function setTaskCardTags(
   if (!card.ok) return card;
   const content = rewriteFrontmatter(card.content, { tags });
   return ok({ changes: [{ kind: 'write', path: op.path, content }] });
+}
+
+/**
+ * Overwrite an existing task card's full Markdown (frontmatter + body), strictly
+ * validating card scope (inside docs root, `.md`/`.markdown`, inside a declared
+ * kind folder, and never `tasks.yaml`, `order.yaml`, or a template file).
+ */
+export function writeTaskCardFile(
+  snapshot: TasksSnapshot,
+  op: { path: string; content: string }
+): Result<Changes> {
+  const instance = resolvedTasks(snapshot);
+  if (!instance.ok) return instance;
+  const { tasks } = instance;
+  const problem = taskCardPathProblem(snapshot, tasks, op.path);
+  if (problem !== null) {
+    return fail('TASKS_INVALID_CARD_PATH', problem);
+  }
+  const found = findTaskCard(tasks, op.path);
+  if (!found) return cardNotFound(op.path);
+  return ok({ changes: [{ kind: 'write', path: op.path, content: op.content }] });
 }
 
 /** The file name a card's title gives it, in the repository's snake_case convention. */

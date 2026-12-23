@@ -39,6 +39,24 @@ describe('the address', () => {
         '/stage/4',
         'path=a%2Fb.md',
       ],
+      [
+        '#/app/docs/tasks/tasks.yaml/stage/9?card=docs%2Ftasks%2Fstage9%2Fphase4%2Fspecs%2Fcard.md',
+        'docs/tasks/tasks.yaml',
+        '/stage/9',
+        'card=docs%2Ftasks%2Fstage9%2Fphase4%2Fspecs%2Fcard.md',
+      ],
+      [
+        '#/app/docs/tasks/tasks.yaml/stage/9?phase=4&card=docs%2Ftasks%2Fstage9%2Fphase4%2Fspecs%2Fcard.md',
+        'docs/tasks/tasks.yaml',
+        '/stage/9',
+        'phase=4&card=docs%2Ftasks%2Fstage9%2Fphase4%2Fspecs%2Fcard.md',
+      ],
+      [
+        '#/app/docs/tasks/tasks.yaml/backlog?card=docs%2Ftasks%2Funassigned%2Fseeds%2Fidea%201.md',
+        'docs/tasks/tasks.yaml',
+        '/backlog',
+        'card=docs%2Ftasks%2Funassigned%2Fseeds%2Fidea%201.md',
+      ],
       ['#/app/tasks.yaml?x=1', 'tasks.yaml', '', 'x=1'],
       ['#/app/a%20b/inventory.yaml/zone/a%2Fb', 'a b/inventory.yaml', '/zone/a%2Fb', ''],
     ])('splits %s with the instances, and joins it again', (hash, manifestPath, subPath, query) => {

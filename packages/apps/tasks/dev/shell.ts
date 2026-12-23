@@ -196,16 +196,6 @@ function attach(h: ShellHarness): void {
         const baseContent = change ? (change.base ?? '') : content;
         return ok({ content, baseContent });
       },
-      'write-card-file': async (op) => {
-        const path = op.path as string;
-        const content = op.content as string;
-        if (typeof path !== 'string' || typeof content !== 'string') {
-          return fail('APP_OP_INVALID', 'write-card-file needs path and content');
-        }
-        const put = await ws().port.put([{ kind: 'write', path, content }]);
-        if (!put.ok) return put;
-        return cardAt(path);
-      },
     },
   });
 
@@ -229,7 +219,7 @@ function attach(h: ShellHarness): void {
     const pending = inMemory(op as Op);
     opView = undefined;
     const reply = await pending;
-    if (reply.ok && (isCoreOp(tasksModule, op.type) || op.type === 'write-card-file')) {
+    if (reply.ok && isCoreOp(tasksModule, op.type)) {
       shell.learn(op, reply);
     }
     return reply;

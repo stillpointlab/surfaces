@@ -317,6 +317,11 @@ export function createAppHost(options: AppHostOptions): AppHost {
           const told = await runner.know(at.module, loaded);
           return { ok: true, snapshot: { ...loaded.snapshot, ...told.snapshot } };
         },
+        gitBase: (path) =>
+          port.git.base(path).then(
+            (read) => (read.ok ? read.text : null),
+            () => null
+          ),
       });
       if (!answered.ok) return refusal(answered, appStatus(at.module, answered.code, type0));
       const { ok: _ok, ...reply } = answered as { ok: true } & Record<string, unknown>;

@@ -461,18 +461,20 @@ describe('the app pane', () => {
     expect(away.defaultPrevented).toBe(false);
   });
 
-  it('opens a card’s file in its preview, and a followed editor link in the preview of a locked file', async () => {
+  it('does not detour open-card to FilePane, while a followed editor link on a locked file stays read-only', async () => {
     start();
     await page.ready;
-    await openHome();
+    await openHome('/stage/9');
     shell().dispatchEvent(
       new CustomEvent('open-card', { detail: { path: 'docs/b.md' }, bubbles: true })
     );
     await settle();
-    expect(location.hash).toBe('#/file/docs/b.md');
-    expect($('.file-pane').hidden).toBe(false);
-    expect($('fake-shell')).toBeNull();
-    await openHome();
+    // Legacy open-card detour is removed: stays inside the mounted app shell.
+    expect(location.hash).toBe('#/app/places/home/inventory.yaml/stage/9');
+    expect($('.app-pane').hidden).toBe(false);
+    expect($('.file-pane').hidden).toBe(true);
+    expect($('fake-shell')).not.toBeNull();
+    // Opening a locked app file directly via FilePane still respects the app lock.
     shell().dispatchEvent(
       new CustomEvent('navigate', {
         detail: { href: '#/edit/places/home/zones/kitchen.md' },
@@ -483,6 +485,82 @@ describe('the app pane', () => {
     await settle();
     expect(location.hash).toBe('#/file/places/home/zones/kitchen.md');
     expect($('.pane-locked').hidden).toBe(false);
+  });
+
+  it('round-trips ?card= alongside ?phase= on /stage and /backlog, and browser Back closes the card without losing context', async () => {
+    start();
+    await page.ready;
+    const cardPath = 'places/home/stage9/phase4/specs/card.md';
+    const encodedCard = encodeURIComponent(cardPath);
+    host.pageAnswer = (manifestPath, path, query) => {
+      const params = new URLSearchParams(query);
+      return {
+        ok: true,
+        view: path === '/backlog' ? { type: 'pool' } : { type: 'stage', stage: 9 },
+        state: { manifestPath, path, query },
+        extras: {
+          phaseFilter: params.has('phase') ? Number(params.get('phase')) : null,
+          openCardPath: params.get('card'),
+        },
+        title: path === '/backlog' ? 'Backlog — Tasks' : 'Stage 9 — Tasks',
+        revision: 'r0',
+      };
+    };
+
+    // 1. Stage with ?phase=4 -> navigate to ?phase=4&card=... -> browser Back returns to ?phase=4.
+    await page.navigate({
+      view: 'app',
+      manifestPath: HOME.manifestPath,
+      subPath: '/stage/9',
+      query: 'phase=4',
+    });
+    await settle();
+    const mountedShell = shell();
+
+    mountedShell.dispatchEvent(
+      new CustomEvent('navigate', {
+        detail: { href: `#/app/places/home/inventory.yaml/stage/9?phase=4&card=${encodedCard}` },
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    await settle();
+    expect(location.hash).toBe(
+      `#/app/places/home/inventory.yaml/stage/9?phase=4&card=${encodedCard}`
+    );
+    expect(host.appCalls.at(-1)).toBe(
+      `page:places/home/inventory.yaml/stage/9?phase=4&card=${encodedCard}`
+    );
+    expect(mountedShell.inputs.at(-1)!.extras).toEqual({ phaseFilter: 4, openCardPath: cardPath });
+    expect(shell()).toBe(mountedShell);
+
+    history.back();
+    await settle();
+    expect(location.hash).toBe('#/app/places/home/inventory.yaml/stage/9?phase=4');
+    expect(mountedShell.inputs.at(-1)!.extras).toEqual({ phaseFilter: 4, openCardPath: null });
+    expect(shell()).toBe(mountedShell);
+
+    // 2. Backlog -> navigate to /backlog?card=... -> browser Back returns to /backlog.
+    await openHome('/backlog');
+    mountedShell.dispatchEvent(
+      new CustomEvent('navigate', {
+        detail: { href: `#/app/places/home/inventory.yaml/backlog?card=${encodedCard}` },
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    await settle();
+    expect(location.hash).toBe(`#/app/places/home/inventory.yaml/backlog?card=${encodedCard}`);
+    expect(mountedShell.inputs.at(-1)!.extras).toEqual({
+      phaseFilter: null,
+      openCardPath: cardPath,
+    });
+
+    history.back();
+    await settle();
+    expect(location.hash).toBe('#/app/places/home/inventory.yaml/backlog');
+    expect(mountedShell.inputs.at(-1)!.extras).toEqual({ phaseFilter: null, openCardPath: null });
+    expect(shell()).toBe(mountedShell);
   });
 
   it('shows an app’s notification in the page’s notice, the newest in place of the last', async () => {

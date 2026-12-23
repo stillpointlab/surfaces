@@ -102,7 +102,7 @@ const manifestEdit = z
     }
   });
 
-/** The core's twelve ops. The host's own (`resolve`, `read-file`, …) a host bounds itself. */
+/** The core's thirteen ops. The host's own (`resolve`, `read-file`, `read-card-file`, …) a host bounds itself. */
 export const tasksOpSchema = z.discriminatedUnion('type', [
   // `column` is one of the manifest's ids, or null for Unassigned.
   z
@@ -134,6 +134,14 @@ export const tasksOpSchema = z.discriminatedUnion('type', [
       type: z.literal('set-tags'),
       path: repoPath,
       tags: z.array(z.string().trim().min(1).max(60)).max(20),
+    })
+    .strict(),
+  // A card's full Markdown (frontmatter + body), bounded to the host's text size limit.
+  z
+    .object({
+      type: z.literal('write-card-file'),
+      path: repoPath,
+      content: z.string().max(2 * 1024 * 1024),
     })
     .strict(),
   z

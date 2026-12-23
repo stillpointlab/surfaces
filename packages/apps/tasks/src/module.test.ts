@@ -105,6 +105,29 @@ describe('tasksModule', () => {
     expect(reply).toMatchObject({ ok: true, card: { path: CARD, column: 'done' } });
   });
 
+  it('answers write-card-file with the re-projected card and rejects invalid paths', () => {
+    const reply = run({
+      type: 'write-card-file',
+      path: CARD,
+      content:
+        '---\ncolumn: done\ntitle: Updated A\ntags: [code]\n---\n\n# Updated A\n\n## Goal\nShip it.\n',
+    });
+    expect(reply).toMatchObject({
+      ok: true,
+      card: {
+        path: CARD,
+        column: 'done',
+        frontmatterTitle: 'Updated A',
+        tags: ['code'],
+        excerpt: expect.arrayContaining([{ text: 'Goal', bold: true }]),
+      },
+    });
+    expect(run({ type: 'write-card-file', path: MANIFEST, content: 'x' })).toMatchObject({
+      ok: false,
+      code: 'TASKS_INVALID_CARD_PATH',
+    });
+  });
+
   it('stamps a new card with the host’s time and answers it', () => {
     const reply = run({ type: 'create-card', boardPath: PHASE, title: 'New thing', kind: 'spec' });
     expect(reply).toMatchObject({ ok: true, card: { path: `${PHASE}/specs/new_thing.md` } });
@@ -155,6 +178,7 @@ describe('tasksModule', () => {
     ['TASKS_MANIFEST_UNPATCHABLE', 'add-tag', 'invalid'],
     ['TASKS_TAG_EMPTY', 'add-tag', 'invalid'],
     ['TASKS_TAG_INVALID', 'set-tags', 'invalid'],
+    ['TASKS_INVALID_CARD_PATH', 'write-card-file', 'invalid'],
     ['SOMETHING_NEW', 'move', 'invalid'],
   ])('treats %s on %s as %s', (code, op, refusal) => {
     expect(tasksModule.refusalClass(code, op)).toBe(refusal);
