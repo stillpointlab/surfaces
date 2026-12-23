@@ -182,3 +182,67 @@ Phase 3 closeout.
 - See [followups.md](followups.md#phase-3): Local Runner (`packages/hosts/local`) and Context
   Manager server implementations of `read-card-file` / `write-card-file` are deferred to Phases 4
   and 6 respectively, and per-card push / conflict resolution UI to Phase 5.
+
+---
+
+## Phase 4: Local Runner unlocked card editing, git HEAD base diff & feel-check gate (`stage9-phase4-complete`)
+
+Range: 2026-12-23 (`175247b`..`8e7c809`). One implementation merge
+([#363](https://github.com/stillpointlab/surfaces/pull/363): 21 files changed, +784/−56) plus
+Phase 4 closeout.
+
+### Shipped
+
+- [Local Runner unlocked card editing adoption and mid-stage UI feel check](../../tasks/stage9/phase4/specs/local-runner-unlocked-card-editing.md)
+  ([#363](https://github.com/stillpointlab/surfaces/pull/363)):
+  - **Card-scoped `write-card-file` core op** (`cardOps.ts`, `core.ts`, `bounds.ts`, `module.ts`,
+    `dev/host.ts`, `dev/shell.ts`): added `taskCardPathProblem`, `validateTaskCardPath`, and
+    `writeTaskCardFile`, promoting `write-card-file` from `hostOps` to `coreOps` so writes run
+    through Local Runner's journal port (undoable `"Tasks: write-card-file"` steps, revision
+    tracking, and `shell.learn()` re-projection) and return `{ card: SharedTaskCard }`. Strictly
+    validates card scope (inside `docsRoot`, `.md`/`.markdown`, inside a declared kind folder of a
+    board or `unassigned/` pool, never `tasks.yaml`, `order.yaml`, or template files), rejecting
+    out-of-scope paths with `TASKS_INVALID_CARD_PATH` and missing cards inside valid kind folders
+    with `TASKS_CARD_NOT_FOUND`.
+  - **Local Runner `read-card-file` with git `HEAD` `baseContent`** (`server/apps/host-ops.ts`,
+    `server/apps/app-host.ts`, `server/apps/registry.ts`): added `gitBase` on `HostOpContext`
+    (backed by `port.git.base(path)`) and wired `readCardFile(validateTaskCardPath)` on `tasks` so
+    Local Runner answers `{ content, baseContent }` natively — resolving git `HEAD` content
+    (including across staged renames) or `null` for untracked / non-git files — without requiring
+    **Show files** unlock.
+  - **Local host `AppPane`, `?card=` routing & non-clobbering file sync** (`client/apps/app-pane.ts`,
+    `shell/card-editor-pane.ts`, `shell/tasks-app.ts`): removed the legacy `open-card` listener in
+    `AppPane` that detoured to `FilePane`'s read-only preview while keeping the explorer lock
+    (`FilePane` read-only preview and `409 HOST_SCOPE_LOCKED` on raw `PUT /api/files`) intact;
+    verified `?card=<relPath>` + `?phase=<N>` round-tripping and browser Back on `/stage/<N>` and
+    `/backlog`; added `updateBaseContent` and `syncCleanOpenCard` so external disk edits, Undo/Redo,
+    and git commits refresh clean open cards smoothly (updating `baseContent` without resetting
+    editor cursor state when only `HEAD` moved) while never clobbering unsaved editor edits.
+  - **Mid-stage UI feel-check review card**
+    ([stage-9-phase-4-feel-check.md](../../tasks/stage9/phase4/reviews/stage-9-phase-4-feel-check.md)):
+    added the Phase 4 review card covering Phase 2–4 UI & editing flows across Light and Dark
+    schemes.
+
+### Decisions
+
+- Promoted `write-card-file` from `tasksModule.hostOps` to `tasksModule.coreOps` so Local Runner's
+  generic `runOp` handles journal undo steps, revision tracking, and post-write `SharedTaskCard`
+  re-projection automatically (and simplified the tasks dev workshop by removing its custom
+  `write-card-file` hostOp overrides).
+- Validated both `read-card-file` and `write-card-file` through the shared `validateTaskCardPath`
+  helper from `@stillpointlab/tasks-app`, keeping `host-ops.ts` app-agnostic while rejecting
+  structural files, templates, and non-kind folders with `TASKS_INVALID_CARD_PATH`.
+
+### Testing & review
+
+- Added unit and integration tests across `cardOps.test.ts`, `bounds.test.ts`, `module.test.ts`,
+  `tasks-app.test.ts`, `address.test.ts`, `client/apps/apps.test.ts`, and `server/apps/tasks.test.ts`.
+- Verified `npm run lint` (`eslint`, `check-tokens`, `check-tasks`), `npm run format`,
+  `npm run typecheck`, `npm run build`, `@stillpointlab/tasks-app` (35 files, 898 tests), and
+  `@stillpointlab/local-host` (50 files).
+
+### Deferred
+
+- See [followups.md](followups.md#phase-4): PR-aware `<checkin-review>` v2, per-card quick push,
+  and diverged conflict UI proceed in Phase 5, followed by Context Manager backend/client adoption
+  in Phases 6–7.

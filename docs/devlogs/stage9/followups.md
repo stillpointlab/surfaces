@@ -17,11 +17,18 @@ Opened 2026-12-23 at Stage 9, Phase 2 close.
 
 ## Phase 3
 
-- 2026-12-23 (in-app Markdown editor & diff pane): `read-card-file` and `write-card-file` are wired
-  in `<spl-tasks-app>` and the tasks dev workshop, intentionally awaiting Local Runner host
-  implementation and `?card=` hash routing in Phase 4
-  ([local-runner-unlocked-card-editing](../../tasks/stage9/phase4/specs/local-runner-unlocked-card-editing.md))
-  and Context Manager backend/client adoption in Phases 6–7.
+- 2026-12-23 (in-app Markdown editor & diff pane): ~~Local Runner host implementation and `?card=`
+  hash routing for `read-card-file` and `write-card-file`~~ _(Resolved in Phase 4,
+  [#363](https://github.com/stillpointlab/surfaces/pull/363).)_ Context Manager backend/client
+  adoption remains for Phases 6–7.
 - 2026-12-23 (in-app Markdown editor & diff pane): per-card `↑ Push to PR #N` quick push and
   diverged conflict resolution strip inside `<spl-card-editor-pane>` are deferred to Phase 5
   ([pr-aware-checkin-and-card-push-ui](../../tasks/stage9/phase5/specs/pr-aware-checkin-and-card-push-ui.md)).
+
+## Phase 4
+
+- 2026-12-23 (Local Runner unlocked card editing): Local Runner multi-repo / branch-switching git
+  work remains deferred to
+  [git-in-the-local-host-revisited](../../tasks/unassigned/seeds/git-in-the-local-host-revisited.md);
+  Context Manager `read-card-file` / `write-card-file` (`bySystem` link-on-first-Save + eager
+  post-merge release) and PR amendment backend proceed in Phases 6–7.
