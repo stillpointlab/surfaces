@@ -62,3 +62,15 @@ brief would have to settle, none of them asked of Jamie yet:
 - What switching a branch does to open files with unsaved edits, and to the undo journal.
 - Which git features are in the "reasonable range" beyond the two named.
 - How the guard on `.git` fits a host whose git follows the file.
+
+## Relationship to Stage 9 Tasks card editing & PR flow (2026-12-22)
+
+Stage 9 ([in_app_editing_and_git](../../stage9/phase1/briefs/in_app_editing_and_git.md) and
+[git-pr-amendment-flow](../../stage9/phase1/spikes/git-pr-amendment-flow.md)) builds per-card
+commits, PR-grouped check-in, and open-PR amendment against Context Manager while intentionally
+deferring Local Runner git changes. When this local-host git work is picked up, keep the Tasks app's
+git needs in mind:
+
+- Per-card quick commits from the Tasks inline editor without sweeping unrelated local board edits.
+- Branch visibility and switching so amending an agent's or existing PR's branch locally feels
+  natural alongside Context Manager's PR-amendment flow.

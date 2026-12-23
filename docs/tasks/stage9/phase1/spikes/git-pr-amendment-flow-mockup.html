@@ -1,0 +1,1992 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tasks App — Stage 9 Git &amp; Check-in Flow Mockup</title>
+    <style>
+      .spl-app[data-theme='light'] {
+        --spl-background-primary: #ffffff;
+        --spl-background-secondary: #f5f5f5;
+        --spl-background-muted: #f8f8f8;
+        --spl-background-hover: #eceef1;
+        --spl-background-selected: #eef4f2;
+        --spl-header-bg: #f6f8fa;
+        --spl-surface-overlay: #ffffff;
+
+        --spl-text-primary: #111111;
+        --spl-text-secondary: #333333;
+        --spl-text-color: #3d4147;
+        --spl-text-muted: #666c75;
+
+        --spl-border-color: #e5e7eb;
+        --spl-border-light: #d8dce2;
+        --spl-border-dark: #c4c9d2;
+
+        --spl-primary-color: #2f6b5b;
+        --spl-primary-blue: #0969da;
+        --spl-button-bg: #2f6b5b;
+        --spl-button-text: #ffffff;
+        --spl-focus-ring: #0969da;
+
+        --spl-error-color: #cf222e;
+        --spl-error-bg: #ffebe9;
+        --spl-warning-color: #9a6700;
+        --spl-warning-bg: #fff8c5;
+        --spl-success-color: #1a7f37;
+        --spl-success-bg: #dafbe1;
+        --spl-info-color: #0969da;
+        --spl-info-bg: #ddf4ff;
+        --spl-alert-color: #d9662b;
+        --spl-gold-color: #b98a24;
+        --spl-code-bg: #f3f4f6;
+        --spl-diff-add-bg: #e6ffec;
+        --spl-diff-del-bg: #ffebe9;
+        --spl-popover-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      }
+
+      .spl-app[data-theme='dark'] {
+        --spl-background-primary: #16181d;
+        --spl-background-secondary: #101216;
+        --spl-background-muted: #1b1e25;
+        --spl-background-hover: #252933;
+        --spl-background-selected: #1c2b27;
+        --spl-header-bg: #1c2028;
+        --spl-surface-overlay: #20242d;
+
+        --spl-text-primary: #f0f2f5;
+        --spl-text-secondary: #d4d8e0;
+        --spl-text-color: #c5cbd6;
+        --spl-text-muted: #8b94a5;
+
+        --spl-border-color: #282d37;
+        --spl-border-light: #333946;
+        --spl-border-dark: #454e60;
+
+        --spl-primary-color: #4aa089;
+        --spl-primary-blue: #58a6ff;
+        --spl-button-bg: #357a68;
+        --spl-button-text: #ffffff;
+        --spl-focus-ring: #58a6ff;
+
+        --spl-error-color: #f87171;
+        --spl-error-bg: rgba(248, 113, 113, 0.14);
+        --spl-warning-color: #e3b341;
+        --spl-warning-bg: rgba(227, 179, 65, 0.15);
+        --spl-success-color: #4ade80;
+        --spl-success-bg: rgba(74, 222, 128, 0.14);
+        --spl-info-color: #58a6ff;
+        --spl-info-bg: rgba(88, 166, 255, 0.14);
+        --spl-alert-color: #fb923c;
+        --spl-gold-color: #eab308;
+        --spl-code-bg: #222630;
+        --spl-diff-add-bg: rgba(74, 222, 128, 0.14);
+        --spl-diff-del-bg: rgba(248, 113, 113, 0.14);
+        --spl-popover-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+
+      .spl-app {
+        min-height: 100vh;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-size: 13px;
+        line-height: 1.45;
+        background: var(--spl-background-secondary);
+        color: var(--spl-text-primary);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      .muted {
+        color: var(--spl-text-muted);
+      }
+
+      .small {
+        font-size: 12px;
+      }
+
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .row-between {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: var(--spl-text-primary);
+      }
+
+      .btn {
+        padding: 4px 10px;
+        border-radius: 5px;
+        border: 1px solid var(--spl-border-dark);
+        background: var(--spl-background-muted);
+        color: var(--spl-text-primary);
+        font-size: 12px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--spl-background-hover);
+      }
+
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: var(--spl-button-bg);
+        border-color: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--spl-button-bg);
+        filter: brightness(1.09);
+      }
+
+      .btn-danger {
+        background: var(--spl-error-bg);
+        border-color: var(--spl-error-color);
+        color: var(--spl-error-color);
+        font-weight: 500;
+      }
+
+      .btn-warn {
+        background: var(--spl-warning-bg);
+        border-color: var(--spl-warning-color);
+        color: var(--spl-warning-color);
+        font-weight: 500;
+      }
+
+      .btn-ghost {
+        border: none;
+        background: transparent;
+        color: var(--spl-text-muted);
+        padding: 2px 6px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+
+      .btn-ghost:hover {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+      }
+
+      .segmented {
+        display: inline-flex;
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 5px;
+        overflow: hidden;
+        background: var(--spl-background-muted);
+      }
+
+      .segmented button {
+        border: none;
+        border-right: 1px solid var(--spl-border-light);
+        background: transparent;
+        color: var(--spl-text-muted);
+        padding: 3px 9px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .segmented button:last-child {
+        border-right: none;
+      }
+
+      .segmented button.is-active {
+        background: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-weight: 500;
+      }
+
+      .segmented button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      /* Prototype simulator bar */
+      .proto-bar {
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        padding: 7px 14px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+      }
+
+      .proto-tag {
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      /* Page shell */
+      .page {
+        width: 100%;
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 12px 16px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        flex: 1;
+      }
+
+      .box {
+        background: var(--spl-background-primary);
+        border: 1px solid var(--spl-border-light);
+        border-radius: 6px;
+      }
+
+      /* Quiet inline notice banner */
+      .notice-banner {
+        padding: 7px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--spl-border-light);
+        background: var(--spl-info-bg);
+        color: var(--spl-info-color);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12.5px;
+      }
+
+      .notice-banner.is-success {
+        background: var(--spl-success-bg);
+        border-color: var(--spl-success-color);
+        color: var(--spl-success-color);
+      }
+
+      .notice-banner.is-warning {
+        background: var(--spl-warning-bg);
+        border-color: var(--spl-warning-color);
+        color: var(--spl-warning-color);
+      }
+
+      /* Workspace: Board + Side-by-Side Editor */
+      .workspace {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .board-pane {
+        flex: 0 0 46%;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .doc-pane {
+        flex: 1 1 54%;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      @media (max-width: 1040px) {
+        .workspace {
+          flex-direction: column;
+        }
+        .board-pane,
+        .doc-pane {
+          flex: 1 1 100%;
+          width: 100%;
+        }
+      }
+
+      /* Compact board list for testing all Git states */
+      .board-head {
+        padding: 8px 12px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        font-size: 12px;
+      }
+
+      .card-row {
+        padding: 8px 12px;
+        border-top: 1px solid var(--spl-border-color);
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .card-row:first-child {
+        border-top: none;
+      }
+
+      .card-row:hover:not(.is-active) {
+        background: var(--spl-background-hover);
+      }
+
+      .card-row.is-active {
+        background: var(--spl-background-selected);
+        outline: 1.5px solid var(--spl-primary-color);
+        outline-offset: -1.5px;
+      }
+
+      .kind-stripe-spike {
+        box-shadow: inset 3px 0 0 var(--spl-alert-color);
+      }
+      .kind-stripe-spec {
+        box-shadow: inset 3px 0 0 var(--spl-error-color);
+      }
+      .kind-stripe-brief {
+        box-shadow: inset 3px 0 0 var(--spl-primary-blue);
+      }
+      .kind-stripe-meta {
+        box-shadow: inset 3px 0 0 var(--spl-text-muted);
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 6px;
+        border-radius: 4px;
+        border: 1px solid var(--spl-border-light);
+        background: var(--spl-background-muted);
+        color: var(--spl-text-secondary);
+        font-size: 11px;
+        white-space: nowrap;
+      }
+
+      .pill.pr {
+        border-color: var(--spl-alert-color);
+        color: var(--spl-alert-color);
+        font-weight: 600;
+      }
+
+      .pill.pr-agent {
+        border-color: var(--spl-primary-blue);
+        color: var(--spl-primary-blue);
+        font-weight: 600;
+      }
+
+      .pill.dirty {
+        border-color: var(--spl-warning-color);
+        background: var(--spl-warning-bg);
+        color: var(--spl-warning-color);
+        font-weight: 600;
+      }
+
+      .pill.conflict {
+        border-color: var(--spl-error-color);
+        background: var(--spl-error-bg);
+        color: var(--spl-error-color);
+        font-weight: 600;
+      }
+
+      .pill.synced {
+        border-color: var(--spl-success-color);
+        background: var(--spl-success-bg);
+        color: var(--spl-success-color);
+      }
+
+      /* Editor pane */
+      .doc-header {
+        padding: 9px 12px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .doc-title {
+        font-weight: 600;
+        font-size: 13.5px;
+      }
+
+      .conflict-strip {
+        padding: 10px 12px;
+        background: var(--spl-error-bg);
+        border-bottom: 1px solid var(--spl-error-color);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .conflict-strip-title {
+        color: var(--spl-error-color);
+        font-weight: 600;
+        font-size: 12.5px;
+      }
+
+      .editor-body {
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .editor-textarea {
+        width: 100%;
+        min-height: 280px;
+        padding: 12px;
+        border: 1px solid var(--spl-border-light);
+        border-radius: 5px;
+        background: var(--spl-background-primary);
+        color: var(--spl-text-primary);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        resize: vertical;
+      }
+
+      .editor-textarea:focus {
+        outline: 1.5px solid var(--spl-focus-ring);
+        border-color: var(--spl-focus-ring);
+      }
+
+      /* Side-by-side <code-diff> simulation */
+      .code-diff-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border: 1px solid var(--spl-border-light);
+        border-radius: 5px;
+        overflow: hidden;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px;
+      }
+
+      .code-diff-col {
+        min-width: 0;
+        background: var(--spl-background-primary);
+      }
+
+      .code-diff-col + .code-diff-col {
+        border-left: 1px solid var(--spl-border-light);
+      }
+
+      .code-diff-head {
+        padding: 5px 8px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        font-weight: 600;
+        font-size: 11px;
+        color: var(--spl-text-secondary);
+      }
+
+      .diff-line {
+        padding: 1px 8px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .diff-line.add {
+        background: var(--spl-diff-add-bg);
+        color: var(--spl-success-color);
+      }
+
+      .diff-line.del {
+        background: var(--spl-diff-del-bg);
+        color: var(--spl-error-color);
+      }
+
+      .diff-line.ctx {
+        color: var(--spl-text-muted);
+      }
+
+      /* Modal dialog (upgraded Check-in Review + Per-Card Push dialog) */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.48);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 80;
+        padding: 16px;
+      }
+
+      .modal-backdrop.hidden {
+        display: none;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 680px;
+        max-height: 88vh;
+        background: var(--spl-surface-overlay);
+        color: var(--spl-text-primary);
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 8px;
+        box-shadow: var(--spl-popover-shadow);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .modal-card.is-compact {
+        max-width: 540px;
+      }
+
+      .modal-header {
+        padding: 12px 16px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .modal-header h3 {
+        margin: 0;
+        font-size: 14.5px;
+      }
+
+      .modal-body {
+        padding: 14px 16px;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .modal-body > * {
+        flex-shrink: 0;
+      }
+
+      .modal-footer {
+        padding: 10px 16px;
+        background: var(--spl-header-bg);
+        border-top: 1px solid var(--spl-border-light);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      /* Grouped file list in upgraded Check-in Review */
+      .file-group {
+        border: 1px solid var(--spl-border-light);
+        border-radius: 6px;
+        overflow: hidden;
+        background: var(--spl-background-primary);
+      }
+
+      .file-group-head {
+        padding: 6px 10px;
+        background: var(--spl-header-bg);
+        border-bottom: 1px solid var(--spl-border-light);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+      }
+
+      .file-row {
+        border-top: 1px solid var(--spl-border-color);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .file-row:first-child {
+        border-top: none;
+      }
+
+      .file-row-main {
+        padding: 6px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+      }
+
+      .file-row-main:hover {
+        background: var(--spl-background-hover);
+      }
+
+      .file-row-path {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .inline-diff-box {
+        border-top: 1px solid var(--spl-border-color);
+        background: var(--spl-background-muted);
+        padding: 6px 8px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px;
+        max-height: 160px;
+        overflow-y: auto;
+      }
+
+      /* Target PR selector panel */
+      .target-panel {
+        border: 1px solid var(--spl-border-light);
+        border-radius: 6px;
+        padding: 10px 12px;
+        background: var(--spl-background-muted);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .target-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 7px 9px;
+        border: 1px solid var(--spl-border-light);
+        border-radius: 5px;
+        background: var(--spl-background-primary);
+        cursor: pointer;
+      }
+
+      .target-option.is-selected {
+        border-color: var(--spl-primary-color);
+        background: var(--spl-background-selected);
+      }
+
+      .split-block-callout {
+        padding: 10px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--spl-warning-color);
+        background: var(--spl-warning-bg);
+        color: var(--spl-warning-color);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 12.5px;
+      }
+
+      .error-callout {
+        padding: 10px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--spl-error-color);
+        background: var(--spl-error-bg);
+        color: var(--spl-error-color);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 12.5px;
+      }
+
+      .file-group.is-conflicting {
+        border-color: var(--spl-warning-color);
+      }
+
+      .file-row.is-diverged {
+        background: var(--spl-error-bg);
+      }
+
+      .field-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+        color: var(--spl-text-secondary);
+      }
+
+      .text-input {
+        width: 100%;
+        padding: 6px 9px;
+        border-radius: 5px;
+        border: 1px solid var(--spl-border-dark);
+        background: var(--spl-background-primary);
+        font-size: 12.5px;
+      }
+
+      .text-input:focus {
+        outline: 1.5px solid var(--spl-focus-ring);
+        border-color: var(--spl-focus-ring);
+      }
+
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="spl-app" data-theme="light">
+      <!-- Prototype Simulator Bar -->
+      <div class="proto-bar">
+        <div class="row">
+          <span class="proto-tag">Git Flow Mockup</span>
+          <button
+            type="button"
+            id="sim-agent-clean"
+            class="btn"
+            title="Simulate an agent pushing a new commit to PR #356"
+          >
+            🤖 Agent pushes to PR #356
+          </button>
+          <button
+            type="button"
+            id="sim-agent-conflict"
+            class="btn btn-warn"
+            title="Simulate BOTH you and an agent editing the same card on PR #356"
+          >
+            ⚡ Simulate PR #356 conflict
+          </button>
+          <button
+            type="button"
+            id="sim-split-conflict-modal"
+            class="btn btn-danger"
+            title="Open Check-in dialog with BOTH split PRs (#356 & #359) AND a diverged conflict"
+          >
+            ⚠ Preview Check-in: Split PRs + Conflict
+          </button>
+          <button type="button" id="sim-reset" class="btn">↺ Reset scenario</button>
+        </div>
+        <div class="row">
+          <button type="button" id="btn-theme" class="btn">☾ Dark</button>
+        </div>
+      </div>
+
+      <div class="page">
+        <!-- Tasks Topbar -->
+        <header class="row-between">
+          <div class="row">
+            <strong style="font-size: 14.5px">Tasks</strong>
+            <span class="small mono muted">stillpointlab/surfaces · Stage 9</span>
+          </div>
+          <div class="row">
+            <button type="button" id="btn-refresh" class="btn">⟳ Refresh</button>
+            <span
+              id="dirty-count-text"
+              class="small"
+              style="color: var(--spl-warning-color)"
+            ></span>
+            <button type="button" id="btn-checkin" class="btn btn-primary"></button>
+          </div>
+        </header>
+
+        <!-- Quiet Notice Strip -->
+        <div id="notice-strip" class="notice-banner hidden">
+          <span id="notice-text"></span>
+          <button type="button" id="notice-dismiss" class="btn-ghost">✕</button>
+        </div>
+
+        <!-- Split Workspace: Board Cards (left) + Inline Editor (right) -->
+        <div class="workspace">
+          <section class="box board-pane">
+            <div class="board-head row-between">
+              <div>
+                <strong>Stage 9 · Phase 1 &amp; 2</strong>
+                <span class="muted"> · Active changes across open PRs &amp; board</span>
+              </div>
+            </div>
+            <div id="card-list"></div>
+          </section>
+
+          <section id="doc-pane" class="box doc-pane"></section>
+        </div>
+      </div>
+
+      <!-- Modal container INSIDE .spl-app so all --spl-* tokens apply -->
+      <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+    </div>
+
+    <script>
+      const OPEN_PRS = {
+        356: {
+          number: 356,
+          title: 'Stage 9 Phase 1 — inline card editing UI spike and mockup',
+          branch: 'docs/stage9-phase1-ui-spike',
+          origin: 'agent',
+          commits: 1,
+          headSha: 'e49ca2b',
+        },
+        359: {
+          number: 359,
+          title: 'Tasks check-in: excerpt projection prototype',
+          branch: 'context-manager/tasks-stage9-excerpt-a12f',
+          origin: 'cm',
+          commits: 1,
+          headSha: '91b4c02',
+        },
+      };
+
+      function initialState() {
+        return {
+          selectedId: 'c-ui-spike',
+          docTab: 'edit', // 'edit' | 'diff'
+          items: [
+            {
+              id: 'c-ui-spike',
+              kind: 'spike',
+              title: 'Inline card selection and unlocked Markdown editing UI',
+              path: 'docs/tasks/stage9/phase1/spikes/inline-card-editing-ui.md',
+              prNumber: 356,
+              changeLabel: 'edited prose',
+              baseContent:
+                '---\ncolumn: done\ntags: [apps, feature, polish]\n---\n\n# Spike: inline card selection and unlocked Markdown editing UI\n\n## Decisions\n- Single-click expands card with 2-line excerpt and tags.\n- Edit-only flow with [Edit | Changes].\n- Side-by-side at >= 1100px with resizable divider.',
+              content:
+                '---\ncolumn: done\ntags: [apps, feature, polish]\n---\n\n# Spike: inline card selection and unlocked Markdown editing UI\n\n## Decisions\n- Single-click expands card with 2-line excerpt and tags.\n- Edit-only flow with [Edit | Changes].\n- Side-by-side at >= 1100px with resizable divider.\n- Pressing Enter opens Edit directly; Escape closes back to the board.',
+              prRemoteContent: null, // set when diverged
+              prRemoteCommitNote: null,
+              dirty: true,
+              unsaved: false,
+            },
+            {
+              id: 'c-git-spike',
+              kind: 'spike',
+              title: 'Git PR amendment and agent review follow-up flow',
+              path: 'docs/tasks/stage9/phase1/spikes/git-pr-amendment-flow.md',
+              prNumber: null,
+              changeLabel: 'new file',
+              baseContent: '',
+              content:
+                '---\ncolumn: in-progress\ntags: [apps, host-contract, major-feature]\n---\n\n# Spike: Git PR amendment flow\n\n## Settled direction\n- Support amending both CM-opened and agent-opened PRs.\n- Auto-adopt agent commits when local card is clean; block with Take PR / Take mine / Cancel when diverged.',
+              prRemoteContent: null,
+              prRemoteCommitNote: null,
+              dirty: true,
+              unsaved: false,
+            },
+            {
+              id: 'c-move-card',
+              kind: 'spec',
+              title: 'Expandable selected card row (Stage Matrix & Backlog)',
+              path: 'docs/tasks/stage9/phase2/specs/expandable-selected-card.md',
+              prNumber: null,
+              changeLabel: 'moved: todo → in-progress',
+              baseContent:
+                '---\ncolumn: todo\ntags: [apps, polish]\n---\n\n# Spec: Expandable selected card row\n\nSingle-click selects and expands the card inline.',
+              content:
+                '---\ncolumn: in-progress\ntags: [apps, polish]\n---\n\n# Spec: Expandable selected card row\n\nSingle-click selects and expands the card inline.',
+              prRemoteContent: null,
+              prRemoteCommitNote: null,
+              dirty: true,
+              unsaved: false,
+            },
+            {
+              id: 'c-other-pr',
+              kind: 'spec',
+              title: 'Card excerpt projection on SharedTaskCard',
+              path: 'docs/tasks/stage9/phase2/specs/card-excerpt-projection.md',
+              prNumber: 359,
+              changeLabel: 'edited prose',
+              baseContent:
+                '---\ncolumn: in-progress\ntags: [apps, code]\n---\n\n# Spec: Card excerpt projection\n\nProject first 2 non-heading lines onto SharedTaskCard.',
+              content:
+                '---\ncolumn: in-progress\ntags: [apps, code]\n---\n\n# Spec: Card excerpt projection\n\nProject first 2 non-heading lines (capped at 180 chars) onto SharedTaskCard.',
+              prRemoteContent: null,
+              prRemoteCommitNote: null,
+              dirty: true,
+              unsaved: false,
+            },
+            {
+              id: 'c-order-yaml',
+              kind: 'meta',
+              title: 'Backlog priority reorder',
+              path: 'docs/tasks/unassigned/order.yaml',
+              prNumber: null,
+              changeLabel: 'reordered',
+              baseContent:
+                '- unassigned/seeds/local-host-card-edit-and-back-nav.md\n- unassigned/seeds/check-in-diff.md',
+              content:
+                '- unassigned/seeds/check-in-diff.md\n- unassigned/seeds/local-host-card-edit-and-back-nav.md',
+              prRemoteContent: null,
+              prRemoteCommitNote: null,
+              dirty: true,
+              unsaved: false,
+            },
+          ],
+        };
+      }
+
+      let state = initialState();
+      let draftContent = state.items[0].content;
+
+      // Theme sync
+      let userToggledTheme = false;
+      function detectHostTheme() {
+        if (document.documentElement.classList.contains('light')) return 'light';
+        if (document.documentElement.classList.contains('dark')) return 'dark';
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light';
+      }
+      function applyTheme(t) {
+        document.getElementById('app').dataset.theme = t;
+        document.getElementById('btn-theme').textContent = t === 'dark' ? '☀ Light' : '☾ Dark';
+      }
+      applyTheme(detectHostTheme());
+      window.addEventListener('themechange', () => {
+        if (!userToggledTheme) applyTheme(detectHostTheme());
+      });
+
+      function escapeHtml(str) {
+        return String(str).replace(
+          /[&<>"']/g,
+          (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]
+        );
+      }
+
+      function showNotice(text, tone = 'info') {
+        const el = document.getElementById('notice-strip');
+        el.className = `notice-banner${tone === 'success' ? ' is-success' : tone === 'warning' ? ' is-warning' : ''}`;
+        document.getElementById('notice-text').innerHTML = text;
+        el.classList.remove('hidden');
+      }
+
+      function hideNotice() {
+        document.getElementById('notice-strip').classList.add('hidden');
+      }
+
+      document.getElementById('notice-dismiss').onclick = hideNotice;
+
+      function selectedItem() {
+        return state.items.find((i) => i.id === state.selectedId) || state.items[0];
+      }
+
+      function dirtyItems() {
+        return state.items.filter((i) => i.dirty);
+      }
+
+      function buildDiffLines(aText, bText) {
+        const a = aText.split('\n');
+        const b = bText.split('\n');
+        const max = Math.max(a.length, b.length);
+        const rows = [];
+        for (let i = 0; i < max; i++) {
+          if (a[i] === b[i]) rows.push({ kind: 'ctx', text: '  ' + (b[i] ?? '') });
+          else {
+            if (a[i] !== undefined) rows.push({ kind: 'del', text: '- ' + a[i] });
+            if (b[i] !== undefined) rows.push({ kind: 'add', text: '+ ' + b[i] });
+          }
+        }
+        return rows;
+      }
+
+      function renderTopbar() {
+        const dirty = dirtyItems();
+        const countText = document.getElementById('dirty-count-text');
+        const btn = document.getElementById('btn-checkin');
+        if (dirty.length > 0) {
+          countText.textContent = `${dirty.length} uncommitted change${dirty.length === 1 ? '' : 's'}`;
+          btn.disabled = false;
+          btn.textContent = `Check in (${dirty.length})`;
+        } else {
+          countText.textContent = 'All changes in sync';
+          btn.disabled = true;
+          btn.textContent = 'Check in (0)';
+        }
+      }
+
+      function renderCardList() {
+        const list = document.getElementById('card-list');
+        list.innerHTML = state.items
+          .map((item) => {
+            const active = item.id === state.selectedId ? ' is-active' : '';
+            const pr = item.prNumber ? OPEN_PRS[item.prNumber] : null;
+            const prPill = pr
+              ? `<span class="pill ${pr.origin === 'agent' ? 'pr-agent' : 'pr'} mono" title="${escapeHtml(pr.branch)}">PR #${pr.number} · ${pr.origin === 'agent' ? 'agent' : 'CM'} (${pr.commits}c)</span>`
+              : `<span class="pill">No PR yet</span>`;
+            const statusPill = item.prRemoteContent
+              ? `<span class="pill conflict">⚡ PR diverged</span>`
+              : item.dirty
+                ? `<span class="pill dirty">● ${escapeHtml(item.changeLabel)}</span>`
+                : `<span class="pill synced">✓ Synced</span>`;
+
+            return `
+              <div class="card-row kind-stripe-${item.kind}${active}" data-select="${item.id}">
+                <div class="row-between">
+                  <strong style="font-size:12.5px;">${escapeHtml(item.title)}</strong>
+                  <div class="row">${prPill}${statusPill}</div>
+                </div>
+                <span class="small mono muted">${escapeHtml(item.path)}</span>
+              </div>`;
+          })
+          .join('');
+
+        list.querySelectorAll('[data-select]').forEach((el) => {
+          el.onclick = () => {
+            state.selectedId = el.dataset.select;
+            state.docTab = 'edit';
+            draftContent = selectedItem().content;
+            renderAll();
+          };
+        });
+      }
+
+      function renderDocPane() {
+        const item = selectedItem();
+        const pane = document.getElementById('doc-pane');
+        const pr = item.prNumber ? OPEN_PRS[item.prNumber] : null;
+        const otherDirtyCount = dirtyItems().filter((x) => x.id !== item.id).length;
+
+        const pushBtnLabel = pr ? `↑ Push to PR #${pr.number}` : '↑ Push to new PR';
+        const pushDisabled = !item.dirty && !item.unsaved;
+
+        const conflictHtml = item.prRemoteContent
+          ? `
+            <div class="conflict-strip">
+              <div class="row-between">
+                <span class="conflict-strip-title">
+                  ⚡ PR #${pr.number} moved ahead while you had local edits (${escapeHtml(item.prRemoteCommitNote)})
+                </span>
+                <div class="row">
+                  <button type="button" id="btn-take-pr" class="btn">Take PR</button>
+                  <button type="button" id="btn-take-mine" class="btn btn-primary">Take mine (push forward commit)</button>
+                  <button type="button" id="btn-cancel-conflict" class="btn">Cancel</button>
+                </div>
+              </div>
+              <div class="code-diff-grid">
+                <div class="code-diff-col">
+                  <div class="code-diff-head">PR #${pr.number} latest (${escapeHtml(pr.branch)} @ ${escapeHtml(pr.headSha)})</div>
+                  ${buildDiffLines(item.content, item.prRemoteContent)
+                    .map((r) => `<div class="diff-line ${r.kind}">${escapeHtml(r.text)}</div>`)
+                    .join('')}
+                </div>
+                <div class="code-diff-col">
+                  <div class="code-diff-head">Your local draft</div>
+                  ${buildDiffLines(item.prRemoteContent, item.content)
+                    .map((r) => `<div class="diff-line ${r.kind}">${escapeHtml(r.text)}</div>`)
+                    .join('')}
+                </div>
+              </div>
+            </div>`
+          : '';
+
+        let bodyHtml = '';
+        if (state.docTab === 'edit') {
+          bodyHtml = `
+            <div class="editor-body">
+              <textarea id="doc-textarea" class="editor-textarea" spellcheck="false">${escapeHtml(draftContent)}</textarea>
+              <div class="row-between small muted">
+                <span>
+                  ${
+                    pr
+                      ? `Linked to open <strong>PR #${pr.number}</strong> (<span class="mono">${escapeHtml(pr.branch)}</span> · ${pr.commits} commit${pr.commits === 1 ? '' : 's'})`
+                      : `Not attached to an open PR yet`
+                  }
+                </span>
+                <span>
+                  ${
+                    otherDirtyCount > 0
+                      ? `Per-card push leaves ${otherDirtyCount} other board change${otherDirtyCount === 1 ? '' : 's'} untouched`
+                      : ''
+                  }
+                </span>
+              </div>
+            </div>`;
+        } else {
+          const rows = buildDiffLines(item.baseContent, item.content);
+          bodyHtml = `
+            <div class="editor-body">
+              <div class="small muted">Changes against ${pr ? `PR #${pr.number} base (${pr.headSha})` : 'main'}</div>
+              <div class="box" style="padding:8px 0;font-family:ui-monospace,monospace;font-size:12px;">
+                ${rows.map((r) => `<div class="diff-line ${r.kind}">${escapeHtml(r.text)}</div>`).join('')}
+              </div>
+            </div>`;
+        }
+
+        pane.innerHTML = `
+          <header class="doc-header">
+            <div style="min-width:0;">
+              <div class="row">
+                <span class="doc-title">${escapeHtml(item.title)}</span>
+                ${item.unsaved ? `<span class="pill dirty">● Unsaved</span>` : ''}
+              </div>
+              <div class="small mono muted">${escapeHtml(item.path)}</div>
+            </div>
+            <div class="row">
+              <div class="segmented">
+                <button type="button" data-tab="edit" class="${state.docTab === 'edit' ? 'is-active' : ''}">Edit</button>
+                <button type="button" data-tab="diff" class="${state.docTab === 'diff' ? 'is-active' : ''}" ${item.dirty ? '' : 'disabled'}>Changes</button>
+              </div>
+              <button type="button" id="btn-save-doc" class="btn" ${item.unsaved ? '' : 'disabled'}>Save</button>
+              <button type="button" id="btn-push-card" class="btn btn-primary" ${pushDisabled || item.prRemoteContent ? 'disabled' : ''}>
+                ${escapeHtml(pushBtnLabel)}
+              </button>
+            </div>
+          </header>
+          ${conflictHtml}
+          ${bodyHtml}`;
+
+        pane.querySelectorAll('[data-tab]').forEach((b) => {
+          b.onclick = () => {
+            state.docTab = b.dataset.tab;
+            renderDocPane();
+          };
+        });
+
+        const ta = document.getElementById('doc-textarea');
+        if (ta) {
+          ta.oninput = () => {
+            draftContent = ta.value;
+            item.unsaved = draftContent !== item.content;
+            document.getElementById('btn-save-doc').disabled = !item.unsaved;
+            const pb = document.getElementById('btn-push-card');
+            if (pb && !item.prRemoteContent) pb.disabled = !item.dirty && !item.unsaved;
+          };
+        }
+
+        const saveBtn = document.getElementById('btn-save-doc');
+        if (saveBtn) {
+          saveBtn.onclick = () => {
+            item.content = draftContent;
+            item.unsaved = false;
+            item.dirty = item.content !== item.baseContent;
+            renderAll();
+            showNotice(`Saved local draft for <code>${escapeHtml(item.path)}</code>`, 'info');
+          };
+        }
+
+        const pushBtn = document.getElementById('btn-push-card');
+        if (pushBtn) {
+          pushBtn.onclick = () => {
+            if (item.unsaved) {
+              item.content = draftContent;
+              item.unsaved = false;
+              item.dirty = item.content !== item.baseContent;
+            }
+            openSingleCardPushModal(item);
+          };
+        }
+
+        const takePrBtn = document.getElementById('btn-take-pr');
+        if (takePrBtn) {
+          takePrBtn.onclick = () => {
+            item.content = item.prRemoteContent;
+            item.baseContent = item.prRemoteContent;
+            draftContent = item.content;
+            item.prRemoteContent = null;
+            item.prRemoteCommitNote = null;
+            item.dirty = false;
+            item.unsaved = false;
+            renderAll();
+            showNotice(
+              `Adopted latest version from <strong>PR #${pr.number}</strong> (${escapeHtml(pr.headSha)}). Local draft cleared.`,
+              'success'
+            );
+          };
+        }
+
+        const takeMineBtn = document.getElementById('btn-take-mine');
+        if (takeMineBtn) {
+          takeMineBtn.onclick = () => {
+            pr.commits += 1;
+            pr.headSha = Math.random().toString(16).slice(2, 9);
+            item.baseContent = item.content;
+            item.prRemoteContent = null;
+            item.prRemoteCommitNote = null;
+            item.dirty = false;
+            item.unsaved = false;
+            renderAll();
+            showNotice(
+              `Pushed forward commit <code>${pr.headSha}</code> onto <strong>PR #${pr.number}</strong> (your version kept; no force-push).`,
+              'success'
+            );
+          };
+        }
+
+        const cancelConflictBtn = document.getElementById('btn-cancel-conflict');
+        if (cancelConflictBtn) {
+          cancelConflictBtn.onclick = () => {
+            showNotice(
+              `Conflict kept open — edit your local draft or choose <strong>Take PR</strong> / <strong>Take mine</strong> when ready.`,
+              'warning'
+            );
+          };
+        }
+      }
+
+      // =========================================================================
+      // Modal 1: Per-Card Push Dialog (from the inline editor header — Answer 4)
+      // Unified 2-option pattern: Push commit to open PR (dropdown defaulted to
+      // card's own PR when attached) OR Open a new pull request.
+      // =========================================================================
+      function openSingleCardPushModal(item) {
+        const pr = item.prNumber ? OPEN_PRS[item.prNumber] : null;
+        const otherDirty = dirtyItems().filter((x) => x.id !== item.id);
+        const openPrList = Object.values(OPEN_PRS);
+        let targetMode = pr ? 'existing' : 'new';
+        let existingTargetPr = pr ? pr.number : (openPrList[0]?.number ?? 356);
+        let showDiff = false;
+        let message = pr
+          ? `Amend ${item.path.split('/').pop()}`
+          : `Update ${item.path.split('/').pop()}`;
+
+        function draw() {
+          const back = document.getElementById('modal-backdrop');
+          const diffRows = buildDiffLines(item.baseContent, item.content);
+          const chosenPr = OPEN_PRS[existingTargetPr];
+          const switchingAwayFromOwnPr =
+            pr && targetMode === 'existing' && chosenPr.number !== pr.number;
+
+          back.innerHTML = `
+            <div class="modal-card is-compact" role="dialog" aria-modal="true">
+              <div class="modal-header">
+                <h3>${pr ? `Push changes — PR #${pr.number}` : 'Push card change'}</h3>
+                <button type="button" id="m-close" class="btn-ghost">✕</button>
+              </div>
+              <div class="modal-body">
+                <div class="file-group">
+                  <div class="file-row-main">
+                    <span class="file-row-path mono">${escapeHtml(item.path)}</span>
+                    <span class="pill dirty">${escapeHtml(item.changeLabel)}</span>
+                    <button type="button" id="m-toggle-diff" class="btn-ghost">${showDiff ? 'Diff ▴' : 'Diff ▾'}</button>
+                  </div>
+                  ${
+                    showDiff
+                      ? `<div class="inline-diff-box">${diffRows
+                          .map(
+                            (r) => `<div class="diff-line ${r.kind}">${escapeHtml(r.text)}</div>`
+                          )
+                          .join('')}</div>`
+                      : ''
+                  }
+                </div>
+
+                ${
+                  otherDirty.length > 0
+                    ? `<div class="small muted">Only this card will be committed — ${otherDirty.length} other uncommitted board change${otherDirty.length === 1 ? '' : 's'} remain local.</div>`
+                    : ''
+                }
+
+                <div class="target-panel">
+                  <span class="field-label" style="margin:0;">Destination</span>
+                  <label class="target-option${targetMode === 'existing' ? ' is-selected' : ''}">
+                    <input type="radio" name="card-target" value="existing" ${targetMode === 'existing' ? 'checked' : ''} />
+                    <div style="flex:1;min-width:0;">
+                      <strong>${pr ? 'Push commit to an open PR' : 'Add commit to an existing open PR'}</strong>
+                      <div style="margin-top:5px;">
+                        <select id="m-pr-select" class="text-input" style="padding:4px 7px;">
+                          ${openPrList
+                            .map(
+                              (p) =>
+                                `<option value="${p.number}" ${p.number === existingTargetPr ? 'selected' : ''}>PR #${p.number} — ${escapeHtml(p.branch)}${pr && p.number === pr.number ? ' (current)' : ''}</option>`
+                            )
+                            .join('')}
+                        </select>
+                      </div>
+                      <div class="small mono muted" style="margin-top:4px;">
+                        ${chosenPr.commits} commit${chosenPr.commits === 1 ? '' : 's'} · head ${escapeHtml(chosenPr.headSha)} · ${chosenPr.origin === 'agent' ? 'agent PR' : 'CM PR'}
+                      </div>
+                      ${
+                        switchingAwayFromOwnPr
+                          ? `<div class="small" style="margin-top:4px;color:var(--spl-warning-color);">Note: this card is currently tracked on PR #${pr.number}; pushing here will also commit it onto PR #${chosenPr.number}.</div>`
+                          : ''
+                      }
+                    </div>
+                  </label>
+                  <label class="target-option${targetMode === 'new' ? ' is-selected' : ''}">
+                    <input type="radio" name="card-target" value="new" ${targetMode === 'new' ? 'checked' : ''} />
+                    <div>
+                      <strong>${pr ? 'Open a new pull request instead' : 'Open a new pull request'}</strong>
+                      <div class="small muted">Creates a new branch off main for this card</div>
+                    </div>
+                  </label>
+                </div>
+
+                <div>
+                  <label class="field-label" for="m-commit-msg">
+                    ${targetMode === 'existing' ? 'Commit message' : 'Pull request title'}
+                  </label>
+                  <input id="m-commit-msg" class="text-input" type="text" value="${escapeHtml(message)}" />
+                </div>
+              </div>
+              <div class="modal-footer">
+                <span class="small muted">${targetMode === 'existing' ? `Forward commit on #${chosenPr.number}` : 'New branch + PR'}</span>
+                <div class="row">
+                  <button type="button" id="m-cancel" class="btn">Cancel</button>
+                  <button type="button" id="m-confirm" class="btn btn-primary">
+                    ${targetMode === 'existing' ? `Push commit to PR #${chosenPr.number}` : 'Open new PR'}
+                  </button>
+                </div>
+              </div>
+            </div>`;
+
+          back.classList.remove('hidden');
+          document.getElementById('m-close').onclick = closeModal;
+          document.getElementById('m-cancel').onclick = closeModal;
+          document.getElementById('m-toggle-diff').onclick = () => {
+            showDiff = !showDiff;
+            draw();
+          };
+          back.querySelectorAll('input[name="card-target"]').forEach((r) => {
+            r.onchange = () => {
+              targetMode = r.value;
+              draw();
+            };
+          });
+          const sel = document.getElementById('m-pr-select');
+          if (sel) {
+            sel.onchange = () => {
+              existingTargetPr = Number(sel.value);
+              targetMode = 'existing';
+              draw();
+            };
+          }
+          document.getElementById('m-commit-msg').oninput = (e) => {
+            message = e.target.value;
+          };
+          document.getElementById('m-confirm').onclick = () => {
+            if (targetMode === 'existing') {
+              const target = OPEN_PRS[existingTargetPr];
+              target.commits += 1;
+              target.headSha = Math.random().toString(16).slice(2, 9);
+              item.prNumber = target.number;
+              item.baseContent = item.content;
+              item.dirty = false;
+              closeModal();
+              renderAll();
+              showNotice(
+                `Pushed commit <code>${target.headSha}</code> to <strong>PR #${target.number}</strong> (${escapeHtml(target.branch)}).`,
+                'success'
+              );
+            } else {
+              const newNum = Math.max(...Object.keys(OPEN_PRS).map(Number)) + 1;
+              const slug = item.path.split('/').pop().replace(/\.md$/, '');
+              OPEN_PRS[newNum] = {
+                number: newNum,
+                title: message || item.title,
+                branch: `context-manager/tasks-${slug}-${Math.random().toString(16).slice(2, 6)}`,
+                origin: 'cm',
+                commits: 1,
+                headSha: Math.random().toString(16).slice(2, 9),
+              };
+              item.prNumber = newNum;
+              item.baseContent = item.content;
+              item.dirty = false;
+              closeModal();
+              renderAll();
+              showNotice(
+                `Opened <strong>PR #${newNum}</strong> (${escapeHtml(OPEN_PRS[newNum].branch)}) for <code>${escapeHtml(item.path)}</code>.`,
+                'success'
+              );
+            }
+          };
+        }
+
+        draw();
+      }
+
+      // =========================================================================
+      // Modal 2: Upgraded Board Check-in / Commit Dialog (Answer 3)
+      // =========================================================================
+      function openBoardCheckinModal() {
+        const dirty = dirtyItems();
+        if (!dirty.length) return;
+
+        const checked = new Set(dirty.map((i) => i.id));
+        const expandedDiffs = new Set();
+        let targetChoice = 'auto'; // 'auto' | 'new' | 'pr:<num>'
+        let title = 'Tasks check-in: Stage 9';
+        let body = '';
+        let serverError = null;
+        let simulateRace = false;
+
+        function draw() {
+          const back = document.getElementById('modal-backdrop');
+          const selected = dirty.filter((i) => checked.has(i.id));
+          const selectedPrNums = [...new Set(selected.map((i) => i.prNumber).filter(Boolean))];
+          const unattachedCount = selected.filter((i) => !i.prNumber).length;
+          const hasSplitConflict = selectedPrNums.length > 1;
+          const divergedSelected = selected.filter((i) => i.prRemoteContent);
+          const hasDiverged = divergedSelected.length > 0;
+          const blockCount = (hasSplitConflict ? 1 : 0) + (hasDiverged ? 1 : 0);
+
+          // Resolve effective target
+          let effectiveMode = 'new';
+          let effectivePrNum = null;
+          if (!hasSplitConflict) {
+            if (selectedPrNums.length === 1) {
+              effectiveMode = targetChoice === 'new' ? 'new' : 'existing';
+              effectivePrNum = selectedPrNums[0];
+            } else if (targetChoice.startsWith('pr:')) {
+              effectiveMode = 'existing';
+              effectivePrNum = Number(targetChoice.slice(3));
+            } else {
+              effectiveMode = 'new';
+            }
+          }
+
+          // Group dirty items by PR membership
+          const groups = [];
+          for (const prNum of [...new Set(dirty.map((i) => i.prNumber).filter(Boolean))]) {
+            const pr = OPEN_PRS[prNum];
+            const groupItems = dirty.filter((i) => i.prNumber === prNum);
+            const hasCheckedInGroup = groupItems.some((i) => checked.has(i.id));
+            groups.push({
+              key: `pr-${prNum}`,
+              prNum,
+              label: `Open PR #${pr.number} · ${pr.branch}`,
+              origin: pr.origin,
+              isSplitParticipant: hasSplitConflict && hasCheckedInGroup,
+              items: groupItems,
+            });
+          }
+          const unattached = dirty.filter((i) => !i.prNumber);
+          if (unattached.length) {
+            groups.push({
+              key: 'unattached',
+              prNum: null,
+              label: 'Not on an open PR yet (board edits, moves, new files)',
+              isSplitParticipant: false,
+              items: unattached,
+            });
+          }
+
+          const groupsHtml = groups
+            .map(
+              (g) => `
+              <div class="file-group${g.isSplitParticipant ? ' is-conflicting' : ''}">
+                <div class="file-group-head">
+                  <div class="row">
+                    <strong>${escapeHtml(g.label)}</strong>
+                    ${g.origin ? `<span class="pill ${g.origin === 'agent' ? 'pr-agent' : 'pr'}">${g.origin === 'agent' ? 'agent PR' : 'CM PR'}</span>` : ''}
+                    ${g.isSplitParticipant ? `<span class="pill dirty">split conflict</span>` : ''}
+                  </div>
+                  <div class="row">
+                    ${
+                      g.prNum
+                        ? `<button type="button" class="btn-ghost" data-only-pr="${g.prNum}">Select only #${g.prNum}</button>`
+                        : `<button type="button" class="btn-ghost" data-only-unattached="1">Select only these</button>`
+                    }
+                  </div>
+                </div>
+                <div>
+                  ${g.items
+                    .map((item) => {
+                      const isChecked = checked.has(item.id);
+                      const diffOpen = expandedDiffs.has(item.id);
+                      const diffRows = diffOpen
+                        ? buildDiffLines(item.baseContent, item.content)
+                        : [];
+                      return `
+                        <div class="file-row${item.prRemoteContent && isChecked ? ' is-diverged' : ''}">
+                          <div class="file-row-main">
+                            <input type="checkbox" data-file-check="${item.id}" ${isChecked ? 'checked' : ''} />
+                            <span class="file-row-path mono" title="${escapeHtml(item.path)}">${escapeHtml(item.path)}</span>
+                            ${
+                              item.prRemoteContent
+                                ? `<span class="pill conflict">⚡ diverged from #${item.prNumber}</span>
+                                   <button type="button" class="btn" style="padding:1px 6px;font-size:11px;" data-resolve-item="${item.id}">Resolve…</button>`
+                                : `<span class="pill dirty">${escapeHtml(item.changeLabel)}</span>`
+                            }
+                            <button type="button" class="btn-ghost" data-row-diff="${item.id}">${diffOpen ? 'Diff ▴' : 'Diff ▾'}</button>
+                          </div>
+                          ${
+                            diffOpen
+                              ? `<div class="inline-diff-box">${diffRows
+                                  .map(
+                                    (r) =>
+                                      `<div class="diff-line ${r.kind}">${escapeHtml(r.text)}</div>`
+                                  )
+                                  .join('')}</div>`
+                              : ''
+                          }
+                        </div>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
+            )
+            .join('');
+
+          let targetHtml = '';
+          if (selected.length === 0) {
+            targetHtml = `<div class="small muted">Select at least one file to check in.</div>`;
+          } else if (hasSplitConflict) {
+            targetHtml = `
+              <div class="split-block-callout" role="alert">
+                <div>
+                  <strong>Split PR block — cannot push to ${selectedPrNums.map((n) => `PR #${n}`).join(' and ')} in one commit.</strong>
+                  Uncheck one PR’s files above, or pick a target group below:
+                </div>
+                <div class="row">
+                  ${selectedPrNums
+                    .map(
+                      (n) =>
+                        `<button type="button" class="btn" data-keep-pr-plus="${n}">Keep PR #${n}${unattachedCount ? ` + ${unattachedCount} unattached` : ''}</button>`
+                    )
+                    .join('')}
+                  ${
+                    unattachedCount
+                      ? `<button type="button" class="btn" data-only-unattached="1">Keep only unattached (${unattachedCount})</button>`
+                      : ''
+                  }
+                </div>
+              </div>`;
+          } else if (selectedPrNums.length === 1) {
+            const pr = OPEN_PRS[selectedPrNums[0]];
+            targetHtml = `
+              <div class="target-panel">
+                <span class="field-label" style="margin:0;">Destination</span>
+                <label class="target-option${effectiveMode === 'existing' ? ' is-selected' : ''}">
+                  <input type="radio" name="batch-target" value="auto" ${effectiveMode === 'existing' ? 'checked' : ''} />
+                  <div>
+                    <strong>Push commit to open PR #${pr.number}</strong>
+                    ${
+                      unattachedCount > 0
+                        ? `<span class="pill synced" style="margin-left:6px;">+${unattachedCount} new file${unattachedCount === 1 ? '' : 's'} added to #${pr.number}</span>`
+                        : ''
+                    }
+                    <div class="small mono muted">${escapeHtml(pr.branch)} · ${pr.commits} commit${pr.commits === 1 ? '' : 's'} (${escapeHtml(pr.headSha)})</div>
+                  </div>
+                </label>
+                <label class="target-option${effectiveMode === 'new' ? ' is-selected' : ''}">
+                  <input type="radio" name="batch-target" value="new" ${effectiveMode === 'new' ? 'checked' : ''} />
+                  <div>
+                    <strong>Open a new pull request instead</strong>
+                    <div class="small muted">Branches fresh off main with all ${selected.length} selected file${selected.length === 1 ? '' : 's'}</div>
+                  </div>
+                </label>
+              </div>`;
+          } else {
+            targetHtml = `
+              <div class="target-panel">
+                <span class="field-label" style="margin:0;">Destination</span>
+                <label class="target-option${effectiveMode === 'new' ? ' is-selected' : ''}">
+                  <input type="radio" name="batch-target" value="new" ${effectiveMode === 'new' ? 'checked' : ''} />
+                  <div>
+                    <strong>Open a new pull request</strong>
+                    <div class="small muted">One commit on a new branch off main (${selected.length} file${selected.length === 1 ? '' : 's'})</div>
+                  </div>
+                </label>
+                <label class="target-option${effectiveMode === 'existing' ? ' is-selected' : ''}">
+                  <input type="radio" name="batch-target" value="pr:${effectivePrNum || 356}" ${effectiveMode === 'existing' ? 'checked' : ''} />
+                  <div style="flex:1;">
+                    <strong>Add these files to an existing open PR</strong>
+                    <div style="margin-top:4px;">
+                      <select id="batch-pr-select" class="text-input" style="padding:3px 6px;">
+                        ${Object.values(OPEN_PRS)
+                          .map(
+                            (p) =>
+                              `<option value="${p.number}" ${p.number === (effectivePrNum || 356) ? 'selected' : ''}>PR #${p.number} — ${escapeHtml(p.branch)}</option>`
+                          )
+                          .join('')}
+                      </select>
+                    </div>
+                  </div>
+                </label>
+              </div>`;
+          }
+
+          const divergedHtml = hasDiverged
+            ? `<div class="error-callout" role="alert">
+                <div>
+                  <strong>Diverged card${divergedSelected.length === 1 ? '' : 's'} cannot be pushed yet:</strong>
+                  ${divergedSelected.map((i) => `<code>${escapeHtml(i.path)}</code> (PR #${i.prNumber} moved ahead)`).join(', ')}.
+                </div>
+                <div class="row">
+                  <button type="button" class="btn" id="btn-uncheck-diverged">Uncheck diverged (${divergedSelected.length})</button>
+                  <button type="button" class="btn btn-danger" data-resolve-item="${divergedSelected[0].id}">Resolve in editor (Take PR / Take mine)…</button>
+                </div>
+              </div>`
+            : '';
+
+          const serverErrorHtml = serverError
+            ? `<div class="error-callout" role="alert">
+                <div><strong>Push refused (${escapeHtml(serverError.code)}):</strong> ${escapeHtml(serverError.message)}</div>
+                <div class="row">
+                  <button type="button" class="btn" id="btn-refresh-and-resolve">Refresh PR #${effectivePrNum} &amp; view conflict</button>
+                </div>
+              </div>`
+            : '';
+
+          const blocked = selected.length === 0 || hasSplitConflict || hasDiverged;
+          const submitLabel =
+            effectiveMode === 'existing' && effectivePrNum
+              ? `Push commit to PR #${effectivePrNum}`
+              : `Open pull request (${selected.length})`;
+
+          back.innerHTML = `
+            <div class="modal-card" role="dialog" aria-modal="true">
+              <div class="modal-header">
+                <h3>Check in board changes</h3>
+                <button type="button" id="m-close" class="btn-ghost">✕</button>
+              </div>
+              <div class="modal-body">
+                <div class="row-between">
+                  <span class="small muted"><strong>${selected.length}</strong> of ${dirty.length} files selected · grouped by open PR</span>
+                  <div class="row">
+                    <button type="button" id="btn-sel-all" class="btn-ghost">Select all</button>
+                    <button type="button" id="btn-sel-none" class="btn-ghost">Clear</button>
+                  </div>
+                </div>
+
+                ${groupsHtml}
+                ${divergedHtml}
+                ${targetHtml}
+                ${serverErrorHtml}
+
+                <div>
+                  <label class="field-label" for="batch-title">${effectiveMode === 'existing' ? 'Commit message' : 'Pull request title'}</label>
+                  <input id="batch-title" class="text-input" type="text" value="${escapeHtml(
+                    effectiveMode === 'existing' && effectivePrNum
+                      ? `Amend PR #${effectivePrNum} (${selected.length} file${selected.length === 1 ? '' : 's'})`
+                      : title
+                  )}" />
+                </div>
+                <div>
+                  <label class="field-label" for="batch-body">Details (optional)</label>
+                  <textarea id="batch-body" class="text-input" rows="2" placeholder="Commit or PR description…">${escapeHtml(body)}</textarea>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <div class="row">
+                  <span class="small" style="color:${blocked ? 'var(--spl-warning-color)' : 'var(--spl-text-muted)'};">
+                    ${
+                      selected.length === 0
+                        ? 'Select at least one file'
+                        : blockCount > 0
+                          ? `${blockCount} issue${blockCount === 1 ? '' : 's'} to resolve before pushing`
+                          : `${selected.length} file${selected.length === 1 ? '' : 's'} ready`
+                    }
+                  </span>
+                  <label class="small muted" style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;cursor:pointer;" title="Test a 409 non-fast-forward refusal if an agent pushes mid-submit">
+                    <input type="checkbox" id="cb-sim-race" ${simulateRace ? 'checked' : ''} />
+                    Simulate push race
+                  </label>
+                </div>
+                <div class="row">
+                  <button type="button" id="m-cancel" class="btn">Cancel</button>
+                  <button type="button" id="m-submit" class="btn btn-primary" ${blocked ? 'disabled' : ''}>${escapeHtml(submitLabel)}</button>
+                </div>
+              </div>
+            </div>`;
+
+          back.classList.remove('hidden');
+          document.getElementById('m-close').onclick = closeModal;
+          document.getElementById('m-cancel').onclick = closeModal;
+
+          document.getElementById('btn-sel-all').onclick = () => {
+            dirty.forEach((i) => checked.add(i.id));
+            serverError = null;
+            draw();
+          };
+          document.getElementById('btn-sel-none').onclick = () => {
+            checked.clear();
+            serverError = null;
+            draw();
+          };
+
+          back.querySelectorAll('[data-file-check]').forEach((cb) => {
+            cb.onchange = () => {
+              if (cb.checked) checked.add(cb.dataset.fileCheck);
+              else checked.delete(cb.dataset.fileCheck);
+              serverError = null;
+              draw();
+            };
+          });
+
+          back.querySelectorAll('[data-row-diff]').forEach((btn) => {
+            btn.onclick = () => {
+              const id = btn.dataset.rowDiff;
+              if (expandedDiffs.has(id)) expandedDiffs.delete(id);
+              else expandedDiffs.add(id);
+              draw();
+            };
+          });
+
+          back.querySelectorAll('[data-resolve-item]').forEach((btn) => {
+            btn.onclick = () => {
+              state.selectedId = btn.dataset.resolveItem;
+              draftContent = selectedItem().content;
+              closeModal();
+              renderAll();
+            };
+          });
+
+          const uncheckDiv = document.getElementById('btn-uncheck-diverged');
+          if (uncheckDiv) {
+            uncheckDiv.onclick = () => {
+              divergedSelected.forEach((i) => checked.delete(i.id));
+              serverError = null;
+              draw();
+            };
+          }
+
+          back.querySelectorAll('[data-only-pr]').forEach((btn) => {
+            btn.onclick = () => {
+              const n = Number(btn.dataset.onlyPr);
+              checked.clear();
+              dirty.filter((i) => i.prNumber === n).forEach((i) => checked.add(i.id));
+              targetChoice = 'auto';
+              serverError = null;
+              draw();
+            };
+          });
+
+          back.querySelectorAll('[data-keep-pr-plus]').forEach((btn) => {
+            btn.onclick = () => {
+              const n = Number(btn.dataset.keepPrPlus);
+              checked.clear();
+              dirty
+                .filter((i) => i.prNumber === n || !i.prNumber)
+                .forEach((i) => checked.add(i.id));
+              targetChoice = 'auto';
+              serverError = null;
+              draw();
+            };
+          });
+
+          back.querySelectorAll('[data-only-unattached]').forEach((btn) => {
+            btn.onclick = () => {
+              checked.clear();
+              dirty.filter((i) => !i.prNumber).forEach((i) => checked.add(i.id));
+              targetChoice = 'new';
+              serverError = null;
+              draw();
+            };
+          });
+
+          back.querySelectorAll('input[name="batch-target"]').forEach((r) => {
+            r.onchange = () => {
+              targetChoice = r.value;
+              serverError = null;
+              draw();
+            };
+          });
+
+          const prSel = document.getElementById('batch-pr-select');
+          if (prSel) {
+            prSel.onchange = () => {
+              targetChoice = `pr:${prSel.value}`;
+              serverError = null;
+              draw();
+            };
+          }
+
+          document.getElementById('cb-sim-race').onchange = (e) => {
+            simulateRace = e.target.checked;
+            serverError = null;
+          };
+
+          const refResBtn = document.getElementById('btn-refresh-and-resolve');
+          if (refResBtn) {
+            refResBtn.onclick = () => {
+              closeModal();
+              triggerPr356Conflict();
+            };
+          }
+
+          document.getElementById('batch-title').oninput = (e) => {
+            title = e.target.value;
+          };
+          document.getElementById('batch-body').oninput = (e) => {
+            body = e.target.value;
+          };
+
+          document.getElementById('m-submit').onclick = () => {
+            if (blocked) return;
+            if (simulateRace && effectiveMode === 'existing' && effectivePrNum) {
+              serverError = {
+                code: 'PR_HEAD_MOVED',
+                message: `PR #${effectivePrNum} gained a new commit on GitHub after you opened this dialog (non-fast-forward refused; force-push is never used).`,
+              };
+              draw();
+              return;
+            }
+            if (effectiveMode === 'existing' && effectivePrNum) {
+              const pr = OPEN_PRS[effectivePrNum];
+              pr.commits += 1;
+              pr.headSha = Math.random().toString(16).slice(2, 9);
+              for (const item of selected) {
+                item.prNumber = pr.number;
+                item.baseContent = item.content;
+                item.dirty = false;
+              }
+              closeModal();
+              renderAll();
+              showNotice(
+                `Pushed ${selected.length} file${selected.length === 1 ? '' : 's'} as commit <code>${pr.headSha}</code> onto <strong>PR #${pr.number}</strong> (${escapeHtml(pr.branch)}).`,
+                'success'
+              );
+            } else {
+              const newNum = Math.max(...Object.keys(OPEN_PRS).map(Number)) + 1;
+              OPEN_PRS[newNum] = {
+                number: newNum,
+                title: title || 'Tasks check-in: Stage 9',
+                branch: `context-manager/tasks-stage9-${Math.random().toString(16).slice(2, 8)}`,
+                origin: 'cm',
+                commits: 1,
+                headSha: Math.random().toString(16).slice(2, 9),
+              };
+              for (const item of selected) {
+                item.prNumber = newNum;
+                item.baseContent = item.content;
+                item.dirty = false;
+              }
+              closeModal();
+              renderAll();
+              showNotice(
+                `Opened <strong>PR #${newNum}</strong> (${escapeHtml(OPEN_PRS[newNum].branch)}) with ${selected.length} file${selected.length === 1 ? '' : 's'}.`,
+                'success'
+              );
+            }
+          };
+        }
+
+        draw();
+      }
+
+      function closeModal() {
+        document.getElementById('modal-backdrop').classList.add('hidden');
+      }
+
+      // Agent simulation buttons
+      document.getElementById('sim-agent-clean').onclick = () => {
+        const card = state.items.find((i) => i.id === 'c-ui-spike');
+        const pr = OPEN_PRS[356];
+        const agentAddition =
+          '\n- Added breakpoint detail: side-by-side collapses to in-place at < 1100px (agent review commit).';
+        pr.commits += 1;
+        pr.headSha = Math.random().toString(16).slice(2, 9);
+
+        if (!card.dirty && !card.unsaved) {
+          // Clean local card -> auto-adopt!
+          card.content += agentAddition;
+          card.baseContent = card.content;
+          if (state.selectedId === card.id) draftContent = card.content;
+          renderAll();
+          showNotice(
+            `Synced 1 new commit (<code>${pr.headSha}</code>) from <strong>PR #356</strong> (${escapeHtml(pr.branch)}) — auto-adopted cleanly.`,
+            'info'
+          );
+        } else {
+          // Local edits exist -> conflict!
+          card.prRemoteContent = card.baseContent + agentAddition;
+          card.prRemoteCommitNote = `agent commit ${pr.headSha}`;
+          state.selectedId = card.id;
+          draftContent = card.content;
+          renderAll();
+          showNotice(
+            `<strong>PR #356</strong> gained commit <code>${pr.headSha}</code> while you had local edits on <code>inline-card-editing-ui.md</code> — choose <strong>Take PR</strong>, <strong>Take mine</strong>, or <strong>Cancel</strong>.`,
+            'warning'
+          );
+        }
+      };
+
+      function triggerPr356Conflict() {
+        const card = state.items.find((i) => i.id === 'c-ui-spike');
+        const pr = OPEN_PRS[356];
+        pr.commits += 1;
+        pr.headSha = Math.random().toString(16).slice(2, 9);
+        if (!card.dirty) {
+          card.content += '\n- Jamie local note: confirm Escape closes cleanly.';
+          card.dirty = true;
+        }
+        card.prRemoteContent =
+          card.baseContent +
+          '\n- Agent update: added host op table for read-file and write-card-file.';
+        card.prRemoteCommitNote = `agent commit ${pr.headSha}`;
+        state.selectedId = card.id;
+        draftContent = card.content;
+        renderAll();
+      }
+
+      document.getElementById('sim-agent-conflict').onclick = () => {
+        triggerPr356Conflict();
+        showNotice(
+          `Simulated diverged PR #356 (commit <code>${OPEN_PRS[356].headSha}</code>) — pushing blocked until resolved.`,
+          'warning'
+        );
+      };
+
+      document.getElementById('sim-split-conflict-modal').onclick = () => {
+        // Ensure both PR #356 and PR #359 have dirty items AND #356 is diverged
+        const c356 = state.items.find((i) => i.id === 'c-ui-spike');
+        const c359 = state.items.find((i) => i.id === 'c-other-pr');
+        c356.dirty = true;
+        c359.dirty = true;
+        if (!c356.prRemoteContent) triggerPr356Conflict();
+        openBoardCheckinModal();
+      };
+
+      document.getElementById('sim-reset').onclick = () => {
+        OPEN_PRS[356].commits = 1;
+        OPEN_PRS[356].headSha = 'e49ca2b';
+        OPEN_PRS[359].commits = 1;
+        OPEN_PRS[359].headSha = '91b4c02';
+        for (const k of Object.keys(OPEN_PRS)) {
+          if (k !== '356' && k !== '359') delete OPEN_PRS[k];
+        }
+        state = initialState();
+        draftContent = state.items[0].content;
+        hideNotice();
+        renderAll();
+      };
+
+      document.getElementById('btn-refresh').onclick = () => {
+        showNotice('Refreshed repository & open PR heads from GitHub.', 'info');
+      };
+
+      document.getElementById('btn-checkin').onclick = openBoardCheckinModal;
+
+      document.getElementById('btn-theme').onclick = () => {
+        userToggledTheme = true;
+        const cur = document.getElementById('app').dataset.theme;
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+      };
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+      });
+
+      function renderAll() {
+        renderTopbar();
+        renderCardList();
+        renderDocPane();
+      }
+
+      renderAll();
+    </script>
+  </body>
+</html>
