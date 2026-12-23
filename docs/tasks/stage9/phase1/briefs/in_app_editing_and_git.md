@@ -102,15 +102,15 @@ Keeping Context Manager integration cleanly at the end of the `surfaces` work av
 release bottlenecks while still providing a fast mid-stage UI feel check in Local Runner at the end
 of Phase 4:
 
-| Phase | Repo              | Focus                                                                                                                                           |
-| ----- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `surfaces`        | UI spike + mockup, Git spike + mockup, this brief, and implementation specs for Phases 2–7                                                      |
-| 2     | `surfaces`        | UI 1: `SharedTaskCard.excerpt` projection (bold headings), single-click card selection & inline expansion (Stage Matrix + Backlog), 2D key nav  |
-| 3     | `surfaces`        | UI 2: In-app `<md-editor>` + `<code-diff>` `[Edit \| Changes]` pane, responsive `1100px` split/in-place + resizable divider, `?card=` URL state |
-| 4     | `surfaces`        | UI 3: Local Runner unlocked card read/write host ops (retiring `FilePane` read-only detour) + **mid-stage UI feel check**                       |
-| 5     | `surfaces`        | Git 1: Upgraded `<checkin-review>` v2 (PR groups, inline diffs, split-PR block, `Resolve…`), editor per-card push dialog & conflict strip       |
-| 6     | `context-manager` | Git 2 + UI backend: `bySystem` card read/write (link on first Save + eager post-merge release), `updateBranchRef`, `headRef`, open-PR discovery |
-| 7     | `context-manager` | Final adoption: `surfaces` pin bump, wire inline editor + PR check-in + per-card push + conflict actions end-to-end, Stage 9 validation walk    |
+| Phase | Repo              | Focus                                                                                                                                           | Spec                                                                                                       |
+| ----- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 1     | `surfaces`        | UI spike + mockup, Git spike + mockup, this brief, and implementation specs for Phases 2–7                                                      | —                                                                                                          |
+| 2     | `surfaces`        | UI 1: `SharedTaskCard.excerpt` projection (bold headings), single-click card selection & inline expansion (Stage Matrix + Backlog), 2D key nav  | [card-excerpt-and-expandable-selection](../../phase2/specs/card-excerpt-and-expandable-selection.md)       |
+| 3     | `surfaces`        | UI 2: In-app `<md-editor>` + `<code-diff>` `[Edit \| Changes]` pane, responsive `1100px` split/in-place + resizable divider, `?card=` URL state | [in-app-markdown-editor-and-diff-pane](../../phase3/specs/in-app-markdown-editor-and-diff-pane.md)         |
+| 4     | `surfaces`        | UI 3: Local Runner unlocked card read/write host ops (retiring `FilePane` read-only detour) + **mid-stage UI feel check**                       | [local-runner-unlocked-card-editing](../../phase4/specs/local-runner-unlocked-card-editing.md)             |
+| 5     | `surfaces`        | Git 1: Upgraded `<checkin-review>` v2 (PR groups, inline diffs, split-PR block, `Resolve…`), editor per-card push dialog & conflict strip       | [pr-aware-checkin-and-card-push-ui](../../phase5/specs/pr-aware-checkin-and-card-push-ui.md)               |
+| 6     | `context-manager` | Git 2 + UI backend: `bySystem` card read/write (link on first Save + eager post-merge release), `updateBranchRef`, `headRef`, open-PR discovery | [cm-card-editing-and-pr-amendment-backend](../../phase6/specs/cm-card-editing-and-pr-amendment-backend.md) |
+| 7     | `context-manager` | Final adoption: `surfaces` pin bump, wire inline editor + PR check-in + per-card push + conflict actions end-to-end, Stage 9 validation walk    | [cm-stage9-adoption-and-validation](../../phase7/specs/cm-stage9-adoption-and-validation.md)               |
 
 ## Constraints
 
