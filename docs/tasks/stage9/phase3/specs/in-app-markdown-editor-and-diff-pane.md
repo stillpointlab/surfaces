@@ -1,6 +1,8 @@
 ---
-column: in-progress
+column: done
 created: 2026-12-22T19:23:00-07:00
+completed: 2026-12-23
+pr: 361
 tags: [apps, formats, feature, polish, host-contract]
 ---
 
@@ -123,14 +125,14 @@ in-place full view with **`← Back to Stage N`** / **`← Back to Backlog`** on
 
 ## Acceptance / completion checklist
 
-- [ ] `<spl-tasks-app>` mounts `<md-editor>` and `<code-diff>` with `[Edit | Changes]`, `Save`
+- [x] `<spl-tasks-app>` mounts `<md-editor>` and `<code-diff>` with `[Edit | Changes]`, `Save`
       (`⌘S` / `Ctrl+S`), and unsaved-changes `<modal-dialog>` guard.
-- [ ] Layout switches automatically between side-by-side with resizable divider (`>= 1100px`) and
+- [x] Layout switches automatically between side-by-side with resizable divider (`>= 1100px`) and
       in-place full view (`< 1100px`, `← Back to …`); never stacks underneath.
-- [ ] `?card=<relPath>` syncs with open/close, browser Back, and reload while preserving Stage,
+- [x] `?card=<relPath>` syncs with open/close, browser Back, and reload while preserving Stage,
       Phase filter, Tag filter, and selected card.
-- [ ] Legacy `.tracked-preview` modal and styles are removed from `task-board.ts` /
+- [x] Legacy `.tracked-preview` modal and styles are removed from `task-board.ts` /
       `tasks-backlog.ts`.
-- [ ] Saving updates the card and board summary live in the dev workshop (`packages/apps/tasks/dev`)
+- [x] Saving updates the card and board summary live in the dev workshop (`packages/apps/tasks/dev`)
       and in unit tests (`card-editor-pane.test.ts`, `tasks-app.test.ts`, `pages.test.ts`).
-- [ ] `npm run check` passes across `surfaces`.
+- [x] `npm run check` passes across `surfaces`.

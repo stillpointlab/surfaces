@@ -113,3 +113,72 @@ Phase 2 closeout.
 
 - See [followups.md](followups.md#phase-2): `edit-card` and `card-content-request` events are wired
   for consumption in `<spl-tasks-app>` in Phase 3 (`in-app-markdown-editor-and-diff-pane`).
+
+---
+
+## Phase 3: In-app Markdown editor, diff pane, split layout & `?card=` URL state (`stage9-phase3-complete`)
+
+Range: 2026-12-23 (`72e836a`..`2cdc688`). One implementation merge
+([#361](https://github.com/stillpointlab/surfaces/pull/361): 26 files changed, +2,624/−63) plus
+Phase 3 closeout.
+
+### Shipped
+
+- [In-app Markdown editor, `[Edit | Changes]` diff pane, responsive split layout, and `?card=` URL state](../../tasks/stage9/phase3/specs/in-app-markdown-editor-and-diff-pane.md)
+  ([#361](https://github.com/stillpointlab/surfaces/pull/361)):
+  - **Card document host ops** (`elementOps.ts`, `module.ts`, `bounds.test.ts`, `module.test.ts`):
+    added `'read-card-file'` (`{ path }` → `{ content: string; baseContent?: string | null }`) and
+    `'write-card-file'` (`{ path; content }` → `{ card: SharedTaskCard }`) to `TaskBoardOps` and
+    `tasksModule.hostOps` while keeping `'read-file'` intact; added `'write-card-file'` to
+    `READS_THE_BOARD_AGAIN` in `tasks-app.ts` so saving immediately re-projects the card, board
+    summary, and Check-in count.
+  - **Cohesive `<spl-card-editor-pane>` & icon glyphs** (`card-editor-pane.ts`, `shell.scss`,
+    `@stillpointlab/tasks-app/package.json`, `@stillpointlab/spl-icon-component`): added
+    `@stillpointlab/md-format` and `@stillpointlab/code-format` dependencies to
+    `@stillpointlab/tasks-app` (and root `build:deps`); added `expand` and `collapse` mask glyphs to
+    `@stillpointlab/spl-icon-component`; built `<spl-card-editor-pane>` mounting `<md-editor>`
+    (`Edit` tab) and `<code-diff language="markdown">` (`Changes` tab, disabled when
+    `content === baseContent` and clean) with clean header chrome (`← Back to Stage N` /
+    `← Back to Backlog` or `✕ Close`, kind badge, title + `● Unsaved` badge, monospace repo path,
+    `[Edit | Changes]`, `Save` with `⌘S` / `Ctrl+S`, and optional wide-viewport expand/collapse
+    toggle).
+  - **Responsive `1100px` split ↔ in-place layout, resizable divider & unsaved guard**
+    (`tasks-app.ts`, `shell.scss`, `task-board.ts`, `tasks-backlog.ts`, `board.scss`,
+    `backlog.scss`): wired `edit-card` on both Stage Matrix and `/backlog`; side-by-side layout at
+    `>= 1100px` (unless expanded) with draggable vertical splitter (`role="separator"`,
+    `aria-orientation="vertical"`, pointer-capture drag clamped `28%`–`72%`, double-click reset to
+    `54%` / `46%`); automatic in-place full view below `1100px` (or expanded) hiding the board and
+    Stage/Phase header strip and restoring Stage, Phase filter, Tag filter, and selected card on
+    return; `<modal-dialog>` unsaved-changes guard (**Keep editing** / **Discard changes** /
+    **Save & continue**) across close, card switches, nav links, and browser Back; lazy
+    `card-content-request` via `read-card-file` with per-path caching and Save refresh; added
+    `openCardPath` (`.is-open-doc` stripe) and `selectCard()` on board and backlog elements.
+  - **URL query state & dev workshop** (`pages.ts`, `links.ts`, `dev/host.ts`, `dev/shell.ts`):
+    parsed optional `?card=<relPath>` on `/stage/:stage`, `/backlog`, and `?path=` into
+    `extras.openCardPath` (preserving `?card=` across legacy permanent redirects), synced open/close
+    to `?card=<relPath>` (preserving `?phase=`) via `navigate` for browser Back and reload
+    restoration, and wired `read-card-file` / `write-card-file` in the tasks dev workshop for live
+    local editing.
+
+### Decisions
+
+- Added `expand` and `collapse` mask glyphs to `@stillpointlab/spl-icon-component` rather than
+  inlining SVGs or Unicode symbols for the wide-viewport full-width editor toggle.
+- Kept `<md-editor>` mounted across header re-renders and `Edit` ↔ `Changes` tab switches so
+  ProseMirror cursor state, undo history, and WYSIWYG/Raw mode survive intact.
+- Triggered fallback `readViewAgain()` after `write-card-file` succeeds when a host does not call
+  `shell.learn()` for host ops, avoiding duplicate `project` calls when a host does call `learn()`.
+
+### Testing & review
+
+- Added `card-editor-pane.test.ts` and expanded `tasks-app.test.ts`, `pages.test.ts`,
+  `module.test.ts`, `bounds.test.ts`, and `spl-icon.test.ts`.
+- Verified `npm run lint` (`eslint`, `check-tokens`, `check-tasks`), `npm run format` (Prettier
+  3.9.6), `npm run typecheck`, `npm run build`, `@stillpointlab/tasks-app` (35 files, 889 tests),
+  and `@stillpointlab/spl-icon-component` (16 tests).
+
+### Deferred
+
+- See [followups.md](followups.md#phase-3): Local Runner (`packages/hosts/local`) and Context
+  Manager server implementations of `read-card-file` / `write-card-file` are deferred to Phases 4
+  and 6 respectively, and per-card push / conflict resolution UI to Phase 5.
