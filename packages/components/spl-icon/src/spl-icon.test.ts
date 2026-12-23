@@ -50,12 +50,14 @@ describe('<spl-icon>', () => {
     expect(icon.shadowRoot!.querySelector('.icon')!.getAttribute('data-icon')).toBe('trash');
   });
 
-  it('ships mask glyphs for edit-pencil, pin, and pin-filled', () => {
+  it('ships mask glyphs for edit-pencil, pin, pin-filled, expand, and collapse', () => {
     const css = mount({ 'icon-name': 'pin' }).shadowRoot!.querySelector('style')!.textContent ?? '';
 
     expect(css).toMatch(/\[data-icon=['"]?edit-pencil['"]?\]/);
     expect(css).toMatch(/\[data-icon=['"]?pin['"]?\]/);
     expect(css).toMatch(/\[data-icon=['"]?pin-filled['"]?\]/);
+    expect(css).toMatch(/\[data-icon=['"]?expand['"]?\]/);
+    expect(css).toMatch(/\[data-icon=['"]?collapse['"]?\]/);
   });
 });
 

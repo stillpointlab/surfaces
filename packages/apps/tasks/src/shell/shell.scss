@@ -250,4 +250,398 @@ spl-tasks-app {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.72rem;
   }
+
+  // Responsive workspace: full board, side-by-side split (>= 1100px), or in-place full editor (< 1100px / expanded).
+  .tasks-workspace {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+
+    > spl-task-board,
+    > spl-tasks-backlog,
+    > .task-board-empty,
+    > .tasks-app-missing {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    &.is-split {
+      > spl-task-board,
+      > spl-tasks-backlog {
+        flex: 0 0 var(--tasks-split-left, 54%);
+        min-width: 300px;
+      }
+
+      > .tasks-split-divider {
+        display: flex;
+      }
+
+      > spl-card-editor-pane {
+        flex: 1 1 0;
+        min-width: 320px;
+        position: sticky;
+        top: $spacing-md;
+        max-height: calc(100vh - 76px);
+      }
+    }
+
+    &.is-in-place {
+      > spl-task-board,
+      > spl-tasks-backlog,
+      > .tasks-split-divider {
+        display: none;
+      }
+
+      > spl-card-editor-pane {
+        flex: 1 1 100%;
+        width: 100%;
+        min-height: 540px;
+      }
+    }
+  }
+
+  .tasks-split-divider {
+    display: none;
+    width: 12px;
+    flex: 0 0 12px;
+    cursor: col-resize;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    user-select: none;
+
+    &::before {
+      content: '';
+      width: 3px;
+      height: 44px;
+      border-radius: 999px;
+      background-color: $border-dark;
+      transition:
+        background-color 0.12s ease,
+        height 0.12s ease;
+    }
+
+    &:hover::before,
+    &:focus-visible::before,
+    &.is-dragging::before {
+      background-color: $primary-color;
+      height: 72px;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+
+  // In-app card Markdown editor & diff pane (<spl-card-editor-pane>).
+  spl-card-editor-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background-color: $background-primary;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-lg;
+    overflow: hidden;
+
+    &[hidden] {
+      display: none;
+    }
+
+    .card-editor-header {
+      padding: 8px 12px;
+      background-color: $header-bg;
+      border-bottom: 1px solid $border-light;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: $spacing-sm;
+    }
+
+    .card-editor-header-left {
+      display: flex;
+      align-items: center;
+      gap: $spacing-sm;
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+
+    .card-editor-header-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .card-editor-kind {
+      flex-shrink: 0;
+      padding: 1px 5px;
+      border: 1px solid $border-light;
+      border-radius: $border-radius-sm;
+      background-color: $background-primary;
+      color: $text-muted;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+    }
+
+    .card-editor-title-stack {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .card-editor-title-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .card-editor-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: $text-primary;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-editor-unsaved {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background-color: $warning-bg;
+      color: $warning-color;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .card-editor-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      color: $text-muted;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-editor-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: $border-radius-md;
+      border: 1px solid $border-dark;
+      background-color: $background-muted;
+      color: $text-primary;
+      font-size: 0.75rem;
+      cursor: pointer;
+      white-space: nowrap;
+
+      &:hover:not(:disabled) {
+        background-color: $background-hover;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $focus-ring;
+        outline-offset: 1px;
+      }
+
+      &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+    }
+
+    .card-editor-save {
+      background-color: $button-bg;
+      border-color: $button-bg;
+      color: $button-text;
+      font-weight: 500;
+
+      &:hover:not(:disabled) {
+        background-color: $button-bg;
+        filter: brightness(1.08);
+      }
+    }
+
+    .card-editor-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid $border-dark;
+      border-radius: $border-radius-md;
+      background-color: $background-muted;
+      color: $text-secondary;
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        background-color: $background-hover;
+        color: $text-primary;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $focus-ring;
+        outline-offset: 1px;
+      }
+    }
+
+    .card-editor-segmented {
+      display: inline-flex;
+      border: 1px solid $border-dark;
+      border-radius: $border-radius-md;
+      overflow: hidden;
+      background-color: $background-muted;
+    }
+
+    .card-editor-seg-btn {
+      border: none;
+      border-right: 1px solid $border-light;
+      background: transparent;
+      color: $text-muted;
+      padding: 3px 9px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      white-space: nowrap;
+
+      &:last-child {
+        border-right: none;
+      }
+
+      &:hover:not(:disabled) {
+        background-color: $background-hover;
+        color: $text-primary;
+      }
+
+      &.is-active {
+        background-color: $button-bg;
+        color: $button-text;
+        font-weight: 500;
+      }
+
+      &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $focus-ring;
+        outline-offset: -2px;
+      }
+    }
+
+    .card-editor-body {
+      flex: 1 1 auto;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+      background-color: $background-primary;
+    }
+
+    .card-editor-status {
+      padding: $spacing-lg;
+      font-size: 0.85rem;
+      color: $text-muted;
+
+      p {
+        margin: 0;
+      }
+
+      &.is-error {
+        color: $error-color;
+        background-color: $error-bg;
+      }
+    }
+
+    .card-editor-edit-host,
+    .card-editor-diff-host {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    md-editor.card-editor-md,
+    code-diff.card-editor-diff {
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 360px;
+      border: none;
+    }
+  }
+
+  .tasks-unsaved-message {
+    margin: 0;
+    color: $text-secondary;
+    font-size: 0.875rem;
+  }
+
+  .tasks-unsaved-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: $spacing-sm;
+  }
+
+  .tasks-modal-btn {
+    padding: 5px 12px;
+    border-radius: $border-radius-md;
+    border: 1px solid $border-dark;
+    background-color: $background-muted;
+    color: $text-primary;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background-color: $background-hover;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &--primary {
+      background-color: $button-bg;
+      border-color: $button-bg;
+      color: $button-text;
+      font-weight: 500;
+
+      &:hover:not(:disabled) {
+        background-color: $button-bg;
+        filter: brightness(1.08);
+      }
+    }
+
+    &--danger {
+      background-color: $error-bg;
+      border-color: $error-border;
+      color: $error-color;
+    }
+  }
+}
+
+body.is-resizing-split,
+body.is-resizing-split * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }

@@ -34,13 +34,15 @@ export interface TasksNavCurrent {
   boardPath: string;
 }
 
-/** What a page embeds beside the state: the strip's state, the folder boards go in, and any stage phase filter. */
+/** What a page embeds beside the state: the strip's state, the folder boards go in, and any stage phase filter or open card. */
 export type TasksPageExtras = {
   nav: TasksNavProjection & { current: TasksNavCurrent };
   /** The manifest's folder (`''` at the root), which the empty state names. */
   docsRoot: string;
   /** Optional phase filter from `?phase=<N>` on `/stage/:stage` (`null` when absent or invalid). */
   phaseFilter?: number | null;
+  /** Optional open card repo path from `?card=<relPath>` (`null` when absent or invalid). */
+  openCardPath?: string | null;
 };
 
 /** A positive whole number as a URL writes it: digits alone, with no leading zero. */
@@ -55,6 +57,26 @@ export function tasksPageNumber(param: string | undefined): number | null {
   if (param === undefined || !PAGE_NUMBER.test(param)) return null;
   const value = Number(param);
   return Number.isSafeInteger(value) ? value : null;
+}
+
+/**
+ * A card repo path from `?card=<relPath>`, or `null` when absent, empty, over
+ * the path length limit, or containing unsafe path segments.
+ */
+export function tasksPageCardPath(param: string | undefined): string | null {
+  if (param === undefined || param.trim() === '' || param.length > TASKS_PAGE_PATH_MAX_LENGTH) {
+    return null;
+  }
+  if (param.includes('\0') || param.includes('\\') || param.startsWith('/')) return null;
+  if (param.split('/').some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    return null;
+  }
+  return param;
+}
+
+function appendCardQuery(href: string, cardPath: string | null): string {
+  if (cardPath === null) return href;
+  return `${href}${href.includes('?') ? '&' : '?'}card=${encodeURIComponent(cardPath)}`;
 }
 
 const NOT_FOUND = { notFound: true } as const;
@@ -88,6 +110,7 @@ function title(state: object | null): string {
 async function resolveLanding(input: AppPageInput): Promise<AppPageResolution> {
   const legacyPath = input.query.path;
   if (legacyPath !== undefined && legacyPath.length > TASKS_PAGE_PATH_MAX_LENGTH) return NOT_FOUND;
+  const openCardPath = tasksPageCardPath(input.query.card);
   const nav = await navOf(input);
   if (!nav) return NOT_FOUND;
   if (legacyPath !== undefined) {
@@ -98,19 +121,25 @@ async function resolveLanding(input: AppPageInput): Promise<AppPageResolution> {
       const phase = stage.phases.find((candidate) => candidate.path === legacyPath);
       if (phase) {
         return {
-          redirect: `${input.base}/stage/${stage.stage}?phase=${phase.phase}`,
+          redirect: appendCardQuery(
+            `${input.base}/stage/${stage.stage}?phase=${phase.phase}`,
+            openCardPath
+          ),
           permanent: true,
         };
       }
     }
     return {
       view: { type: 'board', path: legacyPath },
-      extras: extrasOf(input, nav, {
-        stage: null,
-        phase: null,
-        other: true,
-        boardPath: legacyPath,
-      }),
+      extras: {
+        ...extrasOf(input, nav, {
+          stage: null,
+          phase: null,
+          other: true,
+          boardPath: legacyPath,
+        }),
+        openCardPath,
+      },
     };
   }
   // The pointer is all of the manifest the landing reads, and the nav carries it.
@@ -128,8 +157,13 @@ async function resolveLanding(input: AppPageInput): Promise<AppPageResolution> {
     };
   }
   return landing.kind === 'phase'
-    ? { redirect: `${input.base}/stage/${landing.stage}` }
-    : { redirect: `${input.base}?path=${encodeURIComponent(landing.path)}` };
+    ? { redirect: appendCardQuery(`${input.base}/stage/${landing.stage}`, openCardPath) }
+    : {
+        redirect: appendCardQuery(
+          `${input.base}?path=${encodeURIComponent(landing.path)}`,
+          openCardPath
+        ),
+      };
 }
 
 export const tasksPages: readonly AppPage[] = [
@@ -149,11 +183,13 @@ export const tasksPages: readonly AppPage[] = [
       const nav = await navOf(input);
       if (!nav) return NOT_FOUND;
       const phaseFilter = tasksPageNumber(input.query.phase);
+      const openCardPath = tasksPageCardPath(input.query.card);
       return {
         view: { type: 'stage', stage },
         extras: {
           ...extrasOf(input, nav, { stage, phase: phaseFilter, other: false, boardPath: '' }),
           phaseFilter,
+          openCardPath,
         },
       };
     },
@@ -168,8 +204,9 @@ export const tasksPages: readonly AppPage[] = [
       if (stage === null || phase === null) return NOT_FOUND;
       const nav = await navOf(input);
       if (!nav) return NOT_FOUND;
+      const openCardPath = tasksPageCardPath(input.query.card);
       return {
-        redirect: `${input.base}/stage/${stage}?phase=${phase}`,
+        redirect: appendCardQuery(`${input.base}/stage/${stage}?phase=${phase}`, openCardPath),
         permanent: true,
       };
     },
@@ -181,15 +218,19 @@ export const tasksPages: readonly AppPage[] = [
     resolve: async (input) => {
       const nav = await navOf(input);
       if (!nav) return NOT_FOUND;
+      const openCardPath = tasksPageCardPath(input.query.card);
       return {
         view: { type: 'pool' },
-        extras: extrasOf(input, nav, {
-          stage: null,
-          phase: null,
-          other: false,
-          backlog: true,
-          boardPath: '',
-        }),
+        extras: {
+          ...extrasOf(input, nav, {
+            stage: null,
+            phase: null,
+            other: false,
+            backlog: true,
+            boardPath: '',
+          }),
+          openCardPath,
+        },
       };
     },
     title,

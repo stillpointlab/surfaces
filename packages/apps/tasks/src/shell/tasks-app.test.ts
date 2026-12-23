@@ -18,25 +18,35 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import './index.js';
 import { tasksCore } from '../core.js';
+import { CARD_CONTENT_REQUEST_EVENT, EDIT_CARD_EVENT } from '../element/card-expansion.js';
 import { TASKS_SHELL_OPS } from '../elementOps.js';
 import { tasksModule } from '../module.js';
 import { tasksPages } from '../pages.js';
+import { projectResolvedCard, resolveTasks } from '../projection.js';
 
 import { TASKS_CHECKIN_WORDS } from './checkin.js';
 import { currentOf, leavesPage } from './links.js';
 
 import type { TasksFilter } from '../element/tag-filter.js';
 import type { TaskBoard } from '../element/task-board.js';
+import type { TasksBacklog } from '../element/tasks-backlog.js';
 import type { TasksNav } from '../element/tasks-nav.js';
 import type { TasksElementOps } from '../module.js';
-import type { TasksNavProjection, TasksSnapshot } from '../projection.js';
+import type {
+  TasksCardFacts,
+  TasksHostFacts,
+  TasksNavProjection,
+  TasksSnapshot,
+} from '../projection.js';
 import type {
   SharedTaskBacklogState,
   SharedTaskBoardState,
   SharedTaskStageState,
 } from '../types.js';
+import type { CardEditorPane } from './card-editor-pane.js';
 import type { TasksApp } from './tasks-app.js';
 import type { CheckinReview } from '@stillpointlab/checkin-review-component';
+import type { CodeDiff } from '@stillpointlab/code-format/diff';
 import type {
   AppOp,
   AppOpDetail,
@@ -46,6 +56,7 @@ import type {
   FileChange,
   Result,
 } from '@stillpointlab/common-format/app';
+import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 
 const MANIFEST = 'docs/tasks/tasks.yaml';
 const PATH_BASE = '/project/p/repos/r/tasks/view_1';
@@ -102,10 +113,14 @@ const snapshotOf = (files: Readonly<Record<string, string>> = FILES): Snapshot =
   moves: {},
 });
 
-const projectIn = (snapshot: Snapshot, view: unknown): Result<{ state: object | null }> => {
+const projectIn = (
+  snapshot: Snapshot,
+  view: unknown,
+  facts: TasksHostFacts = {}
+): Result<{ state: object | null }> => {
   const checked = tasksModule.bounds.view(view);
   if (!checked.ok) return checked;
-  return ok({ state: tasksCore.project(snapshot, checked.view, {}) as object | null });
+  return ok({ state: tasksCore.project(snapshot, checked.view, facts) as object | null });
 };
 
 const SNAPSHOT = snapshotOf();
@@ -222,13 +237,48 @@ function attachHost(
   options: {
     refresh?: () => Result<object> | Promise<Result<object>>;
     project?: (view: unknown) => Result<object> | undefined;
+    committed?: Readonly<Record<string, string>>;
+    failWrite?: boolean;
   } = {}
 ): AppOp<TasksElementOps & AppShellOps>[] {
+  const committed = { ...(options.committed ?? snapshot.files) };
+  const factsFor = (): TasksHostFacts => {
+    const cards: Record<string, TasksCardFacts> = {};
+    for (const path of snapshot.paths) {
+      const current = snapshot.files[path];
+      if (typeof current === 'string' && current !== committed[path]) {
+        cards[path] = { changed: true };
+      }
+    }
+    return Object.keys(cards).length > 0 ? { cards } : {};
+  };
+
   const asked: AppOp<TasksElementOps & AppShellOps>[] = [];
   answerOps<TasksElementOps & AppShellOps>(el, (op) => {
     asked.push(op);
-    if (op.type === 'project') return options.project?.(op.view) ?? projectIn(snapshot, op.view);
+    if (op.type === 'project') {
+      return options.project?.(op.view) ?? projectIn(snapshot, op.view, factsFor());
+    }
     if (op.type === 'refresh') return options.refresh?.() ?? ok();
+    if (op.type === 'read-card-file') {
+      const content = snapshot.files[op.path];
+      if (typeof content !== 'string') return fail('NOT_FOUND', `No card at ${op.path}`);
+      const baseContent = typeof committed[op.path] === 'string' ? committed[op.path] : null;
+      return ok({ content, baseContent });
+    }
+    if (op.type === 'write-card-file') {
+      if (options.failWrite) return fail('WRITE_FAILED', 'Disk full');
+      snapshot.files[op.path] = op.content;
+      if (!snapshot.paths.includes(op.path)) snapshot.paths.push(op.path);
+      const resolved = resolveTasks(snapshot);
+      const card = resolved?.ok
+        ? projectResolvedCard(snapshot, resolved.tasks, op.path, factsFor())
+        : null;
+      if (!card) return fail('NOT_FOUND', `No card at ${op.path}`);
+      const reply = ok({ card });
+      el.learn(op, reply);
+      return reply;
+    }
     if (op.type === 'checkin' || !isCoreOp(tasksModule, op.type)) {
       return fail('TEST_HOST_OP', `Not answered: ${op.type}`);
     }
@@ -240,7 +290,7 @@ function attachHost(
     write(snapshot, applied.changes);
     const reply = tasksModule.reply(op, applied, {
       snapshot,
-      facts: {},
+      facts: factsFor(),
       view: el.opView(op) as AppView<never> | undefined,
     });
     if (reply.ok) el.learn(op, reply);
@@ -394,7 +444,7 @@ describe('<spl-tasks-app> views and merged header', () => {
     const el = mountShell(poolInput());
     await el.whenReady();
     expect(el.querySelector('spl-task-board')).toBeNull();
-    const backlog = el.querySelector('.board-layout > spl-tasks-backlog')!;
+    const backlog = el.querySelector('.board-layout spl-tasks-backlog')!;
     expect(backlog.textContent).toContain('An idea');
     expect(stripOf(el).querySelector('.tasks-tab--backlog')?.classList.contains('is-active')).toBe(
       true
@@ -423,7 +473,7 @@ describe('<spl-tasks-app> views and merged header', () => {
     const el = mountShell(emptyInput());
     expect(el.querySelector('spl-task-board')).toBeNull();
     expect(el.querySelector('.tasks-board-settings')).toBeNull();
-    const empty = el.querySelector('.board-layout > .task-board-empty')!;
+    const empty = el.querySelector('.board-layout .task-board-empty')!;
     expect(empty.querySelector('h2')?.textContent).toBe('No boards yet');
     expect(empty.textContent).toContain('docs/tasks/');
     expect(stripOf(el).querySelector('.tasks-new-stage')).not.toBeNull();
@@ -913,7 +963,7 @@ describe('<spl-tasks-app> requests', () => {
     expect(seen.events[0]!.bubbles && seen.events[0]!.cancelable).toBe(true);
   });
 
-  it('lets the board’s requests through, bubbling, except check-in, which it takes', async () => {
+  it('lets the board’s requests through, bubbling, except edit-card and check-in, which it takes', async () => {
     const changed = structuredClone(BOARD_STATE);
     changed.cards[0]!.changed = true;
     const el = mountShell(boardInput({ state: changed }));
@@ -925,13 +975,14 @@ describe('<spl-tasks-app> requests', () => {
     const cardEl = boardOf(el).querySelector<HTMLElement>('.task-board .board-card')!;
     cardEl.click();
     boardOf(el).querySelector<HTMLButtonElement>('.task-board .card-edit-btn')!.click();
+    expect(el.querySelector<HTMLElement>('spl-card-editor-pane')?.hidden).toBe(false);
     el.querySelector<HTMLElement>('.tasks-topbar-checkin')!.click();
     expect(reviewOf(el).isOpen).toBe(true);
     reviewOf(el).close();
     boardOf(el).querySelector<HTMLElement>('.task-board .card-menu-btn')!.click();
     await tick();
     seen.stop();
-    expect(seen.events.map((event) => event.type)).toEqual(['edit-card', 'open-options-menu']);
+    expect(seen.events.map((event) => event.type)).toEqual(['open-options-menu']);
     expect(onShell).toEqual([]);
   });
 
@@ -1176,6 +1227,423 @@ describe('<spl-tasks-app> check-in', () => {
     const review = reviewOf(el);
     expect(review.querySelector('[data-answer="confirm"]')!.textContent).toBe('Commit');
     expect(review.querySelector('.checkin-review-detached')).not.toBeNull();
+  });
+});
+
+describe('<spl-tasks-app> in-app card editor, split/in-place layout, lazy content & ?card= URL state', () => {
+  const ONBOARDING = `${BOARD}/briefs/onboarding.md`;
+  const LOGIN = `${BOARD}/specs/login.md`;
+  const IDEA = 'docs/tasks/unassigned/briefs/idea.md';
+
+  const setViewportWidth = (width: number): void => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: width,
+    });
+    window.dispatchEvent(new Event('resize'));
+  };
+
+  const editorPaneOf = (el: HTMLElement): CardEditorPane =>
+    el.querySelector<CardEditorPane>('spl-card-editor-pane')!;
+
+  const backlogOf = (el: HTMLElement): TasksBacklog =>
+    el.querySelector<TasksBacklog>('spl-tasks-backlog')!;
+
+  const workspaceOf = (el: HTMLElement): HTMLElement =>
+    el.querySelector<HTMLElement>('.tasks-workspace')!;
+
+  const emitEdit = (el: HTMLElement, content: string): void => {
+    editorPaneOf(el)
+      .querySelector('md-editor')!
+      .dispatchEvent(new CustomEvent('content-change', { detail: { content } }));
+  };
+
+  it('opens in-app editor from Stage Matrix edit-card, saves via write-card-file, re-projects card & Check-in count, and allows malformed frontmatter', async () => {
+    setViewportWidth(1280);
+    const snap = snapshotOf();
+    const el = mountShell(stageInput());
+    const asked = attachHost(el, snap);
+    const seen = collect(['navigate']);
+
+    // Trigger Edit via card click -> header Edit button.
+    boardOf(el).querySelector<HTMLElement>(`[data-path="${ONBOARDING}"] .card-main-row`)!.click();
+    boardOf(el)
+      .querySelector<HTMLButtonElement>(`[data-action="edit-card"][data-path="${ONBOARDING}"]`)!
+      .click();
+    await tick();
+    seen.stop();
+
+    expect(asked).toContainEqual({ type: 'read-card-file', path: ONBOARDING });
+    expect(seen.events.map((e) => (e as CustomEvent).detail.href)).toEqual([
+      `${PATH_BASE}/stage/1?card=${encodeURIComponent(ONBOARDING)}`,
+    ]);
+
+    const pane = editorPaneOf(el);
+    expect(pane.hidden).toBe(false);
+    expect(workspaceOf(el).dataset.layout).toBe('split');
+    expect(pane.querySelector('.card-editor-title')?.textContent).toBe('Onboarding');
+    expect(pane.querySelector('.card-editor-path')?.textContent).toBe(ONBOARDING);
+    expect(pane.querySelector<HTMLButtonElement>('[data-action="tab-changes"]')?.disabled).toBe(
+      true
+    );
+    expect(
+      boardOf(el).querySelector(`[data-path="${ONBOARDING}"]`)?.classList.contains('is-open-doc')
+    ).toBe(true);
+
+    // Edit title & body, check Changes diff tab, then save with ⌘S.
+    const updated = card(
+      ['column: todo', 'title: Onboarding v2', 'tags: [apps]'],
+      '# Onboarding v2\n\nUpdated body summary.'
+    );
+    emitEdit(el, updated);
+    expect(pane.isDirty).toBe(true);
+    expect(pane.querySelector('.card-editor-unsaved')).not.toBeNull();
+    expect(pane.querySelector<HTMLButtonElement>('[data-action="tab-changes"]')?.disabled).toBe(
+      false
+    );
+
+    pane.querySelector<HTMLButtonElement>('[data-action="tab-changes"]')!.click();
+    const diffEl = pane.querySelector<CodeDiff>('code-diff')!;
+    expect(diffEl.getAttribute('language')).toBe('markdown');
+    expect(diffEl.getContents()).toEqual({ left: FILES[ONBOARDING], right: updated });
+
+    pane.querySelector<HTMLButtonElement>('[data-action="tab-edit"]')!.click();
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true, cancelable: true })
+    );
+    await tick();
+    await tick();
+
+    expect(asked).toContainEqual({ type: 'write-card-file', path: ONBOARDING, content: updated });
+    expect(pane.isDirty).toBe(false);
+    expect(pane.querySelector('.card-editor-title')?.textContent).toBe('Onboarding v2');
+    expect(cardTitles(el)).toContain('Onboarding v2');
+    expect(el.querySelector('.tasks-topbar-checkin')?.textContent).toBe('Check in (1)');
+
+    // Saving an unknown column is allowed and re-projects into needs-attention.
+    const broken = card(['column: nonexistent', 'title: Onboarding v2'], '# Broken col');
+    emitEdit(el, broken);
+    pane.querySelector<HTMLButtonElement>('[data-action="save"]')!.click();
+    await tick();
+    await tick();
+
+    expect(pane.isDirty).toBe(false);
+    expect(boardOf(el).querySelector('.board-attention')).not.toBeNull();
+  });
+
+  it('opens in-app editor on /backlog with narrow in-place full view and Back to Backlog restoring selection & filters', async () => {
+    setViewportWidth(900);
+    const snap = snapshotOf();
+    const el = mountShell(poolInput());
+    attachHost(el, snap);
+
+    // Select backlog card and open Edit.
+    backlogOf(el).querySelector<HTMLElement>(`[data-path="${IDEA}"] .card-main-row`)!.click();
+    backlogOf(el)
+      .querySelector<HTMLButtonElement>(`[data-action="edit-card"][data-path="${IDEA}"]`)!
+      .click();
+    await tick();
+
+    const pane = editorPaneOf(el);
+    expect(workspaceOf(el).dataset.layout).toBe('in-place');
+    expect(el.querySelector<HTMLElement>('.tasks-header-section')?.hidden).toBe(true);
+    expect(backlogOf(el).hidden).toBe(true);
+    expect(pane.hidden).toBe(false);
+    expect(pane.querySelector('.card-editor-back')?.textContent?.trim()).toBe('Back to Backlog');
+    expect(pane.querySelector('[data-action="toggle-expand"]')).toBeNull();
+
+    // Closing returns to Backlog with header & selected card restored.
+    const seen = collect(['navigate']);
+    pane.querySelector<HTMLButtonElement>('.card-editor-back')!.click();
+    seen.stop();
+
+    expect(workspaceOf(el).dataset.layout).toBe('board');
+    expect(el.querySelector<HTMLElement>('.tasks-header-section')?.hidden).toBe(false);
+    expect(backlogOf(el).hidden).toBe(false);
+    expect(pane.hidden).toBe(true);
+    expect(
+      backlogOf(el).querySelector(`[data-path="${IDEA}"]`)?.classList.contains('selected')
+    ).toBe(true);
+    expect(seen.events.map((e) => (e as CustomEvent).detail.href)).toEqual([
+      `${PATH_BASE}/backlog`,
+    ]);
+  });
+
+  it('switches automatically at 1100px breakpoint, supports ⤢/⤡ expand toggle, and restores Phase/Tag filter & selection on Back', async () => {
+    setViewportWidth(1280);
+    const snap = snapshotOf();
+    const el = mountShell(
+      stageInput({
+        extras: extrasFor({ stage: 1, phase: 1 }, 'docs/tasks', 1),
+      })
+    );
+    attachHost(el, snap);
+
+    // Apply tag filter `apps` and select Onboarding.
+    filterOf(el).querySelector<HTMLButtonElement>('.tasks-filter-toggle')!.click();
+    const input = filterOf(el).querySelector<HTMLInputElement>('.tasks-filter-input')!;
+    input.value = 'apps';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    filterOf(el).querySelector<HTMLButtonElement>('[data-action="apply"]')!.click();
+    boardOf(el).querySelector<HTMLElement>(`[data-path="${ONBOARDING}"] .card-main-row`)!.click();
+
+    const seenOpen = collect(['navigate']);
+    boardOf(el).dispatchEvent(
+      new CustomEvent(EDIT_CARD_EVENT, {
+        detail: { path: ONBOARDING },
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await tick();
+    seenOpen.stop();
+
+    // Preserves ?phase=1 alongside ?card=.
+    expect(seenOpen.events.map((e) => (e as CustomEvent).detail.href)).toEqual([
+      `${PATH_BASE}/stage/1?phase=1&card=${encodeURIComponent(ONBOARDING)}`,
+    ]);
+    expect(workspaceOf(el).dataset.layout).toBe('split');
+    expect(el.querySelector<HTMLElement>('.tasks-header-section')?.hidden).toBe(false);
+
+    // Click expand toggle -> in-place full view hiding header and board.
+    editorPaneOf(el).querySelector<HTMLButtonElement>('[data-action="toggle-expand"]')!.click();
+    expect(workspaceOf(el).dataset.layout).toBe('in-place');
+    expect(el.querySelector<HTMLElement>('.tasks-header-section')?.hidden).toBe(true);
+    expect(boardOf(el).hidden).toBe(true);
+    expect(editorPaneOf(el).querySelector('.card-editor-back')?.textContent?.trim()).toBe(
+      'Back to Stage 1'
+    );
+
+    // Collapse back to split.
+    editorPaneOf(el).querySelector<HTMLButtonElement>('[data-action="toggle-expand"]')!.click();
+    expect(workspaceOf(el).dataset.layout).toBe('split');
+    expect(boardOf(el).hidden).toBe(false);
+
+    // Resize below 1100px -> automatically switches to in-place.
+    setViewportWidth(1000);
+    expect(workspaceOf(el).dataset.layout).toBe('in-place');
+    expect(el.querySelector<HTMLElement>('.tasks-header-section')?.hidden).toBe(true);
+
+    // Press Escape while clean -> closes editor, preserves Stage, Phase filter, Tag filter, and selected card!
+    const seenClose = collect(['navigate']);
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    );
+    seenClose.stop();
+
+    expect(workspaceOf(el).dataset.layout).toBe('board');
+    expect(seenClose.events.map((e) => (e as CustomEvent).detail.href)).toEqual([
+      `${PATH_BASE}/stage/1?phase=1`,
+    ]);
+    expect(cardTitles(el)).toEqual(['Onboarding']);
+    expect(boardOf(el).querySelectorAll('tr.phase-header-row')).toHaveLength(1);
+    expect(
+      boardOf(el).querySelector(`[data-path="${ONBOARDING}"]`)?.classList.contains('selected')
+    ).toBe(true);
+  });
+
+  it('supports dragging the vertical splitter clamped to 28%–72% and double-clicking to reset to 54%', async () => {
+    setViewportWidth(1280);
+    const snap = snapshotOf();
+    const el = mountShell(stageInput());
+    attachHost(el, snap);
+
+    boardOf(el).dispatchEvent(
+      new CustomEvent(EDIT_CARD_EVENT, {
+        detail: { path: ONBOARDING },
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await tick();
+
+    const ws = workspaceOf(el);
+    const divider = el.querySelector<HTMLElement>('.tasks-split-divider')!;
+    expect(divider.hidden).toBe(false);
+    expect(divider.getAttribute('role')).toBe('separator');
+    expect(divider.getAttribute('aria-orientation')).toBe('vertical');
+    expect(ws.style.getPropertyValue('--tasks-split-left')).toBe('54%');
+
+    // Mock workspace bounds (0..1000px wide) so clientX directly maps to percent.
+    ws.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        width: 1000,
+        top: 0,
+        right: 1000,
+        bottom: 600,
+        height: 600,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    divider.dispatchEvent(
+      new MouseEvent('pointerdown', { clientX: 540, button: 0, bubbles: true })
+    );
+    document.dispatchEvent(new MouseEvent('pointermove', { clientX: 900, bubbles: true }));
+    expect(ws.style.getPropertyValue('--tasks-split-left')).toBe('72%');
+    expect(divider.getAttribute('aria-valuenow')).toBe('72');
+
+    document.dispatchEvent(new MouseEvent('pointermove', { clientX: 100, bubbles: true }));
+    expect(ws.style.getPropertyValue('--tasks-split-left')).toBe('28%');
+    expect(divider.getAttribute('aria-valuenow')).toBe('28');
+
+    document.dispatchEvent(new MouseEvent('pointerup', { clientX: 100, bubbles: true }));
+    expect(divider.classList.contains('is-dragging')).toBe(false);
+
+    // Double-click resets to 54%.
+    divider.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(ws.style.getPropertyValue('--tasks-split-left')).toBe('54%');
+    expect(divider.getAttribute('aria-valuenow')).toBe('54');
+  });
+
+  it('guards unsaved edits with <modal-dialog> offering Keep editing, Discard changes, and Save & continue', async () => {
+    setViewportWidth(1280);
+    const snap = snapshotOf();
+    const el = mountShell(stageInput());
+    const asked = attachHost(el, snap);
+
+    boardOf(el).dispatchEvent(
+      new CustomEvent(EDIT_CARD_EVENT, {
+        detail: { path: ONBOARDING },
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await tick();
+
+    const edited = card(['column: todo', 'title: Dirty edit'], '# Dirty edit');
+    emitEdit(el, edited);
+
+    // 1. Attempting to close opens guard; "Keep editing" keeps editor open & dirty.
+    editorPaneOf(el).querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
+    const dialog = el.querySelector<ModalDialog>('#tasks-unsaved-dialog')!;
+    expect(dialog.isOpen).toBe(true);
+    dialog.querySelector<HTMLButtonElement>('#tasks-unsaved-keep')!.click();
+    expect(dialog.isOpen).toBe(false);
+    expect(editorPaneOf(el).hidden).toBe(false);
+    expect(editorPaneOf(el).isDirty).toBe(true);
+
+    // 2. Switching to another card opens guard; "Discard changes" switches to Login without saving.
+    boardOf(el).dispatchEvent(
+      new CustomEvent(EDIT_CARD_EVENT, { detail: { path: LOGIN }, bubbles: true, composed: true })
+    );
+    expect(dialog.isOpen).toBe(true);
+    dialog.querySelector<HTMLButtonElement>('#tasks-unsaved-discard')!.click();
+    await tick();
+
+    expect(asked.some((op) => op.type === 'write-card-file')).toBe(false);
+    expect(editorPaneOf(el).cardPath).toBe(LOGIN);
+    expect(editorPaneOf(el).isDirty).toBe(false);
+
+    // 3. Edit Login and click a nav link -> "Save & continue" saves first, then navigates!
+    const editedLogin = card(['column: done', 'title: Login v2'], '# Login v2');
+    emitEdit(el, editedLogin);
+    const seenNav = collect(['navigate']);
+    const backlogLink = stripOf(el).querySelector<HTMLAnchorElement>('.tasks-tab--backlog a')!;
+    click(backlogLink);
+    expect(dialog.isOpen).toBe(true);
+    expect(seenNav.events).toHaveLength(0);
+
+    dialog.querySelector<HTMLButtonElement>('#tasks-unsaved-save')!.click();
+    await tick();
+    await tick();
+    seenNav.stop();
+
+    expect(asked).toContainEqual({ type: 'write-card-file', path: LOGIN, content: editedLogin });
+    expect(editorPaneOf(el).hidden).toBe(true);
+    expect(seenNav.events.map((e) => (e as CustomEvent).detail.href)).toEqual([
+      `${PATH_BASE}/backlog`,
+    ]);
+  });
+
+  it('answers card-content-request via read-card-file with caching and refreshes resized pinned cards on Save', async () => {
+    setViewportWidth(1280);
+    window.localStorage.setItem(`spl-tasks:pins:${PATH_BASE}`, JSON.stringify([ONBOARDING]));
+    window.localStorage.setItem(
+      `spl-tasks:pin-heights:${PATH_BASE}`,
+      JSON.stringify({ [ONBOARDING]: 160 })
+    );
+    const snap = snapshotOf();
+    let asked: AppOp<TasksElementOps & AppShellOps>[] = [];
+    const el = mountShell(stageInput(), (shell) => {
+      asked = attachHost(shell, snap);
+    });
+    await tick();
+
+    // Hydrating a pinned custom-height card triggers one lazy read-card-file and renders full content.
+    expect(asked.filter((op) => op.type === 'read-card-file')).toHaveLength(1);
+
+    // A second request for the same path hits the shell's cache without another host op.
+    boardOf(el).dispatchEvent(
+      new CustomEvent(CARD_CONTENT_REQUEST_EVENT, {
+        detail: { path: ONBOARDING },
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await tick();
+    expect(asked.filter((op) => op.type === 'read-card-file')).toHaveLength(1);
+
+    // Open in editor and save new content -> updates cache & refreshes resized pinned card live!
+    boardOf(el).dispatchEvent(
+      new CustomEvent(EDIT_CARD_EVENT, {
+        detail: { path: ONBOARDING },
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await tick();
+    const updated = card(
+      ['column: todo', 'title: Onboarding', 'tags: [apps]'],
+      '# Onboarding\n\n## Fresh section\n\nRefreshed body content.'
+    );
+    emitEdit(el, updated);
+    editorPaneOf(el).querySelector<HTMLButtonElement>('[data-action="save"]')!.click();
+    await tick();
+    await tick();
+
+    expect(
+      boardOf(el).querySelector(`[data-expanded-content="${ONBOARDING}"]`)?.textContent
+    ).toContain('Refreshed body content.');
+  });
+
+  it('restores open card & board selection on reload from extras.openCardPath and closes on browser Back', async () => {
+    setViewportWidth(1280);
+    const snap = snapshotOf();
+    const baseInput = stageInput({
+      extras: { ...extrasFor({ stage: 1, phase: null }), openCardPath: ONBOARDING },
+    });
+    const seen = collect(['navigate']);
+    let asked: AppOp<TasksElementOps & AppShellOps>[] = [];
+    const el = mountShell(baseInput, (shell) => {
+      asked = attachHost(shell, snap);
+    });
+    await tick();
+    seen.stop();
+
+    // Reloaded with ?card= opens directly without pushing a duplicate navigate event, and selects card on board.
+    expect(seen.events).toHaveLength(0);
+    expect(asked).toContainEqual({ type: 'read-card-file', path: ONBOARDING });
+    expect(editorPaneOf(el).hidden).toBe(false);
+    expect(editorPaneOf(el).cardPath).toBe(ONBOARDING);
+    expect(
+      boardOf(el).querySelector(`[data-path="${ONBOARDING}"]`)?.classList.contains('selected')
+    ).toBe(true);
+
+    // Simulate browser Back: host updates extras.openCardPath back to null.
+    el.setState(
+      stageInput({
+        extras: { ...extrasFor({ stage: 1, phase: null }), openCardPath: null },
+      })
+    );
+    expect(editorPaneOf(el).hidden).toBe(true);
+    expect(workspaceOf(el).dataset.layout).toBe('board');
+    expect(
+      boardOf(el).querySelector(`[data-path="${ONBOARDING}"]`)?.classList.contains('is-open-doc')
+    ).toBe(false);
   });
 });
 

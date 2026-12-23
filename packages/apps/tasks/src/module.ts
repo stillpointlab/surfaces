@@ -105,7 +105,7 @@ export const tasksModule: AppModule<
     'close',
   ],
   // `refresh-stage` and `close-candidates` are neither: the shell answers them (`TASKS_SHELL_OPS`).
-  hostOps: ['resolve', 'scan-references', 'read-file'],
+  hostOps: ['resolve', 'scan-references', 'read-file', 'read-card-file', 'write-card-file'],
   // The core reads no clock: a new card is stamped with the host's time.
   toCoreOp: (op, host) =>
     (op.type === 'create-card' ? { ...op, now: host.now } : op) as AppCoreOp<TasksCoreOps>,

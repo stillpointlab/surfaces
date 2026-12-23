@@ -1,7 +1,7 @@
 import { matchAppPage } from '@stillpointlab/common-format/app';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { tasksPageNumber, tasksPages } from './pages.js';
+import { tasksPageCardPath, tasksPageNumber, tasksPages } from './pages.js';
 
 import type { TasksNavProjection } from './projection.js';
 import type { AppPageResolution } from '@stillpointlab/common-format/app';
@@ -84,6 +84,7 @@ describe('tasksPages: the landing', () => {
           current: { stage: null, phase: null, other: true, boardPath: 'docs/tasks/roadmap' },
         },
         docsRoot: 'docs/tasks',
+        openCardPath: null,
       },
     });
   });
@@ -153,6 +154,7 @@ describe('tasksPages: stage, legacy phase redirect, and backlog', () => {
         nav: { ...nav, current: { stage: 3, phase: null, other: false, boardPath: '' } },
         docsRoot: 'docs/tasks',
         phaseFilter: null,
+        openCardPath: null,
       },
     });
   });
@@ -164,6 +166,7 @@ describe('tasksPages: stage, legacy phase redirect, and backlog', () => {
         nav: { ...nav, current: { stage: 3, phase: 6, other: false, boardPath: '' } },
         docsRoot: 'docs/tasks',
         phaseFilter: 6,
+        openCardPath: null,
       },
     });
     for (const invalid of ['0', 'abc', '06', '-1', '']) {
@@ -173,6 +176,7 @@ describe('tasksPages: stage, legacy phase redirect, and backlog', () => {
           nav: { ...nav, current: { stage: 3, phase: null, other: false, boardPath: '' } },
           docsRoot: 'docs/tasks',
           phaseFilter: null,
+          openCardPath: null,
         },
       });
     }
@@ -187,8 +191,85 @@ describe('tasksPages: stage, legacy phase redirect, and backlog', () => {
           current: { stage: null, phase: null, other: false, backlog: true, boardPath: '' },
         },
         docsRoot: 'docs/tasks',
+        openCardPath: null,
       },
     });
+  });
+
+  it('parses optional ?card=<relPath> on /stage/:stage, /backlog, and ?path=, preserving ?phase= and ignoring unsafe paths', async () => {
+    const cardPath = 'docs/tasks/stage3/phase6/specs/editor.md';
+    expect(await resolve('/stage/3', { query: { phase: '6', card: cardPath } })).toEqual({
+      view: { type: 'stage', stage: 3 },
+      extras: {
+        nav: { ...nav, current: { stage: 3, phase: 6, other: false, boardPath: '' } },
+        docsRoot: 'docs/tasks',
+        phaseFilter: 6,
+        openCardPath: cardPath,
+      },
+    });
+    expect(
+      await resolve('/backlog', { query: { card: 'docs/tasks/unassigned/seeds/idea.md' } })
+    ).toEqual({
+      view: { type: 'pool' },
+      extras: {
+        nav: {
+          ...nav,
+          current: { stage: null, phase: null, other: false, backlog: true, boardPath: '' },
+        },
+        docsRoot: 'docs/tasks',
+        openCardPath: 'docs/tasks/unassigned/seeds/idea.md',
+      },
+    });
+    expect(
+      await resolve('', {
+        query: { path: 'docs/tasks/roadmap', card: 'docs/tasks/roadmap/specs/x.md' },
+      })
+    ).toEqual({
+      view: { type: 'board', path: 'docs/tasks/roadmap' },
+      extras: {
+        nav: {
+          ...nav,
+          current: { stage: null, phase: null, other: true, boardPath: 'docs/tasks/roadmap' },
+        },
+        docsRoot: 'docs/tasks',
+        openCardPath: 'docs/tasks/roadmap/specs/x.md',
+      },
+    });
+
+    // Preserves ?card= across legacy redirects.
+    expect(
+      await resolve('/stage/3/phase/6', { base: BASES[0], query: { card: cardPath } })
+    ).toEqual({
+      redirect: `${BASES[0]}/stage/3?phase=6&card=${encodeURIComponent(cardPath)}`,
+      permanent: true,
+    });
+    expect(
+      await resolve('', {
+        base: BASES[1],
+        query: { path: 'docs/tasks/stage3/phase6', card: cardPath },
+      })
+    ).toEqual({
+      redirect: `${BASES[1]}/stage/3?phase=6&card=${encodeURIComponent(cardPath)}`,
+      permanent: true,
+    });
+
+    // Rejects unsafe or blank ?card= values cleanly as null.
+    for (const invalid of [
+      undefined,
+      '',
+      '   ',
+      '/abs/path.md',
+      '../escape.md',
+      'docs/../escape.md',
+      'docs/./dot.md',
+      'docs//double.md',
+      'docs\\win.md',
+      'docs/nul\0.md',
+      'a'.repeat(1025),
+    ]) {
+      expect(tasksPageCardPath(invalid), String(invalid)).toBeNull();
+    }
+    expect(tasksPageCardPath(cardPath)).toBe(cardPath);
   });
 
   it('answers not found for a stage or phase that is not a positive number, projecting nothing', async () => {

@@ -6,7 +6,7 @@
  */
 import { pageHref } from '@stillpointlab/common-format/app';
 
-import { tasksPages } from '../pages.js';
+import { tasksPageCardPath, tasksPages } from '../pages.js';
 
 import type { TasksNavCurrent, TasksNavLinks, TasksNavState } from '../element/tasks-nav.js';
 import type { TasksNavProjection } from '../projection.js';
@@ -67,6 +67,36 @@ export function docsRootOf(extras: Record<string, unknown> | undefined): string 
 export function phaseFilterOf(extras: Record<string, unknown> | undefined): number | null {
   const value = extras?.phaseFilter;
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
+/** Optional open card path seeded from `?card=<relPath>` (or `null` when absent/invalid). */
+export function openCardPathOf(extras: Record<string, unknown> | undefined): string | null {
+  const value = extras?.openCardPath;
+  return typeof value === 'string' ? tasksPageCardPath(value) : null;
+}
+
+/** Build the page href for a view, preserving optional `?phase=` and adding/removing `?card=`. */
+export function viewHref(
+  base: string,
+  view: TasksShellView,
+  options: { phaseFilter?: number | null; cardPath?: string | null } = {}
+): string | null {
+  if (!view) return null;
+  const query: Record<string, string> = {};
+  if (view.type === 'stage') {
+    if (options.phaseFilter !== null && options.phaseFilter !== undefined) {
+      query.phase = String(options.phaseFilter);
+    }
+    if (options.cardPath) query.card = options.cardPath;
+    return pageHref(base, STAGE_PAGE, { stage: String(view.stage) }, query);
+  }
+  if (view.type === 'pool') {
+    if (options.cardPath) query.card = options.cardPath;
+    return pageHref(base, BACKLOG_PAGE, {}, query);
+  }
+  query.path = view.path;
+  if (options.cardPath) query.card = options.cardPath;
+  return pageHref(base, LANDING, {}, query);
 }
 
 /** A nav read through `project`, or `null` when it is not one. */

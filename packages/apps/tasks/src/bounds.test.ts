@@ -79,7 +79,14 @@ describe('tasksBounds.op: each limit at its edge', () => {
   });
 
   it('refuses the host’s ops, the shell’s, an unknown type and a non-object', () => {
-    for (const type of ['resolve', 'scan-references', 'read-file', 'refresh-stage']) {
+    for (const type of [
+      'resolve',
+      'scan-references',
+      'read-file',
+      'read-card-file',
+      'write-card-file',
+      'refresh-stage',
+    ]) {
       expect(opOk({ type, path: CARD }), type).toBe(false);
     }
     expect(opOk({ type: 'close-candidates', path: 'stage1/phase1' })).toBe(false);

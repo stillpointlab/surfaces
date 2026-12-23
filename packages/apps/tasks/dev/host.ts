@@ -135,6 +135,25 @@ export function attachHost(board: TaskBoard, nav: TasksNav): HarnessHost {
           ? ok({ content })
           : fail('NOT_FOUND', `No file at ${op.path as string}`);
       },
+      'read-card-file': (op) => {
+        const path = op.path as string;
+        const content = ws?.port.files()[path];
+        if (typeof content !== 'string') return fail('NOT_FOUND', `No file at ${path}`);
+        const change = ws?.port.changes().find((candidate) => candidate.path === path);
+        const baseContent = change ? (change.base ?? '') : content;
+        return ok({ content, baseContent });
+      },
+      'write-card-file': async (op) => {
+        if (!ws) return fail('HARNESS_NO_FILES', 'The harness has no files to write.');
+        const path = op.path as string;
+        const content = op.content as string;
+        if (typeof path !== 'string' || typeof content !== 'string') {
+          return fail('APP_OP_INVALID', 'write-card-file needs path and content');
+        }
+        const put = await ws.port.put([{ kind: 'write', path, content }]);
+        if (!put.ok) return put;
+        return withCard(path);
+      },
       'refresh-stage': (op) => {
         const stage = ws && stageOf(ws, op.stage as number);
         return stage ? ok({ stage }) : fail('NOT_FOUND', `No stage ${op.stage as number}`);
@@ -161,6 +180,7 @@ export function attachHost(board: TaskBoard, nav: TasksNav): HarnessHost {
     'edit-manifest',
     'fix-references',
     'set-current',
+    'write-card-file',
   ]);
 
   const answer = async (

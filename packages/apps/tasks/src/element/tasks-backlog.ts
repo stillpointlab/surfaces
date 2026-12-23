@@ -69,6 +69,7 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
   private listMutationInFlight = false;
 
   private selectedPath: string | null = null;
+  private _openCardPath: string | null = null;
   private pinnedPaths = new Set<string>();
   private pinnedHeights: Record<string, number> = {};
   private loadedCardContents = new Map<string, string>();
@@ -188,7 +189,28 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     if (hadPins && this.isConnected && this.state) this.render();
   }
 
-  /** Supply lazy-loaded full Markdown content for a pinned custom-height card (wired in Phase 3). */
+  /** The card currently open in the shell's editor pane (highlighted with `.is-open-doc`). */
+  get openCardPath(): string | null {
+    return this._openCardPath;
+  }
+
+  set openCardPath(path: string | null) {
+    if (this._openCardPath === path) return;
+    this._openCardPath = path;
+    if (this.isConnected && this.state) this.render();
+  }
+
+  /** Select (and expand) a backlog card by path, or clear selection with `null`. */
+  selectCard(path: string | null): void {
+    if (this.selectedPath === path) return;
+    this.selectedPath = path;
+    if (this.isConnected && this.state) {
+      this.render();
+      if (path !== null) this.scrollSelectedIntoView();
+    }
+  }
+
+  /** Supply lazy-loaded full Markdown content for a pinned custom-height card. */
   setCardContent(path: string, content: string): void {
     this.loadedCardContents.set(path, content);
     if (this.isConnected && this.state && this.pinnedPaths.has(path)) this.render();
@@ -579,7 +601,8 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
       this.requestCardContent(card.path);
     }
 
-    const classes = `backlog-row${card.tracked ? ' backlog-row--tracked' : ''}${isSelected ? ' selected' : ''}${isPinned ? ' is-pinned' : ''}${isExpanded ? ' is-expanded' : ''}${filtered ? ' backlog-row--filtered' : ''}`;
+    const isOpenDoc = this._openCardPath === card.path;
+    const classes = `backlog-row${card.tracked ? ' backlog-row--tracked' : ''}${isSelected ? ' selected' : ''}${isPinned ? ' is-pinned' : ''}${isExpanded ? ' is-expanded' : ''}${isOpenDoc ? ' is-open-doc' : ''}${filtered ? ' backlog-row--filtered' : ''}`;
 
     const dirtyBadge =
       !card.tracked && (card.dirty || hasUncommittedChange(card))

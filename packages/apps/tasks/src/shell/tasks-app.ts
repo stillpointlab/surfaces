@@ -3,19 +3,20 @@
  * `<spl-tasks-app>`: the tasks app's page around its elements (the app
  * contract's `AppShellElement`). A host gives it a base, a view, its state and
  * what the page embeds beside it (`extras`: the strip's state, the folder
- * boards go in, and any `?phase=` filter); the shell lays out the top bar
- * (back, the location, Refresh, Settings, and Check in when uncommitted changes
- * exist), the merged two-row Stage + Phase/Filter header (`<spl-tasks-nav>`,
- * phase filter pills, and `<spl-tasks-filter>`), and `<spl-task-board>` (or
- * the backlog placeholder / empty state).
+ * boards go in, any `?phase=` filter, and any `?card=` open document path); the
+ * shell lays out the top bar (back, the location, Refresh, Settings, and Check
+ * in when uncommitted changes exist), the merged two-row Stage + Phase/Filter
+ * header (`<spl-tasks-nav>`, phase filter pills, and `<spl-tasks-filter>`),
+ * `<spl-task-board>` / `<spl-tasks-backlog>`, and the responsive
+ * `<spl-card-editor-pane>` (`<md-editor>` + `<code-diff>`).
  *
  * What it does itself: Refresh asks the host `refresh`, then reads the nav and
- * the view again with `project`; after a dialog's change (`edit-manifest`,
- * `create-card`, `set-title`, `set-tags`, `move-file`, `fix-references`,
- * `add-tag`) it reads the view again; a pool reorder is sent with the view on
- * screen (`opView`); and the two ops that only read a view, `refresh-stage`
- * and `close-candidates`, are its own, answered through `project`, so they
- * never reach the host.
+ * the view again with `project`; after a dialog's or editor's change
+ * (`edit-manifest`, `create-card`, `set-title`, `set-tags`, `move-file`,
+ * `fix-references`, `add-tag`, `write-card-file`) it reads the view again; a
+ * pool reorder is sent with the view on screen (`opView`); and the two ops that
+ * only read a view, `refresh-stage` and `close-candidates`, are its own,
+ * answered through `project`, so they never reach the host.
  *
  * Check-in is the shell's too: it holds one `<checkin-review>`, takes the
  * board's `checkin-request` (or the top-bar Check in click), and opens the
@@ -29,6 +30,7 @@ import '../element/tag-filter.js';
 import '../element/task-board.js';
 import '../element/tasks-backlog.js';
 import '../element/tasks-nav.js';
+import './card-editor-pane.js';
 
 import { CHECKIN_ACCEPTED_EVENT } from '@stillpointlab/checkin-review-component';
 import {
@@ -43,13 +45,23 @@ import { defineElement } from '@stillpointlab/common-format/elements';
 import { html, render } from '@stillpointlab/common-format/html';
 
 import { checkinCountOf, checkinRequestOf } from '../checkinRequest.js';
-import { clearPinnedState } from '../element/card-expansion.js';
+import {
+  CARD_CONTENT_REQUEST_EVENT,
+  clearPinnedState,
+  EDIT_CARD_EVENT,
+  hasOpenModal,
+} from '../element/card-expansion.js';
 import { FILTER_CHANGE_EVENT, PHASE_FILTER_CHANGE_EVENT } from '../element/tag-filter.js';
 import { BOARD_SUMMARY_EVENT, CLOSE_REQUEST_EVENT } from '../element/task-board.js';
 import { BACKLOG_SUMMARY_EVENT } from '../element/tasks-backlog.js';
 import { TASKS_SHELL_OPS } from '../elementOps.js';
 import { emptyTagFilter, UNTAGGED_TAG } from '../tagFilter.js';
 
+import {
+  EDITOR_CLOSE_REQUEST_EVENT,
+  EDITOR_EXPAND_TOGGLE_EVENT,
+  EDITOR_SAVE_REQUEST_EVENT,
+} from './card-editor-pane.js';
 import {
   checkinContextOf,
   tasksCheckinFiles,
@@ -63,8 +75,10 @@ import {
   landingHref,
   leavesPage,
   navStateOf,
+  openCardPathOf,
   phaseFilterOf,
   tasksLinks,
+  viewHref,
 } from './links.js';
 import { shellStyles } from './shell.styles';
 
@@ -81,12 +95,16 @@ import type {
 } from '../element/task-board.js';
 import type { TaskBacklogSummary, TasksBacklog } from '../element/tasks-backlog.js';
 import type { TasksNav } from '../element/tasks-nav.js';
+import type { TaskBoardOps } from '../elementOps.js';
 import type { TagFilterGroup } from '../tagFilter.js';
 import type {
   SharedTaskBacklogState,
   SharedTaskBoardState,
+  SharedTaskCard,
+  SharedTaskKindDescriptor,
   SharedTaskStageState,
 } from '../types.js';
+import type { CardEditorMeta, CardEditorPane, CardEditorSaveDetail } from './card-editor-pane.js';
 import type { TasksShellView } from './links.js';
 import type { CheckinAccepted, CheckinReview } from '@stillpointlab/checkin-review-component';
 import type {
@@ -106,6 +124,14 @@ import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
  */
 export const NAVIGATE_EVENT = 'navigate';
 
+/** Viewport width threshold (px) for side-by-side split vs in-place full-view editor. */
+export const SPLIT_BREAKPOINT_PX = 1100;
+
+/** Default left-pane percentage in side-by-side split mode (54% board / 46% editor). */
+export const DEFAULT_SPLIT_PERCENT = 54;
+export const MIN_SPLIT_PERCENT = 28;
+export const MAX_SPLIT_PERCENT = 72;
+
 /** The `navigate` event's detail. */
 export interface TasksNavigate {
   href: string;
@@ -113,9 +139,9 @@ export interface TasksNavigate {
 
 /**
  * The ops after which the shell reads the view again: those whose change the
- * board behind a dialog shows, and those that write a file beside the card they
- * name (the pool's order on a move out of it, other cards' links, the manifest's
- * tags), whose marks the count and the check-in would otherwise miss.
+ * board behind a dialog or editor shows, and those that write a file beside the
+ * card they name (the pool's order on a move out of it, other cards' links, the
+ * manifest's tags), whose marks the count and the check-in would otherwise miss.
  */
 const READS_THE_BOARD_AGAIN: ReadonlySet<string> = new Set([
   'edit-manifest',
@@ -125,6 +151,7 @@ const READS_THE_BOARD_AGAIN: ReadonlySet<string> = new Set([
   'move-file',
   'fix-references',
   'add-tag',
+  'write-card-file',
 ]);
 
 /** The elements' ops the shell answers itself, through `project`. */
@@ -140,6 +167,8 @@ type NotificationType = 'info' | 'success' | 'warning' | 'error';
 
 /** What the body shows: a phase's board, a stage's matrix, the backlog pool, the empty state, or nothing known. */
 type Body = 'board' | 'stage' | 'pool' | 'empty' | 'missing';
+
+type WorkspaceLayout = 'board' | 'split' | 'in-place';
 
 type ClaimedOp = { type: string } & Record<string, unknown>;
 
@@ -186,6 +215,17 @@ function formatCardCounter(
   return `Showing ${visible} of ${total}`;
 }
 
+function baseNameOf(path: string): string {
+  const slash = path.lastIndexOf('/');
+  const file = slash === -1 ? path : path.slice(slash + 1);
+  return file.replace(/\.(md|markdown)$/i, '') || path;
+}
+
+function clampSplitPercent(pct: number): number {
+  if (!Number.isFinite(pct)) return DEFAULT_SPLIT_PERCENT;
+  return Math.max(MIN_SPLIT_PERCENT, Math.min(MAX_SPLIT_PERCENT, Math.round(pct * 10) / 10));
+}
+
 function computeTagCounts(state: unknown, body: Body): Record<string, number> {
   const counts: Record<string, number> = {};
   const addCards = (cards: readonly { tags?: readonly string[] }[] | undefined): void => {
@@ -218,6 +258,39 @@ function computeTagCounts(state: unknown, body: Body): Record<string, number> {
   return counts;
 }
 
+function findCardAndKinds(
+  state: unknown,
+  body: Body,
+  path: string
+): { card: SharedTaskCard | null; kinds: readonly SharedTaskKindDescriptor[] } {
+  if (!state || typeof state !== 'object') return { card: null, kinds: [] };
+  const kinds = Array.isArray((state as { kinds?: unknown }).kinds)
+    ? (state as { kinds: SharedTaskKindDescriptor[] }).kinds
+    : [];
+  const search = (cards: readonly SharedTaskCard[] | undefined): SharedTaskCard | null =>
+    Array.isArray(cards) ? (cards.find((candidate) => candidate.path === path) ?? null) : null;
+
+  if (body === 'stage') {
+    const stageState = state as Partial<SharedTaskStageState>;
+    if (Array.isArray(stageState.phases)) {
+      for (const phase of stageState.phases) {
+        const found = search(phase.cards);
+        if (found) return { card: found, kinds };
+      }
+    }
+    return { card: search(stageState.pool?.cards), kinds };
+  }
+  if (body === 'board') {
+    const boardState = state as Partial<SharedTaskBoardState>;
+    return { card: search(boardState.cards) ?? search(boardState.pool?.cards), kinds };
+  }
+  if (body === 'pool') {
+    const poolState = state as Partial<SharedTaskBacklogState>;
+    return { card: search(poolState.pool?.cards), kinds };
+  }
+  return { card: null, kinds };
+}
+
 export class TasksApp extends HTMLElement implements AppShellElement {
   private input: AppShellInput | null = null;
   /** The input changed since it was last painted. */
@@ -227,12 +300,17 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   /** What the layout was built for: the body, the view, whether it had state, the empty state's folder. */
   private shown: string | null = null;
   private bar: HTMLElement | null = null;
+  private headerSection: HTMLElement | null = null;
+  private workspaceEl: HTMLElement | null = null;
+  private splitDivider: HTMLElement | null = null;
+  private editorPane: CardEditorPane | null = null;
   private board: TaskBoard | null = null;
   private backlog: TasksBacklog | null = null;
   private strip: TasksNav | null = null;
   private filterEl: TasksFilter | null = null;
   private review: CheckinReview | null = null;
   private shortcutsDialog: ModalDialog | null = null;
+  private unsavedDialog: ModalDialog | null = null;
   private pendingAppMenu = false;
 
   private refreshing = false;
@@ -243,9 +321,25 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   private topBarCheckin: TaskBoardCheckinRequest | null = null;
   private topBarChangedCount = 0;
 
+  private openCardPath: string | null = null;
+  private lastExtrasOpenCard: string | null = null;
+  private editorExpanded = false;
+  private splitPercent = DEFAULT_SPLIT_PERCENT;
+
+  private pendingUnsavedAction: (() => void) | null = null;
+  private pendingUnsavedCancel: (() => void) | null = null;
+  private unsavedActionHandled = false;
+
+  /** Lazy full-content cache for resized pinned cards (refreshed on Save, cleared on Refresh). */
+  private readonly cardContentCache = new Map<string, string>();
+  private readonly cardContentInFlight = new Set<string>();
+
   /** Issue order of the reads: only the newest may settle what it read (Context Manager's rule). */
   private viewReads = 0;
   private navReads = 0;
+  private cardReads = 0;
+
+  private resizeObserver: ResizeObserver | null = null;
 
   whenReady(): Promise<void> {
     return this.ready.whenReady();
@@ -290,12 +384,24 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.addEventListener(APP_OP_EVENT, this.claimOps, true);
     // And so it takes the board's check-in request before a host's listener hears it.
     this.addEventListener(CHECKIN_REQUEST_EVENT, this.openCheckin, true);
+    this.addEventListener(NAVIGATE_EVENT, this.guardChildNavigate, true);
     this.addEventListener(CLOSE_REQUEST_EVENT, this.handleCloseRequest, true);
     this.addEventListener(FILTER_CHANGE_EVENT, this.handleFilterChange);
     this.addEventListener(PHASE_FILTER_CHANGE_EVENT, this.handlePhaseFilterChange);
     this.addEventListener(BOARD_SUMMARY_EVENT, this.handleBoardSummary);
     this.addEventListener(BACKLOG_SUMMARY_EVENT, this.handleBacklogSummary);
     this.addEventListener(CHECKIN_ACCEPTED_EVENT, this.checkinAccepted);
+    this.addEventListener(EDIT_CARD_EVENT, this.handleEditCard);
+    this.addEventListener(CARD_CONTENT_REQUEST_EVENT, this.handleCardContentRequest);
+    this.addEventListener(EDITOR_CLOSE_REQUEST_EVENT, this.handleEditorCloseRequest);
+    this.addEventListener(EDITOR_SAVE_REQUEST_EVENT, this.handleEditorSaveRequest);
+    this.addEventListener(EDITOR_EXPAND_TOGGLE_EVENT, this.handleEditorExpandToggle);
+    document.addEventListener('keydown', this.handleDocumentKeyDown, true);
+    window.addEventListener('resize', this.handleViewportResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(this.handleViewportResize);
+      this.resizeObserver.observe(this);
+    }
     this.refresh();
   }
 
@@ -304,12 +410,22 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.removeEventListener('options-menu-select', this.handleAppMenuSelect);
     this.removeEventListener(APP_OP_EVENT, this.claimOps, true);
     this.removeEventListener(CHECKIN_REQUEST_EVENT, this.openCheckin, true);
+    this.removeEventListener(NAVIGATE_EVENT, this.guardChildNavigate, true);
     this.removeEventListener(CLOSE_REQUEST_EVENT, this.handleCloseRequest, true);
     this.removeEventListener(FILTER_CHANGE_EVENT, this.handleFilterChange);
     this.removeEventListener(PHASE_FILTER_CHANGE_EVENT, this.handlePhaseFilterChange);
     this.removeEventListener(BOARD_SUMMARY_EVENT, this.handleBoardSummary);
     this.removeEventListener(BACKLOG_SUMMARY_EVENT, this.handleBacklogSummary);
     this.removeEventListener(CHECKIN_ACCEPTED_EVENT, this.checkinAccepted);
+    this.removeEventListener(EDIT_CARD_EVENT, this.handleEditCard);
+    this.removeEventListener(CARD_CONTENT_REQUEST_EVENT, this.handleCardContentRequest);
+    this.removeEventListener(EDITOR_CLOSE_REQUEST_EVENT, this.handleEditorCloseRequest);
+    this.removeEventListener(EDITOR_SAVE_REQUEST_EVENT, this.handleEditorSaveRequest);
+    this.removeEventListener(EDITOR_EXPAND_TOGGLE_EVENT, this.handleEditorExpandToggle);
+    document.removeEventListener('keydown', this.handleDocumentKeyDown, true);
+    window.removeEventListener('resize', this.handleViewportResize);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     this.ready.begin();
   }
 
@@ -332,6 +448,8 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     const view = viewOf(input);
     const body = bodyOf(view);
     const extrasPhase = body === 'stage' ? phaseFilterOf(input.extras) : null;
+    const extrasOpenCard =
+      body === 'stage' || body === 'board' || body === 'pool' ? openCardPathOf(input.extras) : null;
     // A new page gets new elements, as a page load gave them: a board reads its
     // variant once, and keeps no filter or selection from another view.
     const shown = JSON.stringify([
@@ -342,13 +460,18 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     ]);
     const hasFilter =
       (body === 'stage' || body === 'board' || body === 'pool') && input.state !== null;
+    const rebuilt = shown !== this.shown || !this.bar;
 
-    if (shown !== this.shown || !this.bar) {
+    if (rebuilt) {
       this.activePhaseFilter = extrasPhase;
       this.lastExtrasPhaseFilter = extrasPhase;
       this.activeTagFilter = emptyTagFilter();
       this.topBarCheckin = null;
       this.topBarChangedCount = 0;
+      this.openCardPath = null;
+      this.lastExtrasOpenCard = extrasOpenCard;
+      this.editorExpanded = false;
+      this.cardReads++;
 
       render(
         this,
@@ -361,7 +484,22 @@ export class TasksApp extends HTMLElement implements AppShellElement {
                 ${hasFilter ? html`<spl-tasks-filter></spl-tasks-filter>` : html``}
               </div>
             </section>
-            ${this.bodyHtml(body, input)}
+            <div class="tasks-workspace" data-layout="board">
+              ${this.bodyHtml(body, input)}
+              <div
+                class="tasks-split-divider"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize board and editor panes"
+                aria-valuemin="${String(MIN_SPLIT_PERCENT)}"
+                aria-valuemax="${String(MAX_SPLIT_PERCENT)}"
+                aria-valuenow="${String(Math.round(this.splitPercent))}"
+                title="Drag to resize · Double-click to reset"
+                tabindex="0"
+                hidden
+              ></div>
+              <spl-card-editor-pane class="tasks-editor-pane" hidden></spl-card-editor-pane>
+            </div>
           </div>`
       );
       if (!this.styleElement) {
@@ -369,15 +507,33 @@ export class TasksApp extends HTMLElement implements AppShellElement {
         this.styleElement.textContent = shellStyles;
       }
       this.prepend(this.styleElement);
-      // The review and shortcuts modal outlive the layout: they go back after each repaint.
+      // The review and modal dialogs outlive the layout: they go back after each repaint.
       this.review ??= document.createElement('checkin-review') as CheckinReview;
       this.append(this.review);
       if (this.shortcutsDialog) this.append(this.shortcutsDialog);
+      if (this.unsavedDialog) this.append(this.unsavedDialog);
       this.bar = this.querySelector<HTMLElement>(':scope > .tasks-topbar');
-      this.board = this.querySelector<TaskBoard>(':scope > .board-layout > spl-task-board');
-      this.backlog = this.querySelector<TasksBacklog>(':scope > .board-layout > spl-tasks-backlog');
+      this.headerSection = this.querySelector<HTMLElement>(
+        ':scope > .board-layout > .tasks-header-section'
+      );
+      this.workspaceEl = this.querySelector<HTMLElement>(
+        ':scope > .board-layout > .tasks-workspace'
+      );
+      this.splitDivider = this.querySelector<HTMLElement>(
+        ':scope > .board-layout > .tasks-workspace > .tasks-split-divider'
+      );
+      this.editorPane = this.querySelector<CardEditorPane>(
+        ':scope > .board-layout > .tasks-workspace > spl-card-editor-pane'
+      );
+      this.board = this.querySelector<TaskBoard>(
+        ':scope > .board-layout > .tasks-workspace > spl-task-board'
+      );
+      this.backlog = this.querySelector<TasksBacklog>(
+        ':scope > .board-layout > .tasks-workspace > spl-tasks-backlog'
+      );
       this.strip = this.querySelector<TasksNav>(':scope > .board-layout spl-tasks-nav');
       this.filterEl = this.querySelector<TasksFilter>(':scope > .board-layout spl-tasks-filter');
+      this.wireDivider();
       this.shown = shown;
       this.settingsUnavailable = false;
     } else if (body === 'stage' && extrasPhase !== this.lastExtrasPhaseFilter) {
@@ -422,6 +578,44 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       this.topBarCheckin = null;
       this.topBarChangedCount = 0;
       this.paintBar();
+    }
+
+    // Sync ?card=<relPath> from URL extras (initial load / reload / browser Back).
+    if (rebuilt) {
+      if (extrasOpenCard !== null && input.state !== null) {
+        this.applyOpenCard(extrasOpenCard, { syncUrl: false, selectOnBoard: true });
+      } else {
+        this.syncWorkspaceLayout();
+      }
+    } else if (extrasOpenCard !== this.lastExtrasOpenCard) {
+      this.lastExtrasOpenCard = extrasOpenCard;
+      if (extrasOpenCard !== this.openCardPath) {
+        if (this.editorPane?.isDirty) {
+          const restorePath = this.openCardPath;
+          this.guardUnsaved(
+            () => {
+              if (extrasOpenCard !== null) {
+                this.applyOpenCard(extrasOpenCard, { syncUrl: false, selectOnBoard: true });
+              } else {
+                this.closeCard({ syncUrl: false });
+              }
+            },
+            () => {
+              if (restorePath !== null) {
+                this.lastExtrasOpenCard = restorePath;
+                this.syncCardUrl(restorePath);
+              }
+            }
+          );
+        } else if (extrasOpenCard !== null) {
+          this.applyOpenCard(extrasOpenCard, { syncUrl: false, selectOnBoard: true });
+        } else {
+          this.closeCard({ syncUrl: false });
+        }
+      }
+    } else if (this.openCardPath !== null) {
+      this.editorPane?.updateMeta(this.cardMetaFor(this.openCardPath));
+      this.syncWorkspaceLayout();
     }
   }
 
@@ -581,6 +775,413 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     );
   }
 
+  // ---- Responsive split ↔ in-place editor & divider ---------------------------
+
+  private isWideViewport(): boolean {
+    const rectWidth = this.getBoundingClientRect().width;
+    const width = rectWidth > 0 ? rectWidth : window.innerWidth;
+    return width >= SPLIT_BREAKPOINT_PX;
+  }
+
+  private effectiveLayout(): WorkspaceLayout {
+    if (this.openCardPath === null) return 'board';
+    return this.isWideViewport() && !this.editorExpanded ? 'split' : 'in-place';
+  }
+
+  private backLabelForView(): string {
+    const view = this.view();
+    if (view?.type === 'stage') return `Stage ${view.stage}`;
+    if (view?.type === 'pool') return 'Backlog';
+    return 'board';
+  }
+
+  private syncWorkspaceLayout(): void {
+    const layout = this.effectiveLayout();
+    const wide = this.isWideViewport();
+    const isFullDoc = layout === 'in-place';
+    const isSplit = layout === 'split';
+
+    if (this.workspaceEl) {
+      this.workspaceEl.dataset.layout = layout;
+      this.workspaceEl.classList.toggle('is-split', isSplit);
+      this.workspaceEl.classList.toggle('is-in-place', isFullDoc);
+      this.workspaceEl.style.setProperty('--tasks-split-left', `${this.splitPercent}%`);
+    }
+    if (this.headerSection) this.headerSection.hidden = isFullDoc;
+    if (this.board) this.board.hidden = isFullDoc;
+    if (this.backlog) this.backlog.hidden = isFullDoc;
+    if (this.splitDivider) {
+      this.splitDivider.hidden = !isSplit;
+      this.splitDivider.setAttribute('aria-valuenow', String(Math.round(this.splitPercent)));
+    }
+    if (this.editorPane) {
+      this.editorPane.hidden = layout === 'board';
+      this.editorPane.setChrome({
+        layout: isSplit ? 'split' : 'in-place',
+        backLabel: this.backLabelForView(),
+        canExpand: wide,
+        expanded: this.editorExpanded,
+      });
+    }
+  }
+
+  private readonly handleViewportResize = (): void => {
+    if (this.openCardPath === null) return;
+    this.syncWorkspaceLayout();
+  };
+
+  private wireDivider(): void {
+    const divider = this.splitDivider;
+    if (!divider) return;
+
+    divider.addEventListener('dblclick', () => {
+      this.setSplitPercent(DEFAULT_SPLIT_PERCENT);
+    });
+
+    divider.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (this.effectiveLayout() !== 'split') return;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        this.setSplitPercent(this.splitPercent - 2);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        this.setSplitPercent(this.splitPercent + 2);
+      } else if (event.key === 'Home' || event.key === '0') {
+        event.preventDefault();
+        this.setSplitPercent(DEFAULT_SPLIT_PERCENT);
+      }
+    });
+
+    divider.addEventListener('pointerdown', (event: PointerEvent) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      if (this.effectiveLayout() !== 'split' || !this.workspaceEl) return;
+      const ws = this.workspaceEl;
+      const rect = ws.getBoundingClientRect();
+      if (rect.width <= 0) return;
+
+      event.preventDefault();
+      try {
+        divider.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Synthetic pointer events in tests may not have an active pointer id.
+      }
+      divider.classList.add('is-dragging');
+      document.body.classList.add('is-resizing-split');
+      const pointerId = event.pointerId ?? 0;
+
+      const onMove = (moveEvent: PointerEvent): void => {
+        if ((moveEvent.pointerId ?? 0) !== pointerId) return;
+        const pct = ((moveEvent.clientX - rect.left) / rect.width) * 100;
+        this.setSplitPercent(pct);
+      };
+
+      const finish = (upEvent: PointerEvent): void => {
+        if ((upEvent.pointerId ?? 0) !== pointerId) return;
+        divider.classList.remove('is-dragging');
+        document.body.classList.remove('is-resizing-split');
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', finish);
+        document.removeEventListener('pointercancel', finish);
+        try {
+          divider.releasePointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore if pointer capture wasn't active.
+        }
+      };
+
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', finish);
+      document.addEventListener('pointercancel', finish);
+    });
+  }
+
+  private setSplitPercent(pct: number): void {
+    this.splitPercent = clampSplitPercent(pct);
+    this.workspaceEl?.style.setProperty('--tasks-split-left', `${this.splitPercent}%`);
+    this.splitDivider?.setAttribute('aria-valuenow', String(Math.round(this.splitPercent)));
+  }
+
+  // ---- Card document open / save / close / unsaved guard ----------------------
+
+  private kindMetaFor(kindId: string): { kindBadge: string; kindLabel: string } {
+    const view = this.view();
+    const { kinds } = findCardAndKinds(this.input?.state, bodyOf(view), '');
+    const match = kinds.find((k) => k.id === kindId);
+    const kindBadge = match?.badge ?? kindId.slice(0, 2);
+    const kindLabel = match?.label ?? kindId;
+    return { kindBadge, kindLabel };
+  }
+
+  private cardMetaFor(path: string): CardEditorMeta {
+    const view = this.view();
+    const { card, kinds } = findCardAndKinds(this.input?.state, bodyOf(view), path);
+    if (!card) {
+      return { path, title: baseNameOf(path) };
+    }
+    const kind = kinds.find((k) => k.id === card.kind);
+    return {
+      path: card.path,
+      title: card.frontmatterTitle ?? card.title ?? baseNameOf(card.path),
+      kindBadge: kind?.badge ?? card.kind.slice(0, 2),
+      kindLabel: kind?.label ?? card.kind,
+    };
+  }
+
+  private openCard(path: string, options: { syncUrl: boolean; selectOnBoard: boolean }): void {
+    if (path === this.openCardPath) {
+      if (options.selectOnBoard) {
+        this.board?.selectCard(path);
+        this.backlog?.selectCard(path);
+      }
+      this.syncWorkspaceLayout();
+      return;
+    }
+    if (this.editorPane?.isDirty) {
+      this.guardUnsaved(() => this.applyOpenCard(path, options));
+      return;
+    }
+    this.applyOpenCard(path, options);
+  }
+
+  private applyOpenCard(path: string, options: { syncUrl: boolean; selectOnBoard: boolean }): void {
+    this.openCardPath = path;
+    if (options.syncUrl) this.lastExtrasOpenCard = path;
+
+    if (this.board) {
+      this.board.openCardPath = path;
+      if (options.selectOnBoard) this.board.selectCard(path);
+    }
+    if (this.backlog) {
+      this.backlog.openCardPath = path;
+      if (options.selectOnBoard) this.backlog.selectCard(path);
+    }
+
+    this.editorPane?.beginLoading(this.cardMetaFor(path));
+    this.syncWorkspaceLayout();
+    if (options.syncUrl) this.syncCardUrl(path);
+
+    void this.loadCardDocument(path);
+  }
+
+  private async loadCardDocument(path: string): Promise<void> {
+    const read = ++this.cardReads;
+    const res = await requestOp<TaskBoardOps, 'read-card-file'>(this, {
+      type: 'read-card-file',
+      path,
+    });
+    if (read !== this.cardReads || this.openCardPath !== path) return;
+    if (!res.ok) {
+      reportError('Failed to load task card document', res);
+      this.editorPane?.setError(res.message || 'Could not load card document.');
+      return;
+    }
+    this.cardContentCache.set(path, res.content);
+    this.editorPane?.setDocument({
+      path,
+      content: res.content,
+      baseContent: res.baseContent ?? null,
+      meta: this.cardMetaFor(path),
+    });
+  }
+
+  private closeCard(options: { syncUrl: boolean }): void {
+    if (this.openCardPath === null) return;
+    this.cardReads++;
+    this.openCardPath = null;
+    this.editorExpanded = false;
+    if (options.syncUrl) this.lastExtrasOpenCard = null;
+    if (this.board) this.board.openCardPath = null;
+    if (this.backlog) this.backlog.openCardPath = null;
+    this.editorPane?.reset();
+    this.syncWorkspaceLayout();
+    if (options.syncUrl) this.syncCardUrl(null);
+  }
+
+  private requestCloseEditor(): void {
+    if (this.openCardPath === null) return;
+    if (this.editorPane?.isDirty) {
+      this.guardUnsaved(() => this.closeCard({ syncUrl: true }));
+      return;
+    }
+    this.closeCard({ syncUrl: true });
+  }
+
+  private syncCardUrl(cardPath: string | null): void {
+    if (!this.input) return;
+    const view = this.view();
+    if (!view) return;
+    const href = viewHref(this.input.base, view, {
+      phaseFilter: view.type === 'stage' ? this.activePhaseFilter : null,
+      cardPath,
+    });
+    if (href) this.navigate(href);
+  }
+
+  private async saveOpenCard(path: string, content: string): Promise<boolean> {
+    if (!this.editorPane || this.openCardPath !== path || this.editorPane.isSaving) return false;
+    this.editorPane.setSaving(true);
+    const readsBefore = this.viewReads;
+    const res = await requestOp<TaskBoardOps, 'write-card-file'>(this, {
+      type: 'write-card-file',
+      path,
+      content,
+    });
+    if (!res.ok) {
+      if (this.openCardPath === path) this.editorPane.setSaving(false);
+      reportError('Failed to save task card document', res);
+      this.notify(res.message || 'Could not save card.', 'error');
+      return false;
+    }
+
+    this.cardContentCache.set(path, content);
+    this.board?.setCardContent(path, content);
+    this.backlog?.setCardContent(path, content);
+
+    const savedCard = res.card;
+    const meta: Partial<CardEditorMeta> = savedCard
+      ? {
+          path: savedCard.path,
+          title: savedCard.frontmatterTitle ?? savedCard.title ?? baseNameOf(savedCard.path),
+          ...this.kindMetaFor(savedCard.kind),
+        }
+      : this.cardMetaFor(path);
+    if (this.openCardPath === path) {
+      this.editorPane.markSaved(content, meta);
+    }
+
+    // Re-project the board if the host did not already trigger learn('write-card-file').
+    if (this.viewReads === readsBefore) {
+      const viewType = this.view()?.type;
+      if (viewType === 'board' || viewType === 'stage' || viewType === 'pool') {
+        void this.readViewAgain();
+      }
+    }
+    this.notify('Saved.', 'success');
+    return true;
+  }
+
+  private guardUnsaved(onProceed: () => void, onCancel?: () => void): void {
+    this.pendingUnsavedAction = onProceed;
+    this.pendingUnsavedCancel = onCancel ?? null;
+    this.unsavedActionHandled = false;
+
+    const title = this.editorPane?.cardTitle || baseNameOf(this.openCardPath ?? '');
+    if (!this.unsavedDialog) {
+      const dialog = document.createElement('modal-dialog') as ModalDialog;
+      dialog.id = 'tasks-unsaved-dialog';
+      dialog.setAttribute('title', 'Unsaved changes');
+      dialog.addEventListener('modal-closed', () => {
+        const cancel = this.pendingUnsavedCancel;
+        const handled = this.unsavedActionHandled;
+        this.pendingUnsavedAction = null;
+        this.pendingUnsavedCancel = null;
+        this.unsavedActionHandled = false;
+        if (!handled) cancel?.();
+      });
+      this.unsavedDialog = dialog;
+    }
+
+    render(
+      this.unsavedDialog,
+      html`
+        <div slot="body">
+          <p class="tasks-unsaved-message">
+            You have unsaved changes to <strong>${title}</strong>. What would you like to do?
+          </p>
+        </div>
+        <div slot="footer" class="tasks-unsaved-footer">
+          <button type="button" class="tasks-modal-btn" id="tasks-unsaved-keep">
+            Keep editing
+          </button>
+          <button type="button" class="tasks-modal-btn tasks-modal-btn--danger" id="tasks-unsaved-discard">
+            Discard changes
+          </button>
+          <button type="button" class="tasks-modal-btn tasks-modal-btn--primary" id="tasks-unsaved-save">
+            Save &amp; continue
+          </button>
+        </div>`
+    );
+
+    const dialog = this.unsavedDialog;
+    dialog
+      .querySelector<HTMLButtonElement>('#tasks-unsaved-keep')
+      ?.addEventListener('click', () => {
+        dialog.close();
+      });
+    dialog
+      .querySelector<HTMLButtonElement>('#tasks-unsaved-discard')
+      ?.addEventListener('click', () => {
+        const action = this.pendingUnsavedAction;
+        this.unsavedActionHandled = true;
+        dialog.close();
+        action?.();
+      });
+    dialog
+      .querySelector<HTMLButtonElement>('#tasks-unsaved-save')
+      ?.addEventListener('click', () => {
+        void this.confirmUnsavedSave();
+      });
+
+    if (dialog.parentNode !== this) this.append(dialog);
+    dialog.open();
+  }
+
+  private async confirmUnsavedSave(): Promise<void> {
+    const dialog = this.unsavedDialog;
+    const pane = this.editorPane;
+    const path = this.openCardPath;
+    if (!dialog || !pane || !path) return;
+
+    const buttons = [...dialog.querySelectorAll<HTMLButtonElement>('button')];
+    for (const btn of buttons) btn.disabled = true;
+    const saved = await this.saveOpenCard(path, pane.currentContent);
+    for (const btn of buttons) btn.disabled = false;
+
+    if (saved) {
+      const action = this.pendingUnsavedAction;
+      this.unsavedActionHandled = true;
+      dialog.close();
+      action?.();
+    } else {
+      dialog.close();
+    }
+  }
+
+  // ---- Lazy full content for resized pinned cards -----------------------------
+
+  private readonly handleCardContentRequest = (event: Event): void => {
+    const detail = (event as CustomEvent<{ path?: string }>).detail;
+    const path = detail?.path;
+    if (typeof path !== 'string' || path === '') return;
+
+    const cached = this.cardContentCache.get(path);
+    if (cached !== undefined) {
+      queueMicrotask(() => {
+        if (!this.isConnected) return;
+        this.board?.setCardContent(path, cached);
+        this.backlog?.setCardContent(path, cached);
+      });
+      return;
+    }
+
+    if (this.cardContentInFlight.has(path)) return;
+    this.cardContentInFlight.add(path);
+    void (async () => {
+      try {
+        const res = await requestOp<TaskBoardOps, 'read-card-file'>(this, {
+          type: 'read-card-file',
+          path,
+        });
+        if (!res.ok || !this.isConnected) return;
+        this.cardContentCache.set(path, res.content);
+        this.board?.setCardContent(path, res.content);
+        this.backlog?.setCardContent(path, res.content);
+      } finally {
+        this.cardContentInFlight.delete(path);
+      }
+    })();
+  };
+
   // ---- Refresh and reads -----------------------------------------------------------
 
   /** Refresh: the host brings the instance up to date, then the nav and the view are read again. */
@@ -594,6 +1195,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
         this.notify(res.message || 'Could not refresh.', 'error');
         return;
       }
+      this.cardContentCache.clear();
       await Promise.all([
         this.readNavAgain(),
         this.view() === null ? Promise.resolve() : this.readViewAgain(),
@@ -630,6 +1232,9 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       if (!this.backlog) return;
       this.backlog.setState(res.state as SharedTaskBacklogState);
       this.syncBacklogSummary(this.backlog.getSummary());
+      if (this.openCardPath !== null) {
+        this.editorPane?.updateMeta(this.cardMetaFor(this.openCardPath));
+      }
       this.reviewFollows();
       return;
     }
@@ -637,6 +1242,9 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     if (view.type === 'stage') this.board.setStageState(res.state as SharedTaskStageState);
     else this.board.setState(res.state as SharedTaskBoardState);
     this.syncSummary(this.board.getSummary());
+    if (this.openCardPath !== null) {
+      this.editorPane?.updateMeta(this.cardMetaFor(this.openCardPath));
+    }
     this.reviewFollows();
   }
 
@@ -785,7 +1393,49 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     review.setFiles(tasksCheckinFiles(request));
   }
 
-  // ---- Header & element events -------------------------------------------------------
+  // ---- Header, editor & element events -----------------------------------------------
+
+  private readonly handleEditCard = (event: Event): void => {
+    const detail = (event as CustomEvent<{ path?: string }>).detail;
+    const path = detail?.path;
+    if (typeof path !== 'string' || path === '') return;
+    event.stopPropagation();
+    this.openCard(path, { syncUrl: true, selectOnBoard: true });
+  };
+
+  private readonly handleEditorCloseRequest = (event: Event): void => {
+    if (event.target !== this.editorPane) return;
+    event.stopPropagation();
+    this.requestCloseEditor();
+  };
+
+  private readonly handleEditorSaveRequest = (event: Event): void => {
+    if (event.target !== this.editorPane) return;
+    event.stopPropagation();
+    const detail = (event as CustomEvent<CardEditorSaveDetail>).detail;
+    if (!detail || typeof detail.path !== 'string' || typeof detail.content !== 'string') return;
+    void this.saveOpenCard(detail.path, detail.content);
+  };
+
+  private readonly handleEditorExpandToggle = (event: Event): void => {
+    if (event.target !== this.editorPane) return;
+    event.stopPropagation();
+    this.editorExpanded = !this.editorExpanded;
+    this.syncWorkspaceLayout();
+  };
+
+  private readonly handleDocumentKeyDown = (event: KeyboardEvent): void => {
+    if (!this.isConnected || this.openCardPath === null) return;
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      this.editorPane?.requestSave();
+      return;
+    }
+    if (event.key === 'Escape' && !event.defaultPrevented && !hasOpenModal()) {
+      event.preventDefault();
+      this.requestCloseEditor();
+    }
+  };
 
   private readonly handleCloseRequest = (event: Event): void => {
     if (event.target === this) return;
@@ -841,6 +1491,19 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     );
   }
 
+  /** Guard child-initiated `navigate` events (e.g., nav board switcher) when the editor has unsaved changes. */
+  private readonly guardChildNavigate = (event: Event): void => {
+    if (event.target === this || !this.editorPane?.isDirty) return;
+    const href = (event as CustomEvent<TasksNavigate>).detail?.href;
+    if (typeof href !== 'string' || href === '') return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.guardUnsaved(() => {
+      this.closeCard({ syncUrl: false });
+      this.navigate(href);
+    });
+  };
+
   /** Ask the host to go to `href`; whether it goes is the host's. */
   private navigate(href: string): boolean {
     return !this.dispatchEvent(
@@ -869,7 +1532,16 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     // A followed link is the host's to navigate: it claims `navigate`, or the browser follows it.
     const link = target.closest<HTMLAnchorElement>('a[href]');
     if (!link || !this.contains(link) || !followsInPlace(event, link)) return;
-    if (this.navigate(link.getAttribute('href')!)) event.preventDefault();
+    const href = link.getAttribute('href')!;
+    if (this.editorPane?.isDirty) {
+      event.preventDefault();
+      this.guardUnsaved(() => {
+        this.closeCard({ syncUrl: false });
+        this.navigate(href);
+      });
+      return;
+    }
+    if (this.navigate(href)) event.preventDefault();
   };
 
   /** Settings is the board's dialog; with no state to edit, the button says so. */

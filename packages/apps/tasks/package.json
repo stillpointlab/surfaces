@@ -11,6 +11,7 @@
     "./src/element/tasks-backlog.ts",
     "./src/element/tasks-nav.ts",
     "./src/shell/index.ts",
+    "./src/shell/card-editor-pane.ts",
     "./src/shell/tasks-app.ts",
     "./dist/element.js",
     "./dist/element.cjs",
@@ -75,7 +76,9 @@
   },
   "dependencies": {
     "@stillpointlab/checkin-review-component": "*",
+    "@stillpointlab/code-format": "*",
     "@stillpointlab/common-format": "*",
+    "@stillpointlab/md-format": "*",
     "@stillpointlab/modal-dialog-component": "*",
     "@stillpointlab/spl-icon-component": "*",
     "yaml": "^2.9.0",

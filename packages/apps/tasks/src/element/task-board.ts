@@ -103,6 +103,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
   private listMutationInFlight = false;
 
   private selectedPath: string | null = null;
+  private _openCardPath: string | null = null;
   private selectedEmptyCell: { phase: number; columnId: string } | null = null;
   private pinnedPaths = new Set<string>();
   private pinnedHeights: Record<string, number> = {};
@@ -239,7 +240,29 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     if (hadPins && this.isConnected && this.hasState()) this.render();
   }
 
-  /** Supply lazy-loaded full Markdown content for a pinned custom-height card (wired in Phase 3). */
+  /** The card currently open in the shell's editor pane (highlighted with `.is-open-doc`). */
+  get openCardPath(): string | null {
+    return this._openCardPath;
+  }
+
+  set openCardPath(path: string | null) {
+    if (this._openCardPath === path) return;
+    this._openCardPath = path;
+    if (this.isConnected && this.hasState()) this.render();
+  }
+
+  /** Select (and expand) a card by path, or clear selection with `null`. */
+  selectCard(path: string | null): void {
+    if (this.selectedPath === path && this.selectedEmptyCell === null) return;
+    this.selectedEmptyCell = null;
+    this.selectedPath = path;
+    if (this.isConnected && this.hasState()) {
+      this.render();
+      if (path !== null) this.scrollSelectedIntoView();
+    }
+  }
+
+  /** Supply lazy-loaded full Markdown content for a pinned custom-height card. */
   setCardContent(path: string, content: string): void {
     this.loadedCardContents.set(path, content);
     if (this.isConnected && this.hasState() && this.pinnedPaths.has(path)) this.render();
@@ -811,7 +834,8 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       this.requestCardContent(card.path);
     }
 
-    const classes = `board-card${card.tracked ? ' board-card--tracked' : ''}${isSelected ? ' selected' : ''}${isPinned ? ' is-pinned' : ''}${isExpanded ? ' is-expanded' : ''}`;
+    const isOpenDoc = this._openCardPath === card.path;
+    const classes = `board-card${card.tracked ? ' board-card--tracked' : ''}${isSelected ? ' selected' : ''}${isPinned ? ' is-pinned' : ''}${isExpanded ? ' is-expanded' : ''}${isOpenDoc ? ' is-open-doc' : ''}`;
 
     const dirtyBadge =
       !card.tracked && (card.dirty || hasUncommittedChange(card))
