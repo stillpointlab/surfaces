@@ -56,8 +56,11 @@ read-only redirect flow, and complete Stage 9 validation and post-stage seed cle
 ### 2. End-to-end validation walk (Context Manager + Local Runner)
 
 - Author and walk `docs/tasks/stage9/phase7/tests/stage-9-validation.test.md` covering:
-  1. Single-click card expansion (bold headings in 2-line excerpt, tags, no path), drag-and-drop
-     safety, and 2D spatial keyboard navigation (`↑`/`↓`, `←`/`→`, `Enter`, `Escape`).
+  1. Single-click card expansion (bold headings in 2-line excerpt, tags, compact header Edit & Pin
+     icons, no footer bar, no path), persistent card pinning + bottom-border drag resize revealing
+     full content, drag-and-drop safety, spreadsheet-style 2D keyboard navigation (`↑`/`↓` through
+     empty cells, `Shift+↑`/`Shift+↓` phase jumps, `←`/`→`, `Enter`, `Escape`), and top-bar `⋯` →
+     `Keyboard shortcuts…` modal across both Stage Matrix and `/backlog`.
   2. In-app `<md-editor>` editing of a `tracked` card in CM: opening & closing leaves zero linked
      goods; saving links on first Save, updates board & Check-in count immediately, and populates
      `Changes` (`<code-diff>`).

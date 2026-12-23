@@ -63,9 +63,14 @@ before beginning the Git phases.
 
 - Add a short feel-check review card under `docs/tasks/stage9/phase4/reviews/` (matching Stage 8
   Phase 4's feel-check pattern) covering:
-  - Single-click selection & expansion (bold headings in 2-line excerpt, tags, no path)
-  - 2D keyboard navigation (`↑`/`↓`, `←`/`→`, `Enter`, `Escape`)
-  - Responsive `1100px` breakpoint (side-by-side resizable splitter ↔ in-place `← Back`)
+  - Single-click selection & expansion (bold headings in 2-line excerpt, tags, header Edit & Pin
+    icons, no footer bar, no path)
+  - Card pinning (persists on refresh, immediate collapse on unpin unless selected) + bottom-border
+    drag resize revealing formatted task content on both Stage Matrix and Backlog
+  - Spreadsheet-style 2D keyboard navigation (`↑`/`↓` including empty cells, `Shift+↑`/`Shift+↓`
+    phase jumps, `←`/`→`, `Enter`, `Escape`) and top-bar `⋯` → `Keyboard shortcuts…` modal
+  - Responsive `1100px` breakpoint (side-by-side resizable splitter ↔ in-place `← Back`) on both
+    Stage Matrix and `/backlog`
   - `[Edit | Changes]` diff tab, WYSIWYG + Raw + frontmatter chip, `⌘S` save, unsaved guard, and
     browser Back across Light and Dark schemes.
 

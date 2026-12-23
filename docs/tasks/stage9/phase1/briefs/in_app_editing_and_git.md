@@ -31,9 +31,13 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
      mints a fresh branch off `main` and opens a duplicate PR. When an agent drafts a PR or pushes
      review commits onto an open PR branch, Jamie cannot pull those changes into the Tasks editor or
      push follow-up amendments onto that same PR.
-- Both halves were spiked and validated with interactive prototypes in Phase 1:
+- Both halves (plus a UI refinement pass on pinning, Backlog parity, and 2D grid navigation) were
+  spiked and validated with interactive prototypes in Phase 1:
   - UI spike: [inline-card-editing-ui](../spikes/inline-card-editing-ui.md)
     ([mockup](../spikes/inline-card-editing-ui-mockup.html))
+  - Pinning, Backlog parity & grid nav spike:
+    [card-pinning-backlog-and-grid-navigation](../spikes/card-pinning-backlog-and-grid-navigation.md)
+    ([mockup v2](../spikes/card-pinning-backlog-and-grid-navigation-mockup.html))
   - Git spike: [git-pr-amendment-flow](../spikes/git-pr-amendment-flow.md)
     ([mockup](../spikes/git-pr-amendment-flow-mockup.html))
 
@@ -41,14 +45,23 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
 
 ### Part A — In-app card selection and unlocked Markdown editing (both hosts)
 
-- **Single-click selection & inline expansion (Stage Matrix & Backlog):**
+- **Single-click selection, pinning & inline expansion (Stage Matrix & Backlog):**
   - Single-click highlights and expands a card vertically in place without interfering with drag:
     full unwrapped title, 2-line body excerpt (preserving headings as bold so they stand out),
-    status/kind pills, tags (no file path), and a single **`✎ Edit`** button in the expanded footer.
+    status/kind pills, tags (no file path), and crisp SVG **Edit** and **Pin** icons in the expanded
+    header next to `⋯` (no footer bar).
+  - **Pinning & bottom-edge drag resize:** Pinning keeps a card expanded even when unselected
+    (persisted in `localStorage` across refresh; unpinning collapses immediately unless selected).
+    Pinned cards expose a bottom-border vertical drag handle (`ns-resize`) that increases height and
+    reveals progressively more formatted task Markdown content (lazy-loaded via `read-card-file`,
+    height persisted in `localStorage`, double-click to reset).
   - Double-click and separate read-only Preview are removed; `Enter` on a selected card opens Edit.
-  - Spatial 2D keyboard navigation: `↑`/`↓` moves within the **same column across visible phases**
-    (or up/down `/backlog`); `←`/`→` jumps to the **top card of the adjacent non-empty column in the
-    same phase**; `Escape` closes the editor (with unsaved guard) or collapses selection.
+  - **Spreadsheet-style 2D keyboard navigation & shortcuts modal:** On the Stage Matrix, selection
+    can rest on a card or an empty cell (`Enter` is a no-op on empty cells): `↑`/`↓` moves within
+    the same column across phases (or up/down `/backlog`); `Shift + ↓` / `Shift + ↑` leaps directly
+    to the first item (or empty cell) of the next/previous phase in the same column; `←`/`→` moves
+    across columns in the same phase; `Escape` closes the editor or collapses selection. A top-bar
+    `⋯` menu exposes **`Keyboard shortcuts…`** (modal) and **`Unpin all cards`**.
 - **Responsive unlocked `<md-editor>` inside `<spl-tasks-app>`:**
   - Opens directly into `<md-editor>` (ProseMirror WYSIWYG + Raw toggle + collapsible frontmatter
     chip) with a simplified **`[Edit | Changes]`** header toggle (`Changes` backed by `<code-diff>`)

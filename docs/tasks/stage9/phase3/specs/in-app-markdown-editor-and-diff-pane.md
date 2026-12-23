@@ -22,9 +22,10 @@ in-place full view with **`← Back to Stage N`** / **`← Back to Backlog`** on
 
 - Brief: [Stage 9 — In-app task card editing and PR amendment flow](../../phase1/briefs/in_app_editing_and_git.md)
 - Depends on: [Phase 2 spec](../../phase2/specs/card-excerpt-and-expandable-selection.md)
-- UI spike & mockup:
+- UI spikes & mockups:
   - [inline-card-editing-ui](../../phase1/spikes/inline-card-editing-ui.md)
-  - [inline-card-editing-ui-mockup.html](../../phase1/spikes/inline-card-editing-ui-mockup.html)
+  - [card-pinning-backlog-and-grid-navigation](../../phase1/spikes/card-pinning-backlog-and-grid-navigation.md)
+  - [card-pinning-backlog-and-grid-navigation-mockup.html](../../phase1/spikes/card-pinning-backlog-and-grid-navigation-mockup.html)
 - Main files in `stillpointlab/surfaces`:
   - `packages/apps/tasks/package.json` (dependencies on `@stillpointlab/md-format`, `@stillpointlab/code-format`)
   - `packages/apps/tasks/src/elementOps.ts` (`read-card-file`, `write-card-file`)
@@ -78,6 +79,15 @@ in-place full view with **`← Back to Stage N`** / **`← Back to Backlog`** on
   board's existing needs-attention strip rather than hard-blocking Save).
 - **`Changes` tab:** Mounts `<code-diff language="markdown">` (`@stillpointlab/code-format/diff`)
   comparing `left = baseContent ?? ''` against `right = currentContent`.
+- **Full Stage Matrix & `/backlog` parity:** Clicking the header **Edit** icon (or pressing `Enter`)
+  on either the Stage Matrix or `/backlog` opens the exact same editor pane — side-by-side with the
+  resizable vertical divider at `>= 1100px`, and in-place full view (`← Back to Stage N` /
+  `← Back to Backlog`) below `1100px`.
+- **Lazy full content for resized pinned cards:** When a pinned card is dragged taller than its
+  default 2-line excerpt (or restored at a custom height from `localStorage`), `<spl-tasks-app>`
+  answers its `card-content-request` via `read-card-file` (cached per path/revision and refreshed on
+  Save) so the resized pinned card displays rich formatted Markdown (headings, paragraphs, lists)
+  without bloating initial board state payloads.
 - **Unsaved-changes guard:** Attempting to close the editor, switch to another card, switch tabs, or
   navigate away with unsaved edits opens a `<modal-dialog>` offering **Keep editing**, **Discard
   changes**, and **Save & continue**.
