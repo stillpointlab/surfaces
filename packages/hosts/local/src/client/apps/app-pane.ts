@@ -23,12 +23,11 @@
 //   the page; any other goes to the server.
 //
 // It answers the shell's requests: `navigate` to an address in the page is
-// claimed and opened through the page, `open-card` opens the file's preview, a
-// `notification` goes to the page's notice, `reload-request` resolves the page
-// again, and `open-options-menu` (`{ items, anchor }`) opens the page's menu at
-// the anchor, a chosen entry answered with `options-menu-select` (`{ itemId }`)
-// on the element that asked. A shell takes its elements' `checkin-request`
-// itself.
+// claimed and opened through the page, a `notification` goes to the page's
+// notice, `reload-request` resolves the page again, and `open-options-menu`
+// (`{ items, anchor }`) opens the page's menu at the anchor, a chosen entry
+// answered with `options-menu-select` (`{ itemId }`) on the element that asked.
+// A shell takes its elements' `checkin-request` itself.
 //
 // Staying current: a `changed` event for a path in the instance's region, a
 // `listed` or a `status` resolves the page again. One that arrives while the
@@ -347,16 +346,6 @@ export class AppPane {
     );
     signal.addEventListener('abort', stopOps);
     shell.addEventListener('navigate', (event) => this.onNavigate(event), { signal });
-    shell.addEventListener(
-      'open-card',
-      (event) => {
-        const path = (event as CustomEvent<{ path?: unknown }>).detail?.path;
-        if (typeof path === 'string' && path !== '') {
-          this.options.navigate(formatAddress({ view: 'preview', path }));
-        }
-      },
-      { signal }
-    );
     shell.addEventListener(
       'notification',
       (event) => {

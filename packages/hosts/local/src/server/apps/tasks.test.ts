@@ -146,14 +146,20 @@ describe('tasks’ pages through the page route', () => {
     expect(filteredStage).toMatchObject({
       status: 200,
       view: { type: 'stage', stage: 1 },
-      extras: { phaseFilter: 1, nav: { current: { stage: 1, phase: 1 } } },
+      extras: { phaseFilter: 1, openCardPath: null, nav: { current: { stage: 1, phase: 1 } } },
     });
-    const backlog = await page('/backlog');
+    const stageWithCard = await page('/stage/1', `phase=1&card=${encodeURIComponent(CARD)}`);
+    expect(stageWithCard).toMatchObject({
+      status: 200,
+      view: { type: 'stage', stage: 1 },
+      extras: { phaseFilter: 1, openCardPath: CARD },
+    });
+    const backlog = await page('/backlog', `card=${encodeURIComponent(CARD)}`);
     expect(backlog).toMatchObject({
       status: 200,
       view: { type: 'pool' },
       title: 'Backlog — Tasks',
-      extras: { docsRoot: 'docs/tasks', nav: { current: { backlog: true } } },
+      extras: { docsRoot: 'docs/tasks', openCardPath: CARD, nav: { current: { backlog: true } } },
     });
     expect(await page('', `path=${encodeURIComponent(PHASE2)}`)).toMatchObject({
       redirect: '#/app/docs/tasks/tasks.yaml/stage/1?phase=2',
@@ -211,6 +217,179 @@ describe('tasks’ host ops, answered before the runner', () => {
     expect(await op({ op: { type: 'read-file' } })).toMatchObject({
       status: 400,
       code: 'APP_OP_INVALID',
+    });
+  });
+});
+
+describe('card-scoped read-card-file and write-card-file while app is locked', () => {
+  const POOL_CARD = 'docs/tasks/unassigned/specs/backlog_item.md';
+  const TEMPLATE = 'docs/tasks/spec.template.md';
+  const LOCKED_FILES: Record<string, string> = {
+    [MANIFEST]: [
+      'version: 1',
+      'columns:',
+      '  - id: todo',
+      '    label: Todo',
+      '  - id: in-progress',
+      '    label: In progress',
+      '  - id: done',
+      '    label: Done',
+      'kinds:',
+      '  - id: spec',
+      '    template: spec.template.md',
+      'tags: [apps, polish]',
+      'current:',
+      '  stage: 1',
+      '  phase: 1',
+      '',
+    ].join('\n'),
+    [TEMPLATE]: '---\ncolumn: todo\n---\n\n# Spec template\n',
+    [CARD]: LOGIN,
+    [POOL_CARD]: '---\ntitle: Backlog item\n---\n\n# Backlog item\n',
+    'docs/tasks/unassigned/order.yaml': '- unassigned/specs/backlog_item.md\n',
+    [`${PHASE1}/notes.md`]: '# Loose note outside kind folder\n',
+    [`${PHASE2}/specs/.gitkeep`]: '',
+    'README.md': 'The repository.\n',
+  };
+
+  it('read-card-file returns content + git HEAD baseContent (including after move-file) and null for untracked cards', async () => {
+    await start(LOCKED_FILES, true);
+    expect((await apps())[0].unlocked).toBe(false);
+
+    // Tracked clean card: baseContent equals HEAD.
+    expect(await op({ op: { type: 'read-card-file', path: CARD } })).toEqual({
+      status: 200,
+      ok: true,
+      reply: { content: LOGIN, baseContent: LOGIN },
+    });
+
+    // Write edits via write-card-file while locked: read-card-file returns new content + original HEAD baseContent.
+    const updated =
+      '---\ncolumn: in-progress\ntitle: Login v2\ntags: [apps]\n---\n\n# Login v2\n\n## Details\nUpdated body.\n';
+    const written = await op({ op: { type: 'write-card-file', path: CARD, content: updated } });
+    expect(written.status).toBe(200);
+    expect(written.revision).toMatch(/^[0-9a-f]{64}$/);
+    expect(cardOf(written)).toMatchObject({
+      path: CARD,
+      frontmatterTitle: 'Login v2',
+      column: 'in-progress',
+      tags: ['apps'],
+      changed: true,
+      dirty: true,
+      versionColumn: 'todo',
+      excerpt: expect.arrayContaining([{ text: 'Details', bold: true }]),
+    });
+    expect(readFileSync(join(root, CARD), 'utf8')).toBe(updated);
+
+    expect(await op({ op: { type: 'read-card-file', path: CARD } })).toEqual({
+      status: 200,
+      ok: true,
+      reply: { content: updated, baseContent: LOGIN },
+    });
+
+    // After move-file (staged rename), read-card-file still finds HEAD baseContent from the old path.
+    const moved = await op({
+      op: { type: 'move-file', path: CARD, target: { boardPath: PHASE2, column: 'in-progress' } },
+    });
+    const movedPath = cardOf(moved).path;
+    const afterMove = await op({ op: { type: 'read-card-file', path: movedPath } });
+    expect(afterMove).toMatchObject({
+      status: 200,
+      ok: true,
+      reply: { baseContent: LOGIN },
+    });
+
+    // Newly created (untracked) card: baseContent is null.
+    const created = await op({
+      op: { type: 'create-card', boardPath: PHASE1, title: 'Fresh card', kind: 'spec' },
+    });
+    const createdPath = cardOf(created).path;
+    expect(await op({ op: { type: 'read-card-file', path: createdPath } })).toMatchObject({
+      status: 200,
+      ok: true,
+      reply: { baseContent: null },
+    });
+  });
+
+  it('read-card-file returns baseContent: null outside a git repository', async () => {
+    await start(LOCKED_FILES, false);
+    expect(await op({ op: { type: 'read-card-file', path: CARD } })).toEqual({
+      status: 200,
+      ok: true,
+      reply: { content: LOGIN, baseContent: null },
+    });
+  });
+
+  it('write-card-file edits pool cards, records an undoable journal step, and keeps PUT /api/files locked', async () => {
+    await start(LOCKED_FILES, true);
+
+    // Direct raw PUT /api/files on the card is still refused while app is locked.
+    const rawPut = await request('/api/files', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', origin },
+      body: JSON.stringify({
+        changes: [{ kind: 'write', path: CARD, content: '# Bypass attempt\n' }],
+      }),
+    });
+    expect(rawPut.status).toBe(409);
+    expect(await rawPut.json()).toMatchObject({ ok: false, code: 'HOST_SCOPE_LOCKED' });
+
+    // write-card-file succeeds on both phase board and unassigned pool cards while locked.
+    const edited = '---\ncolumn: done\ntitle: Login done\n---\n\n# Login done\n';
+    const saved = await op({ op: { type: 'write-card-file', path: CARD, content: edited } });
+    expect(saved.status).toBe(200);
+    expect(readFileSync(join(root, CARD), 'utf8')).toBe(edited);
+
+    const poolEdited = '---\ntitle: Backlog v2\n---\n\n# Backlog v2\n';
+    const poolSaved = await op({
+      op: { type: 'write-card-file', path: POOL_CARD, content: poolEdited },
+    });
+    expect(poolSaved.status).toBe(200);
+    expect(cardOf(poolSaved)).toMatchObject({ path: POOL_CARD, frontmatterTitle: 'Backlog v2' });
+
+    // Undo journal recorded the write-card-file steps and restores the previous bytes cleanly.
+    const undonePool = await post('/api/undo', {});
+    expect(undonePool.status).toBe(200);
+    expect(await undonePool.json()).toMatchObject({ ok: true, label: 'Tasks: write-card-file' });
+    expect(readFileSync(join(root, POOL_CARD), 'utf8')).toBe(LOCKED_FILES[POOL_CARD]);
+
+    const undoneCard = await post('/api/undo', {});
+    expect(undoneCard.status).toBe(200);
+    expect(readFileSync(join(root, CARD), 'utf8')).toBe(LOGIN);
+  });
+
+  it('rejects non-card paths with TASKS_INVALID_CARD_PATH on both read-card-file and write-card-file', async () => {
+    await start(LOCKED_FILES, true);
+    const forbidden = [
+      MANIFEST,
+      'docs/tasks/unassigned/order.yaml',
+      TEMPLATE,
+      `${PHASE1}/notes.md`,
+      `${PHASE2}/specs/.gitkeep`,
+      'README.md',
+      'docs/tasks/../README.md',
+    ];
+    for (const path of forbidden) {
+      expect(
+        await op({ op: { type: 'write-card-file', path, content: '# No\n' } }),
+        path
+      ).toMatchObject({ status: 400, ok: false, code: 'TASKS_INVALID_CARD_PATH' });
+      expect(await op({ op: { type: 'read-card-file', path } }), path).toMatchObject({
+        status: 400,
+        ok: false,
+        code: 'TASKS_INVALID_CARD_PATH',
+      });
+    }
+
+    // Missing card inside a valid kind folder answers 404 on write and 409 HOST_FILE_NOT_FOUND on read.
+    const missing = `${PHASE1}/specs/missing.md`;
+    expect(
+      await op({ op: { type: 'write-card-file', path: missing, content: '# X\n' } })
+    ).toMatchObject({ status: 404, ok: false, code: 'TASKS_CARD_NOT_FOUND' });
+    expect(await op({ op: { type: 'read-card-file', path: missing } })).toMatchObject({
+      status: 409,
+      ok: false,
+      code: 'HOST_FILE_NOT_FOUND',
     });
   });
 });

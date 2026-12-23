@@ -10,6 +10,8 @@ import {
   reorderTaskPool,
   setTaskCardTags,
   setTaskCardTitle,
+  validateTaskCardPath,
+  writeTaskCardFile,
 } from './cardOps.js';
 import { placeTasksCreate, planTasksCreate } from './create.js';
 
@@ -431,5 +433,108 @@ describe('creating tasks', () => {
       ok: true,
       files: [],
     });
+  });
+});
+
+describe('writeTaskCardFile and card path validation', () => {
+  it('writes an existing board card, pool card, .markdown card, and malformed frontmatter', () => {
+    const markdownCard = `${PHASE}/specs/long_ext.markdown`;
+    const s = snapshot({ [markdownCard]: card('briefed') });
+
+    const boardWrite = writeTaskCardFile(s, {
+      path: IDEA,
+      content: '---\ncolumn: done\ntitle: Revised\n---\n\n# Revised\n',
+    });
+    expect(boardWrite).toEqual({
+      ok: true,
+      changes: [
+        {
+          kind: 'write',
+          path: IDEA,
+          content: '---\ncolumn: done\ntitle: Revised\n---\n\n# Revised\n',
+        },
+      ],
+    });
+
+    const poolWrite = writeTaskCardFile(s, {
+      path: POOLED,
+      content: '---\ntitle: Pooled edit\n---\n\nBody.\n',
+    });
+    expect(poolWrite).toEqual({
+      ok: true,
+      changes: [
+        { kind: 'write', path: POOLED, content: '---\ntitle: Pooled edit\n---\n\nBody.\n' },
+      ],
+    });
+
+    expect(writeTaskCardFile(s, { path: markdownCard, content: '# Markdown ext\n' }).ok).toBe(true);
+    expect(
+      writeTaskCardFile(s, { path: IDEA, content: '---\ncolumn: [broken\n---\nStill editable.\n' })
+        .ok
+    ).toBe(true);
+  });
+
+  it('rejects structural files, templates, non-markdown, outside docs root, and non-kind folders with TASKS_INVALID_CARD_PATH', () => {
+    const templateInKindDir = `${PHASE}/specs/spec.template.md`;
+    const s = snapshot({
+      [templateInKindDir]: '# Template\n',
+      'README.md': '# Repo\n',
+      'docs/tasks/README.md': '# Docs\n',
+      [`${PHASE}/notes.md`]: '# Loose note\n',
+      [`${PHASE}/specs/file.txt`]: 'text',
+      [`${PHASE}/unknown/card.md`]: '# Unknown kind\n',
+      'docs/tasks/unassigned/notes.md': '# Loose pool note\n',
+    });
+
+    const invalidPaths = [
+      MANIFEST,
+      ORDER,
+      TEMPLATE,
+      templateInKindDir,
+      'README.md',
+      'docs/other/stage1/phase1/specs/spec.md',
+      'docs/tasks/../README.md',
+      'docs/tasks/stage1/phase1/specs/../notes.md',
+      '/docs/tasks/stage1/phase1/specs/spec.md',
+      'docs/tasks/README.md',
+      `${PHASE}/notes.md`,
+      `${PHASE}/specs/file.txt`,
+      `${PHASE}/unknown/card.md`,
+      'docs/tasks/unassigned/notes.md',
+      'docs/tasks/unassigned/other/card.md',
+    ];
+
+    for (const path of invalidPaths) {
+      expect(refusal(writeTaskCardFile(s, { path, content: '# No\n' })), path).toBe(
+        'TASKS_INVALID_CARD_PATH'
+      );
+      expect(validateTaskCardPath(s, path), path).toMatchObject({
+        ok: false,
+        code: 'TASKS_INVALID_CARD_PATH',
+      });
+    }
+  });
+
+  it('rejects missing cards inside valid kind folders with TASKS_CARD_NOT_FOUND', () => {
+    const s = snapshot();
+    for (const missing of [
+      `${PHASE}/specs/missing.md`,
+      'docs/tasks/unassigned/briefs/missing.md',
+      'docs/tasks/stage9/phase2/specs/missing.md',
+    ]) {
+      expect(validateTaskCardPath(s, missing), missing).toBeNull();
+      expect(
+        refusal(writeTaskCardFile(s, { path: missing, content: '# Missing\n' })),
+        missing
+      ).toBe('TASKS_CARD_NOT_FOUND');
+    }
+  });
+
+  it('rejects a moved-away card path with TASKS_CARD_NOT_FOUND', () => {
+    const moved = `${PHASE}/briefs/moved.md`;
+    const s = snapshot({ [moved]: card('briefed') }, { moves: { [moved]: [IDEA] } });
+    expect(refusal(writeTaskCardFile(s, { path: IDEA, content: '# Old\n' }))).toBe(
+      'TASKS_CARD_NOT_FOUND'
+    );
   });
 });

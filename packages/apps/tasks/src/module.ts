@@ -96,6 +96,7 @@ export const tasksModule: AppModule<
     'reorder-pool',
     'set-title',
     'set-tags',
+    'write-card-file',
     'create-card',
     'fix-references',
     'add-tag',
@@ -105,13 +106,14 @@ export const tasksModule: AppModule<
     'close',
   ],
   // `refresh-stage` and `close-candidates` are neither: the shell answers them (`TASKS_SHELL_OPS`).
-  hostOps: ['resolve', 'scan-references', 'read-file', 'read-card-file', 'write-card-file'],
+  hostOps: ['resolve', 'scan-references', 'read-file', 'read-card-file'],
   // The core reads no clock: a new card is stamped with the host's time.
   toCoreOp: (op, host) =>
     (op.type === 'create-card' ? { ...op, now: host.now } : op) as AppCoreOp<TasksCoreOps>,
   reply: (op, applied, { snapshot, facts }) => {
     switch (op.type) {
       case 'move':
+      case 'write-card-file':
         return withCard(snapshot, facts, op.path);
       case 'move-file':
       case 'create-card':

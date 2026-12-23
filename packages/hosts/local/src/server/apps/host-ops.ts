@@ -15,7 +15,7 @@ import { fail, ok } from '@stillpointlab/common-format/app';
 
 import { inRegion, type Region } from '../../shared/apps';
 
-import type { AnyAppModule, AppSnapshot, Result } from '@stillpointlab/common-format/app';
+import type { AnyAppModule, AppSnapshot, Failure, Result } from '@stillpointlab/common-format/app';
 import type { StoragePort } from '@stillpointlab/common-format/host';
 
 /** What a host op has to work with: the port, the module, the instance, and its known snapshot. */
@@ -27,6 +27,8 @@ export interface HostOpContext {
   region: Region;
   /** The instance as the runner reads it, with the host's knowledge laid over. */
   snapshot(): Promise<Result<{ snapshot: AppSnapshot }>>;
+  /** A file's text at git `HEAD`, or `null` when untracked, non-text, or outside a git repository. */
+  gitBase(path: string): Promise<string | null>;
 }
 
 export type ServerHostOp = (
@@ -56,6 +58,35 @@ export const readFile: ServerHostOp = async (op, { port, region }) => {
   const read = await port.get(path);
   return read.ok ? ok({ content: read.text }) : read;
 };
+
+/**
+ * `read-card-file`: a task card's Markdown and its git `HEAD` base (`null` for
+ * untracked or non-git files): `{ content, baseContent }`. Validates card scope
+ * through the app's own validator when provided.
+ */
+export function readCardFile(
+  validateCardPath?: (snapshot: never, path: string) => Failure | null
+): ServerHostOp {
+  return async (op, context) => {
+    const path = pathOf(op);
+    if (path === null) return noPath(op.type);
+    if (validateCardPath) {
+      const snap = await context.snapshot();
+      if (!snap.ok) return snap;
+      const refused = validateCardPath(snap.snapshot as never, path);
+      if (refused !== null) return refused;
+    } else if (!inRegion(context.region, path)) {
+      return fail(
+        'APP_OP_INVALID',
+        `The op is not valid: path: ${JSON.stringify(path)} is not one of this app's files.`
+      );
+    }
+    const read = await context.port.get(path);
+    if (!read.ok) return read;
+    const baseContent = await context.gitBase(path);
+    return ok({ content: read.text, baseContent });
+  };
+}
 
 /**
  * `resolve`: keep one side of a divergence between a card and its upstream.

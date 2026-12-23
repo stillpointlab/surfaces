@@ -86,6 +86,10 @@ export class CardEditorPane extends HTMLElement {
     return this._activeTab;
   }
 
+  get isLoaded(): boolean {
+    return this._loaded && this._error === null;
+  }
+
   get isDirty(): boolean {
     return this._loaded && this._error === null && this._currentContent !== this._savedContent;
   }
@@ -96,6 +100,10 @@ export class CardEditorPane extends HTMLElement {
 
   get currentContent(): string {
     return this._currentContent;
+  }
+
+  get baseContent(): string | null {
+    return this._baseContent;
   }
 
   get canViewChanges(): boolean {
@@ -208,6 +216,22 @@ export class CardEditorPane extends HTMLElement {
     if (this._saving === saving) return;
     this._saving = saving;
     this.paintHeader();
+  }
+
+  updateBaseContent(baseContent: string | null): void {
+    if (this._baseContent === baseContent) return;
+    this._baseContent = baseContent;
+    if (this._activeTab === 'changes' && !this.canViewChanges) {
+      this._activeTab = 'edit';
+    }
+    if (this.diffEl) {
+      this.diffEl.setContents({
+        left: this._baseContent ?? '',
+        right: this._currentContent,
+      });
+    }
+    this.paintHeader();
+    this.syncBody();
   }
 
   markSaved(content: string, meta?: Partial<CardEditorMeta>): void {
