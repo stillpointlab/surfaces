@@ -9,6 +9,22 @@ import { emptyTagFilter, matchesTagFilter } from '../tagFilter.js';
 import { taskKindById } from '../types.js';
 
 import { boardStyles } from './board.styles';
+import {
+  CARD_CONTENT_REQUEST_EVENT,
+  clearPinnedState,
+  deepActiveElement,
+  EDIT_CARD_EVENT,
+  hasOpenModal,
+  isTypingInInput,
+  loadPinnedHeights,
+  loadPinnedPaths,
+  renderCardDetail,
+  renderExpandedHeaderButtons,
+  renderPinResizeHandle,
+  savePinnedHeights,
+  savePinnedPaths,
+  startPinResizeDrag,
+} from './card-expansion.js';
 import { BoardDialogs } from './dialogs.js';
 
 import type { TaskBoardCheckinRequest } from '../checkinRequest.js';
@@ -26,10 +42,7 @@ import type {
 import type { AppElement } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 
-// Max gap between two clicks on the same card to count as a double-click
-// (open the good's editor). render() replaces the node, so native dblclick
-// can't fire — same manual detection as folder-tree/repo-tree.
-const DOUBLE_CLICK_MS = 400;
+export { CARD_CONTENT_REQUEST_EVENT, EDIT_CARD_EVENT };
 
 /** Raised (bubbling, composed) when a phase row's ⋯ menu asks to open Close phase/stage. */
 export const CLOSE_REQUEST_EVENT = 'close-request';
@@ -90,12 +103,13 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
   private listMutationInFlight = false;
 
   private selectedPath: string | null = null;
-  private lastSelectPath: string | null = null;
-  private lastSelectAt = 0;
+  private selectedEmptyCell: { phase: number; columnId: string } | null = null;
+  private pinnedPaths = new Set<string>();
+  private pinnedHeights: Record<string, number> = {};
+  private loadedCardContents = new Map<string, string>();
+  private requestedContentPaths = new Set<string>();
   private pendingMenu: PendingMenu | null = null;
   private disposeDrag: (() => void) | null = null;
-  /** Open read-only preview of a tracked file, if any (ADR-0023). */
-  private trackedPreview: { path: string; content: string | null } | null = null;
   /** The settings, new-card, title, tags, and move-to-stage dialogs: kept across repaints. */
   private boardDialogs: BoardDialogs | null = null;
   /** Cards whose check-in job is currently running. */
@@ -110,9 +124,13 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
   connectedCallback(): void {
     this.variant = this.getAttribute('variant') === 'stage' ? 'stage' : 'board';
     this.suppressCheckinBar = this.suppressCheckinBar || this.hasAttribute('hide-checkin');
+    this.hydratePins();
     this.render();
+    this.addEventListener('pointerdown', this.handleResizePointerDown, true);
     this.addEventListener('click', this.handleClick);
+    this.addEventListener('dblclick', this.handleDblClick);
     this.addEventListener('options-menu-select', this.handleMenuSelect);
+    document.addEventListener('keydown', this.handleKeyDown);
     // Delegated on the persistent host element, so re-renders keep working.
     this.disposeDrag = enablePointerDrag(this, {
       // Tracked cards drag too: the drop links the file first (ADR-0023
@@ -148,8 +166,11 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
   }
 
   disconnectedCallback(): void {
+    this.removeEventListener('pointerdown', this.handleResizePointerDown, true);
     this.removeEventListener('click', this.handleClick);
+    this.removeEventListener('dblclick', this.handleDblClick);
     this.removeEventListener('options-menu-select', this.handleMenuSelect);
+    document.removeEventListener('keydown', this.handleKeyDown);
     this.disposeDrag?.();
     this.disposeDrag = null;
     this.ready.begin();
@@ -208,8 +229,60 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     if (this.isConnected && this.hasState()) this.render();
   }
 
-  /**
-   * Open the settings dialog on the loaded manifest (works on both Stage and
+  /** Unpin every pinned card and clear stored custom heights for this board's storage key. */
+  unpinAll(): void {
+    const hadPins = this.pinnedPaths.size > 0 || Object.keys(this.pinnedHeights).length > 0;
+    this.pinnedPaths.clear();
+    this.pinnedHeights = {};
+    this.requestedContentPaths.clear();
+    clearPinnedState(this.storageKey());
+    if (hadPins && this.isConnected && this.hasState()) this.render();
+  }
+
+  /** Supply lazy-loaded full Markdown content for a pinned custom-height card (wired in Phase 3). */
+  setCardContent(path: string, content: string): void {
+    this.loadedCardContents.set(path, content);
+    if (this.isConnected && this.hasState() && this.pinnedPaths.has(path)) this.render();
+  }
+
+  private storageKey(): string {
+    return this.getAttribute('storage-key') ?? '';
+  }
+
+  private hydratePins(): void {
+    const key = this.storageKey();
+    this.pinnedPaths = loadPinnedPaths(key);
+    this.pinnedHeights = loadPinnedHeights(key);
+  }
+
+  private requestCardContent(path: string): void {
+    if (this.loadedCardContents.has(path) || this.requestedContentPaths.has(path)) return;
+    this.requestedContentPaths.add(path);
+    this.dispatchEvent(
+      new CustomEvent(CARD_CONTENT_REQUEST_EVENT, {
+        detail: { path },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+
+  private togglePin(path: string): void {
+    if (this.pinnedPaths.has(path)) {
+      this.pinnedPaths.delete(path);
+      savePinnedPaths(this.storageKey(), this.pinnedPaths);
+      this.render();
+      return;
+    }
+    this.pinnedPaths.add(path);
+    savePinnedPaths(this.storageKey(), this.pinnedPaths);
+    if (this.pinnedHeights[path] !== undefined) {
+      this.requestCardContent(path);
+    }
+    this.render();
+  }
+
+  /** Open the settings dialog on the loaded manifest (works on both Stage and
    * Board views). Returns false and reports when no state has loaded yet.
    */
   openSettings(): boolean {
@@ -413,6 +486,13 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
   /** Compact monospace badge text for a kind (first letter when undeclared). */
   private kindBadgeOf(kind: string): string {
     return taskKindById(this.kindDefs(), kind)?.badge ?? kind.slice(0, 1);
+  }
+
+  /** Display label for a kind (capitalized id when undeclared). */
+  private kindLabelOf(kind: string): string {
+    return (
+      taskKindById(this.kindDefs(), kind)?.label ?? kind.charAt(0).toUpperCase() + kind.slice(1)
+    );
   }
 
   /** The phase row (board path) a card currently lives on, in stage mode. */
@@ -658,22 +738,6 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     this.render();
   }
 
-  private async openTrackedPreview(path: string): Promise<void> {
-    this.trackedPreview = { path, content: null };
-    this.render();
-    const res = await requestOp<TaskBoardOps, 'read-file'>(this, { type: 'read-file', path });
-    if (this.trackedPreview?.path !== path) return;
-    if (!res.ok) {
-      this.trackedPreview = null;
-      this.render();
-      reportError('Failed to load the tracked file', res);
-      this.notify(res.message || 'Could not load that file.', 'error');
-      return;
-    }
-    this.trackedPreview = { path, content: res.content };
-    this.render();
-  }
-
   private notify(message: string, type: 'info' | 'success' | 'warning' | 'error'): void {
     this.dispatchEvent(
       new CustomEvent('notification', {
@@ -736,8 +800,18 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     const displayTitle = card.frontmatterTitle ?? this.baseName(card.path);
     const kindIndex = this.kindIndexOf(card.kind);
     const tooltip = this.cardTooltip(card);
-    const selected = !card.tracked && this.selectedPath === card.path ? ' selected' : '';
-    const classes = `board-card${card.tracked ? ' board-card--tracked' : ''}${selected}`;
+    const isSelected = this.selectedPath === card.path;
+    const isPinned = this.pinnedPaths.has(card.path);
+    const isExpanded = isSelected || isPinned;
+    const customHeight =
+      isPinned && this.pinnedHeights[card.path] !== undefined
+        ? this.pinnedHeights[card.path]!
+        : null;
+    if (customHeight !== null) {
+      this.requestCardContent(card.path);
+    }
+
+    const classes = `board-card${card.tracked ? ' board-card--tracked' : ''}${isSelected ? ' selected' : ''}${isPinned ? ' is-pinned' : ''}${isExpanded ? ' is-expanded' : ''}`;
 
     const dirtyBadge =
       !card.tracked && (card.dirty || hasUncommittedChange(card))
@@ -758,54 +832,45 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     const trackedBadge = card.tracked
       ? html`<span class="card-badge card-badge--tracked" title="Tracked from the repository — not imported">repo</span>`
       : html``;
-    const menuButton = card.tracked
-      ? html``
-      : html`<button type="button" class="card-menu-btn" data-action="card-menu" data-path="${card.path}" aria-label="Card actions" aria-haspopup="true">⋯</button>`;
+
+    const expandedButtons = isExpanded
+      ? renderExpandedHeaderButtons({ path: card.path, displayTitle, isPinned })
+      : html``;
+    const menuButton = html`<button type="button" class="card-menu-btn" data-action="card-menu" data-path="${card.path}" aria-label="Card actions" aria-haspopup="true">⋯</button>`;
+
+    const detailHtml = isExpanded
+      ? renderCardDetail(card, {
+          kindLabel: this.kindLabelOf(card.kind),
+          customHeight,
+          fullContent: this.loadedCardContents.get(card.path),
+        })
+      : html``;
+    const resizeHandleHtml = isPinned ? renderPinResizeHandle(card.path) : html``;
 
     return html`
       <li
         class="${classes}"
         data-kind="${card.kind}"
         data-kind-index="${kindIndex}"
-        data-action="${card.tracked ? 'tracked-preview' : 'select'}"
+        data-action="select"
         data-path="${card.path}"
         ${card.tracked ? html`data-tracked="1"` : html``}
         role="button"
         tabindex="0"
+        aria-expanded="${isExpanded ? 'true' : 'false'}"
         title="${tooltip}"
       >
-        <span class="card-badge card-badge--kind" title="${card.kind}">${this.kindBadgeOf(card.kind)}</span>
-        <span class="card-title">${displayTitle}</span>
-        <span class="card-status">
-          ${dirtyBadge}${errorBadge}${warnBadge}${blockedBadge}${this.divergedBadge(card)}${this.metaPrBadge(card)}${completedBadge}${this.checkinChip(card)}${trackedBadge}
-        </span>
-        ${menuButton}
+        <div class="card-main-row">
+          <span class="card-badge card-badge--kind" title="${card.kind}">${this.kindBadgeOf(card.kind)}</span>
+          <span class="card-title">${displayTitle}</span>
+          <span class="card-status">
+            ${dirtyBadge}${errorBadge}${warnBadge}${blockedBadge}${this.divergedBadge(card)}${this.metaPrBadge(card)}${completedBadge}${this.checkinChip(card)}${trackedBadge}
+          </span>
+          <span class="card-actions">${expandedButtons}${menuButton}</span>
+        </div>
+        ${detailHtml}
+        ${resizeHandleHtml}
       </li>`;
-  }
-
-  private renderTrackedPreview(): SafeHtml {
-    if (!this.trackedPreview) return html``;
-    const { path, content } = this.trackedPreview;
-    const body =
-      content === null
-        ? html`<p class="tracked-preview-loading">Loading…</p>`
-        : html`<pre class="tracked-preview-content">${content}</pre>`;
-    const editButton =
-      content === null
-        ? html``
-        : html`<button type="button" class="tracked-preview-edit" data-action="tracked-edit" data-path="${path}">Edit in app</button>`;
-    return html`
-      <div class="tracked-preview-backdrop" data-action="close-preview">
-        <section class="tracked-preview" role="dialog" aria-modal="true" aria-label="${path}">
-          <header class="tracked-preview-header">
-            <span class="tracked-preview-path" title="${path}">${path}</span>
-            <span class="tracked-preview-note">Tracked from the repository — read only</span>
-            ${editButton}
-            <button type="button" class="tracked-preview-close" data-action="close-preview" aria-label="Close preview">×</button>
-          </header>
-          ${body}
-        </section>
-      </div>`;
   }
 
   private renderTableHeader(
@@ -831,11 +896,18 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
   private renderColumnCell(
     columnId: string,
     cards: readonly SharedTaskCard[],
+    phase: number,
     boardPath?: string
   ): SafeHtml {
+    const isEmptySelected =
+      cards.length === 0 &&
+      this.selectedEmptyCell !== null &&
+      this.selectedEmptyCell.phase === phase &&
+      this.selectedEmptyCell.columnId === columnId;
     return html`
       <td
-        class="board-column sheet-cell"
+        class="board-column sheet-cell${isEmptySelected ? ' is-empty-selected' : ''}"
+        data-phase="${phase}"
         data-column-id="${columnId}"
         ${boardPath !== undefined ? html`data-board-path="${boardPath}"` : html``}
       >
@@ -927,6 +999,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
                   this.renderColumnCell(
                     col.id,
                     visible.filter((card) => card.column === col.id),
+                    phaseRow.phase,
                     phaseRow.path
                   )
                 )}
@@ -963,8 +1036,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
             <tbody>${bodyRows}</tbody>
           </table>
         </div>
-      </div>
-      ${this.renderTrackedPreview()}`);
+      </div>`);
   }
 
   private renderBoard(state: SharedTaskBoardState): void {
@@ -1012,11 +1084,12 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
           <table class="sheet-matrix">
             ${this.renderTableHeader(state.columns, colTotals)}
             <tbody>
-              <tr class="phase-cards-row">
+              <tr class="phase-cards-row" data-phase="0">
                 ${state.columns.map((col) =>
                   this.renderColumnCell(
                     col.id,
-                    visible.filter((card) => card.column === col.id)
+                    visible.filter((card) => card.column === col.id),
+                    0
                   )
                 )}
               </tr>
@@ -1024,8 +1097,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
           </table>
         </div>
         ${attention}
-      </div>
-      ${this.renderTrackedPreview()}`);
+      </div>`);
   }
 
   private render(): void {
@@ -1066,6 +1138,14 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     }
 
     const { path } = pending;
+    if (itemId === 'edit-card') {
+      this.emitEditCard(path);
+      return;
+    }
+    if (itemId === 'toggle-pin') {
+      this.togglePin(path);
+      return;
+    }
     if (itemId === 'set-title') {
       const card = this.findCard(path);
       if (!card || !this.hasState()) return;
@@ -1171,29 +1251,78 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     }
   }
 
+  private handleResizePointerDown = (e: PointerEvent): void => {
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    const handle = target.closest<HTMLElement>('.pin-resize-handle');
+    if (!handle || !this.contains(handle)) return;
+    startPinResizeDrag(this, handle, e, {
+      getCard: (path) => this.findCard(path),
+      getCurrentHeight: (path) => this.pinnedHeights[path] ?? null,
+      getFullContent: (path) => this.loadedCardContents.get(path),
+      onRequestContent: (path) => this.requestCardContent(path),
+      onCommitHeight: (path, height) => {
+        this.pinnedHeights[path] = height;
+        savePinnedHeights(this.storageKey(), this.pinnedHeights);
+        this.render();
+      },
+      onResetHeight: (path) => {
+        delete this.pinnedHeights[path];
+        savePinnedHeights(this.storageKey(), this.pinnedHeights);
+        this.render();
+      },
+    });
+  };
+
+  private handleDblClick = (e: MouseEvent): void => {
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    const handle = target.closest<HTMLElement>('.pin-resize-handle');
+    if (!handle || !this.contains(handle)) return;
+    const path = handle.dataset.pinResize;
+    if (!path) return;
+    e.stopPropagation();
+    if (this.pinnedHeights[path] !== undefined) {
+      delete this.pinnedHeights[path];
+      savePinnedHeights(this.storageKey(), this.pinnedHeights);
+      this.render();
+    }
+  };
+
   private handleClick = (e: Event): void => {
-    const el = (e.target as HTMLElement).closest('[data-action]') as HTMLElement | null;
-    if (!el || !this.hasState()) return;
+    const target = e.target;
+    if (!(target instanceof HTMLElement) || !this.hasState()) return;
+    if (target.closest('.pin-resize-handle') || target.closest('a')) return;
+
+    const el = target.closest<HTMLElement>('[data-action]');
+    if (!el || !this.contains(el)) {
+      const cell = target.closest<HTMLElement>('td.sheet-cell');
+      if (cell && this.contains(cell) && cell.querySelector('.sheet-empty-cell') !== null) {
+        const phase = Number(cell.dataset.phase ?? '0');
+        const columnId = cell.dataset.columnId;
+        if (columnId) {
+          this.selectedPath = null;
+          this.selectedEmptyCell = { phase, columnId };
+          this.render();
+        }
+      }
+      return;
+    }
+
+    const action = el.dataset.action;
     const path = el.dataset.path ?? null;
 
-    if (el.dataset.action === 'tracked-preview') {
-      void this.openTrackedPreview(el.dataset.path ?? '');
+    if (action === 'edit-card') {
+      if (path) this.emitEditCard(path);
       return;
     }
 
-    if (el.dataset.action === 'tracked-edit') {
-      if (path) this.openCard(path);
+    if (action === 'toggle-pin') {
+      if (path) this.togglePin(path);
       return;
     }
 
-    if (el.dataset.action === 'close-preview') {
-      if (el.classList.contains('tracked-preview-backdrop') && e.target !== el) return;
-      this.trackedPreview = null;
-      this.render();
-      return;
-    }
-
-    if (el.dataset.action === 'new-card') {
+    if (action === 'new-card') {
       if (!this.state) return;
       const kind = el.dataset.kind;
       if (!kind) return;
@@ -1206,7 +1335,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       return;
     }
 
-    if (el.dataset.action === 'checkin') {
+    if (action === 'checkin') {
       const request = this.checkinRequest();
       if (!request) return;
       this.dispatchEvent(
@@ -1215,7 +1344,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       return;
     }
 
-    if (el.dataset.action === 'phase-menu') {
+    if (action === 'phase-menu') {
       if (!this.stageState) return;
       const phase = Number(el.dataset.phase ?? '0');
       const boardPath = el.dataset.boardPath ?? '';
@@ -1252,31 +1381,38 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       return;
     }
 
-    if (el.dataset.action === 'card-menu') {
+    if (action === 'card-menu') {
       if (!path) return;
       const card = this.findCard(path);
       if (!card) return;
+      const isPinned = this.pinnedPaths.has(path);
       const items = [
-        { id: 'set-title', label: 'Edit title…' },
-        { id: 'set-tags', label: 'Edit tags…' },
-        ...(card.diverged
+        { id: 'edit-card', label: 'Edit document' },
+        { id: 'toggle-pin', label: isPinned ? 'Unpin card' : 'Pin card open' },
+        ...(!card.tracked
           ? [
-              card.diverged === 'content'
-                ? {
-                    id: 'resolve-rebase',
-                    label: 'Update onto latest (keep my metadata)',
-                    disabled: true,
-                    title:
-                      'Your draft edits the body — take latest, or keep your draft and check it in',
-                  }
-                : { id: 'resolve-rebase', label: 'Update onto latest (keep my metadata)' },
-              { id: 'resolve-take-latest', label: 'Take latest (discard my changes)' },
+              { id: 'set-title', label: 'Edit title…' },
+              { id: 'set-tags', label: 'Edit tags…' },
+              ...(card.diverged
+                ? [
+                    card.diverged === 'content'
+                      ? {
+                          id: 'resolve-rebase',
+                          label: 'Update onto latest (keep my metadata)',
+                          disabled: true,
+                          title:
+                            'Your draft edits the body — take latest, or keep your draft and check it in',
+                        }
+                      : { id: 'resolve-rebase', label: 'Update onto latest (keep my metadata)' },
+                    { id: 'resolve-take-latest', label: 'Take latest (discard my changes)' },
+                  ]
+                : []),
+              ...(this.stagesForMove().length > 0
+                ? [{ id: 'move-to-stage', label: 'Move to stage…' }]
+                : []),
+              { id: 'move-file:pool', label: 'Move to Backlog' },
             ]
           : []),
-        ...(this.stagesForMove().length > 0
-          ? [{ id: 'move-to-stage', label: 'Move to stage…' }]
-          : []),
-        { id: 'move-file:pool', label: 'Move to Backlog' },
       ];
       this.pendingMenu = { kind: 'card', path };
       this.dispatchEvent(
@@ -1289,22 +1425,193 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       return;
     }
 
-    if (el.dataset.action !== 'select' || !path) return;
-    const now = Date.now();
-    if (path === this.lastSelectPath && now - this.lastSelectAt < DOUBLE_CLICK_MS) {
-      this.openCard(path);
-      return;
-    }
-    this.lastSelectPath = path;
-    this.lastSelectAt = now;
-    this.selectedPath = path;
+    if (action !== 'select' || !path) return;
+    if (target.closest('.card-detail') && this.selectedPath === path) return;
+    this.selectedEmptyCell = null;
+    this.selectedPath = this.selectedPath === path ? null : path;
     this.render();
   };
 
-  /** Ask the host to open a card's editor (it links a tracked file first). */
-  private openCard(path: string): void {
+  // ---- 2D spreadsheet-style keyboard navigation ------------------------------
+
+  private visibleGridRows(): { phase: number; cardsByCol: Map<string, SharedTaskCard[]> }[] {
+    const cols = this.columnDefs();
+    const bucketCards = (cards: readonly SharedTaskCard[]): Map<string, SharedTaskCard[]> => {
+      const map = new Map<string, SharedTaskCard[]>(cols.map((col) => [col.id, []]));
+      for (const card of cards) {
+        if (!this.isVisible(card) || card.column === null) continue;
+        map.get(card.column)?.push(card);
+      }
+      return map;
+    };
+
+    if (this.variant === 'stage' && this.stageState) {
+      return this.visiblePhases(this.stageState)
+        .filter((phase) => phase.cards.length > 0)
+        .map((phase) => ({ phase: phase.phase, cardsByCol: bucketCards(phase.cards) }));
+    }
+    if (this.state) {
+      return [{ phase: 0, cardsByCol: bucketCards(this.state.cards) }];
+    }
+    return [];
+  }
+
+  private locateGridPosition(
+    rows: readonly { phase: number; cardsByCol: Map<string, SharedTaskCard[]> }[],
+    cols: readonly { id: string; label: string }[]
+  ): {
+    rowIdx: number;
+    colIdx: number;
+    cardIdx: number;
+    cellCards: SharedTaskCard[];
+  } | null {
+    if (this.selectedEmptyCell) {
+      const rowIdx = rows.findIndex((r) => r.phase === this.selectedEmptyCell!.phase);
+      const colIdx = cols.findIndex((c) => c.id === this.selectedEmptyCell!.columnId);
+      if (rowIdx !== -1 && colIdx !== -1) {
+        return { rowIdx, colIdx, cardIdx: -1, cellCards: [] };
+      }
+    }
+    if (this.selectedPath) {
+      for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
+        for (let colIdx = 0; colIdx < cols.length; colIdx++) {
+          const cellCards = rows[rowIdx]!.cardsByCol.get(cols[colIdx]!.id) ?? [];
+          const cardIdx = cellCards.findIndex((c) => c.path === this.selectedPath);
+          if (cardIdx !== -1) {
+            return { rowIdx, colIdx, cardIdx, cellCards };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  private scrollSelectedIntoView(): void {
+    if (this.selectedPath !== null) {
+      const cardEl = [...this.querySelectorAll<HTMLElement>('.board-card')].find(
+        (el) => el.dataset.path === this.selectedPath
+      );
+      cardEl?.scrollIntoView?.({ block: 'nearest' });
+    } else if (this.selectedEmptyCell !== null) {
+      const { phase, columnId } = this.selectedEmptyCell;
+      const cellEl = [...this.querySelectorAll<HTMLElement>('td.sheet-cell')].find(
+        (el) => Number(el.dataset.phase) === phase && el.dataset.columnId === columnId
+      );
+      cellEl?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }
+
+  private selectGridCell(
+    rows: readonly { phase: number; cardsByCol: Map<string, SharedTaskCard[]> }[],
+    cols: readonly { id: string; label: string }[],
+    rowIdx: number,
+    colIdx: number,
+    edge: 'first' | 'last'
+  ): void {
+    const row = rows[rowIdx];
+    const col = cols[colIdx];
+    if (!row || !col) return;
+    const cards = row.cardsByCol.get(col.id) ?? [];
+    if (cards.length === 0) {
+      this.selectedPath = null;
+      this.selectedEmptyCell = { phase: row.phase, columnId: col.id };
+    } else {
+      this.selectedEmptyCell = null;
+      this.selectedPath = edge === 'last' ? cards[cards.length - 1]!.path : cards[0]!.path;
+    }
+    this.render();
+    this.scrollSelectedIntoView();
+  }
+
+  private handleKeyDown = (e: KeyboardEvent): void => {
+    if (!this.isConnected || this.hidden || !this.hasState()) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (isTypingInInput() || hasOpenModal()) return;
+
+    if (e.key === 'Escape') {
+      if (this.selectedPath !== null || this.selectedEmptyCell !== null) {
+        e.preventDefault();
+        this.selectedPath = null;
+        this.selectedEmptyCell = null;
+        this.render();
+      }
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      const active = deepActiveElement();
+      if (active instanceof HTMLElement && active.closest('button, a')) return;
+      if (this.selectedPath !== null) {
+        e.preventDefault();
+        this.emitEditCard(this.selectedPath);
+      }
+      return;
+    }
+
+    if (
+      e.key !== 'ArrowDown' &&
+      e.key !== 'ArrowUp' &&
+      e.key !== 'ArrowLeft' &&
+      e.key !== 'ArrowRight'
+    ) {
+      return;
+    }
+
+    const rows = this.visibleGridRows();
+    const cols = this.columnDefs();
+    if (rows.length === 0 || cols.length === 0) return;
+
+    e.preventDefault();
+    const pos = this.locateGridPosition(rows, cols);
+    if (!pos) {
+      this.selectGridCell(rows, cols, 0, 0, 'first');
+      return;
+    }
+
+    const { rowIdx, colIdx, cardIdx, cellCards } = pos;
+    if (e.shiftKey && e.key === 'ArrowDown') {
+      if (rowIdx + 1 < rows.length) this.selectGridCell(rows, cols, rowIdx + 1, colIdx, 'first');
+      return;
+    }
+    if (e.shiftKey && e.key === 'ArrowUp') {
+      if (rowIdx - 1 >= 0) this.selectGridCell(rows, cols, rowIdx - 1, colIdx, 'first');
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      if (cardIdx !== -1 && cardIdx + 1 < cellCards.length) {
+        this.selectedEmptyCell = null;
+        this.selectedPath = cellCards[cardIdx + 1]!.path;
+        this.render();
+        this.scrollSelectedIntoView();
+      } else if (rowIdx + 1 < rows.length) {
+        this.selectGridCell(rows, cols, rowIdx + 1, colIdx, 'first');
+      }
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      if (cardIdx > 0) {
+        this.selectedEmptyCell = null;
+        this.selectedPath = cellCards[cardIdx - 1]!.path;
+        this.render();
+        this.scrollSelectedIntoView();
+      } else if (rowIdx - 1 >= 0) {
+        this.selectGridCell(rows, cols, rowIdx - 1, colIdx, 'last');
+      }
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      if (colIdx + 1 < cols.length) this.selectGridCell(rows, cols, rowIdx, colIdx + 1, 'first');
+      return;
+    }
+    if (e.key === 'ArrowLeft') {
+      if (colIdx - 1 >= 0) this.selectGridCell(rows, cols, rowIdx, colIdx - 1, 'first');
+    }
+  };
+
+  /** Dispatch bubbling, composed `edit-card` (consumed by `<spl-tasks-app>` in Phase 3). */
+  private emitEditCard(path: string): void {
     this.dispatchEvent(
-      new CustomEvent('open-card', { detail: { path }, bubbles: true, composed: true })
+      new CustomEvent(EDIT_CARD_EVENT, { detail: { path }, bubbles: true, composed: true })
     );
   }
 }

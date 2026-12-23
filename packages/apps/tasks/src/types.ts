@@ -290,6 +290,16 @@ export interface SharedTaskBoardState {
 }
 
 /**
+ * One segment of a card's plain-text body excerpt, safe to render via
+ * `common-format/html` without `innerHTML`. Markdown ATX headings project as
+ * `{ text, bold: true }` so section titles stand out inside a 2-line clamp.
+ */
+export interface SharedTaskExcerptSegment {
+  text: string;
+  bold?: true;
+}
+
+/**
  * A card on a task board. Either **linked** — the host holds a local copy —
  * or **tracked**: rendered straight from the repository (ADR-0023 state 1),
  * which is every in-scope file nobody has edited in the app. Tracked cards
@@ -353,6 +363,11 @@ export interface SharedTaskCard {
    * by the service; resolve by hand.
    */
   diverged?: 'metadata' | 'content';
+  /**
+   * Structured ~200-char body excerpt (preserving headings as bold segments)
+   * rendered inside expanded cards without an extra per-card fetch.
+   */
+  excerpt?: SharedTaskExcerptSegment[];
 }
 
 /**

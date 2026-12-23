@@ -287,6 +287,7 @@ const click = (target: Element, init: MouseEventInit = {}): MouseEvent => {
 
 afterEach(() => {
   document.body.replaceChildren();
+  window.localStorage.clear();
   delete (globalThis as { __hostile?: unknown }).__hostile;
 });
 
@@ -916,22 +917,60 @@ describe('<spl-tasks-app> requests', () => {
     const changed = structuredClone(BOARD_STATE);
     changed.cards[0]!.changed = true;
     const el = mountShell(boardInput({ state: changed }));
-    const seen = collect(['open-card', 'checkin-request', 'open-options-menu', 'notification']);
+    const seen = collect(['edit-card', 'checkin-request', 'open-options-menu', 'notification']);
     const onShell: string[] = [];
     el.addEventListener('checkin-request', (event) => onShell.push(event.type));
     attachHost(el, snapshotOf(), {});
 
     const cardEl = boardOf(el).querySelector<HTMLElement>('.task-board .board-card')!;
     cardEl.click();
-    boardOf(el).querySelector<HTMLElement>('.task-board .board-card')!.click();
+    boardOf(el).querySelector<HTMLButtonElement>('.task-board .card-edit-btn')!.click();
     el.querySelector<HTMLElement>('.tasks-topbar-checkin')!.click();
     expect(reviewOf(el).isOpen).toBe(true);
     reviewOf(el).close();
     boardOf(el).querySelector<HTMLElement>('.task-board .card-menu-btn')!.click();
     await tick();
     seen.stop();
-    expect(seen.events.map((event) => event.type)).toEqual(['open-card', 'open-options-menu']);
+    expect(seen.events.map((event) => event.type)).toEqual(['edit-card', 'open-options-menu']);
     expect(onShell).toEqual([]);
+  });
+
+  it('exposes top-bar ⋯ menu with Keyboard shortcuts… modal and Unpin all cards', () => {
+    const el = mountShell(stageInput());
+    let menuItems: { id: string; label: string }[] = [];
+    el.addEventListener('open-options-menu', (e) => {
+      menuItems = (e as CustomEvent).detail.items;
+    });
+
+    // Pin a card on the stage board first.
+    const card = boardOf(el).querySelector<HTMLElement>('.board-card')!;
+    card.click();
+    boardOf(el).querySelector<HTMLButtonElement>('.card-pin-btn')!.click();
+    expect(boardOf(el).querySelector('.board-card.is-pinned')).not.toBeNull();
+
+    // Click top-bar ⋯ menu.
+    el.querySelector<HTMLButtonElement>('.tasks-app-menu')!.click();
+    expect(menuItems).toEqual([
+      { id: 'keyboard-shortcuts', label: 'Keyboard shortcuts…' },
+      { id: 'unpin-all', label: 'Unpin all cards' },
+    ]);
+
+    // Select Keyboard shortcuts… -> opens modal listing shortcuts.
+    el.dispatchEvent(
+      new CustomEvent('options-menu-select', { detail: { itemId: 'keyboard-shortcuts' } })
+    );
+    const dialog = el.querySelector('#tasks-shortcuts-dialog')!;
+    expect(dialog.hasAttribute('is-open')).toBe(true);
+    expect(dialog.textContent).toContain('Shift');
+    expect(dialog.textContent).toContain('Enter');
+    expect(dialog.textContent).toContain('Esc');
+    dialog.querySelector<HTMLButtonElement>('#close-tasks-shortcuts')!.click();
+    expect(dialog.hasAttribute('is-open')).toBe(false);
+
+    // Select Unpin all cards -> clears pinned cards.
+    el.querySelector<HTMLButtonElement>('.tasks-app-menu')!.click();
+    el.dispatchEvent(new CustomEvent('options-menu-select', { detail: { itemId: 'unpin-all' } }));
+    expect(boardOf(el).querySelector('.board-card.is-pinned')).toBeNull();
   });
 
   it('lets phase set-current requests through, bubbling reload-request and notification', async () => {

@@ -255,6 +255,9 @@ export function projectCardEntry(
     ...(tags !== null && tags.length > 0 ? { tags } : {}),
     ...(projection?.meta ?? {}),
     ...(facts.diverged !== undefined ? { diverged: facts.diverged } : {}),
+    ...(projection?.excerpt && projection.excerpt.length > 0
+      ? { excerpt: projection.excerpt }
+      : {}),
   };
   if (facts.prState !== undefined && card.pr !== undefined) card.prState = facts.prState;
   return parseError === undefined ? card : { ...card, parseError };
