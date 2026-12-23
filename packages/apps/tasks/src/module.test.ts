@@ -18,6 +18,8 @@ const ELEMENT_OPS = {
   'scan-references': true,
   'fix-references': true,
   'read-file': true,
+  'read-card-file': true,
+  'write-card-file': true,
   'refresh-stage': true,
   'edit-manifest': true,
   'create-card': true,

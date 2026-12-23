@@ -186,6 +186,26 @@ function attach(h: ShellHarness): void {
           ? ok({ content })
           : fail('NOT_FOUND', `No file at ${op.path as string}`);
       },
+      'read-card-file': (op) => {
+        const path = op.path as string;
+        const content = ws().port.files()[path];
+        if (typeof content !== 'string') return fail('NOT_FOUND', `No file at ${path}`);
+        const change = ws()
+          .port.changes()
+          .find((candidate) => candidate.path === path);
+        const baseContent = change ? (change.base ?? '') : content;
+        return ok({ content, baseContent });
+      },
+      'write-card-file': async (op) => {
+        const path = op.path as string;
+        const content = op.content as string;
+        if (typeof path !== 'string' || typeof content !== 'string') {
+          return fail('APP_OP_INVALID', 'write-card-file needs path and content');
+        }
+        const put = await ws().port.put([{ kind: 'write', path, content }]);
+        if (!put.ok) return put;
+        return cardAt(path);
+      },
     },
   });
 
@@ -209,7 +229,9 @@ function attach(h: ShellHarness): void {
     const pending = inMemory(op as Op);
     opView = undefined;
     const reply = await pending;
-    if (reply.ok && isCoreOp(tasksModule, op.type)) shell.learn(op, reply);
+    if (reply.ok && (isCoreOp(tasksModule, op.type) || op.type === 'write-card-file')) {
+      shell.learn(op, reply);
+    }
     return reply;
   };
   startAnswering = () => answerOps<TasksElementOps & AppShellOps>(shell, answer);

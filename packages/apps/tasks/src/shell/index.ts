@@ -3,7 +3,28 @@
 // tab strip (the app contract's `AppShellElement`; see the README's Shell
 // section). It registers the two elements it lays out.
 
-export { NAVIGATE_EVENT, TasksApp } from './tasks-app.js';
+export {
+  CardEditorPane,
+  EDITOR_CLOSE_REQUEST_EVENT,
+  EDITOR_DIRTY_CHANGE_EVENT,
+  EDITOR_EXPAND_TOGGLE_EVENT,
+  EDITOR_SAVE_REQUEST_EVENT,
+} from './card-editor-pane.js';
+export type {
+  CardEditorChrome,
+  CardEditorLayout,
+  CardEditorMeta,
+  CardEditorSaveDetail,
+  CardEditorTab,
+} from './card-editor-pane.js';
+export {
+  DEFAULT_SPLIT_PERCENT,
+  MAX_SPLIT_PERCENT,
+  MIN_SPLIT_PERCENT,
+  NAVIGATE_EVENT,
+  SPLIT_BREAKPOINT_PX,
+  TasksApp,
+} from './tasks-app.js';
 export type { TasksNavigate } from './tasks-app.js';
 export { RELOAD_REQUEST_EVENT } from '../element/tasks-nav.js';
 export type { TaskBoardCheckinRequest, TaskBoardOps } from '../element/task-board.js';

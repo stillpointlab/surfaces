@@ -13,6 +13,8 @@ const ICONS = [
   'edit-pencil',
   'pin',
   'pin-filled',
+  'expand',
+  'collapse',
   'gear',
   'profile',
   'ai-model',

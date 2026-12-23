@@ -31,6 +31,16 @@ export type TaskBoardOps = {
     reply: { fixed: number };
   };
   'read-file': { op: { path: string }; reply: { content: string } };
+  /** Read a task card's editable Markdown and optional synced upstream/base Markdown for diffing. */
+  'read-card-file': {
+    op: { path: string };
+    reply: { content: string; baseContent?: string | null };
+  };
+  /** Write a task card's full Markdown (frontmatter + body) and return the re-projected card. */
+  'write-card-file': {
+    op: { path: string; content: string };
+    reply: { card: SharedTaskCard };
+  };
   'refresh-stage': { op: { stage: number }; reply: { stage: SharedTaskStageState } };
   /** One settings change: a column or kind added, changed or removed, or a picker set. */
   'edit-manifest': {
