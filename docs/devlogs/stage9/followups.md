@@ -19,8 +19,10 @@ Opened 2026-12-23 at Stage 9, Phase 2 close.
 
 - 2026-12-23 (in-app Markdown editor & diff pane): ~~Local Runner host implementation and `?card=`
   hash routing for `read-card-file` and `write-card-file`~~ _(Resolved in Phase 4,
-  [#363](https://github.com/stillpointlab/surfaces/pull/363).)_ Context Manager backend/client
-  adoption remains for Phases 6–7.
+  [#363](https://github.com/stillpointlab/surfaces/pull/363).)_ ~~Context Manager backend~~
+  _(Resolved in Phase 6,
+  [context-manager#1455](https://github.com/stillpointlab/context-manager/pull/1455).)_ Context
+  Manager client adoption remains for Phase 7.
 - ~~2026-12-23 (in-app Markdown editor & diff pane): per-card `↑ Push to PR #N` quick push and
   diverged conflict resolution strip inside `<spl-card-editor-pane>` are deferred to Phase 5
   ([pr-aware-checkin-and-card-push-ui](../../tasks/stage9/phase5/specs/pr-aware-checkin-and-card-push-ui.md)).~~
@@ -31,15 +33,28 @@ Opened 2026-12-23 at Stage 9, Phase 2 close.
 - 2026-12-23 (Local Runner unlocked card editing): Local Runner multi-repo / branch-switching git
   work remains deferred to
   [git-in-the-local-host-revisited](../../tasks/unassigned/seeds/git-in-the-local-host-revisited.md);
-  Context Manager `read-card-file` / `write-card-file` (`bySystem` link-on-first-Save + eager
-  post-merge release) and PR amendment backend proceed in Phases 6–7.
+  ~~Context Manager `read-card-file` / `write-card-file` (`bySystem` link-on-first-Save + eager
+  post-merge release) and PR amendment backend~~ _(Resolved in Phase 6,
+  [context-manager#1455](https://github.com/stillpointlab/context-manager/pull/1455).)_ Client
+  adoption proceeds in Phase 7.
 
 ## Phase 5
 
-- 2026-12-24 (PR-aware `<checkin-review>` v2, per-card quick push & conflict UI): Context Manager
+- 2026-12-24 (PR-aware `<checkin-review>` v2, per-card quick push & conflict UI): ~~Context Manager
   server-side `read-card-file` / `write-card-file` (`bySystem`), `updateBranchRef` (`force: false`),
-  open-PR discovery, auto-adopt, and `resolve-pr-conflict` proceed in Phase 6
-  ([cm-card-editing-and-pr-amendment-backend](../../tasks/stage9/phase6/specs/cm-card-editing-and-pr-amendment-backend.md));
-  `surfaces` pin bump, client adoption, validation walk, and retirement of superseded seeds
+  open-PR discovery, auto-adopt, and `resolve-pr-conflict`~~ _(Resolved in Phase 6,
+  [context-manager#1455](https://github.com/stillpointlab/context-manager/pull/1455).)_ `surfaces`
+  pin bump, client adoption, validation walk, and retirement of superseded seeds
   (`local-host-card-edit-and-back-nav`, `check-in-diff`) proceed in Phase 7
   ([cm-stage9-adoption-and-validation](../../tasks/stage9/phase7/specs/cm-stage9-adoption-and-validation.md)).
+
+## Phase 6
+
+- 2026-12-24 (Context Manager generic backend): Phase 7 wires `tasksApp.ts` / `boardOps.ts` to the
+  generic `/views/:instancePublicId/file`, `/views/:instancePublicId/ops` (`write-card-file`),
+  `/views/:instancePublicId/checkin` (`targetPr`, `paths`), and
+  `/views/:instancePublicId/resolve-pr-conflict` routes after bumping `packages/surfaces` to
+  `stage9-phase5-complete` (`8a1eeee`), wires `validateTaskCardPath` onto `TaskBoardService`'s
+  `hostEntry.validateFile` hook so `readFile`/`resolvePrConflict` reject `order.yaml` & template
+  files with `TASKS_INVALID_CARD_PATH`, walks `stage-9-validation.test.md`, and retires superseded
+  seeds (`local-host-card-edit-and-back-nav`, `check-in-diff`).

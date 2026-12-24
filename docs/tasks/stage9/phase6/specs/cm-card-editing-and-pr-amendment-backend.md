@@ -1,6 +1,8 @@
 ---
-column: todo
+column: done
 created: 2026-12-22T19:26:00-07:00
+completed: 2026-12-24
+pr: https://github.com/stillpointlab/context-manager/pull/1455
 tags: [apps, host-contract, code, major-feature]
 ---
 
@@ -120,15 +122,20 @@ paths }` per connection during Refresh.
 
 ## Acceptance / completion checklist
 
-- [ ] `read-card-file` never links tracked cards; `write-card-file` lazily links on first Save
-      (`bySystem: true`) and rejects non-card paths (`tasks.yaml`, `order.yaml`, templates).
-- [ ] Post-merge Refresh eagerly releases (`dormant: true`) linked task files matching upstream
-      across CM-opened, amended, and agent-opened PRs.
-- [ ] `GitHubClient.updateBranchRef` (`force: false`) + `RepoCommitService.commitFilesToBranch`
+- [x] `read-card-file` (`GET .../views/:instancePublicId/file` on generic `AppHostService`) never
+      links tracked cards; `write-card-file` routes through generic `AppHostService.runOp`
+      (`POST .../views/:instancePublicId/ops`), lazily linking on first Save (`bySystem: true`,
+      adopting any active open PR baseline) and rejecting non-scoped paths.
+- [x] Post-merge Refresh eagerly releases (`dormant: true`) linked app files matching upstream
+      across CM-opened, amended, and agent-opened PRs generically in `RepoPushService` and
+      `RepoViewLifecycleService.reconcileUpstream` without releasing untouched linked files.
+- [x] `GitHubClient.updateBranchRef` (`force: false`) + `RepoCommitService.commitFilesToBranch`
       push forward commits onto open CM and agent PRs while preserving unrelated non-task files on
       the PR tree and returning `409 PR_HEAD_MOVED` on concurrent pushes.
-- [ ] Refresh discovers open repo PRs touching task paths, cleanly auto-adopts when local card is
-      clean, and flags `prDiverged` when both sides edited.
-- [ ] `resolve-pr-conflict` (`take-pr` / `take-mine`) and multi-commit PR ledger recording are
-      covered by unit tests (`githubClient`, `repoCommit`, `repoPush`, `checkin.service`,
-      `board.service`).
+- [x] Refresh discovers open same-repo PRs touching app paths (`src/services/apps/openPrs.ts`),
+      cleanly auto-adopts when local file is clean, and flags `prDiverged` when both sides edited.
+- [x] Generic `resolve-pr-conflict` (`POST .../views/:instancePublicId/resolve-pr-conflict`,
+      `take-pr` / `take-mine`) and multi-commit PR ledger recording are covered by unit, route,
+      integration, and live E2E walk tests (`githubClient`, `repoCommit`, `repoPush`,
+      `repoViewLifecycle`, `appHost`, `checkin.service`, `board.service`, `refresh.service`,
+      `checkinRecord`).
