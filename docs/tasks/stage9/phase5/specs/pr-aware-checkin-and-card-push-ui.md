@@ -10,7 +10,7 @@ tags: [apps, feature, polish, host-contract, major-feature]
 
 _From the [Stage 9 brief](../../phase1/briefs/in_app_editing_and_git.md), phase 5. Builds on Phase 3
 ([in-app-markdown-editor-and-diff-pane](../../phase3/specs/in-app-markdown-editor-and-diff-pane.md)).
-Folds in [check-in-diff](../../../unassigned/seeds/check-in-diff.md). One PR in `surfaces` (final
+Folds in [check-in-diff](../../phase7/seeds/check-in-diff.md). One PR in `surfaces` (final
 `surfaces` phase before Context Manager integration in Phases 6–7)._
 
 ## High-level goal
@@ -26,7 +26,7 @@ a side-by-side `<code-diff>` conflict strip (`Take PR` / `Take mine` / `Cancel`)
 - Git spike & mockup:
   - [git-pr-amendment-flow](../../phase1/spikes/git-pr-amendment-flow.md)
   - [git-pr-amendment-flow-mockup.html](../../phase1/spikes/git-pr-amendment-flow-mockup.html)
-- Folded seed: [check-in-diff](../../../unassigned/seeds/check-in-diff.md)
+- Folded seed: [check-in-diff](../../phase7/seeds/check-in-diff.md)
 - Main files in `stillpointlab/surfaces`:
   - `packages/components/checkin-review/src/checkin-review.ts`, `request.ts`, `review.scss`, tests
   - `packages/apps/tasks/src/types.ts` (open-PR & PR-divergence fields on `SharedTaskCard` / state)

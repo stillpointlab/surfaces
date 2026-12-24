@@ -1,6 +1,8 @@
 ---
-column: todo
+column: done
 created: 2026-12-22T19:27:00-07:00
+completed: 2026-12-24
+pr: https://github.com/stillpointlab/context-manager/pull/1468
 tags: [apps, host-contract, code, polish]
 ---
 
@@ -81,18 +83,18 @@ read-only redirect flow, and complete Stage 9 validation and post-stage seed cle
 ### 3. Post-Stage 9 seed audit & closeout (in `surfaces`)
 
 - Close/retire superseded backlog seeds in `surfaces/docs/tasks/unassigned/`
-  ([local-host-card-edit-and-back-nav](../../../unassigned/seeds/local-host-card-edit-and-back-nav.md)
-  and [check-in-diff](../../../unassigned/seeds/check-in-diff.md)), verify `order.yaml` via
+  ([local-host-card-edit-and-back-nav](../seeds/local-host-card-edit-and-back-nav.md)
+  and [check-in-diff](../seeds/check-in-diff.md)), verify `order.yaml` via
   `node tooling/check-tasks.ts`, and update Stage 9 devlogs.
 
 ## Acceptance / completion checklist
 
-- [ ] `context-manager` adopts the Stage 9 `surfaces` pin; legacy `.tracked-preview` modal and
+- [x] `context-manager` adopts the Stage 9 `surfaces` pin; legacy `.tracked-preview` modal and
       locked `/good/...` redirect are retired.
-- [ ] In-app editing, `?card=` URL/Back navigation, PR-grouped Check-in, per-card quick push, clean
+- [x] In-app editing, `?card=` URL/Back navigation, PR-grouped Check-in, per-card quick push, clean
       auto-adopt, conflict resolution, and eager post-merge unlink all pass in Context Manager unit,
       route, and Playwright tasks tests.
-- [ ] `stage-9-validation.test.md` walked end-to-end across Light & Dark themes and desktop/narrow
+- [x] `stage-9-validation.test.md` walked end-to-end across Light & Dark themes and desktop/narrow
       viewports in both Context Manager and Local Runner.
-- [ ] Superseded seeds (`local-host-card-edit-and-back-nav`, `check-in-diff`) retired and
+- [x] Superseded seeds (`local-host-card-edit-and-back-nav`, `check-in-diff`) retired and
       `surfaces` `check-tasks` passes cleanly.

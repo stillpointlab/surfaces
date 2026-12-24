@@ -42,10 +42,6 @@
 - unassigned/seeds/media-formats-preview-first.md
 - unassigned/seeds/one-scaffold-for-formats-and-apps.md
 
-# From Jamie's stage 8 phase 4 feel check (2026-12-19, PR #287): double-clicking
-# a card in local-host opens a read-only preview with no Edit or Back to App.
-- unassigned/seeds/local-host-card-edit-and-back-nav.md
-
 # From Stage 9 Git spike (2026-12-22): expose @codemirror/merge MergeView via
 # surfaces API for hunk-level merging (natural upgrade for Tasks PR conflicts).
 - unassigned/seeds/interactive-merge-view.md
@@ -163,9 +159,8 @@
 - unassigned/seeds/icons-that-are-not-buttons.md
 - unassigned/seeds/raw-view-toolbar.md
 
-# Remaining apps seeds (post-Stage 8 audit, 2026-12-19; board-theme-pass,
-# card-context-menu, and task-title-polish closed in Stage 8):
-- unassigned/seeds/check-in-diff.md
+# Remaining apps seeds (post-Stage 9 audit, 2026-12-24; local-host-card-edit-and-back-nav
+# and check-in-diff closed in Stage 9):
 - unassigned/seeds/move-undo-reference-strand.md
 - unassigned/seeds/phase-close-ritual.md
 - unassigned/seeds/stage-backlog-bin.md

@@ -10,7 +10,7 @@ tags: [apps, host-contract, polish, code]
 
 _From the [Stage 9 brief](../../phase1/briefs/in_app_editing_and_git.md), phase 4. Builds on Phase 3
 ([in-app-markdown-editor-and-diff-pane](../../phase3/specs/in-app-markdown-editor-and-diff-pane.md)).
-Supersedes [local-host-card-edit-and-back-nav](../../../unassigned/seeds/local-host-card-edit-and-back-nav.md).
+Supersedes [local-host-card-edit-and-back-nav](../../phase7/seeds/local-host-card-edit-and-back-nav.md).
 One PR in `surfaces`, followed by Jamie's mid-stage UI feel check in Local Runner._
 
 ## High-level goal
@@ -24,7 +24,7 @@ before beginning the Git phases.
 
 - Brief: [Stage 9 — In-app task card editing and PR amendment flow](../../phase1/briefs/in_app_editing_and_git.md)
 - Depends on: [Phase 3 spec](../../phase3/specs/in-app-markdown-editor-and-diff-pane.md)
-- Superseded seed: [local-host-card-edit-and-back-nav](../../../unassigned/seeds/local-host-card-edit-and-back-nav.md)
+- Superseded seed: [local-host-card-edit-and-back-nav](../../phase7/seeds/local-host-card-edit-and-back-nav.md)
 - Main files in `stillpointlab/surfaces`:
   - `packages/apps/tasks/src/cardOps.ts` / `packages/apps/tasks/src/core.ts` (core `write-card-file`
     validation & write op)

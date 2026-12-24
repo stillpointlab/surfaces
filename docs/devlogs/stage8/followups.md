@@ -54,7 +54,7 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   read-only Markdown preview with no Edit switch (because the app folder is locked by default) and
   no `"← Back to Tasks"` return action in `FilePane`.
   - **Seeded** 2026-12-19 (PR #288): tracked in
-    [local-host-card-edit-and-back-nav.md](../../tasks/unassigned/seeds/local-host-card-edit-and-back-nav.md)
+    [local-host-card-edit-and-back-nav.md](../../tasks/stage9/phase7/seeds/local-host-card-edit-and-back-nav.md)
     and ranked in `docs/tasks/unassigned/order.yaml`.
 - 2026-12-19 (Phase 4 closeout): `local-host` release-walk scripts that previously interacted with
   browser `window.confirm` boxes now target `<modal-dialog id="confirm-dialog">`, and the unified

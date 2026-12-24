@@ -88,7 +88,7 @@ sync, and conflict resolution sits beside this spike:
 - **Upgraded board Check-in / Commit dialog (`<checkin-review>` v2):**
   - Groups dirty files by PR membership (`Open PR #N`, `Open PR #M`, `Not on an open PR yet`), each
     row offering an expandable inline **`Diff ▾`** toggle (folding in
-    [check-in-diff](../../../unassigned/seeds/check-in-diff.md)).
+    [check-in-diff](../../phase7/seeds/check-in-diff.md)).
   - **All selected files on one PR `#N`:** Defaults to **Push commit to PR `#N`** (with an option to
     open a new PR instead).
   - **One PR `#N` + unattached files:** Defaults to **Push commit to PR `#N`**, cleanly showing
@@ -119,7 +119,7 @@ sync, and conflict resolution sits beside this spike:
 - Sibling UI spike: [`inline-card-editing-ui.md`](inline-card-editing-ui.md)
 - Stage 9 brief: [`in_app_editing_and_git.md`](../briefs/in_app_editing_and_git.md)
 - Related seeds:
-  - [`check-in-diff.md`](../../../unassigned/seeds/check-in-diff.md)
+  - [`check-in-diff.md`](../../phase7/seeds/check-in-diff.md)
   - [`interactive-merge-view.md`](../../../unassigned/seeds/interactive-merge-view.md)
   - [`git-in-the-local-host-revisited.md`](../../../unassigned/seeds/git-in-the-local-host-revisited.md)
 - Context Manager code inspected:
