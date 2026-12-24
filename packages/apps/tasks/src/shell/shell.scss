@@ -117,6 +117,60 @@ spl-tasks-app {
     }
   }
 
+  // Quiet non-blocking inline auto-adopt sync notice banner.
+  .tasks-sync-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-sm;
+    padding: 6px 12px;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-lg;
+    background-color: $info-bg;
+    color: $info-color;
+    font-size: 0.8rem;
+
+    &[hidden] {
+      display: none;
+    }
+
+    &.is-success {
+      border-color: $success-color;
+      background-color: $success-bg;
+      color: $success-color;
+    }
+
+    &.is-warning {
+      border-color: $warning-border;
+      background-color: $warning-bg;
+      color: $warning-color;
+    }
+  }
+
+  .tasks-sync-notice-text {
+    min-width: 0;
+  }
+
+  .tasks-sync-notice-dismiss {
+    flex: none;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: $border-radius-sm;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background-color: $background-hover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
   // Main column: one compact merged two-row header section above the main surface.
   .board-layout {
     flex: 1;
@@ -464,7 +518,8 @@ spl-tasks-app {
       }
     }
 
-    .card-editor-save {
+    .card-editor-save,
+    .card-editor-push {
       background-color: $button-bg;
       border-color: $button-bg;
       color: $button-text;
@@ -474,6 +529,85 @@ spl-tasks-app {
         background-color: $button-bg;
         filter: brightness(1.08);
       }
+    }
+
+    .card-editor-conflict-strip {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      gap: $spacing-xs;
+      padding: 10px 12px;
+      background-color: $error-bg;
+      border-bottom: 1px solid $error-border;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    .card-editor-conflict-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: $spacing-xs $spacing-sm;
+    }
+
+    .card-editor-conflict-title {
+      color: $error-color;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .card-editor-conflict-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card-editor-conflict-diff-frame {
+      border: 1px solid $border-light;
+      border-radius: $border-radius-md;
+      background-color: $background-primary;
+      overflow: hidden;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    .card-editor-conflict-heads {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background-color: $header-bg;
+      border-bottom: 1px solid $border-light;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: $text-secondary;
+    }
+
+    .card-editor-conflict-head {
+      padding: 5px 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      & + .card-editor-conflict-head {
+        border-left: 1px solid $border-light;
+      }
+    }
+
+    .card-editor-conflict-diff-mount {
+      max-height: 280px;
+      overflow: auto;
+    }
+
+    code-diff.card-editor-conflict-diff {
+      display: block;
+      width: 100%;
+      border: none;
     }
 
     .card-editor-icon-btn {
@@ -636,6 +770,248 @@ spl-tasks-app {
       background-color: $error-bg;
       border-color: $error-border;
       color: $error-color;
+    }
+  }
+
+  // Compact Single-Card Push dialog (<modal-dialog class="tasks-card-push-dialog">).
+  .card-push-body {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+    min-width: min(30rem, calc(100vw - 4rem));
+
+    > * {
+      flex-shrink: 0;
+    }
+  }
+
+  .card-push-file {
+    border: 1px solid $border-light;
+    border-radius: $border-radius-lg;
+    background-color: $background-primary;
+    overflow: hidden;
+  }
+
+  .card-push-file-main {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+
+  .card-push-path {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .card-push-label {
+    flex: none;
+    padding: 1px 6px;
+    border: 1px solid $warning-border;
+    border-radius: $border-radius-md;
+    background-color: $warning-bg;
+    color: $warning-color;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .card-push-diff-toggle {
+    flex: none;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: $border-radius-sm;
+    background: transparent;
+    color: $text-muted;
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background-color: $background-hover;
+      color: $text-primary;
+    }
+  }
+
+  .card-push-inline-diff {
+    border-top: 1px solid $border-color;
+    background-color: $background-muted;
+    padding: 6px 8px;
+    max-height: 11rem;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .card-push-diff-empty {
+    color: $text-muted;
+    font-family: inherit;
+  }
+
+  .card-push-diff-line {
+    padding: 1px 6px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    &.is-add {
+      background-color: $success-bg;
+      color: $success-color;
+    }
+
+    &.is-del {
+      background-color: $error-bg;
+      color: $error-color;
+    }
+
+    &.is-ctx {
+      color: $text-muted;
+    }
+  }
+
+  .card-push-scope-note {
+    margin: 0;
+    font-size: 0.76rem;
+    color: $text-muted;
+  }
+
+  .card-push-target-panel {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-xs;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-lg;
+    background-color: $background-muted;
+
+    legend {
+      padding: 0;
+      margin-bottom: $spacing-xs;
+    }
+  }
+
+  .card-push-target-option {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-sm;
+    padding: 7px 9px;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-md;
+    background-color: $background-primary;
+    cursor: pointer;
+
+    input[type='radio'] {
+      flex: none;
+      margin-top: 3px;
+    }
+
+    &.is-selected {
+      border-color: $button-bg;
+      background-color: $hover-gray;
+    }
+  }
+
+  .card-push-target-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.8rem;
+  }
+
+  .card-push-pr-select,
+  .card-push-input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid $border-dark;
+    border-radius: $border-radius-md;
+    background-color: $background-primary;
+    color: $text-primary;
+    font: inherit;
+    font-size: 0.8rem;
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  .card-push-target-meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    color: $text-muted;
+  }
+
+  .card-push-target-sub {
+    font-size: 0.75rem;
+    color: $text-muted;
+  }
+
+  .card-push-redirect-note {
+    font-size: 0.75rem;
+    color: $warning-color;
+  }
+
+  .card-push-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .card-push-field-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: $text-secondary;
+  }
+
+  .card-push-error {
+    margin: 0;
+    padding: 7px 10px;
+    border: 1px solid $error-border;
+    border-radius: $border-radius-md;
+    background-color: $error-bg;
+    color: $error-color;
+    font-size: 0.78rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .card-push-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-sm;
+    width: 100%;
+  }
+
+  .card-push-footer-hint {
+    font-size: 0.75rem;
+    color: $text-muted;
+  }
+
+  .card-push-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    margin-left: auto;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
   }
 }

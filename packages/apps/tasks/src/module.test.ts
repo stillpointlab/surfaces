@@ -15,6 +15,7 @@ const ELEMENT_OPS = {
   'move-file': true,
   'reorder-pool': true,
   resolve: true,
+  'resolve-pr-conflict': true,
   'scan-references': true,
   'fix-references': true,
   'read-file': true,
@@ -179,6 +180,8 @@ describe('tasksModule', () => {
     ['TASKS_TAG_EMPTY', 'add-tag', 'invalid'],
     ['TASKS_TAG_INVALID', 'set-tags', 'invalid'],
     ['TASKS_INVALID_CARD_PATH', 'write-card-file', 'invalid'],
+    ['PR_HEAD_MOVED', 'resolve-pr-conflict', 'conflict'],
+    ['CONFLICTS', 'resolve-pr-conflict', 'conflict'],
     ['SOMETHING_NEW', 'move', 'invalid'],
   ])('treats %s on %s as %s', (code, op, refusal) => {
     expect(tasksModule.refusalClass(code, op)).toBe(refusal);

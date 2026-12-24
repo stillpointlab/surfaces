@@ -78,6 +78,7 @@ $mobile-breakpoint: 768px;
   padding: $spacing-sm $spacing-xl $spacing-lg;
   overflow-y: auto;
   flex: 1;
+  min-height: 0;
 
   // Nothing slotted into it shows: no band between the title and the buttons.
   &[data-empty] {

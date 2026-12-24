@@ -3,7 +3,9 @@
 // Manager's check-in dialog labels them (a moved card, a column move as
 // "old → new", "content edited", "backlog priority", "pointer / tags", "new
 // folder"); on a stage view the rows sit under their phase, or "Pool & config",
-// the phases in their order and the pool and config last.
+// the phases in their order and the pool and config last. When cards carry open
+// PR or PR-divergence metadata, rows also pass `prNumber` and `prDiverged` so
+// `<checkin-review>` v2 renders PR-grouped sections and conflict resolution.
 // And its own words for a host that gives none, which say "check in" and never
 // "commit" or "pull request".
 
@@ -37,7 +39,8 @@ export function phaseGroupOf(path: string): string {
 const columnName = (id: string | null | undefined): string =>
   id === null || id === undefined ? 'needs attention' : id;
 
-function cardLabel(card: SharedTaskCard): string {
+/** Human-readable change label for one card (shared by Check-in and Single-Card Push). */
+export function cardChangeLabel(card: SharedTaskCard): string {
   if (card.movedFrom !== undefined) return 'moved';
   if (card.dirty) return `${columnName(card.versionColumn)} → ${columnName(card.column)}`;
   return 'content edited';
@@ -67,12 +70,24 @@ export function tasksCheckinFiles(request: TaskBoardCheckinRequest): CheckinFile
     ? [...request.cards].sort((a, b) => a.path.localeCompare(b.path))
     : request.cards;
   const files: CheckinFile[] = [
-    ...cards.map((card) => ({
-      path: card.path,
-      ...(card.movedFrom !== undefined ? { from: card.movedFrom } : {}),
-      label: cardLabel(card),
-      ...group(card.path),
-    })),
+    ...cards.map((card) => {
+      const prNumber = card.openPrs?.[0]?.number;
+      const prDiverged = card.prDiverged
+        ? {
+            prNumber: card.prDiverged.prNumber,
+            branch: card.prDiverged.branch,
+            headSha: card.prDiverged.headSha,
+          }
+        : undefined;
+      return {
+        path: card.path,
+        ...(card.movedFrom !== undefined ? { from: card.movedFrom } : {}),
+        label: cardChangeLabel(card),
+        ...group(card.path),
+        ...(prNumber !== undefined ? { prNumber } : {}),
+        ...(prDiverged !== undefined ? { prDiverged } : {}),
+      };
+    }),
     ...(request.orderFile
       ? [
           {

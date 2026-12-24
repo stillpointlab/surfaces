@@ -6,14 +6,19 @@
 export {
   CardEditorPane,
   EDITOR_CLOSE_REQUEST_EVENT,
+  EDITOR_CONFLICT_RESOLVE_EVENT,
   EDITOR_DIRTY_CHANGE_EVENT,
   EDITOR_EXPAND_TOGGLE_EVENT,
+  EDITOR_PUSH_REQUEST_EVENT,
   EDITOR_SAVE_REQUEST_EVENT,
 } from './card-editor-pane.js';
 export type {
   CardEditorChrome,
+  CardEditorConflictResolveDetail,
   CardEditorLayout,
   CardEditorMeta,
+  CardEditorPrState,
+  CardEditorPushDetail,
   CardEditorSaveDetail,
   CardEditorTab,
 } from './card-editor-pane.js';
@@ -25,7 +30,7 @@ export {
   SPLIT_BREAKPOINT_PX,
   TasksApp,
 } from './tasks-app.js';
-export type { TasksNavigate } from './tasks-app.js';
+export type { TasksNavigate, TasksSyncNotice, TasksSyncNoticeTone } from './tasks-app.js';
 export { RELOAD_REQUEST_EVENT } from '../element/tasks-nav.js';
 export type { TaskBoardCheckinRequest, TaskBoardOps } from '../element/task-board.js';
 export type { TasksNavOps } from '../element/tasks-nav.js';

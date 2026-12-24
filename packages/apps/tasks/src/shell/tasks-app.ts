@@ -32,7 +32,10 @@ import '../element/tasks-backlog.js';
 import '../element/tasks-nav.js';
 import './card-editor-pane.js';
 
-import { CHECKIN_ACCEPTED_EVENT } from '@stillpointlab/checkin-review-component';
+import {
+  CHECKIN_ACCEPTED_EVENT,
+  RESOLVE_CARD_EVENT,
+} from '@stillpointlab/checkin-review-component';
 import {
   APP_OP_EVENT,
   createReadyGate,
@@ -59,9 +62,12 @@ import { emptyTagFilter, UNTAGGED_TAG } from '../tagFilter.js';
 
 import {
   EDITOR_CLOSE_REQUEST_EVENT,
+  EDITOR_CONFLICT_RESOLVE_EVENT,
   EDITOR_EXPAND_TOGGLE_EVENT,
+  EDITOR_PUSH_REQUEST_EVENT,
   EDITOR_SAVE_REQUEST_EVENT,
 } from './card-editor-pane.js';
+import { CardPushDialogController } from './card-push-dialog.js';
 import {
   checkinContextOf,
   tasksCheckinFiles,
@@ -102,11 +108,23 @@ import type {
   SharedTaskBoardState,
   SharedTaskCard,
   SharedTaskKindDescriptor,
+  SharedTaskOpenPr,
   SharedTaskStageState,
 } from '../types.js';
-import type { CardEditorMeta, CardEditorPane, CardEditorSaveDetail } from './card-editor-pane.js';
+import type {
+  CardEditorConflictResolveDetail,
+  CardEditorMeta,
+  CardEditorPane,
+  CardEditorPushDetail,
+  CardEditorSaveDetail,
+} from './card-editor-pane.js';
 import type { TasksShellView } from './links.js';
-import type { CheckinAccepted, CheckinReview } from '@stillpointlab/checkin-review-component';
+import type {
+  CheckinAccepted,
+  CheckinFileDiff,
+  CheckinResolveCard,
+  CheckinReview,
+} from '@stillpointlab/checkin-review-component';
 import type {
   AppOpDetail,
   AppShellElement,
@@ -152,6 +170,7 @@ const READS_THE_BOARD_AGAIN: ReadonlySet<string> = new Set([
   'fix-references',
   'add-tag',
   'write-card-file',
+  'resolve-pr-conflict',
 ]);
 
 /** The elements' ops the shell answers itself, through `project`. */
@@ -164,6 +183,35 @@ const REFRESH_LABEL = '⟳ Refresh';
 const SETTINGS_UNAVAILABLE = 'Board settings is unavailable — the board state did not load.';
 
 type NotificationType = 'info' | 'success' | 'warning' | 'error';
+
+export type TasksSyncNoticeTone = 'info' | 'success' | 'warning';
+
+export interface TasksSyncNotice {
+  message: string;
+  tone: TasksSyncNoticeTone;
+}
+
+function syncNoticeOf(extras: Record<string, unknown> | undefined): TasksSyncNotice | null {
+  const raw = extras?.syncNotice;
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    return { message: raw.trim(), tone: 'info' };
+  }
+  if (raw && typeof raw === 'object') {
+    const candidate = raw as { message?: unknown; tone?: unknown };
+    if (typeof candidate.message === 'string' && candidate.message.trim() !== '') {
+      const tone: TasksSyncNoticeTone =
+        candidate.tone === 'success' || candidate.tone === 'warning' ? candidate.tone : 'info';
+      return { message: candidate.message.trim(), tone };
+    }
+  }
+  return null;
+}
+
+function openPrsOfState(state: unknown): SharedTaskOpenPr[] | undefined {
+  if (!state || typeof state !== 'object') return undefined;
+  const candidate = (state as { openPrs?: unknown }).openPrs;
+  return Array.isArray(candidate) ? (candidate as SharedTaskOpenPr[]) : undefined;
+}
 
 /** What the body shows: a phase's board, a stage's matrix, the backlog pool, the empty state, or nothing known. */
 type Body = 'board' | 'stage' | 'pool' | 'empty' | 'missing';
@@ -300,6 +348,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   /** What the layout was built for: the body, the view, whether it had state, the empty state's folder. */
   private shown: string | null = null;
   private bar: HTMLElement | null = null;
+  private syncNoticeEl: HTMLElement | null = null;
   private headerSection: HTMLElement | null = null;
   private workspaceEl: HTMLElement | null = null;
   private splitDivider: HTMLElement | null = null;
@@ -309,9 +358,13 @@ export class TasksApp extends HTMLElement implements AppShellElement {
   private strip: TasksNav | null = null;
   private filterEl: TasksFilter | null = null;
   private review: CheckinReview | null = null;
+  private cardPushDialog: CardPushDialogController | null = null;
   private shortcutsDialog: ModalDialog | null = null;
   private unsavedDialog: ModalDialog | null = null;
   private pendingAppMenu = false;
+
+  private syncNotice: TasksSyncNotice | null = null;
+  private lastExtrasNoticeKey: string | null = null;
 
   private refreshing = false;
   private settingsUnavailable = false;
@@ -358,6 +411,13 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.backlog?.clearCheckinInFlight();
   }
 
+  /** Show or clear the quiet non-blocking inline auto-adopt sync notice banner. */
+  showSyncNotice(message: string | null, tone: TasksSyncNoticeTone = 'info'): void {
+    this.syncNotice =
+      message !== null && message.trim() !== '' ? { message: message.trim(), tone } : null;
+    this.paintSyncNotice();
+  }
+
   /**
    * After a change lands that the board, or the strip, does not show by itself,
    * it is read again: the strip after the manifest's settings (its done column
@@ -391,11 +451,14 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.addEventListener(BOARD_SUMMARY_EVENT, this.handleBoardSummary);
     this.addEventListener(BACKLOG_SUMMARY_EVENT, this.handleBacklogSummary);
     this.addEventListener(CHECKIN_ACCEPTED_EVENT, this.checkinAccepted);
+    this.addEventListener(RESOLVE_CARD_EVENT, this.handleResolveCard);
     this.addEventListener(EDIT_CARD_EVENT, this.handleEditCard);
     this.addEventListener(CARD_CONTENT_REQUEST_EVENT, this.handleCardContentRequest);
     this.addEventListener(EDITOR_CLOSE_REQUEST_EVENT, this.handleEditorCloseRequest);
     this.addEventListener(EDITOR_SAVE_REQUEST_EVENT, this.handleEditorSaveRequest);
     this.addEventListener(EDITOR_EXPAND_TOGGLE_EVENT, this.handleEditorExpandToggle);
+    this.addEventListener(EDITOR_PUSH_REQUEST_EVENT, this.handleEditorPushRequest);
+    this.addEventListener(EDITOR_CONFLICT_RESOLVE_EVENT, this.handleEditorConflictResolve);
     document.addEventListener('keydown', this.handleDocumentKeyDown, true);
     window.addEventListener('resize', this.handleViewportResize);
     if (typeof ResizeObserver !== 'undefined') {
@@ -417,11 +480,14 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.removeEventListener(BOARD_SUMMARY_EVENT, this.handleBoardSummary);
     this.removeEventListener(BACKLOG_SUMMARY_EVENT, this.handleBacklogSummary);
     this.removeEventListener(CHECKIN_ACCEPTED_EVENT, this.checkinAccepted);
+    this.removeEventListener(RESOLVE_CARD_EVENT, this.handleResolveCard);
     this.removeEventListener(EDIT_CARD_EVENT, this.handleEditCard);
     this.removeEventListener(CARD_CONTENT_REQUEST_EVENT, this.handleCardContentRequest);
     this.removeEventListener(EDITOR_CLOSE_REQUEST_EVENT, this.handleEditorCloseRequest);
     this.removeEventListener(EDITOR_SAVE_REQUEST_EVENT, this.handleEditorSaveRequest);
     this.removeEventListener(EDITOR_EXPAND_TOGGLE_EVENT, this.handleEditorExpandToggle);
+    this.removeEventListener(EDITOR_PUSH_REQUEST_EVENT, this.handleEditorPushRequest);
+    this.removeEventListener(EDITOR_CONFLICT_RESOLVE_EVENT, this.handleEditorConflictResolve);
     document.removeEventListener('keydown', this.handleDocumentKeyDown, true);
     window.removeEventListener('resize', this.handleViewportResize);
     this.resizeObserver?.disconnect();
@@ -477,6 +543,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
         this,
         html`
           <div class="tasks-topbar"></div>
+          <div class="tasks-sync-notice" role="status" hidden></div>
           <div class="board-layout">
             <section class="tasks-header-section">
               <div class="tasks-header-bar">
@@ -510,9 +577,11 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       // The review and modal dialogs outlive the layout: they go back after each repaint.
       this.review ??= document.createElement('checkin-review') as CheckinReview;
       this.append(this.review);
+      if (this.cardPushDialog) this.append(this.cardPushDialog.element);
       if (this.shortcutsDialog) this.append(this.shortcutsDialog);
       if (this.unsavedDialog) this.append(this.unsavedDialog);
       this.bar = this.querySelector<HTMLElement>(':scope > .tasks-topbar');
+      this.syncNoticeEl = this.querySelector<HTMLElement>(':scope > .tasks-sync-notice');
       this.headerSection = this.querySelector<HTMLElement>(
         ':scope > .board-layout > .tasks-header-section'
       );
@@ -580,6 +649,17 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       this.paintBar();
     }
 
+    // Sync optional auto-adopt sync notice from host extras.
+    const nextExtrasNotice = syncNoticeOf(input.extras);
+    const nextNoticeKey = nextExtrasNotice
+      ? `${nextExtrasNotice.tone}:${nextExtrasNotice.message}`
+      : null;
+    if (nextNoticeKey !== this.lastExtrasNoticeKey) {
+      this.lastExtrasNoticeKey = nextNoticeKey;
+      if (nextExtrasNotice !== null) this.syncNotice = nextExtrasNotice;
+    }
+    this.paintSyncNotice();
+
     // Sync ?card=<relPath> from URL extras (initial load / reload / browser Back).
     if (rebuilt) {
       if (extrasOpenCard !== null && input.state !== null) {
@@ -615,6 +695,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       }
     } else if (this.openCardPath !== null) {
       this.editorPane?.updateMeta(this.cardMetaFor(this.openCardPath));
+      this.syncEditorPrState(this.openCardPath);
       this.syncWorkspaceLayout();
       if (this.editorPane?.isLoaded && !this.editorPane.isDirty && !this.editorPane.isSaving) {
         void this.syncCleanOpenCard(this.openCardPath);
@@ -709,6 +790,29 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.topBarCheckin = summary.checkinRequest;
     this.topBarChangedCount = summary.changedCount;
     this.paintBar();
+  }
+
+  private paintSyncNotice(): void {
+    const el = this.syncNoticeEl;
+    if (!el) return;
+    const notice = this.syncNotice;
+    if (!notice) {
+      el.hidden = true;
+      el.className = 'tasks-sync-notice';
+      render(el, html``);
+      return;
+    }
+    el.hidden = false;
+    el.className = `tasks-sync-notice is-${notice.tone}`;
+    render(
+      el,
+      html`<span class="tasks-sync-notice-text">${notice.message}</span><button
+          type="button"
+          class="tasks-sync-notice-dismiss"
+          aria-label="Dismiss notice"
+          title="Dismiss"
+        >✕</button>`
+    );
   }
 
   private paintBar(): void {
@@ -960,10 +1064,30 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     }
 
     this.editorPane?.beginLoading(this.cardMetaFor(path));
+    this.syncEditorPrState(path);
     this.syncWorkspaceLayout();
     if (options.syncUrl) this.syncCardUrl(path);
 
     void this.loadCardDocument(path);
+  }
+
+  private isPrPushEnabled(card?: SharedTaskCard | null): boolean {
+    if (this.input?.checkin?.prPush === true) return true;
+    if (openPrsOfState(this.input?.state) !== undefined) return true;
+    if (card?.openPrs !== undefined || card?.prDiverged !== undefined) return true;
+    return false;
+  }
+
+  private syncEditorPrState(path: string): void {
+    if (!this.editorPane) return;
+    const view = this.view();
+    const { card } = findCardAndKinds(this.input?.state, bodyOf(view), path);
+    this.editorPane.setPrState({
+      prPushEnabled: this.isPrPushEnabled(card),
+      openPrs: card?.openPrs ?? [],
+      hasChanges: Boolean(card?.changed && !card.tracked),
+      prDiverged: card?.prDiverged ?? null,
+    });
   }
 
   private async loadCardDocument(path: string): Promise<void> {
@@ -985,6 +1109,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       baseContent: res.baseContent ?? null,
       meta: this.cardMetaFor(path),
     });
+    this.syncEditorPrState(path);
   }
 
   /**
@@ -1088,6 +1213,14 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       : this.cardMetaFor(path);
     if (this.openCardPath === path) {
       this.editorPane.markSaved(content, meta);
+      if (savedCard) {
+        this.editorPane.setPrState({
+          prPushEnabled: this.isPrPushEnabled(savedCard),
+          openPrs: savedCard.openPrs ?? [],
+          hasChanges: Boolean(savedCard.changed && !savedCard.tracked),
+          prDiverged: savedCard.prDiverged ?? null,
+        });
+      }
     }
 
     // Re-project the board if the host did not already trigger learn('write-card-file').
@@ -1236,6 +1369,9 @@ export class TasksApp extends HTMLElement implements AppShellElement {
         this.notify(res.message || 'Could not refresh.', 'error');
         return;
       }
+      if (typeof res.syncNotice === 'string' && res.syncNotice.trim() !== '') {
+        this.showSyncNotice(res.syncNotice, 'info');
+      }
       this.cardContentCache.clear();
       await Promise.all([
         this.readNavAgain(),
@@ -1275,6 +1411,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       this.syncBacklogSummary(this.backlog.getSummary());
       if (this.openCardPath !== null) {
         this.editorPane?.updateMeta(this.cardMetaFor(this.openCardPath));
+        this.syncEditorPrState(this.openCardPath);
       }
       this.reviewFollows();
       return;
@@ -1285,6 +1422,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.syncSummary(this.board.getSummary());
     if (this.openCardPath !== null) {
       this.editorPane?.updateMeta(this.cardMetaFor(this.openCardPath));
+      this.syncEditorPrState(this.openCardPath);
     }
     this.reviewFollows();
   }
@@ -1388,14 +1526,38 @@ export class TasksApp extends HTMLElement implements AppShellElement {
 
   // ---- Check-in ----------------------------------------------------------------------
 
+  private async loadCheckinDiff(path: string): Promise<CheckinFileDiff | null> {
+    if (/\.(md|markdown)$/i.test(path)) {
+      const res = await requestOp<TaskBoardOps, 'read-card-file'>(this, {
+        type: 'read-card-file',
+        path,
+      });
+      if (res.ok) {
+        return { base: res.baseContent ?? '', current: res.content };
+      }
+    }
+    const fallback = await requestOp<TaskBoardOps, 'read-file'>(this, {
+      type: 'read-file',
+      path,
+    });
+    if (fallback.ok) {
+      return { base: '', current: fallback.content };
+    }
+    return null;
+  }
+
   private openCheckinWith(request: TaskBoardCheckinRequest | null): void {
     const input = this.input;
     if (!input || !this.review || !request || !Array.isArray(request.cards)) return;
+    const stateOpenPrs = openPrsOfState(input.state);
+    const openPrs = stateOpenPrs ?? (input.checkin?.prPush === true ? [] : undefined);
     this.review.open({
       files: tasksCheckinFiles(request),
       words: input.checkin?.words ?? TASKS_CHECKIN_WORDS,
       title: tasksCheckinTitle(request.boardLabel),
       context: checkinContextOf(request),
+      loadDiff: (path) => this.loadCheckinDiff(path),
+      ...(openPrs !== undefined ? { openPrs } : {}),
       ...(input.checkin?.branch ? { branch: input.checkin.branch } : {}),
     });
   }
@@ -1410,12 +1572,31 @@ export class TasksApp extends HTMLElement implements AppShellElement {
 
   /** A check-in the host took: one that runs on marks its paths in flight on the board. */
   private readonly checkinAccepted = (event: Event): void => {
-    if (event.target !== this.review) return;
+    const fromReview = event.target === this.review;
+    const fromCardPush =
+      this.cardPushDialog !== null && event.target === this.cardPushDialog.element;
+    if (!fromReview && !fromCardPush) return;
     const { op, reply } = (event as CustomEvent<CheckinAccepted>).detail;
     if (reply.status === 'started') {
       this.board?.markCheckinInFlight(op.paths);
       this.backlog?.markCheckinInFlight(op.paths);
+    } else if (fromCardPush) {
+      void this.readViewAgain();
+      if (this.openCardPath !== null && op.paths.includes(this.openCardPath)) {
+        void this.syncCleanOpenCard(this.openCardPath);
+      }
     }
+  };
+
+  /** Check-in's `Resolve…` button jumps straight to the diverged card's split conflict view. */
+  private readonly handleResolveCard = (event: Event): void => {
+    if (event.target !== this.review) return;
+    const detail = (event as CustomEvent<CheckinResolveCard>).detail;
+    if (!detail || typeof detail.path !== 'string' || detail.path === '') return;
+    event.stopPropagation();
+    this.review?.close();
+    this.openCard(detail.path, { syncUrl: true, selectOnBoard: true });
+    this.editorPane?.expandConflictStrip();
   };
 
   /** The rows of an open review follow the state the board was given. */
@@ -1464,6 +1645,96 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.editorExpanded = !this.editorExpanded;
     this.syncWorkspaceLayout();
   };
+
+  private readonly handleEditorPushRequest = (event: Event): void => {
+    if (event.target !== this.editorPane) return;
+    event.stopPropagation();
+    const detail = (event as CustomEvent<CardEditorPushDetail>).detail;
+    if (!detail || typeof detail.path !== 'string') return;
+    void this.openCardPushFlow(detail);
+  };
+
+  private async openCardPushFlow(detail: CardEditorPushDetail): Promise<void> {
+    if (!this.editorPane || this.openCardPath !== detail.path) return;
+    if (detail.isDirty) {
+      const saved = await this.saveOpenCard(detail.path, detail.content);
+      if (!saved || this.openCardPath !== detail.path) return;
+    }
+
+    const view = this.view();
+    const body = bodyOf(view);
+    const { card } = findCardAndKinds(this.input?.state, body, detail.path);
+    const effectiveCard: SharedTaskCard = card ?? {
+      title: this.editorPane.cardTitle || baseNameOf(detail.path),
+      path: detail.path,
+      kind: 'spec',
+      column: null,
+      dirty: false,
+      changed: true,
+    };
+
+    const req = this.topBarCheckin;
+    const otherDirtyCount = req
+      ? req.cards.filter((c) => c.path !== detail.path).length +
+        req.housekeeping.length +
+        (req.orderFile ? 1 : 0)
+      : 0;
+    const openPrs = openPrsOfState(this.input?.state) ?? [];
+
+    this.cardPushDialog ??= new CardPushDialogController(this);
+    this.cardPushDialog.open({
+      card: effectiveCard,
+      content: this.editorPane.currentContent,
+      baseContent: this.editorPane.baseContent ?? '',
+      openPrs,
+      otherDirtyCount,
+      ...(req ? { context: checkinContextOf(req) } : {}),
+    });
+  }
+
+  private readonly handleEditorConflictResolve = (event: Event): void => {
+    if (event.target !== this.editorPane) return;
+    event.stopPropagation();
+    const detail = (event as CustomEvent<CardEditorConflictResolveDetail>).detail;
+    if (!detail || typeof detail.path !== 'string') return;
+    void this.resolveCardPrConflict(detail);
+  };
+
+  private async resolveCardPrConflict(detail: CardEditorConflictResolveDetail): Promise<void> {
+    const pane = this.editorPane;
+    if (!pane || this.openCardPath !== detail.path) return;
+
+    if (detail.resolution === 'take-mine' && pane.isDirty) {
+      const saved = await this.saveOpenCard(detail.path, pane.currentContent);
+      if (!saved || this.openCardPath !== detail.path) return;
+    }
+
+    pane.setConflictResolving(true);
+    const res = await requestOp<TaskBoardOps, 'resolve-pr-conflict'>(this, {
+      type: 'resolve-pr-conflict',
+      path: detail.path,
+      prNumber: detail.prNumber,
+      resolution: detail.resolution,
+    });
+    if (this.openCardPath === detail.path) pane.setConflictResolving(false);
+
+    if (!res.ok) {
+      reportError('Failed to resolve PR conflict', res);
+      this.notify(res.message || 'Could not resolve PR conflict.', 'error');
+      return;
+    }
+
+    this.cardContentCache.delete(detail.path);
+    await Promise.all([
+      this.readViewAgain(),
+      this.openCardPath === detail.path ? this.loadCardDocument(detail.path) : Promise.resolve(),
+    ]);
+    const msg =
+      detail.resolution === 'take-pr'
+        ? `Adopted latest version from PR #${detail.prNumber}.`
+        : `Pushed forward commit onto PR #${detail.prNumber}.`;
+    this.notify(msg, 'success');
+  }
 
   private readonly handleDocumentKeyDown = (event: KeyboardEvent): void => {
     if (!this.isConnected || this.openCardPath === null) return;
@@ -1561,6 +1832,12 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     const target = event.target;
     if (!(target instanceof Element)) return;
     const button = target.closest('button');
+    if (button && this.syncNoticeEl?.contains(button)) {
+      if (button.classList.contains('tasks-sync-notice-dismiss')) {
+        this.showSyncNotice(null);
+      }
+      return;
+    }
     if (button && this.bar?.contains(button)) {
       if (button.classList.contains('tasks-refresh')) void this.refreshFromSource();
       else if (button.classList.contains('tasks-board-settings')) this.openSettings();

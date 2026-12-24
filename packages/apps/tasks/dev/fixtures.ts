@@ -27,11 +27,12 @@ import {
   openShell,
   refuseNextShellOp,
   setShellAnswering,
+  setSimulatePushRace,
   SHELL_TAG,
   shellIsShown,
   showShell,
 } from './shell.js';
-import { emptyWorkshop, WORKSHOP_BOARD, workshop } from './workshop.js';
+import { emptyWorkshop, prWorkshop, WORKSHOP_BOARD, workshop } from './workshop.js';
 import { navOf, workspace } from './workspace.js';
 
 import type { HarnessElements, HarnessFormat } from '../../../../tooling/harness/types';
@@ -54,6 +55,7 @@ const NAV_LINKS: TasksNavLinks = {
 /** The workspaces, kept for the page's life so edits carry across fixtures. */
 const WORKSPACES = {
   workshop: workshop(),
+  prWorkshop: prWorkshop(),
   unpointed: workshop({ pointer: false }),
   empty: emptyWorkshop(),
   repo: repoWorkspace(),
@@ -186,6 +188,12 @@ export default {
       },
     },
     {
+      kind: 'toggle',
+      label: 'Simulate push race (PR_HEAD_MOVED)',
+      initial: false,
+      apply: (_elements, on) => setSimulatePushRace(on),
+    },
+    {
       kind: 'select',
       label: 'Create in',
       options: Object.keys(CREATE_TARGETS),
@@ -206,6 +214,19 @@ export default {
     'Shell over the memory host': {
       content: '',
       apply: (elements) => openShell(elements, () => WORKSPACES.workshop),
+    },
+    'Shell: PR-aware (CM & agent PRs, split & conflict)': {
+      content: '',
+      apply: (elements) => openShell(elements, () => WORKSPACES.prWorkshop),
+    },
+    'Shell: PR conflict in editor': {
+      content: '',
+      apply: (elements) =>
+        openShell(
+          elements,
+          () => WORKSPACES.prWorkshop,
+          `/stage/1?card=${encodeURIComponent(`${WORKSHOP_BOARD}/specs/login_flow.md`)}`
+        ),
     },
     'Every card state': fixture(() => WORKSPACES.workshop, { board: WORKSHOP_BOARD }),
     'This repository': fixture(() => WORKSPACES.repo),

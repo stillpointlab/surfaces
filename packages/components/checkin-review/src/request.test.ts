@@ -2,9 +2,19 @@
 // op, and the message a host over git makes of a title and a body.
 import { describe, expect, it } from 'vitest';
 
-import { bodyOf, checkinOpOf, checkinProblem, groupsOf, messageOf, rowsFor } from './request';
+import { buildInlineDiffLines } from './diff';
+import {
+  bodyOf,
+  checkinOpOf,
+  checkinProblem,
+  checkinPrState,
+  groupsOf,
+  messageOf,
+  resolveTargetPr,
+  rowsFor,
+} from './request';
 
-import type { CheckinFile, CheckinInput } from './request';
+import type { CheckinFile, CheckinInput, CheckinOpenPr } from './request';
 
 const FILES: CheckinFile[] = [
   { path: 'a.md', label: 'changed' },
@@ -106,5 +116,99 @@ describe('the op', () => {
     expect(messageOf('  Fix it  ', '')).toBe('Fix it');
     expect(messageOf('Fix it', '\n\n  Why:\n# kept\n\n')).toBe('Fix it\n\n  Why:\n# kept');
     expect(bodyOf('   \n\t')).toBe('');
+  });
+
+  it('includes targetPr when supplied and omits it otherwise', () => {
+    expect(checkinOpOf(input({ targetPr: { mode: 'existing', prNumber: 356 } }))).toMatchObject({
+      targetPr: { mode: 'existing', prNumber: 356 },
+    });
+    expect(checkinOpOf(input({ targetPr: { mode: 'new' } }))).toMatchObject({
+      targetPr: { mode: 'new' },
+    });
+    expect('targetPr' in checkinOpOf(input())).toBe(false);
+  });
+});
+
+describe('PR-aware grouping and destination resolution', () => {
+  const openPrs: CheckinOpenPr[] = [
+    {
+      number: 356,
+      branch: 'docs/stage9-phase1-ui-spike',
+      headSha: 'e49ca2b',
+      origin: 'agent',
+      commits: 2,
+    },
+    {
+      number: 359,
+      branch: 'context-manager/tasks-stage9-excerpt-a12f',
+      headSha: '91b4c02',
+      origin: 'cm',
+      commits: 1,
+    },
+  ];
+
+  const prFiles: CheckinFile[] = [
+    {
+      path: 'a.md',
+      label: 'edited',
+      prNumber: 356,
+      prDiverged: { prNumber: 356, branch: 'docs/stage9-phase1-ui-spike', headSha: 'e49ca2b' },
+    },
+    { path: 'b.md', label: 'edited', prNumber: 359 },
+    { path: 'c.md', label: 'moved' },
+  ];
+
+  it('groups by PR with unattached last and flags split + diverged blocks', () => {
+    const rows = rowsFor(prFiles);
+    const state = checkinPrState(rows, openPrs);
+    expect(state.hasSplitConflict).toBe(true);
+    expect(state.hasDiverged).toBe(true);
+    expect(state.selectedPrNumbers).toEqual([356, 359]);
+    expect(state.unattachedSelectedCount).toBe(1);
+    expect(state.groups.map((g) => [g.key, g.isSplitParticipant, g.rows.length])).toEqual([
+      ['pr-356', true, 1],
+      ['pr-359', true, 1],
+      ['unattached', false, 1],
+    ]);
+    expect(resolveTargetPr(state, 'auto', openPrs)).toBeNull();
+  });
+
+  it('defaults single PR + unattached to existing PR, allows switching to new, and resolves unattached-only', () => {
+    const rows = rowsFor(prFiles);
+    rows[0]!.checked = false; // uncheck diverged PR #356 -> only #359 + unattached c.md
+    const singlePrState = checkinPrState(rows, openPrs);
+    expect(singlePrState.hasSplitConflict).toBe(false);
+    expect(singlePrState.hasDiverged).toBe(false);
+    expect(resolveTargetPr(singlePrState, 'auto', openPrs)).toEqual({
+      mode: 'existing',
+      prNumber: 359,
+    });
+    expect(resolveTargetPr(singlePrState, 'new', openPrs)).toEqual({ mode: 'new' });
+
+    rows[1]!.checked = false; // only unattached c.md
+    const unattachedState = checkinPrState(rows, openPrs);
+    expect(resolveTargetPr(unattachedState, 'auto', openPrs)).toEqual({ mode: 'new' });
+    expect(resolveTargetPr(unattachedState, 'pr:356', openPrs)).toEqual({
+      mode: 'existing',
+      prNumber: 356,
+    });
+    // Unknown PR falls back to new.
+    expect(resolveTargetPr(unattachedState, 'pr:999', openPrs)).toEqual({ mode: 'new' });
+  });
+});
+
+describe('buildInlineDiffLines', () => {
+  it('computes minimal additions and deletions and collapses long unchanged runs', () => {
+    expect(buildInlineDiffLines('same\nline', 'same\nline')).toEqual([]);
+    expect(buildInlineDiffLines('', 'line 1\nline 2\n')).toEqual([
+      { kind: 'add', text: '+ line 1' },
+      { kind: 'add', text: '+ line 2' },
+    ]);
+    const base = Array.from({ length: 12 }, (_, i) => `L${i + 1}`).join('\n');
+    const current = base.replace('L11', 'L11 changed');
+    const lines = buildInlineDiffLines(base, current);
+    expect(lines[0]).toEqual({ kind: 'ctx', text: '…' });
+    expect(lines).toContainEqual({ kind: 'del', text: '- L11' });
+    expect(lines).toContainEqual({ kind: 'add', text: '+ L11 changed' });
   });
 });

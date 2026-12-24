@@ -10,10 +10,15 @@ import {
 import { afterEach, describe, expect, it } from 'vitest';
 
 import './checkin-review.js';
-import { CHECKIN_ACCEPTED_EVENT, REVIEW_WORDS } from './checkin-review.js';
+import { CHECKIN_ACCEPTED_EVENT, RESOLVE_CARD_EVENT, REVIEW_WORDS } from './checkin-review.js';
 
-import type { CheckinAccepted, CheckinReview, CheckinReviewInput } from './checkin-review.js';
-import type { CheckinFile } from './request.js';
+import type {
+  CheckinAccepted,
+  CheckinResolveCard,
+  CheckinReview,
+  CheckinReviewInput,
+} from './checkin-review.js';
+import type { CheckinFile, CheckinOpenPr } from './request.js';
 import type { AppOp, AppShellOps, CheckinWords, Result } from '@stillpointlab/common-format/app';
 
 const WORDS: CheckinWords = {
@@ -557,5 +562,255 @@ describe('hostile input', () => {
     review.setFiles([]);
     expectNoHostileMarkup(review);
     expect($('.checkin-review-nothing').textContent).toBe(`None.${HOSTILE_PAYLOAD}`);
+  });
+});
+
+describe('PR-aware <checkin-review> v2', () => {
+  const OPEN_PRS: CheckinOpenPr[] = [
+    {
+      number: 356,
+      url: 'https://github.com/stillpointlab/surfaces/pull/356',
+      branch: 'docs/stage9-phase1-ui-spike',
+      headSha: 'e49ca2b99',
+      origin: 'agent',
+      commits: 2,
+    },
+    {
+      number: 359,
+      url: 'https://github.com/stillpointlab/surfaces/pull/359',
+      branch: 'context-manager/tasks-stage9-excerpt-a12f',
+      headSha: '91b4c0288',
+      origin: 'cm',
+      commits: 1,
+    },
+  ];
+
+  const PR_FILES: CheckinFile[] = [
+    {
+      path: 'docs/tasks/stage9/phase1/spikes/ui.md',
+      label: 'content edited',
+      prNumber: 356,
+      prDiverged: {
+        prNumber: 356,
+        branch: 'docs/stage9-phase1-ui-spike',
+        headSha: 'e49ca2b99',
+      },
+      diff: { base: '# UI\nold line', current: '# UI\nnew line' },
+    },
+    {
+      path: 'docs/tasks/stage9/phase2/specs/excerpt.md',
+      label: 'content edited',
+      prNumber: 359,
+      diff: { base: 'cap 180', current: 'cap 200' },
+    },
+    {
+      path: 'docs/tasks/stage9/phase2/specs/card.md',
+      label: 'todo → in-progress',
+    },
+  ];
+
+  it('renders collapsible PR groups with agent/CM pills, split PR block, diverged callout, and filter chips', async () => {
+    const { asked } = host();
+    open({ files: PR_FILES, openPrs: OPEN_PRS, title: 'Tasks check-in: Stage 9' });
+
+    const groups = [...review.querySelectorAll<HTMLElement>('.checkin-review-pr-group')];
+    expect(groups).toHaveLength(3);
+    expect(groups[0]!.textContent).toContain('Open PR #356 · docs/stage9-phase1-ui-spike');
+    expect(groups[0]!.textContent).toContain('agent PR');
+    expect(groups[0]!.classList.contains('is-conflicting')).toBe(true);
+    expect(groups[1]!.textContent).toContain(
+      'Open PR #359 · context-manager/tasks-stage9-excerpt-a12f'
+    );
+    expect(groups[1]!.textContent).toContain('CM PR');
+    expect(groups[1]!.classList.contains('is-conflicting')).toBe(true);
+    expect(groups[2]!.textContent).toContain('Not on an open PR yet');
+
+    // Both split PR callout and diverged callout render and block confirm.
+    expect(review.querySelector('.checkin-review-split-callout')).not.toBeNull();
+    expect(review.querySelector('.checkin-review-diverged-callout')).not.toBeNull();
+    expect(review.querySelector('.checkin-review-row.is-diverged')).not.toBeNull();
+    expect(button('confirm').disabled).toBe(true);
+
+    // Collapsing a group hides its rows and keeps aria-expanded synced.
+    groups[1]!.querySelector<HTMLButtonElement>('[data-toggle-group="pr-359"]')!.click();
+    expect(
+      review
+        .querySelector<HTMLButtonElement>('[data-toggle-group="pr-359"]')!
+        .getAttribute('aria-expanded')
+    ).toBe('false');
+    expect(review.querySelector('[data-group-key="pr-359"] .checkin-review-row')).toBeNull();
+    review.querySelector<HTMLButtonElement>('[data-toggle-group="pr-359"]')!.click();
+    expect(review.querySelector('[data-group-key="pr-359"] .checkin-review-row')).not.toBeNull();
+
+    // One-click filter chip "Keep PR #359 + 1 unattached" resolves both split & diverged blocks!
+    review.querySelector<HTMLButtonElement>('[data-keep-pr-plus="359"]')!.click();
+    expect(review.querySelector('.checkin-review-split-callout')).toBeNull();
+    expect(review.querySelector('.checkin-review-diverged-callout')).toBeNull();
+    expect(button('confirm').disabled).toBe(false);
+    expect(review.querySelector('.checkin-review-target-panel')!.textContent).toContain(
+      'Push commit to open PR #359'
+    );
+    expect(review.querySelector('.checkin-review-target-panel')!.textContent).toContain(
+      '+1 new file added to #359'
+    );
+
+    await press('confirm');
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({
+      type: 'checkin',
+      paths: [
+        'docs/tasks/stage9/phase2/specs/excerpt.md',
+        'docs/tasks/stage9/phase2/specs/card.md',
+      ],
+      targetPr: { mode: 'existing', prNumber: 359 },
+    });
+  });
+
+  it('supports per-group quick selection, unattached-only destination picker, and switching to new PR', async () => {
+    const { asked } = host();
+    open({ files: PR_FILES, openPrs: OPEN_PRS, title: 'Stage 9 update' });
+
+    // Select only unattached via group header action.
+    review.querySelector<HTMLButtonElement>('[data-only-unattached="1"]')!.click();
+    expect(button('confirm').disabled).toBe(false);
+    expect(button('confirm').textContent).toBe('Open pull request (1)');
+
+    // Opt into adding unattached files to existing PR #359 via dropdown.
+    const select = review.querySelector<HTMLSelectElement>('.checkin-review-pr-select')!;
+    select.value = '359';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(button('confirm').textContent).toBe('Push commit to PR #359');
+
+    await press('confirm');
+    expect(asked[0]).toMatchObject({
+      paths: ['docs/tasks/stage9/phase2/specs/card.md'],
+      targetPr: { mode: 'existing', prNumber: 359 },
+    });
+
+    // Reopen, select only PR #359, then switch secondary radio to Open a new pull request instead.
+    review.open({ files: PR_FILES, openPrs: OPEN_PRS, words: WORDS, title: 'Fresh PR' });
+    review.querySelector<HTMLButtonElement>('[data-only-pr="359"]')!.click();
+    radio('new')!.click();
+    radio('new')!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(button('confirm').textContent).toBe('Open pull request (1)');
+    await press('confirm');
+    expect(asked[1]).toMatchObject({
+      paths: ['docs/tasks/stage9/phase2/specs/excerpt.md'],
+      targetPr: { mode: 'new' },
+    });
+  });
+
+  it('emits resolve-card from row Resolve… and callout Resolve in editor…, and supports Uncheck diverged', () => {
+    const resolves = heard(RESOLVE_CARD_EVENT);
+    open({ files: PR_FILES, openPrs: OPEN_PRS, title: 'Stage 9' });
+
+    review.querySelector<HTMLButtonElement>('.checkin-review-resolve-btn')!.click();
+    expect(resolves.map((e) => e.detail as CheckinResolveCard)).toEqual([
+      { path: 'docs/tasks/stage9/phase1/spikes/ui.md', prNumber: 356 },
+    ]);
+
+    review
+      .querySelector<HTMLButtonElement>('.checkin-review-diverged-callout [data-resolve-path]')!
+      .click();
+    expect(resolves).toHaveLength(2);
+
+    review.querySelector<HTMLButtonElement>('[data-uncheck-diverged="1"]')!.click();
+    expect(box('docs/tasks/stage9/phase1/spikes/ui.md').checked).toBe(false);
+    expect(review.querySelector('.checkin-review-diverged-callout')).toBeNull();
+  });
+
+  it('expands inline Diff ▾ from inline bytes and lazy loadDiff(path) callback', async () => {
+    const loadedPaths: string[] = [];
+    open({
+      files: PR_FILES,
+      openPrs: OPEN_PRS,
+      title: 'Stage 9',
+      loadDiff: async (path) => {
+        loadedPaths.push(path);
+        return { base: 'column: todo', current: 'column: in-progress' };
+      },
+    });
+
+    // Inline diff bytes (no loadDiff call needed).
+    const inlineBtn = review.querySelector<HTMLButtonElement>(
+      '[data-diff-path="docs/tasks/stage9/phase2/specs/excerpt.md"]'
+    )!;
+    inlineBtn.click();
+    expect(loadedPaths).toEqual([]);
+    const inlineBox = review.querySelector(
+      '[data-diff-box="docs/tasks/stage9/phase2/specs/excerpt.md"]'
+    )!;
+    expect(inlineBox.textContent).toContain('- cap 180');
+    expect(inlineBox.textContent).toContain('+ cap 200');
+
+    // Lazy loadDiff callback for row without pre-supplied diff.
+    const lazyBtn = review.querySelector<HTMLButtonElement>(
+      '[data-diff-path="docs/tasks/stage9/phase2/specs/card.md"]'
+    )!;
+    lazyBtn.click();
+    await settle();
+    expect(loadedPaths).toEqual(['docs/tasks/stage9/phase2/specs/card.md']);
+    const lazyBox = review.querySelector(
+      '[data-diff-box="docs/tasks/stage9/phase2/specs/card.md"]'
+    )!;
+    expect(lazyBox.textContent).toContain('- column: todo');
+    expect(lazyBox.textContent).toContain('+ column: in-progress');
+
+    // Clicking again collapses it.
+    review
+      .querySelector<HTMLButtonElement>(
+        '[data-diff-path="docs/tasks/stage9/phase2/specs/card.md"]'
+      )!
+      .click();
+    expect(
+      review.querySelector('[data-diff-box="docs/tasks/stage9/phase2/specs/card.md"]')
+    ).toBeNull();
+  });
+
+  it('displays PR_HEAD_MOVED and CONFLICTS refusals inline while preserving checkboxes and text', async () => {
+    host(() =>
+      fail('PR_HEAD_MOVED', 'PR #359 gained a new commit on GitHub after you opened this dialog.')
+    );
+    open({ files: PR_FILES, openPrs: OPEN_PRS, title: 'My amendment' });
+    review.querySelector<HTMLButtonElement>('[data-only-pr="359"]')!.click();
+    type(body(), 'Keep my commit details intact');
+
+    await press('confirm');
+    expect(review.isOpen).toBe(true);
+    expect(error()).toContain('PR #359 gained a new commit');
+    expect($('.checkin-review-error').dataset.code).toBe('PR_HEAD_MOVED');
+    expect(title().value).toBe('My amendment');
+    expect(body().value).toBe('Keep my commit details intact');
+    expect(box('docs/tasks/stage9/phase2/specs/excerpt.md').checked).toBe(true);
+    expect(box('docs/tasks/stage9/phase1/spikes/ui.md').checked).toBe(false);
+  });
+
+  it('escapes hostile PR branch names, SHAs, and diff lines safely', () => {
+    open({
+      files: [
+        {
+          path: `docs/${HOSTILE_PAYLOAD}.md`,
+          label: `edited ${HOSTILE_PAYLOAD}`,
+          prNumber: 356,
+          prDiverged: {
+            prNumber: 356,
+            branch: `feat/${HOSTILE_PAYLOAD}`,
+            headSha: HOSTILE_PAYLOAD,
+          },
+          diff: { base: `old ${HOSTILE_PAYLOAD}`, current: `new ${HOSTILE_PAYLOAD}` },
+        },
+      ],
+      openPrs: [
+        {
+          number: 356,
+          branch: `feat/${HOSTILE_PAYLOAD}`,
+          headSha: HOSTILE_PAYLOAD,
+          origin: 'agent',
+        },
+      ],
+      title: `Title ${HOSTILE_PAYLOAD}`,
+    });
+    review.querySelector<HTMLButtonElement>('.checkin-review-diff-toggle')!.click();
+    expectNoHostileMarkup(review);
   });
 });

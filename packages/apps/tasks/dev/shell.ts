@@ -75,6 +75,7 @@ let harness: ShellHarness | null = null;
 /** The harness's two host controls, as the bare elements' host has them. */
 let answering = true;
 let refuseNext = false;
+let simulatePushRace = false;
 let shellShown = false;
 let stopAnswering: (() => void) | null = null;
 let startAnswering: (() => () => void) | null = null;
@@ -89,6 +90,11 @@ export function setShellAnswering(on: boolean): void {
 /** Refuse the shell's next op, once. A read (`project`, `refresh`) is not refused. */
 export function refuseNextShellOp(): void {
   refuseNext = true;
+}
+
+/** Simulate a 409 PR_HEAD_MOVED push race refusal on the next existing-PR push. */
+export function setSimulatePushRace(on: boolean): void {
+  simulatePushRace = on;
 }
 
 /** Whether the shell is the one on the page, and so the one the next op comes from. */
@@ -130,11 +136,15 @@ export function showShell(elements: HarnessElements, on: boolean): void {
   }
 }
 
-/** The shell over `ws`, at the landing page: the host attached once, for the page's life. */
-export function openShell(elements: HarnessElements, workspace: () => Workspace): void {
+/** The shell over `ws`, at the landing page (or optional `subHref`): the host attached once. */
+export function openShell(
+  elements: HarnessElements,
+  workspace: () => Workspace,
+  subHref = ''
+): void {
   const shell = elements.extras[SHELL_TAG] as TasksApp;
   if (!harness) {
-    harness = { shell, workspace, href: baseOf(workspace()) };
+    harness = { shell, workspace, href: `${baseOf(workspace())}${subHref}` };
     attach(harness);
     const pane = shell.parentElement;
     pane?.classList.add('tasks-shell-harness');
@@ -142,7 +152,7 @@ export function openShell(elements: HarnessElements, workspace: () => Workspace)
   }
   harness.workspace = workspace;
   showShell(elements, true);
-  void open(harness, baseOf(workspace()));
+  void open(harness, `${baseOf(workspace())}${subHref}`);
 }
 
 function attach(h: ShellHarness): void {
@@ -178,6 +188,33 @@ function attach(h: ShellHarness): void {
         delete ws().fixed[fixedPath(ws(), path)]?.diverged;
         return cardAt(path);
       },
+      'resolve-pr-conflict': async (op) => {
+        const path = op.path as string;
+        const prNumber = op.prNumber as number;
+        const resolution = op.resolution as 'take-pr' | 'take-mine';
+        const at = ws();
+        const key = fixedPath(at, path);
+        const facts = at.fixed[key];
+        const div = facts?.prDiverged;
+        if (resolution === 'take-pr' && div?.remoteContent !== undefined) {
+          await at.port.put([{ kind: 'write', path, content: div.remoteContent }]);
+          at.port.commit([path]);
+        } else if (resolution === 'take-mine') {
+          at.port.commit([path]);
+          const pr = at.openPrs?.find((candidate) => candidate.number === prNumber);
+          if (pr) {
+            pr.commits = (pr.commits ?? 1) + 1;
+            pr.headSha = Math.random().toString(16).slice(2, 9);
+          }
+        }
+        if (facts) delete facts.prDiverged;
+        const res = cardAt(path);
+        const commitSha =
+          resolution === 'take-mine'
+            ? at.openPrs?.find((candidate) => candidate.number === prNumber)?.headSha
+            : undefined;
+        return res.ok ? ok({ ...res, ...(commitSha ? { commitSha } : {}) }) : res;
+      },
       'scan-references': (op) =>
         ok({ references: referencesTo(read(ws()).snapshot, op.path as string) }),
       'read-file': (op) => {
@@ -201,18 +238,67 @@ function attach(h: ShellHarness): void {
 
   const answer = async (op: AppOp<TasksElementOps & AppShellOps>): Promise<Result<object>> => {
     if (op.type === 'project') return projectView(ws(), op.view);
-    // The memory host's files are their own source: there is nothing to bring up to date.
-    if (op.type === 'refresh') return ok();
+    // The memory host's files are their own source; in PR fixtures, simulate a quiet auto-adopt notice.
+    if (op.type === 'refresh') {
+      const pr = ws().openPrs?.[0];
+      return pr
+        ? ok({ syncNotice: `Synced 1 new commit from PR #${pr.number} (${pr.branch}).` })
+        : ok();
+    }
     if (refuseNext) {
       refuseNext = false;
       return fail('HARNESS_REFUSED', 'The harness refused this op');
     }
     if (op.type === 'checkin') {
-      ws().port.commit(op.paths);
+      const at = ws();
+      if (simulatePushRace && op.targetPr?.mode === 'existing') {
+        return fail(
+          'PR_HEAD_MOVED',
+          `PR #${op.targetPr.prNumber} gained a new commit on GitHub after you opened this dialog (non-fast-forward refused; force-push is never used).`
+        );
+      }
+      at.port.commit(op.paths);
+      let message = `Checked in ${op.paths.length === 1 ? '1 file' : `${op.paths.length} files`} in memory.`;
+      if (at.openPrs !== undefined && op.targetPr) {
+        if (op.targetPr.mode === 'existing') {
+          const targetPrNumber = op.targetPr.prNumber;
+          const pr = at.openPrs.find((candidate) => candidate.number === targetPrNumber);
+          if (pr) {
+            pr.commits = (pr.commits ?? 1) + 1;
+            pr.headSha = Math.random().toString(16).slice(2, 9);
+            for (const p of op.paths) {
+              const key = fixedPath(at, p);
+              const existing = (at.fixed[key] ??= {});
+              existing.openPrs = [
+                pr,
+                ...(existing.openPrs ?? []).filter((x) => x.number !== pr.number),
+              ];
+            }
+            message = `Pushed commit ${pr.headSha} onto PR #${pr.number} (${pr.branch}).`;
+          }
+        } else {
+          const nextNum = Math.max(360, ...at.openPrs.map((pr) => pr.number)) + 1;
+          const newPr = {
+            number: nextNum,
+            url: `https://github.com/stillpointlab/surfaces/pull/${nextNum}`,
+            branch: `context-manager/tasks-${Math.random().toString(16).slice(2, 8)}`,
+            headSha: Math.random().toString(16).slice(2, 9),
+            origin: 'cm' as const,
+            commits: 1,
+            updatedAt: new Date().toISOString(),
+          };
+          at.openPrs.unshift(newPr);
+          for (const p of op.paths) {
+            const key = fixedPath(at, p);
+            const existing = (at.fixed[key] ??= {});
+            existing.openPrs = [newPr, ...(existing.openPrs ?? [])];
+          }
+          message = `Opened PR #${newPr.number} (${newPr.branch}) with ${op.paths.length} file${op.paths.length === 1 ? '' : 's'}.`;
+        }
+      }
       // The page is read again after the reply, as a host's status event would have it.
       setTimeout(() => void open(h, h.href), 0);
-      const files = op.paths.length === 1 ? '1 file' : `${op.paths.length} files`;
-      return ok({ status: 'done', message: `Checked in ${files} in memory.` });
+      return ok({ status: 'done', message });
     }
     // The memory host reads the view before its first await, so it is this op's alone.
     opView = shell.opView(op) as AppView<TasksViews> | undefined;

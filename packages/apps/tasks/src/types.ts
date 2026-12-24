@@ -242,6 +242,8 @@ export interface SharedTaskStageState {
   doneColumn?: string;
   /** Non-fatal tasks.yaml parse warnings (unknown keys). */
   manifestWarnings?: string[];
+  /** Open repository pull requests touching tasks (present when host supports PR push). */
+  openPrs?: SharedTaskOpenPr[];
 }
 
 /** Everything the backlog page (`/backlog`) needs to render the global unassigned pool. */
@@ -261,6 +263,8 @@ export interface SharedTaskBacklogState {
   housekeeping: SharedTaskHousekeepingFile[];
   /** Non-fatal tasks.yaml parse warnings (unknown keys). */
   manifestWarnings?: string[];
+  /** Open repository pull requests touching tasks (present when host supports PR push). */
+  openPrs?: SharedTaskOpenPr[];
 }
 
 /** Everything the board page needs to render one phase board. */
@@ -287,6 +291,27 @@ export interface SharedTaskBoardState {
   kinds: SharedTaskKindDescriptor[];
   /** Non-fatal tasks.yaml parse warnings (unknown keys). */
   manifestWarnings?: string[];
+  /** Open repository pull requests touching tasks (present when host supports PR push). */
+  openPrs?: SharedTaskOpenPr[];
+}
+
+/** An open pull request touching one or more task cards. */
+export interface SharedTaskOpenPr {
+  number: number;
+  url: string;
+  branch: string;
+  headSha: string;
+  origin: 'cm' | 'agent';
+  commits?: number;
+  updatedAt?: string;
+}
+
+/** Divergence metadata when both an open PR branch and the local draft changed. */
+export interface SharedTaskPrDivergence {
+  prNumber: number;
+  branch: string;
+  headSha: string;
+  remoteContent?: string;
 }
 
 /**
@@ -368,6 +393,13 @@ export interface SharedTaskCard {
    * rendered inside expanded cards without an extra per-card fetch.
    */
   excerpt?: SharedTaskExcerptSegment[];
+  /**
+   * Open pull requests touching this card (ordered most recently updated first;
+   * empty or absent when not attached to an open PR).
+   */
+  openPrs?: SharedTaskOpenPr[];
+  /** Set when both an open PR branch and the local draft changed. */
+  prDiverged?: SharedTaskPrDivergence;
 }
 
 /**
