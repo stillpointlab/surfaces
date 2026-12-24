@@ -34,7 +34,9 @@ import type {
   SharedTaskCard,
   SharedTaskCardKind,
   SharedTaskHousekeepingFile,
+  SharedTaskOpenPr,
   SharedTaskPoolState,
+  SharedTaskPrDivergence,
   SharedTaskStageState,
   SharedTasksManifest,
   SharedTasksNav,
@@ -96,6 +98,10 @@ export interface TasksCardFacts {
   checkinPrUrl?: string;
   /** The live state of the card's `pr:`. */
   prState?: 'open' | 'merged' | 'closed';
+  /** Open pull requests touching this card (most recently updated first). */
+  openPrs?: readonly SharedTaskOpenPr[];
+  /** Divergence metadata when both an open PR branch and local draft changed. */
+  prDiverged?: SharedTaskPrDivergence;
 }
 
 /** The facts a host lays onto the board and stage states. */
@@ -106,6 +112,8 @@ export interface TasksHostFacts {
   order?: { changed: boolean };
   /** Changed files beyond the cards that join a check-in. */
   housekeeping?: readonly SharedTaskHousekeepingFile[];
+  /** Open repository pull requests touching tasks (present when host supports PR push). */
+  openPrs?: readonly SharedTaskOpenPr[];
 }
 
 /** The instance a snapshot holds: what every projection (and op) reads. */
@@ -258,6 +266,10 @@ export function projectCardEntry(
     ...(projection?.excerpt && projection.excerpt.length > 0
       ? { excerpt: projection.excerpt }
       : {}),
+    ...(facts.openPrs !== undefined && facts.openPrs.length > 0
+      ? { openPrs: [...facts.openPrs] }
+      : {}),
+    ...(facts.prDiverged !== undefined ? { prDiverged: facts.prDiverged } : {}),
   };
   if (facts.prState !== undefined && card.pr !== undefined) card.prState = facts.prState;
   return parseError === undefined ? card : { ...card, parseError };
@@ -354,6 +366,7 @@ export function projectResolvedBoard(
     doneColumn: manifest.doneColumn,
     defaultColumn: manifest.defaultColumn,
     ...(manifestWarnings.length > 0 ? { manifestWarnings } : {}),
+    ...(facts.openPrs !== undefined ? { openPrs: [...facts.openPrs] } : {}),
   };
 }
 
@@ -385,6 +398,7 @@ export function projectResolvedStage(
     defaultColumn: manifest.defaultColumn,
     doneColumn: manifest.doneColumn,
     ...(manifestWarnings.length > 0 ? { manifestWarnings } : {}),
+    ...(facts.openPrs !== undefined ? { openPrs: [...facts.openPrs] } : {}),
   };
 }
 
@@ -404,6 +418,7 @@ export function projectResolvedBacklog(
     tags: manifest.tags,
     housekeeping: [...(facts.housekeeping ?? [])],
     ...(manifestWarnings.length > 0 ? { manifestWarnings } : {}),
+    ...(facts.openPrs !== undefined ? { openPrs: [...facts.openPrs] } : {}),
   };
 }
 

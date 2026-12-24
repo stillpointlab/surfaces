@@ -116,3 +116,96 @@ export function workshop(options: { pointer?: boolean } = {}): Workspace {
 export function emptyWorkshop(): Workspace {
   return workspace(WORKSHOP_MANIFEST, { [WORKSHOP_MANIFEST]: manifest(true) });
 }
+
+/**
+ * PR-aware workshop exercising CM PRs, agent PRs, split PRs, diverged card
+ * conflicts, unattached board changes, and push race refusals across Light and
+ * Dark schemes.
+ */
+export function prWorkshop(): Workspace {
+  const agentPr = {
+    number: 356,
+    url: 'https://github.com/stillpointlab/surfaces/pull/356',
+    branch: 'docs/stage9-phase1-ui-spike',
+    headSha: 'e49ca2b8f10d',
+    origin: 'agent' as const,
+    commits: 2,
+    updatedAt: '2026-12-23T18:10:00Z',
+  };
+  const cmPr = {
+    number: 359,
+    url: 'https://github.com/stillpointlab/surfaces/pull/359',
+    branch: 'context-manager/tasks-stage9-excerpt-a12f',
+    headSha: '91b4c024c3aa',
+    origin: 'cm' as const,
+    commits: 1,
+    updatedAt: '2026-12-23T17:45:00Z',
+  };
+
+  const loginRemote = card(
+    ['column: in-progress', 'title: Implement login flow', 'tags: [code, auth]'],
+    [
+      '# Login flow',
+      '',
+      'See the [onboarding brief](../briefs/onboarding.md).',
+      '',
+      '## Agent review update',
+      '- Added PKCE token exchange checklist from PR #356.',
+    ].join('\n')
+  );
+
+  const loginLocal = card(
+    ['column: in-progress', 'title: Implement login flow', 'tags: [code, auth]'],
+    [
+      '# Login flow',
+      '',
+      'See the [onboarding brief](../briefs/onboarding.md).',
+      '',
+      '## Local draft note',
+      '- Confirm Escape closes editor cleanly after saving.',
+    ].join('\n')
+  );
+
+  return workspace(WORKSHOP_MANIFEST, files(true), {
+    openPrs: [agentPr, cmPr],
+    edited: {
+      [`${WORKSHOP_BOARD}/briefs/onboarding.md`]: card(
+        ['column: todo', 'title: Onboarding brief', 'tags: [docs]'],
+        '# Onboarding\n\nAmended copy for PR #356.'
+      ),
+      [`${WORKSHOP_BOARD}/specs/login_flow.md`]: loginLocal,
+      [`${WORKSHOP_BOARD}/specs/sync_drift.md`]: card(
+        ['column: in-progress', 'title: Drifted under a draft'],
+        '# Sync drift\n\nFollow-up amendment on CM PR #359.'
+      ),
+      [`${POOL}/specs/next_up.md`]: card(
+        ['tags: [code]'],
+        '# Next up\n\nUnattached backlog card ready for a new PR or to join an open PR.'
+      ),
+      [`${POOL}/order.yaml`]: '- unassigned/specs/idea.md\n- unassigned/specs/next_up.md\n',
+    },
+    fixed: {
+      [`${WORKSHOP_BOARD}/briefs/onboarding.md`]: {
+        openPrs: [agentPr],
+      },
+      [`${WORKSHOP_BOARD}/specs/login_flow.md`]: {
+        openPrs: [agentPr],
+        prDiverged: {
+          prNumber: agentPr.number,
+          branch: agentPr.branch,
+          headSha: agentPr.headSha,
+          remoteContent: loginRemote,
+        },
+      },
+      [`${WORKSHOP_BOARD}/specs/sync_drift.md`]: {
+        openPrs: [cmPr],
+      },
+      [`${WORKSHOP_BOARD}/specs/checked_in.md`]: {
+        checkinPrUrl: 'https://github.com/stillpointlab/surfaces/pull/1',
+        prState: 'open',
+      },
+      [`${WORKSHOP_BOARD}/spikes/tracked.md`]: { tracked: true },
+      [`${POOL}/briefs/later.md`]: { tracked: true },
+    },
+  });
+}

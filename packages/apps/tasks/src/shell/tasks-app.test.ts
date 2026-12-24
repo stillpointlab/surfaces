@@ -1702,6 +1702,296 @@ describe('<spl-tasks-app> in-app card editor, split/in-place layout, lazy conten
   });
 });
 
+describe('<spl-tasks-app> Stage 9 Phase 5 PR-aware Check-in, per-card push, conflict strip & sync notice', () => {
+  const AGENT_PR = {
+    number: 356,
+    url: 'https://github.com/stillpointlab/surfaces/pull/356',
+    branch: 'docs/stage9-phase1-ui-spike',
+    headSha: 'e49ca2b8f',
+    origin: 'agent' as const,
+    commits: 2,
+  };
+  const CM_PR = {
+    number: 359,
+    url: 'https://github.com/stillpointlab/surfaces/pull/359',
+    branch: 'context-manager/tasks-stage9-excerpt-a12f',
+    headSha: '91b4c024c',
+    origin: 'cm' as const,
+    commits: 1,
+  };
+
+  function prStageState() {
+    const base = structuredClone(STAGE_STATE);
+    const first = base.phases[0]!.cards[0]!;
+    const second = base.phases[0]!.cards[1]!;
+    const third = base.pool.cards[0]!;
+    first.changed = true;
+    first.openPrs = [AGENT_PR];
+    first.prDiverged = {
+      prNumber: AGENT_PR.number,
+      branch: AGENT_PR.branch,
+      headSha: AGENT_PR.headSha,
+      remoteContent: '# Agent version\nFrom PR #356.',
+    };
+    second.changed = true;
+    second.openPrs = [CM_PR];
+    third.changed = true;
+    return {
+      state: { ...base, openPrs: [AGENT_PR, CM_PR] },
+      divergedCard: first,
+      cmCard: second,
+      unattachedCard: third,
+    };
+  }
+
+  it('opens PR-aware <checkin-review> v2, loads inline diffs via read-card-file, and jumps to conflict view on Resolve…', async () => {
+    const { state, divergedCard, cmCard } = prStageState();
+    const el = mountShell(stageInput({ state }));
+    await el.whenReady();
+
+    const ops: { type: string; [key: string]: unknown }[] = [];
+    answerOps<TasksElementOps & AppShellOps>(el, (op) => {
+      ops.push(op as { type: string; [key: string]: unknown });
+      if (op.type === 'read-card-file') {
+        return ok({
+          content: '# Local draft\nEdited by Jamie.',
+          baseContent: '# Base\nOriginal.',
+        });
+      }
+      if (op.type === 'checkin') {
+        return ok({ status: 'done', message: 'Pushed commit.' });
+      }
+      return ok({});
+    });
+
+    el.querySelector<HTMLButtonElement>('.tasks-topbar-checkin')!.click();
+    const review = reviewOf(el);
+    expect(review.isOpen).toBe(true);
+    expect(review.querySelectorAll('.checkin-review-pr-group')).toHaveLength(3);
+    expect(review.querySelector('.checkin-review-split-callout')).not.toBeNull();
+    expect(review.querySelector('.checkin-review-diverged-callout')).not.toBeNull();
+
+    // Expanding Diff ▾ lazily loads via read-card-file.
+    review.querySelector<HTMLButtonElement>(`[data-diff-path="${cmCard.path}"]`)!.click();
+    await tick();
+    expect(ops.some((op) => op.type === 'read-card-file' && op.path === cmCard.path)).toBe(true);
+    expect(review.querySelector(`[data-diff-box="${cmCard.path}"]`)!.textContent).toContain(
+      '+ Edited by Jamie.'
+    );
+
+    // Clicking Resolve… closes the review and opens the diverged card directly in the conflict strip!
+    review.querySelector<HTMLButtonElement>('.checkin-review-resolve-btn')!.click();
+    await tick();
+    expect(review.isOpen).toBe(false);
+    const pane = el.querySelector<CardEditorPane>('spl-card-editor-pane')!;
+    expect(pane.cardPath).toBe(divergedCard.path);
+    const strip = pane.querySelector<HTMLElement>('.card-editor-conflict-strip')!;
+    expect(strip.hidden).toBe(false);
+    expect(strip.textContent).toContain('PR #356');
+  });
+
+  it('saves unsaved edits then opens Single-Card Push dialog scoped to that card with unified PR picker & refusal handling', async () => {
+    const { state, cmCard } = prStageState();
+    const el = mountShell(stageInput({ state }));
+    const ops: { type: string; [key: string]: unknown }[] = [];
+    let refuseNextPush = true;
+    answerOps<TasksElementOps & AppShellOps>(el, (op) => {
+      ops.push(op as { type: string; [key: string]: unknown });
+      if (op.type === 'read-card-file') {
+        return ok({
+          content: '# Local saved',
+          baseContent: '# Base',
+        });
+      }
+      if (op.type === 'write-card-file') {
+        return ok({ card: { ...cmCard, changed: true } });
+      }
+      if (op.type === 'project') {
+        return ok({ state });
+      }
+      if (op.type === 'checkin') {
+        if (refuseNextPush) {
+          refuseNextPush = false;
+          return fail('PR_HEAD_MOVED', 'PR #359 moved ahead on GitHub.');
+        }
+        return ok({ status: 'done', message: 'Pushed commit to PR #359.' });
+      }
+      return ok({});
+    });
+    await el.whenReady();
+    el.setState(
+      stageInput({
+        state,
+        extras: { ...stageInput().extras, openCardPath: cmCard.path },
+      })
+    );
+    await tick();
+
+    const pane = el.querySelector<CardEditorPane>('spl-card-editor-pane')!;
+    // Make an unsaved edit before clicking Push.
+    pane
+      .querySelector('md-editor')!
+      .dispatchEvent(new CustomEvent('content-change', { detail: { content: '# Local unsaved' } }));
+    expect(pane.isDirty).toBe(true);
+
+    const pushBtn = pane.querySelector<HTMLButtonElement>('[data-action="push"]')!;
+    expect(pushBtn.textContent?.trim()).toBe('↑ Push to PR #359');
+    pushBtn.click();
+    await tick();
+
+    // Unsaved edits were saved via write-card-file first!
+    expect(
+      ops.some(
+        (op) =>
+          op.type === 'write-card-file' &&
+          op.path === cmCard.path &&
+          op.content === '# Local unsaved'
+      )
+    ).toBe(true);
+
+    const pushDialog = el.querySelector<HTMLElement>('.tasks-card-push-dialog')!;
+    expect(pushDialog).not.toBeNull();
+    expect(pushDialog.textContent).toContain('Only this card will be committed');
+    expect(pushDialog.textContent).toContain(
+      'PR #359 — context-manager/tasks-stage9-excerpt-a12f (current)'
+    );
+
+    // Inline Diff ▾ expands inside the single-card push dialog.
+    pushDialog.querySelector<HTMLButtonElement>('[data-action="toggle-diff"]')!.click();
+    expect(pushDialog.querySelector('.card-push-inline-diff')!.textContent).toContain(
+      '+ # Local unsaved'
+    );
+
+    // Redirecting to PR #356 shows quiet redirect warning note, then switch back to #359.
+    const prSelect = pushDialog.querySelector<HTMLSelectElement>('.card-push-pr-select')!;
+    prSelect.value = '356';
+    prSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(pushDialog.querySelector('.card-push-redirect-note')!.textContent).toContain(
+      'currently tracked on PR #359'
+    );
+    const freshPrSelect = pushDialog.querySelector<HTMLSelectElement>('.card-push-pr-select')!;
+    freshPrSelect.value = '359';
+    freshPrSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+    // First submit hits PR_HEAD_MOVED refusal -> stays open with error & message preserved.
+    const msgInput = pushDialog.querySelector<HTMLInputElement>('.card-push-input')!;
+    msgInput.value = 'Amend excerpt spec';
+    msgInput.dispatchEvent(new Event('input', { bubbles: true }));
+    pushDialog.querySelector<HTMLButtonElement>('[data-action="confirm"]')!.click();
+    await tick();
+    expect(pushDialog.querySelector<HTMLElement>('.card-push-error')!.dataset.code).toBe(
+      'PR_HEAD_MOVED'
+    );
+    expect(pushDialog.querySelector<HTMLInputElement>('.card-push-input')!.value).toBe(
+      'Amend excerpt spec'
+    );
+
+    // Second submit succeeds and sends checkin scoped strictly to cmCard.path + targetPr.
+    pushDialog.querySelector<HTMLButtonElement>('[data-action="confirm"]')!.click();
+    await tick();
+    const checkinOps = ops.filter((op) => op.type === 'checkin');
+    expect(checkinOps).toHaveLength(2);
+    expect(checkinOps[1]).toMatchObject({
+      type: 'checkin',
+      paths: [cmCard.path],
+      title: 'Amend excerpt spec',
+      targetPr: { mode: 'existing', prNumber: 359 },
+    });
+  });
+
+  it('sends resolve-pr-conflict on Take PR and Take mine (saving dirty local draft first on Take mine)', async () => {
+    const { state, divergedCard } = prStageState();
+    const el = mountShell(stageInput({ state }));
+    const ops: { type: string; [key: string]: unknown }[] = [];
+    answerOps<TasksElementOps & AppShellOps>(el, (op) => {
+      ops.push(op as { type: string; [key: string]: unknown });
+      if (op.type === 'read-card-file') {
+        return ok({ content: '# Local draft', baseContent: '# Base' });
+      }
+      if (op.type === 'write-card-file') {
+        return ok({ card: divergedCard });
+      }
+      if (op.type === 'resolve-pr-conflict') {
+        const clean = { ...divergedCard };
+        delete clean.prDiverged;
+        clean.changed = false;
+        return ok({ card: clean, commitSha: 'abc1234' });
+      }
+      if (op.type === 'project') {
+        return ok({ state });
+      }
+      return ok({});
+    });
+    await el.whenReady();
+    el.setState(
+      stageInput({
+        state,
+        extras: { ...stageInput().extras, openCardPath: divergedCard.path },
+      })
+    );
+    await tick();
+
+    const pane = el.querySelector<CardEditorPane>('spl-card-editor-pane')!;
+    pane
+      .querySelector('md-editor')!
+      .dispatchEvent(
+        new CustomEvent('content-change', { detail: { content: '# My edited version' } })
+      );
+
+    pane.querySelector<HTMLButtonElement>('[data-conflict-action="take-mine"]')!.click();
+    await tick();
+    expect(
+      ops.some(
+        (op) =>
+          op.type === 'write-card-file' &&
+          op.path === divergedCard.path &&
+          op.content === '# My edited version'
+      )
+    ).toBe(true);
+    expect(ops).toContainEqual({
+      type: 'resolve-pr-conflict',
+      path: divergedCard.path,
+      prNumber: 356,
+      resolution: 'take-mine',
+    });
+  });
+
+  it('shows and dismisses the quiet inline auto-adopt sync notice via extras, refresh reply, and showSyncNotice', async () => {
+    const el = mountShell(
+      stageInput({
+        extras: {
+          ...stageInput().extras,
+          syncNotice: 'Synced 1 new commit from PR #356.',
+        },
+      })
+    );
+    await el.whenReady();
+
+    const notice = () => el.querySelector<HTMLElement>('.tasks-sync-notice')!;
+    expect(notice().hidden).toBe(false);
+    expect(notice().textContent).toContain('Synced 1 new commit from PR #356.');
+
+    notice().querySelector<HTMLButtonElement>('.tasks-sync-notice-dismiss')!.click();
+    expect(notice().hidden).toBe(true);
+
+    // Refresh op carrying syncNotice displays the banner again.
+    answerOps<TasksElementOps & AppShellOps>(el, (op) => {
+      if (op.type === 'refresh') {
+        return ok({ syncNotice: 'Synced 2 new commits from PR #359.' });
+      }
+      if (op.type === 'project') return ok({ state: structuredClone(STAGE_STATE) });
+      return ok({});
+    });
+    el.querySelector<HTMLButtonElement>('.tasks-refresh')!.click();
+    await tick();
+    expect(notice().hidden).toBe(false);
+    expect(notice().textContent).toContain('Synced 2 new commits from PR #359.');
+
+    el.showSyncNotice(null);
+    expect(notice().hidden).toBe(true);
+  });
+});
+
 describe('<spl-tasks-app> hostile input', () => {
   it.each([
     ['a board', boardInput()],

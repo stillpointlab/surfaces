@@ -125,6 +125,11 @@ export function attachHost(board: TaskBoard, nav: TasksNav): HarnessHost {
         if (ws) delete ws.fixed[fixedPath(ws, path)]?.diverged;
         return withCard(path);
       },
+      'resolve-pr-conflict': (op) => {
+        const path = op.path as string;
+        if (ws) delete ws.fixed[fixedPath(ws, path)]?.prDiverged;
+        return withCard(path);
+      },
       'scan-references': (op) =>
         ws
           ? ok({ references: referencesTo(read(ws).snapshot, op.path as string) })

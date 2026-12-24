@@ -63,4 +63,42 @@ describe('tasksCheckinFiles on a stage view', () => {
       [undefined, 'b/unassigned/order.yaml'],
     ]);
   });
+
+  it('forwards primary openPr number and prDiverged metadata when present on cards', () => {
+    const prCard = {
+      ...card('docs/tasks/stage9/phase1/spikes/ui.md'),
+      openPrs: [
+        {
+          number: 356,
+          url: 'https://github.com/stillpointlab/surfaces/pull/356',
+          branch: 'docs/stage9-phase1-ui-spike',
+          headSha: 'e49ca2b',
+          origin: 'agent' as const,
+        },
+      ],
+      prDiverged: {
+        prNumber: 356,
+        branch: 'docs/stage9-phase1-ui-spike',
+        headSha: 'e49ca2b',
+        remoteContent: '# Remote',
+      },
+    } as SharedTaskCard;
+    const files = tasksCheckinFiles(
+      request({ cards: [prCard, card('docs/tasks/stage9/phase1/specs/plain.md')] })
+    );
+    expect(files[0]).toMatchObject({
+      path: 'docs/tasks/stage9/phase1/specs/plain.md',
+    });
+    expect('prNumber' in files[0]!).toBe(false);
+    expect('prDiverged' in files[0]!).toBe(false);
+    expect(files[1]).toMatchObject({
+      path: 'docs/tasks/stage9/phase1/spikes/ui.md',
+      prNumber: 356,
+      prDiverged: {
+        prNumber: 356,
+        branch: 'docs/stage9-phase1-ui-spike',
+        headSha: 'e49ca2b',
+      },
+    });
+  });
 });

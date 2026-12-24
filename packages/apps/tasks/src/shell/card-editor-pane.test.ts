@@ -5,12 +5,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   EDITOR_CLOSE_REQUEST_EVENT,
+  EDITOR_CONFLICT_RESOLVE_EVENT,
   EDITOR_DIRTY_CHANGE_EVENT,
   EDITOR_EXPAND_TOGGLE_EVENT,
+  EDITOR_PUSH_REQUEST_EVENT,
   EDITOR_SAVE_REQUEST_EVENT,
 } from './card-editor-pane.js';
 
-import type { CardEditorPane, CardEditorSaveDetail } from './card-editor-pane.js';
+import type {
+  CardEditorConflictResolveDetail,
+  CardEditorPane,
+  CardEditorPushDetail,
+  CardEditorSaveDetail,
+} from './card-editor-pane.js';
 import type { CodeDiff } from '@stillpointlab/code-format/diff';
 import type { ProseMirrorEditor } from '@stillpointlab/md-format/editor';
 
@@ -199,5 +206,125 @@ describe('<spl-card-editor-pane>', () => {
     pane.querySelector<HTMLButtonElement>('[data-action="toggle-expand"]')!.click();
     expect(closes).toBe(1);
     expect(expands).toBe(1);
+  });
+
+  it('shows ↑ Push to PR #N / ↑ Push to new PR only when PR push is enabled and dispatches editor-push-request', () => {
+    const pane = mountPane();
+    const pushes: CardEditorPushDetail[] = [];
+    pane.addEventListener(EDITOR_PUSH_REQUEST_EVENT, (e) => {
+      pushes.push((e as CustomEvent<CardEditorPushDetail>).detail);
+    });
+
+    pane.setDocument({
+      path: 'docs/tasks/stage9/phase5/specs/card.md',
+      content: '# Card\nLocal change',
+      baseContent: '# Card\nBase',
+      meta: { title: 'Card' },
+    });
+
+    // Hidden by default (non-PR host like Local Runner).
+    expect(pane.querySelector('[data-action="push"]')).toBeNull();
+
+    // Enabled for unattached card -> "↑ Push to new PR".
+    pane.setPrState({ prPushEnabled: true, openPrs: [], hasChanges: false });
+    const pushBtn = () => pane.querySelector<HTMLButtonElement>('[data-action="push"]')!;
+    expect(pushBtn().textContent?.trim()).toBe('↑ Push to new PR');
+    expect(pushBtn().disabled).toBe(false); // baseContent !== content
+
+    // Clean card disables Push.
+    pane.setDocument({
+      path: 'docs/tasks/stage9/phase5/specs/card.md',
+      content: '# Card\nSame',
+      baseContent: '# Card\nSame',
+    });
+    expect(pushBtn().disabled).toBe(true);
+
+    // Attached to open PR #356 with saved change -> "↑ Push to PR #356".
+    pane.setPrState({
+      prPushEnabled: true,
+      openPrs: [
+        {
+          number: 356,
+          url: 'https://github.com/stillpointlab/surfaces/pull/356',
+          branch: 'docs/stage9-phase1-ui-spike',
+          headSha: 'e49ca2b',
+          origin: 'agent',
+        },
+      ],
+      hasChanges: true,
+    });
+    expect(pushBtn().textContent?.trim()).toBe('↑ Push to PR #356');
+    expect(pushBtn().disabled).toBe(false);
+    pushBtn().click();
+    expect(pushes).toEqual([
+      {
+        path: 'docs/tasks/stage9/phase5/specs/card.md',
+        content: '# Card\nSame',
+        isDirty: false,
+      },
+    ]);
+  });
+
+  it('renders side-by-side <code-diff> conflict strip for prDiverged with Take PR, Take mine, and Cancel', () => {
+    const pane = mountPane();
+    const resolutions: CardEditorConflictResolveDetail[] = [];
+    pane.addEventListener(EDITOR_CONFLICT_RESOLVE_EVENT, (e) => {
+      resolutions.push((e as CustomEvent<CardEditorConflictResolveDetail>).detail);
+    });
+
+    pane.setDocument({
+      path: 'docs/tasks/stage9/phase1/spikes/ui.md',
+      content: '# UI\nLocal draft',
+      baseContent: '# UI\nBase',
+      meta: { title: 'UI Spike' },
+    });
+    pane.setPrState({
+      prPushEnabled: true,
+      openPrs: [
+        {
+          number: 356,
+          url: 'https://github.com/stillpointlab/surfaces/pull/356',
+          branch: 'docs/stage9-phase1-ui-spike',
+          headSha: 'e49ca2b99',
+          origin: 'agent',
+        },
+      ],
+      hasChanges: true,
+      prDiverged: {
+        prNumber: 356,
+        branch: 'docs/stage9-phase1-ui-spike',
+        headSha: 'e49ca2b99',
+        remoteContent: '# UI\nAgent PR commit',
+      },
+    });
+
+    // Push button is disabled while diverged.
+    expect(pane.querySelector<HTMLButtonElement>('[data-action="push"]')!.disabled).toBe(true);
+
+    // Side-by-side conflict strip with <code-diff language="markdown"> renders above editor.
+    const strip = pane.querySelector<HTMLElement>('.card-editor-conflict-strip')!;
+    expect(strip.hidden).toBe(false);
+    const conflictDiff = strip.querySelector<CodeDiff>('code-diff.card-editor-conflict-diff')!;
+    expect(conflictDiff.getAttribute('language')).toBe('markdown');
+    expect(conflictDiff.getContents()).toEqual({
+      left: '# UI\nAgent PR commit',
+      right: '# UI\nLocal draft',
+    });
+
+    // Take PR and Take mine dispatch editor-conflict-resolve.
+    strip.querySelector<HTMLButtonElement>('[data-conflict-action="take-pr"]')!.click();
+    strip.querySelector<HTMLButtonElement>('[data-conflict-action="take-mine"]')!.click();
+    expect(resolutions).toEqual([
+      { path: 'docs/tasks/stage9/phase1/spikes/ui.md', prNumber: 356, resolution: 'take-pr' },
+      { path: 'docs/tasks/stage9/phase1/spikes/ui.md', prNumber: 356, resolution: 'take-mine' },
+    ]);
+
+    // Cancel collapses diff to compact pending bar; Review conflict expands it again.
+    strip.querySelector<HTMLButtonElement>('[data-conflict-action="cancel"]')!.click();
+    expect(strip.querySelector<HTMLElement>('.card-editor-conflict-diff-frame')!.hidden).toBe(true);
+    strip.querySelector<HTMLButtonElement>('[data-conflict-action="review"]')!.click();
+    expect(strip.querySelector<HTMLElement>('.card-editor-conflict-diff-frame')!.hidden).toBe(
+      false
+    );
   });
 });

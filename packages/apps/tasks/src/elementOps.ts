@@ -25,6 +25,16 @@ export type TaskBoardOps = {
     op: { path: string; mode: 'take-latest' | 'rebase-metadata' };
     reply: { card: SharedTaskCard };
   };
+  /** Resolve a diverged open-PR card conflict by taking the PR head or forward-committing local bytes. */
+  'resolve-pr-conflict': {
+    op: {
+      path: string;
+      prNumber: number;
+      resolution: 'take-pr' | 'take-mine';
+      message?: string;
+    };
+    reply: { card: SharedTaskCard; commitSha?: string };
+  };
   'scan-references': { op: { path: string }; reply: { references: string[] } };
   'fix-references': {
     op: { path: string; referencingPaths: string[] };

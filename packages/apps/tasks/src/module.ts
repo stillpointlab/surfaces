@@ -52,6 +52,8 @@ const REFUSAL_CLASS: Readonly<Record<string, RefusalClass>> = {
   TASKS_KIND_NOT_EMPTY: 'conflict',
   TASKS_NO_CURRENT_POINTER: 'conflict',
   TASKS_CLOSE_NEEDS_ATTENTION: 'conflict',
+  PR_HEAD_MOVED: 'conflict',
+  CONFLICTS: 'conflict',
 };
 
 /** A settings edit the rewriter will not make is a conflict with the file as it is. */
@@ -106,7 +108,7 @@ export const tasksModule: AppModule<
     'close',
   ],
   // `refresh-stage` and `close-candidates` are neither: the shell answers them (`TASKS_SHELL_OPS`).
-  hostOps: ['resolve', 'scan-references', 'read-file', 'read-card-file'],
+  hostOps: ['resolve', 'resolve-pr-conflict', 'scan-references', 'read-file', 'read-card-file'],
   // The core reads no clock: a new card is stamped with the host's time.
   toCoreOp: (op, host) =>
     (op.type === 'create-card' ? { ...op, now: host.now } : op) as AppCoreOp<TasksCoreOps>,

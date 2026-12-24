@@ -626,7 +626,13 @@ export interface AppShellInput {
    * field's placeholder. Absent: the shell's own words, which say "check in",
    * and no branch.
    */
-  checkin?: { words?: CheckinWords; branch?: CheckinBranch; defaultTitle?: string };
+  checkin?: {
+    words?: CheckinWords;
+    branch?: CheckinBranch;
+    defaultTitle?: string;
+    /** Whether the host supports PR-aware check-in & per-card quick push even when 0 PRs are open. */
+    prPush?: boolean;
+  };
 }
 
 /**
@@ -682,6 +688,9 @@ export interface AppShellElement extends AppElement<AppShellInput> {
   checkinSettled?(): void;
 }
 
+/** Target pull request destination for a PR-aware check-in or per-card push. */
+export type CheckinTargetPr = { mode: 'existing'; prNumber: number } | { mode: 'new' };
+
 /** The ops a shell itself asks its host, beside its module's. */
 export type AppShellOps = {
   /** Read one view. */
@@ -690,16 +699,17 @@ export type AppShellOps = {
     reply: { state: object | null };
   };
   /** Bring the instance up to date with its source, whatever that means to the host. */
-  refresh: { op: Record<never, never>; reply: Record<never, never> };
+  refresh: { op: Record<never, never>; reply: { syncNotice?: string } };
   /**
    * Check in chosen files, by path (a moved file's old path too). `title` and
    * `body` are what was typed, trimmed, and absent when empty; `branch` names a
    * new branch; `onBranch` is the branch the review showed as the current one
    * (`null`: not on a branch), when it showed one, so a host can refuse a check-in
-   * to a branch the person was not shown; `context` is the app's own, passed back
-   * untouched. `done`: it is
-   * checked in. `started`: the host's check-in runs on, and the host calls the
-   * shell's `checkinSettled()` when it ends. `message` is for the page's notice.
+   * to a branch the person was not shown; `targetPr` names whether a PR-aware
+   * host should push onto an existing open PR or open a new PR; `context` is the
+   * app's own, passed back untouched. `done`: it is checked in. `started`: the
+   * host's check-in runs on, and the host calls the shell's `checkinSettled()`
+   * when it ends. `message` is for the page's notice.
    */
   checkin: {
     op: {
@@ -708,6 +718,7 @@ export type AppShellOps = {
       body?: string;
       branch?: string;
       onBranch?: string | null;
+      targetPr?: CheckinTargetPr;
       context?: Record<string, unknown>;
     };
     reply: { status: 'done' | 'started'; message?: string };

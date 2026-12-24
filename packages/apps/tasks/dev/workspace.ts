@@ -10,6 +10,7 @@ import { tasksCore, tasksModule } from '../src/index.js';
 
 import type {
   SharedTaskBoardState,
+  SharedTaskOpenPr,
   SharedTaskStageState,
   TasksCardFacts,
   TasksHostFacts,
@@ -28,6 +29,8 @@ export interface Workspace {
    * divergence), by the path the fixture gave the card.
    */
   fixed: Record<string, TasksCardFacts>;
+  /** Open repository PRs touching tasks when simulating a PR-aware host. */
+  openPrs?: SharedTaskOpenPr[];
 }
 
 /**
@@ -40,12 +43,14 @@ export function workspace(
   options: {
     edited?: Readonly<Record<string, string>>;
     fixed?: Record<string, TasksCardFacts>;
+    openPrs?: SharedTaskOpenPr[];
   } = {}
 ): Workspace {
   return {
     port: createMemoryPort({ ...files, ...options.edited }, { committed: files }),
     manifestPath,
     fixed: structuredClone(options.fixed ?? {}),
+    ...(options.openPrs !== undefined ? { openPrs: structuredClone(options.openPrs) } : {}),
   };
 }
 
@@ -73,7 +78,14 @@ export function knowOf(
     if (facts.changed) delete facts.tracked;
     if (Object.keys(facts).length > 0) cards[path] = facts;
   }
-  return { ...known, facts: { ...known.facts, cards } };
+  return {
+    ...known,
+    facts: {
+      ...known.facts,
+      cards,
+      ...(ws.openPrs !== undefined ? { openPrs: ws.openPrs } : {}),
+    },
+  };
 }
 
 /** The workspace as the core reads it: its files with the host's parts laid on, and the facts. */

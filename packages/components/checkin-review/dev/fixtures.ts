@@ -16,7 +16,7 @@ import type {
   HarnessFormat,
 } from '../../../../tooling/harness/types';
 import type { CheckinReview, CheckinReviewInput } from '../src/checkin-review';
-import type { CheckinFile } from '../src/request';
+import type { CheckinFile, CheckinOpenPr } from '../src/request';
 import type { AppShellOps, CheckinWords, Result } from '@stillpointlab/common-format/app';
 
 const TAG = 'checkin-review';
@@ -74,6 +74,87 @@ const CHANGES: CheckinFile[] = [
   { path: 'old-plan.md', label: 'deleted' },
 ];
 
+const OPEN_PRS: CheckinOpenPr[] = [
+  {
+    number: 356,
+    url: 'https://github.com/stillpointlab/surfaces/pull/356',
+    branch: 'docs/stage9-phase1-ui-spike',
+    headSha: 'e49ca2b',
+    origin: 'agent',
+    commits: 2,
+  },
+  {
+    number: 359,
+    url: 'https://github.com/stillpointlab/surfaces/pull/359',
+    branch: 'context-manager/tasks-stage9-excerpt-a12f',
+    headSha: '91b4c02',
+    origin: 'cm',
+    commits: 1,
+  },
+];
+
+const PR_FILES_SPLIT_AND_DIVERGED: CheckinFile[] = [
+  {
+    path: 'docs/tasks/stage9/phase1/spikes/inline-card-editing-ui.md',
+    label: 'content edited',
+    prNumber: 356,
+    prDiverged: {
+      prNumber: 356,
+      branch: 'docs/stage9-phase1-ui-spike',
+      headSha: 'e49ca2b',
+    },
+    diff: {
+      base: '# UI Spike\n\n- Single-click expands card.',
+      current: '# UI Spike\n\n- Single-click expands card.\n- Escape closes editor cleanly.',
+    },
+  },
+  {
+    path: 'docs/tasks/stage9/phase2/specs/card-excerpt-projection.md',
+    label: 'content edited',
+    prNumber: 359,
+    diff: {
+      base: '# Excerpt\n\nCap at 180 chars.',
+      current: '# Excerpt\n\nCap at 200 chars preserving bold headings.',
+    },
+  },
+  {
+    path: 'docs/tasks/stage9/phase2/specs/expandable-selected-card.md',
+    label: 'todo → in-progress',
+    diff: {
+      base: '---\ncolumn: todo\n---\n',
+      current: '---\ncolumn: in-progress\n---\n',
+    },
+  },
+  {
+    path: 'docs/tasks/unassigned/order.yaml',
+    label: 'backlog priority',
+    diff: {
+      base: '- a.md\n- b.md\n',
+      current: '- b.md\n- a.md\n',
+    },
+  },
+];
+
+const PR_FILES_SINGLE_PLUS_UNATTACHED: CheckinFile[] = [
+  {
+    path: 'docs/tasks/stage9/phase1/spikes/inline-card-editing-ui.md',
+    label: 'content edited',
+    prNumber: 356,
+    diff: {
+      base: '# UI Spike\n\n- Single-click expands card.',
+      current: '# UI Spike\n\n- Single-click expands card.\n- Enter opens Edit.',
+    },
+  },
+  {
+    path: 'docs/tasks/stage9/phase2/specs/expandable-selected-card.md',
+    label: 'todo → in-progress',
+    diff: {
+      base: '---\ncolumn: todo\n---\n',
+      current: '---\ncolumn: in-progress\n---\n',
+    },
+  },
+];
+
 const GIT_REFUSAL = [
   'git commit failed (exit 1). Nothing was committed, and you are still on main. git said:',
   'lint-staged: running tasks for staged files…',
@@ -100,7 +181,15 @@ function attach(el: CheckinReview): void {
       await new Promise<void>((resolve) => (held = resolve));
       held = null;
     }
-    if (answer === 'refuses') return fail('HOST_GIT_FAILED', GIT_REFUSAL);
+    if (answer === 'refuses') {
+      if (op.targetPr?.mode === 'existing') {
+        return fail(
+          'PR_HEAD_MOVED',
+          `PR #${op.targetPr.prNumber} gained a new commit on GitHub after you opened this dialog (non-fast-forward refused; force-push is never used).`
+        );
+      }
+      return fail('HOST_GIT_FAILED', GIT_REFUSAL);
+    }
     if (answer === 'started') {
       return ok({ status: 'started', message: `Checking in ${op.paths.length} file(s)…` });
     }
@@ -172,6 +261,27 @@ export default {
       words: CHECK_IN,
       title: 'Tasks check-in: Stage 5',
       context: { boardPath: '', stage: 5 },
+    }),
+    'PR v2: single PR + unattached (inline diffs)': opening({
+      files: PR_FILES_SINGLE_PLUS_UNATTACHED,
+      openPrs: OPEN_PRS,
+      words: CHECK_IN,
+      title: 'Amend PR #356',
+      context: { boardPath: '', stage: 9 },
+    }),
+    'PR v2: split PRs + diverged conflict': opening({
+      files: PR_FILES_SPLIT_AND_DIVERGED,
+      openPrs: OPEN_PRS,
+      words: CHECK_IN,
+      title: 'Tasks check-in: Stage 9',
+      context: { boardPath: '', stage: 9 },
+    }),
+    'PR v2: unattached only': opening({
+      files: PR_FILES_SPLIT_AND_DIVERGED.filter((f) => f.prNumber === undefined),
+      openPrs: OPEN_PRS,
+      words: CHECK_IN,
+      title: 'Tasks check-in: Stage 9',
+      context: { boardPath: '', stage: 9 },
     }),
     'A moved file and a branch choice (commit)': opening({
       files: CHANGES,

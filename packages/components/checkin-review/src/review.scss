@@ -2,8 +2,9 @@
 
 // The review's layout, in its light DOM. Its buttons and fields are the host's
 // (`.button`, `.form-field`, `.form-label`, `.form-input`, `.form-help`,
-// `.form-message`); what is here only places them, and reads the shared tokens
-// for the list's frame and the quieter text.
+// `.form-message`); what is here places them and styles PR-aware groups,
+// expandable inline diffs, destination panels, and split/diverged callouts
+// using the shared `--spl-*` tokens.
 
 checkin-review {
   display: contents;
@@ -11,21 +12,30 @@ checkin-review {
   .checkin-review-body {
     display: flex;
     flex-direction: column;
-    gap: $spacing-xs;
+    gap: $spacing-sm;
     min-width: min(32rem, calc(100vw - 4rem));
+
+    > * {
+      flex-shrink: 0;
+    }
+
+    &.is-pr-mode {
+      min-width: min(36rem, calc(100vw - 4rem));
+    }
   }
 
   .checkin-review-help {
-    margin-bottom: $spacing-sm;
+    margin: 0 0 $spacing-xs;
   }
 
   .checkin-review-files,
-  .checkin-review-branch {
+  .checkin-review-branch,
+  .checkin-review-target-panel {
     display: flex;
     flex-direction: column;
     gap: $spacing-xs;
     min-width: 0;
-    margin: 0 0 $spacing-md;
+    margin: 0;
     padding: 0;
     border: 0;
 
@@ -64,10 +74,31 @@ checkin-review {
     border-radius: $border-radius-md;
   }
 
+  // PR-aware v2 mode: bordered collapsible PR groups stack inside the scrollable
+  // modal body with flex-shrink: 0 so groups never compress vertically.
+  .checkin-review-body.is-pr-mode .checkin-review-list {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+
   .checkin-review-group + .checkin-review-group,
   .checkin-review-row + .checkin-review-group,
   .checkin-review-group + .checkin-review-row {
     margin-top: $spacing-xs;
+  }
+
+  .checkin-review-body.is-pr-mode {
+    .checkin-review-group + .checkin-review-group,
+    .checkin-review-row + .checkin-review-group,
+    .checkin-review-group + .checkin-review-row {
+      margin-top: 0;
+    }
   }
 
   .checkin-review-group-name {
@@ -78,22 +109,210 @@ checkin-review {
     font-weight: 600;
   }
 
-  .checkin-review-row-label {
+  // Collapsible bordered PR group card
+  .checkin-review-pr-group {
+    flex-shrink: 0;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-lg;
+    background: $background-primary;
+    overflow: hidden;
+
+    &.is-conflicting {
+      border-color: $warning-border;
+    }
+
+    .checkin-review-group-name {
+      display: inline;
+      padding: 0;
+      color: $text-primary;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .checkin-review-row + .checkin-review-row {
+      border-top: 1px solid $border-color;
+    }
+  }
+
+  .checkin-review-pr-group-head {
     display: flex;
-    align-items: baseline;
-    gap: $spacing-sm;
-    padding: 2px $spacing-sm;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-xs $spacing-sm;
+    padding: 6px 10px;
+    background: $header-bg;
+    border-bottom: 1px solid $border-light;
+    font-size: 0.75rem;
+
+    .is-collapsed & {
+      border-bottom: 0;
+    }
+  }
+
+  .checkin-review-group-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $text-primary;
+    font: inherit;
+    text-align: left;
     cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 2px;
+      border-radius: $border-radius-sm;
+    }
+  }
+
+  .checkin-review-group-chevron {
+    flex: none;
+    color: $text-muted;
+    font-size: 0.75rem;
+  }
+
+  .checkin-review-pr-group-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .checkin-review-group-action,
+  .checkin-review-diff-toggle {
+    flex: none;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: $border-radius-sm;
+    background: transparent;
+    color: $text-muted;
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+      background: $background-hover;
+      color: $text-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  .checkin-review-resolve-btn {
+    flex: none;
+    padding: 1px 7px;
+    border: 1px solid $error-border;
+    border-radius: $border-radius-sm;
+    background: $background-primary;
+    color: $error-color;
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+      background: $error-bg;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  .checkin-review-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: $border-radius-md;
+    border: 1px solid $border-light;
+    background: $background-muted;
+    color: $text-secondary;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &.is-pr-agent {
+      border-color: $primary-blue;
+      color: $primary-blue;
+    }
+
+    &.is-pr-cm {
+      border-color: $alert-color;
+      color: $alert-color;
+    }
+
+    &.is-split {
+      border-color: $warning-border;
+      background: $warning-bg;
+      color: $warning-color;
+    }
+
+    &.is-conflict {
+      border-color: $error-border;
+      background: $error-bg;
+      color: $error-color;
+    }
+
+    &.is-synced {
+      border-color: $success-color;
+      background: $success-bg;
+      color: $success-color;
+    }
+  }
+
+  .checkin-review-row {
+    display: flex;
+    flex-direction: column;
+
+    &.is-diverged {
+      background: $error-bg;
+    }
+  }
+
+  .checkin-review-row-main {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    padding-right: $spacing-xs;
 
     &:hover {
       background: $background-hover;
     }
+  }
+
+  .checkin-review-row-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: $spacing-sm;
+    padding: 4px $spacing-sm;
+    cursor: pointer;
 
     input {
       flex: none;
       align-self: center;
       margin: 0;
     }
+  }
+
+  .checkin-review-row-actions {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
 
   .checkin-review-path {
@@ -111,6 +330,163 @@ checkin-review {
     font-size: 0.75rem;
     text-align: right;
     overflow-wrap: anywhere;
+  }
+
+  .checkin-review-inline-diff {
+    border-top: 1px solid $border-color;
+    background: $background-muted;
+    padding: 6px 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    max-height: 11rem;
+    overflow-y: auto;
+
+    &.is-loading,
+    &.is-empty {
+      color: $text-muted;
+      font-family: inherit;
+    }
+  }
+
+  .checkin-review-diff-line {
+    padding: 1px 6px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    &.is-add {
+      background: $success-bg;
+      color: $success-color;
+    }
+
+    &.is-del {
+      background: $error-bg;
+      color: $error-color;
+    }
+
+    &.is-ctx {
+      color: $text-muted;
+    }
+  }
+
+  .checkin-review-pr-panels {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .checkin-review-target-panel {
+    padding: 10px 12px;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-lg;
+    background: $background-muted;
+    gap: $spacing-xs;
+  }
+
+  .checkin-review-target-option {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-sm;
+    padding: 7px 9px;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-md;
+    background: $background-primary;
+    cursor: pointer;
+
+    input[type='radio'] {
+      flex: none;
+      margin-top: 3px;
+    }
+
+    &.is-selected {
+      border-color: $button-bg;
+      background: $hover-gray;
+    }
+  }
+
+  .checkin-review-target-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .checkin-review-target-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+  }
+
+  .checkin-review-target-meta {
+    font-family: ui-monospace, monospace;
+    font-size: 0.72rem;
+    color: $text-muted;
+    overflow-wrap: anywhere;
+  }
+
+  .checkin-review-target-sub {
+    font-size: 0.75rem;
+    color: $text-muted;
+  }
+
+  .checkin-review-pr-select {
+    margin-top: 2px;
+    width: 100%;
+    font-size: 0.8rem;
+  }
+
+  .checkin-review-split-callout {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-xs;
+    padding: 10px 12px;
+    border: 1px solid $warning-border;
+    border-radius: $border-radius-lg;
+    background: $warning-bg;
+    color: $warning-color;
+    font-size: 0.8rem;
+  }
+
+  .checkin-review-diverged-callout {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-xs;
+    padding: 10px 12px;
+    border: 1px solid $error-border;
+    border-radius: $border-radius-lg;
+    background: $error-bg;
+    color: $error-color;
+    font-size: 0.8rem;
+
+    code {
+      font-family: ui-monospace, monospace;
+      font-size: 0.75rem;
+    }
+  }
+
+  .checkin-review-callout-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .checkin-review-danger-btn {
+    border-color: $error-border;
+    background: $background-primary;
+    color: $error-color;
+    font-weight: 600;
+  }
+
+  .checkin-review-target-empty {
+    margin: 0;
   }
 
   .checkin-review-nothing {
@@ -139,12 +515,36 @@ checkin-review {
 
   .checkin-review-actions {
     display: flex;
-    justify-content: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     gap: $spacing-sm;
+    width: 100%;
+
+    .checkin-review-footer-status {
+      font-size: 0.75rem;
+      color: $text-muted;
+
+      &.is-blocked {
+        color: $warning-color;
+      }
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    .checkin-review-footer-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: $spacing-sm;
+      margin-left: auto;
+    }
 
     // Busy: the buttons keep the focus, so they are `aria-disabled`, and look
     // as a host's disabled button does.
-    .button[aria-disabled='true'] {
+    .button[aria-disabled='true'],
+    .button:disabled {
       cursor: not-allowed;
       opacity: 0.6;
     }
