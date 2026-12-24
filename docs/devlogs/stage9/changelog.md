@@ -260,7 +260,7 @@ in Phases 6–7.
 
 - [PR-aware `<checkin-review>` v2, per-card quick push, and editor conflict resolution UI](../../tasks/stage9/phase5/specs/pr-aware-checkin-and-card-push-ui.md)
   ([#365](https://github.com/stillpointlab/surfaces/pull/365), folding in
-  [check-in-diff](../../tasks/unassigned/seeds/check-in-diff.md)):
+  [check-in-diff](../../tasks/stage9/phase7/seeds/check-in-diff.md)):
   - **PR & divergence contract extensions** (`common/src/app.ts`, `tasks/src/types.ts`,
     `projection.ts`, `elementOps.ts`, `module.ts`): added optional `SharedTaskOpenPr`,
     `SharedTaskPrDivergence`, `openPrs` on `SharedTaskCard` and board/stage/backlog state, and
@@ -412,3 +412,56 @@ merge ([stillpointlab/context-manager#1455](https://github.com/stillpointlab/con
   `stage9-phase5-complete` (`8a1eeee`), client wiring (`tasksApp.ts`, `boardOps.ts`, `tasks.scss`,
   `?card=` routing), optional `entry.validateFile` wiring to `validateTaskCardPath`, Stage 9
   validation walk, and superseded seed retirement proceed in Phase 7.
+
+---
+
+## Phase 7: Context Manager Stage 9 adoption, end-to-end validation & seed audit (`stage9-complete`)
+
+Range: 2026-12-24 in `stillpointlab/context-manager` and `stillpointlab/surfaces`. Implementation
+merge ([stillpointlab/context-manager#1468](https://github.com/stillpointlab/context-manager/pull/1468))
+plus Stage 9 validation walk, `.tasks-header-section[hidden]` polish, and superseded seed audit in
+`surfaces`.
+
+### Shipped
+
+- [Context Manager Stage 9 adoption, end-to-end wiring, validation walk, and seed audit](../../tasks/stage9/phase7/specs/cm-stage9-adoption-and-validation.md)
+  ([context-manager#1468](https://github.com/stillpointlab/context-manager/pull/1468)):
+  - **Submodule pin & shared types** (`packages/surfaces`, `src/shared/interfaces/tasks.types.ts`):
+    bumped `packages/surfaces` to `bef0bb1` (Stage 9 Phases 2–5), rebuilt workspaces, and replaced
+    temporary Phase 6 `SharedTaskOpenPr` / `SharedTaskPrDivergence` duplicates with re-exports from
+    `@stillpointlab/tasks-app/types`.
+  - **Generic file scope validation** (`src/services/tasks/board.service.ts`): wired
+    `TaskBoardService.hostEntry.validateFile` to `@stillpointlab/tasks-app`'s `validateTaskCardPath`
+    so generic `readFile` / `resolvePrConflict` reject `order.yaml`, `tasks.yaml`, templates, and
+    non-kind paths with `400 TASKS_INVALID_CARD_PATH`.
+  - **Tasks client wiring & URL sync** (`src/client/apps/tasks/tasksApp.ts`, `boardOps.ts`,
+    `refreshJob.ts`, `tasks.scss`, `src/client/apps/checkin.ts`): routed `read-card-file` →
+    `GET .../views/:instancePublicId/file` (caching & hydrating `prDiverged.remoteContent` for
+    `<spl-card-editor-pane>`'s side-by-side `<code-diff>` conflict strip without linking on read),
+    `write-card-file` → `POST .../views/:instancePublicId/ops`, and `resolve-pr-conflict` →
+    `POST .../views/:instancePublicId/resolve-pr-conflict` (forwarding `expectedHeadSha` on
+    `take-mine`); advertised `prPush: true` and passed `targetPr` + `paths` subsets to
+    `POST .../views/:instancePublicId/checkin`; surfaced quiet `syncNotice` from Refresh jobs;
+    added same-view `?card=<relPath>` URL sync and browser Back (`popstate`) without full page
+    reloads or clobbering in-place moves/refreshes; retired `open-card` → `/digital-goods/...` and
+    `cardEditorHref`; offset sticky split editor beneath CM's fixed header (`$header-height`) and
+    fixed `.tasks-header-section[hidden]` in both `tasks.scss` and `surfaces` `shell.scss`.
+  - **End-to-end validation & post-Stage 9 seed audit**
+    ([stage-9-validation.test.md](../../tasks/stage9/phase7/tests/stage-9-validation.test.md),
+    `e2e/walks/31-stage9-editing-and-pr-amendment.walk.ts`): updated existing Playwright Tasks walks
+    for single-click expansion and unlocked in-app editing, walked all 8 validation sections across
+    Light & Dark themes and desktop/narrow viewports in both Context Manager and Local Runner, and
+    retired superseded backlog seeds
+    ([local-host-card-edit-and-back-nav](../../tasks/stage9/phase7/seeds/local-host-card-edit-and-back-nav.md)
+    and [check-in-diff](../../tasks/stage9/phase7/seeds/check-in-diff.md)).
+
+### Testing & review
+
+- Context Manager CI gates green: `format:code`, `lint`, `check-doc-links`, `typecheck`, `build`,
+  **451/451 unit test files (6,909/6,909 tests)**, and **53/53 integration test files (317/317
+  tests)**.
+- Live Playwright walks passed in Context Manager (`01-setup`, `00-refresh`, `02-enable-1A`,
+  `03-moves-1B-1C-1D`, `04-create-1E`, `05-checkin-1F`, `06-release-1F`, `30-app-files-lock`, and
+  `31-stage9-editing-and-pr-amendment`) and Local Runner across Light/Dark themes and `1280px` /
+  `960px` viewports.
+- `surfaces` `npm run check` (including `node tooling/check-tasks.ts`) passed cleanly.

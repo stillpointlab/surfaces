@@ -25,7 +25,7 @@ Today's friction in both hosts:
   edit there.
 - **Local runner:** Double-clicking a card navigates `FilePane` to the file's read-only preview with
   no **Edit** switch (same app-region lock) and no in-page return to the Tasks board
-  ([local-host-card-edit-and-back-nav](../../../unassigned/seeds/local-host-card-edit-and-back-nav.md)).
+  ([local-host-card-edit-and-back-nav](../../phase7/seeds/local-host-card-edit-and-back-nav.md)).
 
 ## Findings
 
@@ -101,9 +101,9 @@ Manager and Local Runner hosts).
 ## Recommendation
 
 1. Lock this UI direction as the Stage 9 UI baseline (superseding
-   [local-host-card-edit-and-back-nav](../../../unassigned/seeds/local-host-card-edit-and-back-nav.md)
+   [local-host-card-edit-and-back-nav](../../phase7/seeds/local-host-card-edit-and-back-nav.md)
    and folding card-level diffing alongside
-   [check-in-diff](../../../unassigned/seeds/check-in-diff.md)).
+   [check-in-diff](../../phase7/seeds/check-in-diff.md)).
 2. Next in Stage 9 Phase 1: run the **Git integration spike** (amending open PRs after agent review
    or follow-up commits in Context Manager, plus alignment with local runner git behavior).
 3. Distill both Phase 1 spikes into the Stage 9 brief and phased implementation specs (`N` UI phases
@@ -113,8 +113,8 @@ Manager and Local Runner hosts).
 
 - Interactive mockup: [`inline-card-editing-ui-mockup.html`](inline-card-editing-ui-mockup.html)
 - Related pool seeds:
-  - [`local-host-card-edit-and-back-nav.md`](../../../unassigned/seeds/local-host-card-edit-and-back-nav.md)
-  - [`check-in-diff.md`](../../../unassigned/seeds/check-in-diff.md)
+  - [`local-host-card-edit-and-back-nav.md`](../../phase7/seeds/local-host-card-edit-and-back-nav.md)
+  - [`check-in-diff.md`](../../phase7/seeds/check-in-diff.md)
   - [`git-in-the-local-host-revisited.md`](../../../unassigned/seeds/git-in-the-local-host-revisited.md)
 - Existing code:
   - `packages/apps/tasks/src/shell/tasks-app.ts`

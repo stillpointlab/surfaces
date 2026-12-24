@@ -190,6 +190,10 @@ spl-tasks-app {
     display: flex;
     flex-direction: column;
     gap: 6px;
+
+    &[hidden] {
+      display: none;
+    }
   }
 
   .tasks-header-bar {

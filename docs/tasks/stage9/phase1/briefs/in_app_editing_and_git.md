@@ -26,7 +26,7 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
      double-clicking a card opens a basic `<pre>` modal or redirects to a read-only file page
      because the app's folder is locked; in Local Runner, double-clicking opens a read-only
      `FilePane` preview with no Edit button or return link
-     ([local-host-card-edit-and-back-nav](../../../unassigned/seeds/local-host-card-edit-and-back-nav.md)).
+     ([local-host-card-edit-and-back-nav](../../phase7/seeds/local-host-card-edit-and-back-nav.md)).
   2. **No way to amend open PRs after agent work:** In Context Manager, every publish or check-in
      mints a fresh branch off `main` and opens a duplicate PR. When an agent drafts a PR or pushes
      review commits onto an open PR branch, Jamie cannot pull those changes into the Tasks editor or
@@ -99,7 +99,7 @@ can sync agent commits and push follow-up amendments onto open pull requests cle
     request**.
 - **Upgraded `<checkin-review>` v2 (batch Check-in dialog):**
   - Groups dirty files by open PR (`Open PR #N`, `Not on an open PR yet`) with per-row expandable
-    inline **`Diff ▾`** (folding in [check-in-diff](../../../unassigned/seeds/check-in-diff.md)).
+    inline **`Diff ▾`** (folding in [check-in-diff](../../phase7/seeds/check-in-diff.md)).
   - Defaults to pushing onto PR `#N` when selected files belong to `#N` (including unattached
     additions); blocks when selection spans multiple open PRs with one-click filter chips + manual
     checkboxes; flags diverged rows with **`Uncheck diverged`** and an inline **`Resolve…`** link
