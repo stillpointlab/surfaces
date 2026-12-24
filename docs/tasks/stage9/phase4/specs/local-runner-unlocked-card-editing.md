@@ -1,6 +1,8 @@
 ---
-column: in-progress
+column: done
 created: 2026-12-22T19:24:00-07:00
+completed: 2026-12-23
+pr: 363
 tags: [apps, host-contract, polish, code]
 ---
 
@@ -83,10 +85,10 @@ before beginning the Git phases.
 
 ## Acceptance / completion checklist
 
-- [ ] `write-card-file` validates card scope strictly (rejects `tasks.yaml`, `order.yaml`,
+- [x] `write-card-file` validates card scope strictly (rejects `tasks.yaml`, `order.yaml`,
       templates, and paths outside kind folders) and returns the re-projected `SharedTaskCard`.
-- [ ] Local Runner answers `read-card-file` (with git `HEAD` `baseContent`) and `write-card-file`
+- [x] Local Runner answers `read-card-file` (with git `HEAD` `baseContent`) and `write-card-file`
       without requiring "Show files" unlock.
-- [ ] `?card=` and browser Back work smoothly in Local Runner on both Stage Matrix and `/backlog`.
-- [ ] Unit tests cover path validation, `read-card-file`, `write-card-file`, and `AppPane` routing.
-- [ ] `npm run check` passes across `surfaces`; Local Runner mid-stage UI feel check ready for Jamie.
+- [x] `?card=` and browser Back work smoothly in Local Runner on both Stage Matrix and `/backlog`.
+- [x] Unit tests cover path validation, `read-card-file`, `write-card-file`, and `AppPane` routing.
+- [x] `npm run check` passes across `surfaces`; Local Runner mid-stage UI feel check ready for Jamie.

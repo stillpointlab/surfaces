@@ -1,6 +1,8 @@
 ---
-column: todo
+column: done
 created: 2026-12-23T13:30:00-07:00
+completed: 2026-12-23
+pr: 363
 tags: [apps, polish]
 ---
 
@@ -60,4 +62,5 @@ before beginning the Git phases (Phases 5–7)._
 
 ## Gate outcome
 
-- _Notes and follow-ups from Jamie's feel check before starting Phase 5._
+- PR #363 merged and Phase 4 closed on 2026-12-23 to proceed to Phase 5 (PR-aware `<checkin-review>`
+  v2, per-card quick push, and editor conflict resolution UI).
