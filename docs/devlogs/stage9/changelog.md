@@ -319,3 +319,96 @@ in Phases 6–7.
 - See [followups.md](followups.md#phase-5): Context Manager server implementation (Phase 6) and
   `packages/surfaces` pin bump, client adoption, validation walk, and superseded seed retirement
   (Phase 7) proceed next in `stillpointlab/context-manager`.
+
+---
+
+## Phase 6: Context Manager generic unlocked file read, eager post-merge release & PR amendment backend (`stage9-phase6-complete`)
+
+Range: 2026-12-24 in `stillpointlab/context-manager` (`c297d7b2`..`937a42f8`). One implementation
+merge ([stillpointlab/context-manager#1455](https://github.com/stillpointlab/context-manager/pull/1455):
+36 source/test files changed, +4,050/−95) plus Phase 6 closeout.
+
+### Shipped
+
+- [Context Manager unlocked card read/write, eager post-merge release, and PR branch amendment backend](../../tasks/stage9/phase6/specs/cm-card-editing-and-pr-amendment-backend.md)
+  ([context-manager#1455](https://github.com/stillpointlab/context-manager/pull/1455)):
+  - **Generic unlocked file read, open-PR lazy-link adoption & PR conflict resolution**
+    (`src/services/apps/appHost.ts`, `src/routers/api/v1/project.routes.ts`,
+    `src/routers/api/v1/project.schemas.ts`):
+    - Added generic `AppHostService.readFile` (`GET .../views/:instancePublicId/file`): validates
+      scope via `AppLifecycle.validateAndScope` + optional `entry.validateFile`, never links or
+      creates a digital good on read, serves open PR branch blobs for clean tracked files, and
+      attaches `prDiverged` (including `remoteContent`) when a linked file has a deliberate local
+      draft.
+    - Added generic `AppHostService.resolvePrConflict`
+      (`POST .../views/:instancePublicId/resolve-pr-conflict`): `take-pr` adopts the PR branch blob
+      (`bySystem: true`), clears local draft/divergence, and updates `gitPrSync`/`gitCheckin` +
+      cache; `take-mine` pushes a normal forward commit via `RepoCommitService.commitFilesToBranch`
+      (`force: false`, re-checking `expectedHeadSha` → `409 PR_HEAD_MOVED`); invokes optional
+      `entry.projectFile` hook (Tasks returns `{ card }`).
+    - Added `adoptOpenPrIntoLinkedGood` inside `AppHostService.runOp` so lazily linking a tracked
+      (or dormant) file on its first edit while an open PR already touches it adopts the PR branch
+      blob and stamps `gitPrSync` (preserving the PR's edits and preventing spurious
+      `TASKS_PR_DIVERGED` refusals on check-in).
+    - Kept raw file-tree / non-app writes locked via `appScopeLock`, and left `write-card-file`
+      owned by `@stillpointlab/tasks-app` through generic `POST .../views/:instancePublicId/ops`
+      for the Phase 7 pin bump.
+  - **Generic eager post-merge release** (`src/services/git/repoPush.service.ts`,
+    `src/services/git/repoViewLifecycle.service.ts`, `src/shared/utils/repoStatus.utils.ts`,
+    `src/services/git/gitMetadata.ts`): added `GitPrSyncInfo` (`gitPrSync`) alongside `gitCheckin`
+    for synced agent/amended PRs; `RepoPushService.refreshPushStates` releases merged `gitCheckin`
+    and `gitPrSync` goods with no deliberate drafts, and `RepoViewLifecycleService.reconcileUpstream`
+    eagerly releases clean app-scoped goods across all hosted apps after an upstream merge is
+    adopted or a recorded PR is `MERGED` (without releasing untouched explicitly linked files).
+  - **GitHub forward-commit primitives & generic open-PR discovery**
+    (`src/services/github/githubClient.ts`, `src/services/git/repoCommit.service.ts`,
+    `src/services/apps/openPrs.ts`, `src/models/cache/keys.ts`, `src/errors/mcp.errors.ts`):
+    projected `headRef`, `updatedAt`, and `sameRepo` on `GitHubClient.getPullRequest`; added
+    bounded `listOpenPullRequests` and `updateBranchRef` (`force: false`, mapping 422/409 races to
+    `409 PR_HEAD_MOVED`); added `RepoCommitService.commitFilesToBranch` asserting
+    `head.commitSha === expectedHeadSha` and rooting the tree on `head.treeSha` so unrelated
+    non-task code files on mixed agent PRs remain untouched; moved open-PR discovery, auto-adopt,
+    divergence calculation, and quiet `syncNotice` formatting into generic
+    `src/services/apps/openPrs.ts` (`CacheKeys.github.appOpenPrs`).
+  - **Target-PR check-in, split-PR safety & multi-commit PR ledger recording**
+    (`src/services/tasks/checkin.service.ts`, `src/services/tasks/opSchema.ts`,
+    `src/jobs/payloadSchemas.ts`, `src/services/apps/checkin.ts`,
+    `src/services/apps/checkinRecord.ts`, `src/services/tasks/board.service.ts`,
+    `src/services/tasks/refresh.service.ts`, `src/routers/api/v1/job.presenter.ts`): extended
+    `TasksCheckinRequest` with optional `targetPr` (`existing`/`new`) and single-card `paths`
+    subsets, enforced server-side split-PR safety (`409 TASKS_SPLIT_PR_SELECTION`), wired
+    `openPrs`/`prDiverged` board projection overlays + `hostEntry.projectFile`, allowlisted
+    `released`/`syncedPrs`/`syncNotice` in `job.presenter.ts`, and updated `describeCheckinCommit`
+    (`amended: true`) so follow-up commits on open PR branches record cleanly against
+    `prHead.commitSha` instead of refusing with `not_on_base`.
+
+### Decisions
+
+- Kept Context Manager strictly generic as a `surfaces` host: removed all Tasks-specific branching
+  from `RepoPushService`, moved post-reconcile eager release into generic
+  `RepoViewLifecycleService.reconcileUpstream`, and hosted unlocked file read, open-PR discovery,
+  and PR conflict resolution in generic `AppHostService` / `/views/:instancePublicId/...` routes
+  (dropping Tasks-specific card file/conflict endpoints and letting `@stillpointlab/tasks-app` own
+  `write-card-file` via `POST .../views/:instancePublicId/ops` in Phase 7).
+- Restricted eager post-merge release to goods whose upstream actually moved (`adoptedThisGood`) or
+  whose recorded PR (`gitCheckin`/`gitPrSync`) is `MERGED`, preserving untouched files explicitly
+  linked via `link_repo_file`.
+
+### Testing & review
+
+- Verified full `context-manager` CI locally and on GitHub (`CI/build` green): **451/451 unit test
+  files (6,900/6,900 tests)**, **53/53 integration test files (317/317 tests)**, `lint`,
+  `format:code`, `check-doc-links`, `typecheck`, `prisma:drift`, and `build`.
+- Executed live Tasks E2E walks against a freshly reset local dev DB (`context_manager_gemini`) and
+  `stillpointlab/scratch`: 10/10 Playwright regression walks (`01-setup` through `06-release-1F`,
+  `00-refresh`, `30-app-files-lock`) plus full Stage 9 Phase 6 live E2E walk (unlocked read without
+  linking, mixed agent PR open-PR discovery + code-file preservation, split-PR `409`, single-card
+  forward-commit amendment + ledger recording, `take-mine` + `409 PR_HEAD_MOVED`, `take-pr`, and
+  eager post-merge release).
+
+### Deferred
+
+- See [followups.md](followups.md#phase-6): `packages/surfaces` submodule pin bump to
+  `stage9-phase5-complete` (`8a1eeee`), client wiring (`tasksApp.ts`, `boardOps.ts`, `tasks.scss`,
+  `?card=` routing), optional `entry.validateFile` wiring to `validateTaskCardPath`, Stage 9
+  validation walk, and superseded seed retirement proceed in Phase 7.
