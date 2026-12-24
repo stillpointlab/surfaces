@@ -1,6 +1,8 @@
 ---
-column: in-progress
+column: done
 created: 2026-12-22T19:25:00-07:00
+completed: 2026-12-24
+pr: 365
 tags: [apps, feature, polish, host-contract, major-feature]
 ---
 
@@ -121,15 +123,15 @@ draft`) and three actions: **`Take PR`**, **`Take mine`** (forward commit onto P
 
 ## Acceptance / completion checklist
 
-- [ ] `<checkin-review>` v2 renders PR-grouped files, expandable per-row diffs, dynamic destination
+- [x] `<checkin-review>` v2 renders PR-grouped files, expandable per-row diffs, dynamic destination
       picker, split-PR block with one-click filter chips, diverged row `Resolve…`, and scrollable
       modal layout (`flex-shrink: 0`) without breaking Local Runner or Inventory callers.
-- [ ] Inline editor header exposes **`↑ Push to PR #N`** / **`↑ Push to new PR`** with unified
+- [x] Inline editor header exposes **`↑ Push to PR #N`** / **`↑ Push to new PR`** with unified
       open-PR dropdown + new-PR option, committing only that card while preserving unrelated dirty
       board changes.
-- [ ] Diverged cards render the side-by-side `<code-diff>` conflict strip with **`Take PR`**,
+- [x] Diverged cards render the side-by-side `<code-diff>` conflict strip with **`Take PR`**,
       **`Take mine`**, and **`Cancel`**; clicking **`Resolve…`** from Check-in jumps straight there.
-- [ ] Dev workshop fixtures exercise every state (CM PR, agent PR, split PRs, diverged conflict,
+- [x] Dev workshop fixtures exercise every state (CM PR, agent PR, split PRs, diverged conflict,
       push race refusal) in both light and dark themes.
-- [ ] Comprehensive unit tests in `checkin-review.test.ts` and `tasks-app.test.ts`; `npm run check`
+- [x] Comprehensive unit tests in `checkin-review.test.ts` and `tasks-app.test.ts`; `npm run check`
       passes across `surfaces`.

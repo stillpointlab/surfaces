@@ -246,3 +246,76 @@ Phase 4 closeout.
 - See [followups.md](followups.md#phase-4): PR-aware `<checkin-review>` v2, per-card quick push,
   and diverged conflict UI proceed in Phase 5, followed by Context Manager backend/client adoption
   in Phases 6–7.
+
+---
+
+## Phase 5: PR-aware `<checkin-review>` v2, per-card quick push & conflict UI (`stage9-phase5-complete`)
+
+Range: 2026-12-23 – 2026-12-24 (`76a97c0`..`dff29a8`). One implementation merge
+([#365](https://github.com/stillpointlab/surfaces/pull/365): 30 files changed, +4,025/−138) plus
+Phase 5 closeout — completing all `surfaces` phases of Stage 9 ahead of Context Manager integration
+in Phases 6–7.
+
+### Shipped
+
+- [PR-aware `<checkin-review>` v2, per-card quick push, and editor conflict resolution UI](../../tasks/stage9/phase5/specs/pr-aware-checkin-and-card-push-ui.md)
+  ([#365](https://github.com/stillpointlab/surfaces/pull/365), folding in
+  [check-in-diff](../../tasks/unassigned/seeds/check-in-diff.md)):
+  - **PR & divergence contract extensions** (`common/src/app.ts`, `tasks/src/types.ts`,
+    `projection.ts`, `elementOps.ts`, `module.ts`): added optional `SharedTaskOpenPr`,
+    `SharedTaskPrDivergence`, `openPrs` on `SharedTaskCard` and board/stage/backlog state, and
+    `prDiverged` on `SharedTaskCard` (projected via `TasksHostFacts` / `TasksCardFacts` while
+    remaining 100% backwards compatible for non-PR hosts such as Local Runner and Inventory); added
+    `CheckinTargetPr` (`targetPr`) on `AppShellOps['checkin']['op']`, optional `syncNotice` on
+    `AppShellOps['refresh']['reply']`, optional `prPush` on `AppShellInput['checkin']`, host op
+    `'resolve-pr-conflict'` on `TaskBoardOps` / `tasksModule.hostOps`, and `PR_HEAD_MOVED` /
+    `CONFLICTS` refusal classes.
+  - **Upgraded `<checkin-review>` v2** (`packages/components/checkin-review/src/checkin-review.ts`,
+    `request.ts`, `diff.ts`, `review.scss`, `modal-dialog/src/modal.scss`): PR-grouped collapsible
+    bordered file sections (`Open PR #N · <branch>` with `agent PR` / `CM PR` pill +
+    `Not on an open PR yet`), per-group quick actions (`Select only #N`, `Select only these`),
+    scrollable `.modal-body` with `flex-shrink: 0` on children so groups never compress vertically,
+    expandable inline per-row **`Diff ▾`** (`buildInlineDiffLines` LCS hunks backed by inline diff
+    bytes or lazy `loadDiff(path)`), dynamic PR destination picker (defaulting single-PR +
+    unattached to pushing onto `#N`, unattached-only to opening a new PR with existing-PR dropdown,
+    and blocking split multi-PR selections with an amber **Split PR block** callout + one-click
+    filter chips), red diverged row highlights with inline **`Resolve…`** (`resolve-card` event) +
+    error callout (**`Uncheck diverged`**, **`Resolve in editor…`**), and inline runtime refusal
+    display (`PR_HEAD_MOVED`, `CONFLICTS`) preserving checkboxes and commit text.
+  - **Per-card quick push, conflict strip & quiet auto-adopt sync notice**
+    (`tasks/src/shell/card-editor-pane.ts`, `card-push-dialog.ts`, `tasks-app.ts`, `checkin.ts`,
+    `shell.scss`, `dev/`): added editor header **`↑ Push to PR #N`** / **`↑ Push to new PR`**
+    action (when host advertises PR push) that saves unsaved edits first and opens a compact
+    Single-Card Push dialog scoped strictly to that card with the unified 2-option PR picker, inline
+    `Diff ▾`, and commit/PR title field; added side-by-side `<code-diff language="markdown">`
+    conflict strip above `<md-editor>` (`left = PR #N latest`, `right = your local draft`) with
+    **`Take PR`**, **`Take mine`**, and **`Cancel`** (with Check-in's `Resolve…` jumping straight
+    there); added quiet non-blocking inline auto-adopt sync notice banner in `<spl-tasks-app>`
+    (`extras.syncNotice`, `refresh` reply `syncNotice`, `showSyncNotice()`); added PR-aware dev
+    workshop fixtures in `packages/apps/tasks/dev/` and `packages/components/checkin-review/dev/`
+    covering CM PRs, agent PRs, split PRs, diverged conflicts, and `PR_HEAD_MOVED` push races across
+    Light and Dark schemes.
+
+### Decisions
+
+- Used an LCS-based line diff helper (`buildInlineDiffLines` exported from
+  `@stillpointlab/checkin-review-component`) shared between `<checkin-review>` v2 inline row diffs
+  and `<spl-tasks-app>`'s compact Single-Card Push dialog so insertions/deletions mid-file render
+  minimal hunks with collapsed context.
+- Kept the Single-Card Push dialog in a dedicated `CardPushDialogController` (`card-push-dialog.ts`)
+  over `<modal-dialog>` while keeping `<checkin-review>` focused on multi-file batch check-in and
+  100% backwards compatible for Local Runner and Inventory.
+
+### Testing & review
+
+- Added unit tests across `request.test.ts`, `checkin-review.test.ts`, `module.test.ts`,
+  `checkin.test.ts`, `card-editor-pane.test.ts`, and `tasks-app.test.ts`.
+- Verified `npm run lint` (`eslint`, `check-tokens`, `check-tasks`), `npm run format`,
+  `npm run typecheck`, `npm run build`, `@stillpointlab/checkin-review-component` (42/42),
+  `@stillpointlab/tasks-app` (35 files), and `@stillpointlab/local-host` suites.
+
+### Deferred
+
+- See [followups.md](followups.md#phase-5): Context Manager server implementation (Phase 6) and
+  `packages/surfaces` pin bump, client adoption, validation walk, and superseded seed retirement
+  (Phase 7) proceed next in `stillpointlab/context-manager`.
