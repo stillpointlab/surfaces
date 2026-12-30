@@ -1,0 +1,63 @@
+# Tasks View manifest for @stillpointlab/songs-app.
+# This is the first per-app task board in the surfaces repository, keeping
+# songs' stages and phases independent from the repository-wide board.
+version: 1
+
+columns:
+  - id: todo
+    label: Todo
+    description: Not yet handed to an agent.
+  - id: in-progress
+    label: In progress
+    description: Handed to an agent; work exists but has not landed in main (PR may be open).
+  - id: done
+    label: Done
+    description: Landed in main.
+
+frontmatterKey: column
+defaultColumn: todo
+doneColumn: done
+
+kinds:
+  - id: seed
+    badge: sd
+  - id: bug
+    badge: bg
+  - id: tweak
+    badge: tw
+  - id: spike
+    template: spike.template.md
+  - id: brief
+    template: brief.template.md
+  - id: spec
+    badge: sp
+    creatable: false
+    template: spec.template.md
+  - id: review
+    template: review.template.md
+  - id: test
+    template: test.template.md
+
+current:
+  stage: 1
+  phase: 1
+
+tags:
+  # Type
+  - feature
+  - code
+  - polish
+  - docs
+  # Size / readiness
+  - quick-win
+  - major-feature
+  # Area
+  - repertoire
+  - practice
+  - exercises
+  - library
+  - music-theory
+  - ui
+  - data-model
+  - host-contract
+  - cm-integration

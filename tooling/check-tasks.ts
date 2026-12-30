@@ -204,17 +204,38 @@ export function checkTasksDir(tasksDir: string): string[] {
   return problems;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const target = process.argv[2] ? resolve(process.argv[2]) : join(repoRoot, 'docs/tasks');
-  const problems = checkTasksDir(target);
-  if (problems.length > 0) {
-    console.error(
-      `check-tasks: ${problems.length} problem(s) in ${relative(repoRoot, target) || target}:`
-    );
-    for (const problem of problems) console.error(`  ${problem}`);
-    process.exit(1);
+/** Discover all task board directories: root `docs/tasks` plus per-package `packages/{apps,formats}/<name>/docs/tasks`. */
+export function discoverTaskDirs(root: string): string[] {
+  const dirs: string[] = [];
+  const rootTasks = join(root, 'docs/tasks');
+  if (existsSync(join(rootTasks, 'tasks.yaml'))) dirs.push(rootTasks);
+  for (const group of ['packages/apps', 'packages/formats']) {
+    const groupDir = join(root, group);
+    if (!existsSync(groupDir)) continue;
+    for (const entry of readdirSync(groupDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const pkgTasks = join(groupDir, entry.name, 'docs/tasks');
+      if (existsSync(join(pkgTasks, 'tasks.yaml'))) dirs.push(pkgTasks);
+    }
   }
+  return dirs.sort();
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const targets = process.argv[2] ? [resolve(process.argv[2])] : discoverTaskDirs(repoRoot);
+  let totalProblems = 0;
+  for (const target of targets) {
+    const problems = checkTasksDir(target);
+    if (problems.length > 0) {
+      totalProblems += problems.length;
+      console.error(
+        `check-tasks: ${problems.length} problem(s) in ${relative(repoRoot, target) || target}:`
+      );
+      for (const problem of problems) console.error(`  ${problem}`);
+    }
+  }
+  if (totalProblems > 0) process.exit(1);
   console.log(
-    'check-tasks: docs/tasks manifest, backlog order, frontmatter, and open links are clean'
+    `check-tasks: ${targets.length} task board(s) clean (${targets.map((t) => relative(repoRoot, t) || t).join(', ')})`
   );
 }
