@@ -172,6 +172,9 @@
 - unassigned/seeds/feature-board.md
 - unassigned/seeds/roadmap-view.md
 - unassigned/seeds/inventory-view.md
+# Moved from Context Manager's pool on 2026-12-30 (its stage 10 pool triage; Jamie: "feels like
+# a surfaces issue"): the inventory's root refusal becomes a warned confirmation, as tasks' is.
+- unassigned/seeds/inventory-root-confirm.md
 # From the walk of the config-driven inventory fields plan (2026-12-20): two things for
 # Jamie to rule.
 - unassigned/seeds/an-app-with-a-broken-manifest-in-the-local-host.md
