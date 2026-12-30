@@ -66,8 +66,10 @@ Licks + creation modals), and mount `@stillpointlab/songs-app` in `packages/host
   - **Lead Sheet PDF:** File selector over `pdfs/*.pdf` + page `#` stepper (`−`/`+`/input) driving
     `<pdf-preview>` directly to the saved page.
   - **YouTube & Spotify References:** Add/list `Performance` and `Tutorial` links. Spotify links
-    open externally; YouTube links render a **click-to-load facade** that mounts
-    `https://www.youtube-nocookie.com/embed/<id>` inline on click (with external fallback link).
+    open externally; YouTube links render a **single-click load-and-play facade** that mounts
+    `https://www.youtube-nocookie.com/embed/<id>?autoplay=1&rel=0` (with
+    `allow="autoplay; encrypted-media; picture-in-picture"`) directly on click so playback starts in
+    one click without a second click inside the player (plus an external fallback link).
 
 ### 3. Library browser & creation modals
 

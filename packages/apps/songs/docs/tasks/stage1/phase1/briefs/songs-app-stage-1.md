@@ -107,8 +107,11 @@ practice tracker that mounts over a folder of YAML and JSONL files and runs iden
    (`packages/hosts/local`), `PAGE_POLICY` and `src/client/index.html` serve one SPA shell across
    all apps, so adding `frame-src https://www.youtube-nocookie.com` applies host-wide narrowed
    strictly to that origin. In Context Manager (Phase 5), scope `frame-src` to the `songs` route if
-   per-route headers are supported (or global otherwise). In both hosts, render a **click-to-load
-   facade** so zero YouTube iframe loads until the user clicks Play, with a fallback external link.
+   per-route headers are supported (or global otherwise). In both hosts, render a **single-click
+   load-and-play facade** (clicking the poster mounts the `youtube-nocookie.com/embed/<id>?autoplay=1&rel=0`
+   iframe with `allow="autoplay; encrypted-media; picture-in-picture"` so video loads and plays in
+   one click, with a fallback external link). Per-app CSP / broader embed origins are seeded for
+   later ([per-app-csp-and-embed-policy](../../../unassigned/seeds/per-app-csp-and-embed-policy.md)).
 4. **PDF storage alongside the app folder (`pdfs/*.pdf`):** Stage 1 stores local lead-sheet PDFs
    under `pdfs/` inside the mounted app folder (referenced by `{ file, page }`). Referencing shared
    PDFs from Context Manager Libraries is captured as a future backlog seed

@@ -38,7 +38,8 @@ JSONL files, followed by an end-to-end Stage 1 validation walk.
 3. **YouTube inline embed CSP:**
    - Allow `frame-src https://www.youtube-nocookie.com` on CM's `songs` app route (scoped per route
      if CM supports route-level CSP headers, or narrowed cleanly in CM's host CSP otherwise), paired
-     with the click-to-load facade so zero third-party frames load until Play is clicked.
+     with the single-click load-and-play facade (`?autoplay=1&rel=0`) so zero third-party frames load
+     until Play is clicked and playback starts in a single click.
 4. **Check-in & Git hygiene:**
    - Verify creating/editing songs, custom chords, scales/arpeggios, licks, capability updates, and
      appending to `log/sessions.jsonl` produce clean dirty state and PR diffs through CM Check-in.

@@ -21,6 +21,10 @@ doneColumn: done
 kinds:
   - id: seed
     badge: sd
+  - id: bug
+    badge: bg
+  - id: tweak
+    badge: tw
   - id: spike
     template: spike.template.md
   - id: brief
