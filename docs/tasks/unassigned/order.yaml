@@ -129,6 +129,11 @@
 # suspect I'll want CM to adopt the runner but need more info"). A spike's
 # worth of questions.
 - unassigned/seeds/context-manager-on-the-runner.md
+# Moved from Context Manager's pool on 2026-12-30 (its stage 10 pool triage; Jamie: "we can pass
+# to surfaces"): two faults the adoption spike noticed by reading. Neither has been made to
+# happen. The first is in Context Manager's own host and is answered here by the port's contract.
+- unassigned/seeds/context-managers-host-writes-an-ops-changes-one-at-a-time.md
+- unassigned/seeds/a-new-card-at-a-path-a-card-moved-away-from.md
 
 # From stage 4's follow-ups (2026-11-14).
 # The md editor's open findings from the review "a save without an edit", pulled out as seeds
@@ -172,6 +177,9 @@
 - unassigned/seeds/feature-board.md
 - unassigned/seeds/roadmap-view.md
 - unassigned/seeds/inventory-view.md
+# Moved from Context Manager's pool on 2026-12-30 (its stage 10 pool triage; Jamie: "feels like
+# a surfaces issue"): the inventory's root refusal becomes a warned confirmation, as tasks' is.
+- unassigned/seeds/inventory-root-confirm.md
 # From the walk of the config-driven inventory fields plan (2026-12-20): two things for
 # Jamie to rule.
 - unassigned/seeds/an-app-with-a-broken-manifest-in-the-local-host.md
