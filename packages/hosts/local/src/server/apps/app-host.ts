@@ -368,9 +368,10 @@ export function createAppHost(options: AppHostOptions): AppHost {
         .map((file) => ({ path: file.path, type: 'blob' as const })),
     ];
     const manifest = plan.files.find((file) => file.path === plan.manifestPath);
-    const scoped = manifest
-      ? module.lifecycle.validateAndScope(manifest.content, withSeed, plan.manifestPath)
-      : null;
+    const scoped =
+      manifest && manifest.kind !== 'delete'
+        ? module.lifecycle.validateAndScope(manifest.content, withSeed, plan.manifestPath)
+        : null;
     return [...plan.files.map((file) => file.path), ...(scoped?.ok ? [...scoped.scope] : [])];
   }
 

@@ -64,6 +64,8 @@ function snapshot(
 }
 
 const refusal = (result: { ok: boolean; code?: string }) => (result.ok ? 'ok' : result.code);
+const contentOf = (change: { kind: string; content?: string }): string =>
+  'content' in change && change.content !== undefined ? change.content : '';
 
 describe('moveTaskCard', () => {
   it('rewrites the column key alone', () => {
@@ -76,7 +78,7 @@ describe('moveTaskCard', () => {
   it('a null column removes the key', () => {
     const result = moveTaskCard(snapshot(), { path: IDEA, column: null });
     // The rewriter drops a block left empty.
-    expect(result.ok && result.changes[0].content).toBe('\n# Body\n');
+    expect(result.ok && contentOf(result.changes[0])).toBe('\n# Body\n');
   });
 
   it('refuses an undeclared column, a pool card, and a path that is no card', () => {
@@ -163,7 +165,7 @@ describe('moveTaskCardFile', () => {
   it('re-roots the moved file’s relative links, leaving co-moving ones alone', () => {
     const s = snapshot({ [IDEA]: card('briefed', 'See [spec](../specs/spec.md).\n') });
     const result = moveTaskCardFile(s, { path: IDEA, target: { pool: true } });
-    expect(result.ok && result.changes[0].content).toContain(
+    expect(result.ok && contentOf(result.changes[0])).toContain(
       '[spec](../../stage1/phase1/specs/spec.md)'
     );
     const together = moveTaskCardFile(s, {
@@ -171,7 +173,7 @@ describe('moveTaskCardFile', () => {
       target: { pool: true },
       coMoving: { [SPEC]: 'docs/tasks/unassigned/specs/spec.md' },
     });
-    expect(together.ok && together.changes[0].content).toContain('[spec](../specs/spec.md)');
+    expect(together.ok && contentOf(together.changes[0])).toContain('[spec](../specs/spec.md)');
   });
 
   it('refuses no-ops, unknown boards and columns, and an occupied destination', () => {
@@ -239,7 +241,7 @@ describe('reorderTaskPool', () => {
     const s = snapshot({ [second]: card(null) });
     const result = reorderTaskPool(s, { paths: [second, POOLED] });
     expect(result.ok && result.changes[0]).toMatchObject({ kind: 'write', path: ORDER });
-    expect(result.ok && result.changes[0].content).toMatch(/- .*second\.md\n- .*pooled\.md\n$/);
+    expect(result.ok && contentOf(result.changes[0])).toMatch(/- .*second\.md\n- .*pooled\.md\n$/);
 
     const none = snapshot({ [ORDER]: null }, {});
     const created = reorderTaskPool(
@@ -262,17 +264,17 @@ describe('reorderTaskPool', () => {
 describe('setTaskCardTitle and setTaskCardTags', () => {
   it('sets and removes the title', () => {
     const set = setTaskCardTitle(snapshot(), { path: IDEA, title: 'An idea' });
-    expect(set.ok && set.changes[0].content).toBe(
+    expect(set.ok && contentOf(set.changes[0])).toBe(
       '---\ncolumn: briefed\ntitle: "An idea"\n---\n\n# Body\n'
     );
     const titled = snapshot({ [IDEA]: '---\ntitle: Old\n---\n' });
     const removed = setTaskCardTitle(titled, { path: IDEA, title: null });
-    expect(removed.ok && removed.changes[0].content).toBe('');
+    expect(removed.ok && contentOf(removed.changes[0])).toBe('');
   });
 
   it('writes tags as the registry declares them, once each', () => {
     const result = setTaskCardTags(snapshot(), { path: IDEA, tags: ['ui', ' Infra ', 'UI', ''] });
-    expect(result.ok && result.changes[0].content).toContain('tags: [UI, infra]');
+    expect(result.ok && contentOf(result.changes[0])).toContain('tags: [UI, infra]');
   });
 
   it('refuses a tag the registry does not declare, before looking at the card', () => {
@@ -294,7 +296,7 @@ describe('createTaskCard', () => {
     });
     expect(result).toMatchObject({ ok: true, path: `${PHASE}/briefs/write_the_walks.md` });
     expect(result.ok && result.changes[0]).toMatchObject({ kind: 'create' });
-    const content = result.ok ? result.changes[0].content : '';
+    const content = result.ok ? contentOf(result.changes[0]) : '';
     expect(content).toContain('title: "Write the Walks!"');
     expect(content).toContain(`created: "${now}"`);
     expect(content).toContain('column: briefed');
@@ -307,14 +309,14 @@ describe('createTaskCard', () => {
       kind: 'spike',
       now,
     });
-    expect(stub.ok && stub.changes[0].content).toContain('column: briefed');
+    expect(stub.ok && contentOf(stub.changes[0])).toContain('column: briefed');
     const pooled = createTaskCard(snapshot(), {
       boardPath: 'docs/tasks/unassigned',
       title: 'Later',
       kind: 'brief',
       now,
     });
-    expect(pooled.ok && pooled.changes[0].content).not.toContain('column:');
+    expect(pooled.ok && contentOf(pooled.changes[0])).not.toContain('column:');
   });
 
   it('refuses a kind not created from the board, a path that is no board, and an empty slug', () => {
@@ -389,7 +391,7 @@ describe('references to a moved card', () => {
   it('points their links at its new path', () => {
     const result = fixTaskReferences(s, { path: moved, referencingPaths: [toAnchor, toHop] });
     expect(result).toMatchObject({ ok: true, fixed: 2 });
-    expect(result.ok && result.changes.map((change) => change.content)).toEqual([
+    expect(result.ok && result.changes.map((change) => contentOf(change))).toEqual([
       card('done', 'See [idea](../../../unassigned/briefs/idea.md).\n'),
       card('done', 'See [idea](../../../unassigned/briefs/idea.md).\n'),
     ]);

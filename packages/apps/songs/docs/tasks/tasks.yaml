@@ -40,7 +40,7 @@ kinds:
 
 current:
   stage: 1
-  phase: 1
+  phase: 2
 
 tags:
   # Type

@@ -174,15 +174,19 @@ function applyTrip(
 function written(files: AppFixture, changes: readonly FileChange[]): Record<string, string> {
   const next: Record<string, string> = { ...files };
   for (const change of changes) {
+    if (change.kind === 'delete') {
+      delete next[change.path];
+      continue;
+    }
     if (change.kind === 'move') delete next[change.from];
     next[change.path] = change.content;
   }
   return next;
 }
 
-/** A changed file's text before the op: the file it rewrites, or none for a new file. */
+/** A changed file's text before the op: the file it rewrites, or none for a new/deleted file. */
 function inputOf(files: AppFixture, change: FileChange): string | undefined {
-  if (change.kind === 'create') return undefined;
+  if (change.kind === 'create' || change.kind === 'delete') return undefined;
   return files[change.kind === 'move' ? change.from : change.path];
 }
 
@@ -216,6 +220,7 @@ export function assertRoundTripReparses(
   trip: AppCoreRoundTrip
 ): void {
   for (const change of applyTrip(options, core, trip, fixtureFiles(options, trip.fixture))) {
+    if (change.kind === 'delete') continue;
     expect(
       core.reparses(change.path, change.content),
       `"${trip.name}" wrote ${change.path}, which does not parse`
@@ -231,6 +236,7 @@ export function assertRoundTripCommentsKept(
 ): void {
   const files = fixtureFiles(options, trip.fixture);
   for (const change of applyTrip(options, core, trip, files)) {
+    if (change.kind === 'delete') continue;
     const input = inputOf(files, change);
     if (input === undefined) continue;
     const kept = countLines(commentLines(change.content));
@@ -256,7 +262,7 @@ export function assertRoundTripCrlfKept(
     ])
   );
   for (const change of applyTrip(options, core, trip, files)) {
-    if (change.kind === 'create') continue;
+    if (change.kind === 'create' || change.kind === 'delete') continue;
     const breaks = change.content.match(/\r\n|\r|\n/g) ?? [];
     expect(
       breaks.every((lineBreak) => lineBreak === '\r\n'),
@@ -285,6 +291,7 @@ export function assertRoundTripFinalNewlineKept(
   );
   for (const files of [given, toggled]) {
     for (const change of applyTrip(options, core, trip, files)) {
+      if (change.kind === 'delete') continue;
       const input = inputOf(files, change);
       if (input === undefined) continue;
       const expected = /(\r\n|\r|\n)$/.test(input) || trip.addsFinalNewline === true;

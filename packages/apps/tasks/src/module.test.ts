@@ -66,6 +66,11 @@ function written(before: TasksSnapshot, changes: readonly FileChange[]): TasksSn
   const files = { ...before.files } as Record<string, string | null>;
   let paths = [...before.paths];
   for (const change of changes) {
+    if (change.kind === 'delete') {
+      delete files[change.path];
+      paths = paths.filter((path) => path !== change.path);
+      continue;
+    }
     if (change.kind === 'move') {
       delete files[change.from];
       paths = paths.filter((path) => path !== change.from);

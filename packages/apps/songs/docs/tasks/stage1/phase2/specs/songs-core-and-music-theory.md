@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-30T15:15:00-07:00
 tags: [repertoire, exercises, practice, library, music-theory, data-model, host-contract, code]
 ---
@@ -138,14 +138,14 @@ note-sets enabled):
 
 ## Acceptance / completion checklist
 
-- [ ] Zod schemas parse and validate all 6 file types cleanly; invalid YAML produces structured
+- [x] Zod schemas parse and validate all 6 file types cleanly; invalid YAML produces structured
       warnings/refusals rather than throwing.
-- [ ] Movable chords anchor at lowest fretted note (never projecting negative frets) and
+- [x] Movable chords anchor at lowest fretted note (never projecting negative frets) and
       `movable: false` chords preserve exact frets.
-- [ ] Capabilities are loaded dynamically from `songs.yaml` with 4-group stepped completion ratios.
-- [ ] Functioning `1–3–5` highlighter passes unit tests verifying major chords do not color `♭3`/`♭5`
+- [x] Capabilities are loaded dynamically from `songs.yaml` with 4-group stepped completion ratios.
+- [x] Functioning `1–3–5` highlighter passes unit tests verifying major chords do not color `♭3`/`♭5`
       and diminished/half-diminished chords color `♭5`.
-- [ ] Starter library packs (`triads`, `caged`, `cowboy`, `hiddenUpper`, `noteSets`) seed valid
+- [x] Starter library packs (`triads`, `caged`, `cowboy`, `hiddenUpper`, `noteSets`) seed valid
       YAML files when selected in `planSongsCreate`.
-- [ ] `describeAppCore` conformance suite passes over fixture folders.
-- [ ] `npm run check` passes cleanly across the workspace.
+- [x] `describeAppCore` conformance suite passes over fixture folders.
+- [x] `npm run check` passes cleanly across the workspace.

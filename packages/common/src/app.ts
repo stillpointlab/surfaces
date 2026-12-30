@@ -115,12 +115,13 @@ export interface AppSnapshot {
 /**
  * One file an op changes, with its whole new content, so a host never
  * re-derives it. A `move` is one file under a new path; its content may change
- * with it. There is no `delete` until an app needs one.
+ * with it. A `delete` removes a file from the instance's folder.
  */
 export type FileChange =
   | { kind: 'write'; path: string; content: string }
   | { kind: 'create'; path: string; content: string }
-  | { kind: 'move'; from: string; path: string; content: string };
+  | { kind: 'move'; from: string; path: string; content: string }
+  | { kind: 'delete'; path: string };
 
 /** An app's views, by type: each names its parameters and the state it projects. */
 export type AppViewMap = Record<string, { params: object; state: object }>;
