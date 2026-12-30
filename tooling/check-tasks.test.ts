@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { checkTasksDir } from './check-tasks.ts';
+import { checkTasksDir, discoverTaskDirs } from './check-tasks.ts';
 
 const dirs: string[] = [];
 
@@ -87,6 +87,20 @@ describe('checkTasksDir', () => {
     const problems = checkTasksDir(dir);
     expect(problems).toEqual([
       'stage1/phase1/briefs/open.md: broken relative link "../specs/nope.md"',
+    ]);
+  });
+
+  it('discovers root docs/tasks and per-package docs/tasks boards', () => {
+    const dir = makeFixture({
+      'docs/tasks/tasks.yaml': VALID_MANIFEST,
+      'packages/apps/songs/docs/tasks/tasks.yaml': VALID_MANIFEST,
+      'packages/formats/md/docs/tasks/tasks.yaml': VALID_MANIFEST,
+      'packages/apps/no-board/README.md': '# No board\n',
+    });
+    expect(discoverTaskDirs(dir)).toEqual([
+      join(dir, 'docs/tasks'),
+      join(dir, 'packages/apps/songs/docs/tasks'),
+      join(dir, 'packages/formats/md/docs/tasks'),
     ]);
   });
 });
