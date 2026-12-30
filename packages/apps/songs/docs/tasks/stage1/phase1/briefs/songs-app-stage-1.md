@@ -43,10 +43,12 @@ practice tracker that mounts over a folder of YAML and JSONL files and runs iden
     - **Chord Chart & Lyrics:** Vertical chord boxes (bold fret numbers, repeat `|:`/`:|` barlines
       and `1.`/`2.` endings, 2-bar holds, 2-chords-per-bar, slash chords), Arrangements & Variations
       (Pass 1/2/3), clickable Slot Picker (movable voicing, Ted Greene optional melody ghost notes,
-      arpeggio, scale), independent **`Chords: S | M | L`** (`S` ≈ ½ size of `M`) and **`Text: S | M
-| L`** zoom, and pipe-aligned lyrics (`Off` / `Cues` / `Full`).
-    - **Lead Sheet PDF:** Multi-page PDF selector (file + page `#`) backed by `@stillpointlab/pdf-format`.
-    - **YouTube & Spotify References:** Performance & tutorial links with an inline YouTube player.
+      arpeggio, scale), independent **`Chords: S | M | L`** (`S` ≈ ½ size of `M`) and
+      **`Text: S | M | L`** zoom, and pipe-aligned lyrics (`Off` / `Cues` / `Full`).
+    - **Lead Sheet PDF:** Multi-page PDF selector (file + page `#`) backed by
+      `@stillpointlab/pdf-format`.
+    - **YouTube & Spotify References:** Performance & tutorial links with a click-to-load inline
+      YouTube player (`https://www.youtube-nocookie.com/embed/<id>`).
     - **Attached ASCII Tabs** (anchored to bar ranges) and **Capabilities** below.
   - **Practice:** Standalone Session Helper (pick a Repertoire song, Transition/Switch Drill, and
     Lick; jump straight into any of them; log duration per block) above a unified, filterable
@@ -68,15 +70,15 @@ practice tracker that mounts over a folder of YAML and JSONL files and runs iden
     **`+ Song`**, **`+ Chord`** (click-to-place vertical grid with Root/Tone/Ghost brush),
     **`+ Scale / Arp`** (12-interval chip picker), and **`+ Lick`**.
 
-## Implementation plan
+## Implementation plan (settled 2026-12-30)
 
-| Phase | Repo              | Focus                                                                                                                                                                                                                                                                                                                                                                        |
-| ----- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `surfaces`        | Design spike + interactive mockup, per-app task board pilot, and this Stage 1 brief (this PR).                                                                                                                                                                                                                                                                               |
-| 2     | `surfaces`        | **Core & Music Theory:** DOM-free TypeScript schemas (`songs.yaml`, `library/*.yaml`, `songs/*.yaml`, `log/sessions.jsonl`), chord/bar/repeat/lyric parser, transposition, triad & movable voicing solver, unified note-set projector, cross-song transition engine, and `AppLifecycle` / `AppCore` / `AppModule` conformance tests.                                         |
-| 3     | `surfaces`        | **Repertoire & Library UI + Local Host:** `<spl-songs-app>` shell & 2-tier nav, Repertoire matrix, Song Page (vertical chord staff, S/M/L chord & text zoom, repeat endings, Slot Picker, collapsible + Full Pane sections, `<pdf-preview>` PDF+page picker, YouTube/Spotify refs), Library views, `+ Song`/`+ Chord`/`+ Scale/Arp`/`+ Lick` modals, and Local Runner mount. |
-| 4     | `surfaces`        | **Exercises & Practice UI + Validation:** Transitions finder, editable variable-length Switch Drills (stacked fret-zone rows, Shift → Switch, 4-mode display with exact `1·3·5` color logic), Licks Bank, standalone Practice Session Helper + unified `sessions.jsonl` log, element/browser tests, and Local Runner feel check.                                             |
-| 5     | `context-manager` | **CM Integration:** Bump `surfaces` pin in `context-manager`, register `songsModule` / create flow, wire local/repo `pdfs/*.pdf` resolution for `<pdf-preview>`, verify Check-in / PR flow on YAML + JSONL files, and complete Stage 1 validation walk.                                                                                                                      |
+| Phase | Repo              | Focus                                                                                                                                      | Cards                                                                                                                                                                   |
+| ----- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `surfaces`        | Design spike + interactive mockup, per-app task board pilot, this brief, and Phase 2–5 specs (PR #369).                                    | [spike](../spikes/songs-app-design-and-data-model.md)                                                                                                                   |
+| 2     | `surfaces`        | **Core & Music Theory:** DOM-free schemas, configurable capabilities, starter library seeds, chord/repeat/lyric parser, theory & app core. | [songs-core-and-music-theory](../../phase2/specs/songs-core-and-music-theory.md)                                                                                        |
+| 3     | `surfaces`        | **Create Dialog Spike + Repertoire & Library UI + Local Host:** `<spl-songs-create>` mockup spike, `<spl-songs-app>`, Song Page, Library.  | [create-dialog-spike](../../phase3/spikes/create-dialog-starter-library-mockup.md), [repertoire-library-ui](../../phase3/specs/repertoire-library-ui-and-local-host.md) |
+| 4     | `surfaces`        | **Exercises & Practice UI + Validation:** Transitions, stacked-row Switch Drills, Licks Bank, Practice tab, browser tests & feel check.    | [exercises-practice-ui](../../phase4/specs/exercises-practice-ui-and-validation.md)                                                                                     |
+| 5     | `context-manager` | **CM Integration:** Pin bump, register `songsModule` & create flow, YouTube CSP, local `pdfs/*.pdf` resolution, and Stage 1 validation.    | [cm-songs-adoption](../../phase5/specs/cm-songs-adoption-and-validation.md)                                                                                             |
 
 ## Constraints
 
@@ -92,28 +94,30 @@ practice tracker that mounts over a folder of YAML and JSONL files and runs iden
 - **No external runtime dependencies for rendering:** Fretboard diagrams and rhythm staves render as
   pure inline SVG.
 
-## Open questions
+## Decided (2026-12-30)
 
-Decisions to settle before writing the Phase 2–4 specs:
-
-1. **Chord voicing storage & movability:** When authoring a new chord in `+ Chord`, should movable
-   shapes store offsets relative to the lowest fretted note (or root string/fret) so the same entry
-   projects cleanly across all 12 keys and all fret zones, with an explicit `movable: false` mode
-   for open-string voicings?
-2. **Song capability definitions:** Should the 4 capability groups (`Immersion`, `Comping`, `Melody`,
-   `Switch`) and their checklist items be configurable in `songs.yaml` (like columns/kinds in
-   `tasks.yaml`), or fixed in Stage 1 with schema room to customize later?
-3. **YouTube inline embed under host CSP:** In Context Manager and Local Runner, embedding
-   `https://www.youtube-nocookie.com/embed/<id>` requires `frame-src` CSP allowance on the host.
-   Should Phase 3/5 explicitly allow `youtube-nocookie.com` in host CSP (with a clean fallback link
-   card if offline or blocked), or keep YouTube as a click-to-load embed facade?
-4. **PDF storage location:** Will multi-page Real Book PDFs live inside the mounted app folder
-   (`pdfs/*.pdf`, possibly gitignored when large) or as sibling/library goods elsewhere in a Context
-   Manager project?
-5. **Default starter library seeding:** When creating a new `songs` space (like `inventory`'s seed
-   files), should it seed `library/chords.yaml` and `library/note-sets.yaml` with the standard
-   triad/Ted Greene/hidden-dim voicings and 3–8 note scales/arpeggios so a fresh space is useful on
-   day one?
-6. **Per-app task boards in `tooling/check-tasks.ts`:** Should `check-tasks.ts` automatically
-   discover and validate every `packages/{apps,formats}/*/docs/tasks` board alongside root
-   `docs/tasks`? (This PR includes that auto-discovery so the new board is checked in CI immediately.)
+1. **Movable chord anchors & non-movable fingerings:** Movable voicings store fret offsets relative
+   to the **lowest fretted note** (sliding cleanly down to fret 1, never below the nut). Voicings
+   that rely on open strings or unmovable stretches set `movable: false` with an explicit `key_root`
+   and absolute fret numbers.
+2. **Configurable capabilities in `songs.yaml`:** The 4 capability groups (`Immersion`, `Comping`,
+   `Melody`, `Switch`) and their checklist/counter items are declared in `songs.yaml` (mirroring
+   configurable `columns` and `kinds` in `tasks.yaml`), seeded with sensible jazz-guitar defaults.
+3. **YouTube inline embed CSP (`frame-src https://www.youtube-nocookie.com`):** In Local Runner
+   (`packages/hosts/local`), `PAGE_POLICY` and `src/client/index.html` serve one SPA shell across
+   all apps, so adding `frame-src https://www.youtube-nocookie.com` applies host-wide narrowed
+   strictly to that origin. In Context Manager (Phase 5), scope `frame-src` to the `songs` route if
+   per-route headers are supported (or global otherwise). In both hosts, render a **click-to-load
+   facade** so zero YouTube iframe loads until the user clicks Play, with a fallback external link.
+4. **PDF storage alongside the app folder (`pdfs/*.pdf`):** Stage 1 stores local lead-sheet PDFs
+   under `pdfs/` inside the mounted app folder (referenced by `{ file, page }`). Referencing shared
+   PDFs from Context Manager Libraries is captured as a future backlog seed
+   ([cm-library-pdfs](../../../unassigned/seeds/cm-library-pdfs.md)).
+5. **Optional starter library packs in the Create dialog:** Creating a new `songs` space exposes
+   checkboxes in `<spl-songs-create>` to optionally seed starter packs (**Basic Triads**, **CAGED
+   Shapes**, **Cowboy Chords**, **Hidden Dim7 / Upper Structures**, **3–8 Note Scales & Arpeggios**).
+   Phase 3 begins with a quick UI mockup spike for that Create dialog
+   ([create-dialog-starter-library-mockup](../../phase3/spikes/create-dialog-starter-library-mockup.md)).
+6. **Per-package task board validation:** `tooling/check-tasks.ts` auto-discovers and validates
+   root `docs/tasks` plus every `packages/{apps,formats}/*/docs/tasks` board as apps and formats
+   migrate onto dedicated boards.
