@@ -47,7 +47,7 @@ To answer:
    ([its spike](https://github.com/stillpointlab/context-manager/pull/1322)). What a port over
    goods would need for bytes is asked there; this spike says what surfaces would ask of it.
 8. **The first users, and what each has already asked:**
-   - **[A drawn signature on a PDF](../../../unassigned/seeds/a-drawn-signature-on-a-pdf.md):** a
+   - **[A drawn signature on a PDF](../../../../../packages/formats/pdf/docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md):** a
      body of bytes about 1 kB larger than the original, a version to write against, a new path
      beside the original and never over it, and a way for the element to hand the bytes to the
      host ([the signing spike](../../phase4/spikes/signing-a-pdf.md), finding 5).
@@ -534,7 +534,7 @@ Context Manager, end to end with bytes on images, as a stage of its own.
 - The root README's "What a host's URL owes such a format".
 - [Very basic media editors](../../../unassigned/seeds/basic-media-editors.md), "What stands in
   the way today";
-  [a drawn signature on a PDF](../../../unassigned/seeds/a-drawn-signature-on-a-pdf.md);
+  [a drawn signature on a PDF](../../../../../packages/formats/pdf/docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md);
   the [signing spike](../../phase4/spikes/signing-a-pdf.md), findings 4–6 and "Decided"; the
   [pdf.js spike](../../phase4/spikes/pdfjs-in-a-format-package.md); the
   [media previews brief](../../phase1/briefs/media_previews.md), ruling 7.

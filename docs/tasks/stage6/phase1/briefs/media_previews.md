@@ -148,14 +148,14 @@ Jamie's answers on 2026-11-25 to this brief's first draft:
    the stage's close never meets a log of fifty again.
 9. **Stage 5's two open entries:** the harness keeps its two ways to read for now, and the typed
    `[d]` joins the seed
-   [a changed block comes back with its brackets escaped](../../../unassigned/seeds/brackets-escaped-in-a-changed-block.md).
+   [a changed block comes back with its brackets escaped](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/brackets-escaped-in-a-changed-block.md).
    Both are closed in [stage 5's log](../../../../devlogs/stage5/followups.md).
 
 His rulings the same day on the spike's recommendation and its three questions:
 
 10. **The video recommendation stands, without MPEG-DASH.** A plain file plays through `<video>`
     with no library, and hls.js loads only when an `.m3u8` is opened. MPEG-DASH is
-    [a seed](../../../unassigned/seeds/mpeg-dash-streams.md).
+    [a seed](../../../../../packages/formats/video/docs/tasks/unassigned/seeds/mpeg-dash-streams.md).
 11. **Streams come from the folder for now:** a playlist with its segments beside it. A stream
     from a server, and Context Manager serving one, are planned for later and are
     [a seed](../../../unassigned/seeds/streams-from-beyond-the-folder.md).

@@ -139,7 +139,7 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   - **Ruled** 2026-12-21 (Jamie), the md editor: the order is MD-H3 and MD-H6, then the gap
     after a block, then the block's spelling; an empty link (MD-H5) is kept and shown with a small
     marker. Its open findings are four seeds in the pool and the rest is on
-    [a save keeps the rest of the file](../../tasks/unassigned/seeds/a-save-keeps-the-file.md).
+    [a save keeps the rest of the file](../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md).
   - **Ruled** 2026-12-21 (Jamie), the dark scheme's fix list: the order is DK-1, then DK-3 with
     DK-5 and DK-6, then DK-2, then DK-4 as a chequer in the image views alone. The edges of
     fields are left. Four seeds in the pool, listed on
@@ -154,20 +154,20 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     [delete an app](../../tasks/unassigned/seeds/delete-an-app.md), with a recommended order.
   - **Ruled** 2026-12-21 (Jamie), the listing's limits: the two fixes that keep nothing go ahead
     in the next stage, as
-    [a seed at the top of the pool](../../tasks/unassigned/seeds/the-local-host-lists-once-a-request.md);
+    [a seed at the top of the pool](../../tasks/unassigned/tweaks/the-local-host-lists-once-a-request.md);
     keeping the listing stays its own seed and needs a spec.
   - **Ruled** 2026-12-21 (Jamie), one look for buttons and fields: the local host's look is the
     shared one, the functional colours stay close to Context Manager's set, a form message is
     neutral until `.error`, and Context Manager overrides through `--spl-` variables. On
     [the seed](../../tasks/unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md), with
-    [its three plain tasks](../../tasks/unassigned/seeds/the-borrowed-classes-listed-and-checked.md)
+    [its three plain tasks](../../tasks/unassigned/tweaks/the-borrowed-classes-listed-and-checked.md)
     apart.
   - **Deferred** 2026-12-21 (Jamie), a PDF signature: not ruled. Signing a PDF, drawn or
     digital, is on the back burner until a client asks; both seeds are at the bottom of the pool.
   - **Ruled** 2026-12-21 (Jamie), Export As, whose spike's five questions were missing from this
     entry's list: the settings live in the image editor, one button, the metadata tick off at
     first, no encoder of our own now, and colour beyond sRGB after the first pass. On
-    [the seed](../../tasks/unassigned/seeds/export-as-with-its-settings.md), with the profile and
+    [the seed](../../../packages/formats/image/docs/tasks/unassigned/seeds/export-as-with-its-settings.md), with the profile and
     the encoder as seeds beside it.
 - 2026-12-20 (backlog batch): the theme switch in the local host was not started. It needs Jamie's
   go-ahead and edits `page.scss` and `theme.css`, which this stage's own specs name.
@@ -193,7 +193,7 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     [phases-7-and-8-by-hand.test.md](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md)
     in Safari on Context Manager prod and the local host; the Ignore whitespace blank-line finding
     was seeded in
-    [ignore-passes-over-blank-lines-too.md](../../tasks/unassigned/seeds/ignore-passes-over-blank-lines-too.md).
+    [ignore-passes-over-blank-lines-too.md](../../../packages/formats/code/docs/tasks/unassigned/seeds/ignore-passes-over-blank-lines-too.md).
     Screen reader remains untested.
 - 2026-12-20 (Context Manager's pin,
   [context-manager#1413](https://github.com/stillpointlab/context-manager/pull/1413)): Context
@@ -225,7 +225,7 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
   - 2026-12-21: a seed is proposed for Context Manager's pool, where it belongs
     ([context-manager#1426](https://github.com/stillpointlab/context-manager/pull/1426)).
 - 2026-12-20 (the inventory says zone): what still says room is on
-  [a seed](../../tasks/unassigned/seeds/the-last-places-that-say-room.md). Jamie's own inventory
+  [a seed](../../../packages/apps/inventory/docs/tasks/unassigned/tweaks/the-last-places-that-say-room.md). Jamie's own inventory
   repositories need their `rooms` folder renamed to `zones` before they open at the new pin; the
   fixture in `stillpointlab/scratch` is renamed.
   - **Resolved** 2026-12-21: the pin was released (Context Manager `fa94632b`), and Jamie's
@@ -236,7 +236,7 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
 - 2026-12-20 (tabs or spaces): no control in the toolbar yet, by Jamie's answer; the editor follows
   the file and its host's default.
   - **Seeded** 2026-12-21:
-    [an indent control in the code editor's toolbar](../../tasks/unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md).
+    [an indent control in the code editor's toolbar](../../../packages/formats/code/docs/tasks/unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md).
 - 2026-12-20 (phase 8): none of the four was tried in Safari, or in a Firefox window.
   - **Carried** to Jamie's final walk before `stage8-complete`.
   - 2026-12-21: the steps are on
@@ -245,4 +245,4 @@ rename and its undo`) fails locally on macOS (pre-existing, unrelated to Stage 8
     [#352](https://github.com/stillpointlab/surfaces/pull/352)): Jamie walked and signed off
     [phases-7-and-8-by-hand.test.md](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md)
     in Safari; the Ignore whitespace blank-line finding was seeded in
-    [ignore-passes-over-blank-lines-too.md](../../tasks/unassigned/seeds/ignore-passes-over-blank-lines-too.md).
+    [ignore-passes-over-blank-lines-too.md](../../../packages/formats/code/docs/tasks/unassigned/seeds/ignore-passes-over-blank-lines-too.md).

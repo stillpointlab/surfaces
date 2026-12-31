@@ -45,5 +45,5 @@ never has to know this repository's formatter.
 ## Not in it
 
 What a save keeps of a file it edits, which is
-[a save keeps the file](a-save-keeps-the-file.md), and a published draft that writes over what
+[a save keeps the file](../../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md), and a published draft that writes over what
 main gained since the draft began, which is Context Manager's.

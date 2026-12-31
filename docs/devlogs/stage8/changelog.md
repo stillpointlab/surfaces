@@ -449,7 +449,7 @@ Second batch, written and not built:
   ([#331](https://github.com/stillpointlab/surfaces/pull/331)),
   [the inventory says zone in its URL and its folder](../../tasks/stage8/phase8/specs/the-inventory-says-zone-in-its-url-and-its-folder.md)
   ([#332](https://github.com/stillpointlab/surfaces/pull/332)) and
-  [a find of its own in the PDF preview](../../tasks/unassigned/specs/a-find-of-its-own-in-the-pdf-preview.md)
+  [a find of its own in the PDF preview](../../../packages/formats/pdf/docs/tasks/unassigned/specs/a-find-of-its-own-in-the-pdf-preview.md)
   ([#333](https://github.com/stillpointlab/surfaces/pull/333)).
 - **Two parked test plans rewritten for the local host and walked**:
   [the inventory fields plan](../../tasks/stage8/phase7/tests/config-driven-inventory-fields.test.md)
@@ -458,8 +458,8 @@ Second batch, written and not built:
   ([#328](https://github.com/stillpointlab/surfaces/pull/328)).
 - **Eleven seeds** from the walks and spikes, in the pool: the four the sheet walk left, two from
   the inventory walk,
-  [a picture pasted into a note](../../tasks/unassigned/seeds/a-picture-pasted-into-a-note.md),
-  [a PDF's digital signatures shown and checked](../../tasks/unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md),
+  [a picture pasted into a note](../../../packages/formats/md/docs/tasks/unassigned/seeds/a-picture-pasted-into-a-note.md),
+  [a PDF's digital signatures shown and checked](../../../packages/formats/pdf/docs/tasks/unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md),
   and the three seeds [#299](https://github.com/stillpointlab/surfaces/pull/299) sent back.
 - The typed inventory element ops seed was found built in stage 3 and filed there
   ([#308](https://github.com/stillpointlab/surfaces/pull/308)). Card status:
@@ -542,7 +542,7 @@ plus devlogs closeout ([#354](https://github.com/stillpointlab/surfaces/pull/354
   of a `rooms/` folder: the inventory is behind a flag only Jamie has on. `INVENTORY_ZONES_DIR` and
   `zonesDir` replace `INVENTORY_ROOMS_DIR` and `roomsDir`, and four codes say
   `INVENTORY_ZONE_…`. The examples moved. What still says room is on
-  [a seed](../../tasks/unassigned/seeds/the-last-places-that-say-room.md); the v1 export keeps its
+  [a seed](../../../packages/apps/inventory/docs/tasks/unassigned/tweaks/the-last-places-that-say-room.md); the v1 export keeps its
   `room` column on purpose.
 - [The diff's whitespace handling in one place](../../tasks/stage8/phase8/specs/the-diffs-whitespace-handling-in-one-place.md)
   ([#339](https://github.com/stillpointlab/surfaces/pull/339)): a new entry,
@@ -595,7 +595,7 @@ plus devlogs closeout ([#354](https://github.com/stillpointlab/surfaces/pull/354
     [#352](https://github.com/stillpointlab/surfaces/pull/352)): Jamie wrote
     [reflections.md](reflections.md); recorded all 2026-12-21 rulings across Phase 7/8 reviews,
     spikes, and follow-ups and filed the resulting seeds in `docs/tasks/unassigned/seeds/`
-    (including [ignore-passes-over-blank-lines-too.md](../../tasks/unassigned/seeds/ignore-passes-over-blank-lines-too.md));
+    (including [ignore-passes-over-blank-lines-too.md](../../../packages/formats/code/docs/tasks/unassigned/seeds/ignore-passes-over-blank-lines-too.md));
     created and signed off
     [phases-7-and-8-by-hand.test.md](../../tasks/stage8/phase8/tests/phases-7-and-8-by-hand.test.md)
     ([#353](https://github.com/stillpointlab/surfaces/pull/353)).
@@ -665,5 +665,5 @@ plus devlogs closeout ([#354](https://github.com/stillpointlab/surfaces/pull/354
 ### Deferred
 
 - See [followups.md](followups.md#phase-8). Two deferred things that had no card are seeds since
-  2026-12-21: [an indent control in the code editor's toolbar](../../tasks/unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md)
+  2026-12-21: [an indent control in the code editor's toolbar](../../../packages/formats/code/docs/tasks/unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md)
   and [a theme switch in the local host](../../tasks/unassigned/seeds/a-theme-switch-in-the-local-host.md).

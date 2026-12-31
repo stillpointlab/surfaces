@@ -51,7 +51,7 @@ In the video package, not exported from it:
   with it) and the pause on leaving the tree.
 
 The interface is what MPEG-DASH
-([a seed](../../../unassigned/seeds/mpeg-dash-streams.md)) and a live source would stand
+([a seed](../../../../../packages/formats/video/docs/tasks/unassigned/seeds/mpeg-dash-streams.md)) and a live source would stand
 behind. It has one engine now, and is given no member that engine does not use.
 
 ### 3. hls.js

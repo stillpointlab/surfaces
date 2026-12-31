@@ -81,7 +81,7 @@ From the review, written into the specs:
 ### Deferred
 
 - What #111 leaves is the seed
-  [a save keeps the rest of the file](../../tasks/unassigned/seeds/a-save-keeps-the-file.md): an
+  [a save keeps the rest of the file](../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md): an
   edit inside a list or a table rewrites that whole block, a changed paragraph is written on one
   line, and the sheet editor's save is untouched.
 - Context Manager gets #111 when its pin next moves, at stage 5's adoption unless it moves

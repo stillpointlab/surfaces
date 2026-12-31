@@ -1,0 +1,9 @@
+# Backlog pool priority order: top = highest priority. One flat ranking;
+# comments are grouping hints only. Moved from the repository-wide pool on
+# 2026-12-31, in the order the cards had there.
+
+- unassigned/seeds/interactive-merge-view.md
+- unassigned/seeds/the-diffs-two-counts.md
+- unassigned/seeds/ignore-passes-over-blank-lines-too.md
+- unassigned/bugs/the-code-editors-search-bar-in-a-dark-scheme.md
+- unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md

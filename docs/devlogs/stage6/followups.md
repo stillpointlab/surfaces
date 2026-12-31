@@ -230,7 +230,7 @@ entries (the [media previews brief](../../tasks/stage6/phase1/briefs/media_previ
 - 2026-11-27 (PDF text): the browser's find reaches the pages near view alone, since only they
   hold their text.
   - Closed 2026-11-27 with a seed (Jamie: "seed for better Ctrl-F in pdfs is fine"):
-    [finding a word anywhere in a PDF](../../tasks/unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md).
+    [finding a word anywhere in a PDF](../../../packages/formats/pdf/docs/tasks/unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md).
 - 2026-11-27 (PDF): the package ships a copy of pdf.js's worker with one line changed, and the
   issue asking pdf.js for a way without it is written and not sent.
   - Closed 2026-11-27 (Jamie: "we'll leave it for now").
@@ -371,7 +371,7 @@ turned up beside them:
 - 2026-11-28 (PDF): a fraction of a PDF's download in the loading cover, which pdf.js can
   report. Offered to Jamie as a seed when he asked about progress; not ruled.
   - Jamie, 2026-12-02: "seed is fine". It is
-    [how much of a PDF has arrived](../../tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md).
+    [how much of a PDF has arrived](../../../packages/formats/pdf/docs/tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md).
 - 2026-11-28 (walk, second run; audio and video): a file that arrives and cannot be decoded is
   reported to the host with `cause: the server answered 206`, which reads as the cause of the
   failure and is a success. The words are from the review's L6

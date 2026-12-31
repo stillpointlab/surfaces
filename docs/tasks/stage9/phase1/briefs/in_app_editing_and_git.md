@@ -137,7 +137,7 @@ of Phase 4:
   intended to update tasks.)_
 - **No full merge editor in Stage 9:** Keep conflict resolution to side-by-side `<code-diff>` +
   `Take PR` / `Take mine` / `Cancel`; hunk-level merging via `@codemirror/merge` is seeded
-  separately ([interactive-merge-view](../../../unassigned/seeds/interactive-merge-view.md)).
+  separately ([interactive-merge-view](../../../../../packages/formats/code/docs/tasks/unassigned/seeds/interactive-merge-view.md)).
 - **App scope lock stays intact for structural files:** Only declared task card `.md` files become
   editable inside `<spl-tasks-app>`; `tasks.yaml`, `order.yaml`, and arbitrary file-tree writes
   remain guarded.

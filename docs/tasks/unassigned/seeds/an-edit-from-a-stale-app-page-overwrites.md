@@ -7,7 +7,7 @@ tags: [apps, host-contract, feature]
 
 An inventory's edit carries nothing that says what the page had read, so a save from a page that
 is behind the file is written over the newer value, and nothing is said. Found by the walk of
-the [config-driven inventory fields plan](../tests/config-driven-inventory-fields.test.md) on
+the [config-driven inventory fields plan](../../../../packages/apps/inventory/docs/tasks/unassigned/tests/config-driven-inventory-fields.test.md) on
 2026-12-20, in Chromium and Firefox, against the local host at `5125d12`. The plan had expected a
 refusal; nothing documented promises one, so the plan was corrected and this is the question.
 

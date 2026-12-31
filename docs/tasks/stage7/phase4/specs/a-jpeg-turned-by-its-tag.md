@@ -118,7 +118,7 @@ A new module of bytes with no DOM, `src/editor/jpeg-tag.ts`:
 
 - A lossless crop of a JPEG.
 - Keeping metadata in a save that encodes:
-  [Export As, with its settings](../../../unassigned/seeds/export-as-with-its-settings.md).
+  [Export As, with its settings](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/export-as-with-its-settings.md).
 - The tag route for a WebP or a PNG.
 - Setting the XMP packet's orientation.
 - Any change to the contract, the pane or the host.

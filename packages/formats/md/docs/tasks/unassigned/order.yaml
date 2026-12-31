@@ -1,0 +1,14 @@
+# Backlog pool priority order: top = highest priority. One flat ranking;
+# comments are grouping hints only. Moved from the repository-wide pool on
+# 2026-12-31, in the order the cards had there.
+
+- unassigned/seeds/brackets-escaped-in-a-changed-block.md
+- unassigned/bugs/two-neighbouring-lists-stay-two.md
+- unassigned/bugs/a-heading-in-a-list-item-stays-in-the-list.md
+- unassigned/bugs/an-empty-link-is-kept-and-shown.md
+- unassigned/bugs/the-gap-after-an-edited-block.md
+- unassigned/seeds/a-save-keeps-the-file.md
+- unassigned/bugs/a-paste-into-a-code-block-stays-code.md
+- unassigned/tweaks/copy-code-button.md
+- unassigned/seeds/editor-line-numbers.md
+- unassigned/seeds/a-picture-pasted-into-a-note.md

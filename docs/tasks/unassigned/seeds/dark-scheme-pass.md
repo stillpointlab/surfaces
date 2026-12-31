@@ -32,11 +32,11 @@ editor's search bar first. This seed stays in the pool until they are built or d
 
 Jamie ruled on the audit's list and its order, and the fixes are seeds of their own:
 
-1. [The code editor's search bar in a dark scheme](the-code-editors-search-bar-in-a-dark-scheme.md)
+1. [The code editor's search bar in a dark scheme](../../../../packages/formats/code/docs/tasks/unassigned/bugs/the-code-editors-search-bar-in-a-dark-scheme.md)
    (DK-1).
-2. [Three small dark scheme fixes](three-small-dark-scheme-fixes.md) (DK-3, DK-5, DK-6).
-3. [Text on the accent in a dark scheme](text-on-the-accent-in-a-dark-scheme.md) (DK-2).
-4. [A chequer behind a transparent picture](a-chequer-behind-a-transparent-picture.md) (DK-4).
+2. [Three small dark scheme fixes](../tweaks/three-small-dark-scheme-fixes.md) (DK-3, DK-5, DK-6).
+3. [Text on the accent in a dark scheme](../bugs/text-on-the-accent-in-a-dark-scheme.md) (DK-2).
+4. [A chequer behind a transparent picture](../../../../packages/formats/image/docs/tasks/unassigned/tweaks/a-chequer-behind-a-transparent-picture.md) (DK-4).
 
 The faint edges of text fields, which the audit found in both schemes, he left: "I haven't
 noticed anything so I'm leaning ok on this". No seed.

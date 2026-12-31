@@ -145,7 +145,7 @@ behaviour, and 3 waits until a folder this large is someone's real one.
 
 **Ruled 2026-12-21 (Jamie):** yes to 1 and 2, as plain fixes, in the next stage and not this
 one: "I am draining to try and close out this stage". They are a seed at the top of the pool,
-[the local host lists once a request](../../../unassigned/seeds/the-local-host-lists-once-a-request.md).
+[the local host lists once a request](../../../unassigned/tweaks/the-local-host-lists-once-a-request.md).
 Step 3 stays apart, "since it requires spec", on
 [the local host keeps its listing](../../../unassigned/seeds/the-local-host-keeps-its-listing.md),
 with step 4.

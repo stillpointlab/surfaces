@@ -8,7 +8,7 @@ tags: [formats, sheet, a11y, polish]
 # Spec: a sheet button that disables itself keeps the focus in the editor
 
 _One of stage 8's small backlog tasks. Found on 2026-12-20 by the walk of the
-[sheet editor's test plan](../../../unassigned/tests/sheet-editor.test.md), beside its step 1J.3, in Chromium and
+[sheet editor's test plan](../../../../../packages/formats/sheet/docs/tasks/unassigned/tests/sheet-editor.test.md), beside its step 1J.3, in Chromium and
 Firefox._
 
 ## High-level goal

@@ -105,7 +105,7 @@ For Jamie, with the agent's lean:
    document's text and scrolls to a match, which is a feature with a field and buttons of its
    own. Lean: near view now, and a find of our own as a seed.
    - **Ruled** (Jamie, 2026-11-27): near view stands, and "seed for better Ctrl-F in pdfs is
-     fine": [finding a word anywhere in a PDF](../../../unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md).
+     fine": [finding a word anywhere in a PDF](../../../../../packages/formats/pdf/docs/tasks/unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md).
 
 ## Non-goals
 

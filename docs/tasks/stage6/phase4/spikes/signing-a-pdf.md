@@ -366,7 +366,7 @@ remembered signature, pdf.js's editor, and a signature a reader can verify.
 Jamie, 2026-11-27, on all eight:
 
 - **1, when:** "later phase is fine but let's capture so we don't lose it". The build is the seed
-  [a drawn signature on a PDF](../../../unassigned/seeds/a-drawn-signature-on-a-pdf.md), which
+  [a drawn signature on a PDF](../../../../../packages/formats/pdf/docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md), which
   waits for the spike on writing bytes.
 - **2, where:** "sounds fine, basic mode then migrated to editor". A mode of `<pdf-preview>` a
   host turns on, becoming `<pdf-editor>` once `common` has an editor's contract for bytes.

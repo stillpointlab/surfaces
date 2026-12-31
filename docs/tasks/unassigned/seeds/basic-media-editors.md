@@ -13,9 +13,9 @@ What the pool already holds:
 
 - [Image editor (basic)](../../stage7/phase1/seeds/image-editor-basic.md): import, crop, resize, rotate and flip, and a
   source view for SVG.
-- [Video editor](video-editor.md): a title and no more.
-- Nothing for audio. The [dictation editor](dictation-editor.md) records; it does not edit.
-- For a PDF: [a drawn signature](a-drawn-signature-on-a-pdf.md), decided (Jamie, 2026-11-27) and
+- [Video editor](../../../../packages/formats/video/docs/tasks/unassigned/seeds/video-editor.md): a title and no more.
+- Nothing for audio. The [dictation editor](../../../../packages/formats/audio/docs/tasks/unassigned/seeds/dictation-editor.md) records; it does not edit.
+- For a PDF: [a drawn signature](../../../../packages/formats/pdf/docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md), decided (Jamie, 2026-11-27) and
   placed in a PDF editor, after the image editor and sound and film (Jamie, 2026-12-03).
   Context Manager, end to end with bytes on images, comes before sound and film (the brief,
   answer 6).

@@ -397,12 +397,12 @@ Jamie's, 2026-11-27:
   a secure pdf platform, just a convenience. We can review later if it is needed".
 - **Text is held for the pages near view alone,** with a seed for finding a word anywhere:
   "seed for better Ctrl-F in pdfs is fine"
-  ([seed](../../tasks/unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md)).
+  ([seed](../../../packages/formats/pdf/docs/tasks/unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md)).
 - **The issue written for pdf.js is not sent:** "we'll leave it for now".
 - **An element's `ready` twice is closed,** once its cause was told: "we can close for now".
 - **Signing is "a signature drawn on the page",** and "we can add verifiable as a spike". Its
   eight questions, all ruled: a later phase, captured
-  ([seed](../../tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md)); a mode of the preview,
+  ([seed](../../../packages/formats/pdf/docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md)); a mode of the preview,
   "then migrated to editor"; drawn and picture first; a pad of our own; an annotation; warn and
   go on for a PDF already signed; nothing remembered, "(let's capture for pdf editor though)";
   the signed copy saved beside the original.
@@ -736,7 +736,7 @@ three from his validation, ruled on 2026-12-04:
   said it holds one.
 - **Seeds, four:**
   [the board asks about moved links in its own dialog](../../tasks/stage8/phase4/seeds/the-board-asks-about-moved-links-in-its-own-dialog.md);
-  [how much of a PDF has arrived](../../tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md);
+  [how much of a PDF has arrived](../../../packages/formats/pdf/docs/tasks/unassigned/seeds/how-much-of-a-pdf-has-arrived.md);
   [a picture beside a note, in the editor](../../tasks/stage8/phase7/seeds/a-picture-beside-a-note-in-the-editor.md);
   and two more places a swapped link can steer, added to
   [a swapped link where there is no `/proc`](../../tasks/unassigned/seeds/a-swapped-link-where-there-is-no-proc.md).

@@ -1,0 +1,9 @@
+# Backlog pool priority order: top = highest priority. One flat ranking;
+# comments are grouping hints only. Moved from the repository-wide pool on
+# 2026-12-31, in the order the cards had there.
+
+- unassigned/bugs/a-mended-sheet-keeps-its-error-notice.md
+- unassigned/bugs/the-sheet-grids-scroll-area-is-a-tab-stop-in-firefox.md
+- unassigned/seeds/a-sheet-cells-second-line-is-not-shown.md
+- unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md
+- unassigned/tests/sheet-editor.test.md

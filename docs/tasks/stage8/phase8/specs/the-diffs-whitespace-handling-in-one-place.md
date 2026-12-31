@@ -66,7 +66,7 @@ move to them at a later pin, and gains the note it has no like of.
    This changes the requirement above, which had the package answer what differs and no words.
 4. **The two counts:** "fine to defer as long as we don't lose it". The seed this spec came from
    is built and leaves the pool, so the counts have a seed of their own:
-   [the diff's two counts](../../../unassigned/seeds/the-diffs-two-counts.md).
+   [the diff's two counts](../../../../../packages/formats/code/docs/tasks/unassigned/seeds/the-diffs-two-counts.md).
 
 The questions as they were asked:
 
@@ -121,5 +121,5 @@ The questions as they were asked:
   gains the note.
 - **Found on the way and not this change's:** in Firefox a second Changes view opened 0.3 seconds
   after the first lands on the preview. The host without this change does the same. Its seed:
-  [a second Changes view opened at once lands on the preview](../../../unassigned/seeds/a-second-changes-view-opened-at-once-lands-on-the-preview.md).
+  [a second Changes view opened at once lands on the preview](../../../unassigned/bugs/a-second-changes-view-opened-at-once-lands-on-the-preview.md).
 - Walked in the built local host, Chromium and Firefox. Safari not tried.
