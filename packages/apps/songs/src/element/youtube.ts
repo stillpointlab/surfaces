@@ -89,7 +89,7 @@ export function renderYouTubePlayer(options: {
         title="${options.label}"
         allow="autoplay; encrypted-media; picture-in-picture"
         allowfullscreen
-        referrerpolicy="no-referrer"
+        referrerpolicy="strict-origin-when-cross-origin"
       ></iframe>
       <div class="songs-yt-bar">
         <span class="songs-yt-label">${options.label}</span>

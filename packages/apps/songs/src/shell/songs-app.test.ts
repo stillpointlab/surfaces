@@ -149,6 +149,22 @@ describe('<spl-songs-app> shell behavior', () => {
     expect(navigated).toEqual(['#/app/repertoire/songs.yaml/song/autumn-leaves']);
   });
 
+  it('closes the song and navigates back to the repertoire list when clicking Repertoire on a song page', async () => {
+    const el = mountShell(songInput());
+    await el.whenReady();
+
+    const navigated: string[] = [];
+    el.addEventListener('navigate', (event) => {
+      event.preventDefault();
+      navigated.push((event as CustomEvent<SongsNavigate>).detail.href);
+    });
+
+    el.querySelector<HTMLAnchorElement>(
+      '[data-action="nav-section"][data-section="repertoire"]'
+    )!.click();
+    expect(navigated).toEqual(['#/app/repertoire/songs.yaml']);
+  });
+
   it('renders a missing-song status notice when a song state is null', async () => {
     const el = mountShell(songInput({ state: null }));
     await el.whenReady();

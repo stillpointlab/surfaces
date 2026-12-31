@@ -259,9 +259,12 @@ describe('<spl-songs-view> Repertoire, Song Page & Library', () => {
   it('renders Song Page panels, collapsible toggles, Full-Pane takeover, independent zoom, and single-click YouTube play', async () => {
     const { el, ops } = mountView(makeSnapshot(), 'song');
 
-    // Song Page omits the Tier-2 sub-nav and renders a single Close link in the song header
+    // Song Page omits the Tier-2 sub-nav, renders Repertoire tab as a link back to the list,
+    // and renders a single Close link in the song header
     expect(el.querySelector('.songs-nav-row2')).toBeNull();
     expect(el.textContent).not.toContain('← Repertoire');
+    const repNav = el.querySelector('[data-action="nav-section"][data-section="repertoire"]');
+    expect(repNav?.tagName).toBe('A');
     const closeLinks = [...el.querySelectorAll('a.songs-btn')].filter((a) =>
       a.textContent?.includes('Close')
     );
@@ -308,6 +311,7 @@ describe('<spl-songs-view> Repertoire, Song Page & Library', () => {
       'https://www.youtube-nocookie.com/embed/u37RF5xKNq8?autoplay=1&rel=0'
     );
     expect(iframe?.getAttribute('allow')).toContain('autoplay');
+    expect(iframe?.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
 
     // Capabilities counter button dispatches update-song-capabilities
     el.querySelector<HTMLButtonElement>(

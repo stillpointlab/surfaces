@@ -16,9 +16,11 @@ import {
   transposeChord,
 } from './chords.js';
 import {
+  pickBestVoicingForZone,
   placeConcreteVoicing,
   placeMovableVoicing,
   projectNoteSetOnFretboard,
+  resolveFretWindow,
   solveCloseTriadGrip,
 } from './fretboard.js';
 import { keyShiftSemitones, noteNameForPc, parseKey, parseNoteName } from './pitch.js';
@@ -262,6 +264,42 @@ describe('fretboard voicing & note-set solver', () => {
       if (!grip) continue;
       expect(grip.maxFret - grip.minFret).toBeLessThanOrEqual(3);
       expect(new Set(grip.points.map((p) => p.pc))).toEqual(new Set(cMajor));
+    }
+  });
+
+  it('picks in-zone voicings across all 4 fret zones instead of jumping to distant frets', () => {
+    const allStarter = [
+      ...STARTER_TRIAD_VOICINGS,
+      ...STARTER_CAGED_VOICINGS,
+      ...STARTER_COWBOY_VOICINGS,
+      ...STARTER_HIDDEN_UPPER_VOICINGS,
+    ];
+    const chords: Array<{ label: string; rootPc: number; quality: CanonicalChordQuality }> = [
+      { label: 'Am7', rootPc: 9, quality: 'm7' },
+      { label: 'Dm7', rootPc: 2, quality: 'm7' },
+      { label: 'G7', rootPc: 7, quality: '7' },
+      { label: 'Cmaj7', rootPc: 0, quality: 'maj7' },
+      { label: 'Fmaj7', rootPc: 5, quality: 'maj7' },
+    ];
+    const zones: FretZoneKey[] = ['0-4', '4-7', '7-10', '9-12'];
+
+    for (const category of [undefined, 'triad'] as const) {
+      for (const chord of chords) {
+        for (const zone of zones) {
+          const [zMin, zMax] = resolveFretWindow(zone);
+          const picked = pickBestVoicingForZone(allStarter, chord, zone, {
+            ...(category ? { category } : {}),
+          });
+          expect(picked, `${chord.label} in ${zone} (cat=${category ?? 'any'})`).not.toBeNull();
+          if (!picked) continue;
+          const outOfZone =
+            Math.max(0, zMin - picked.solved.minFret) + Math.max(0, picked.solved.maxFret - zMax);
+          expect(
+            outOfZone,
+            `${chord.label} in ${zone} landed at ${picked.solved.minFret}-${picked.solved.maxFret} (${picked.solved.voicingName})`
+          ).toBeLessThanOrEqual(2);
+        }
+      }
     }
   });
 

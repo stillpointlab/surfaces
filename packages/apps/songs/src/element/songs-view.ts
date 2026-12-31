@@ -23,6 +23,7 @@ import { joinSongsPath } from '../paths.js';
 import { resolveSongSections } from '../theory/chartParser.js';
 import { CHORD_QUALITIES, functioningTriadIntervals } from '../theory/chords.js';
 import {
+  pickBestVoicingForZone,
   placeLibraryVoicing,
   projectNoteSetOnFretboard,
   resolveFretWindow,
@@ -523,14 +524,28 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
   }
 
   private renderTieredHeader(): SafeHtml {
-    const navBtn = (section: SongsNavSection, label: string, count?: number | null) =>
-      html`<button
+    const navBtn = (section: SongsNavSection, label: string, count?: number | null) => {
+      const badge =
+        count !== undefined && count !== null
+          ? html` <span class="songs-badge">${count}</span>`
+          : '';
+      if (section === 'repertoire' && this.state?.kind === 'song') {
+        return html`<a
+          class="songs-btn"
+          href="${this.links.space()}"
+          data-action="nav-section"
+          data-section="${section}"
+          data-active="${this.nav === section}"
+        >${label}${badge}</a>`;
+      }
+      return html`<button
         type="button"
         class="songs-btn"
         data-action="nav-section"
         data-section="${section}"
         data-active="${this.nav === section}"
-      >${label}${count !== undefined && count !== null ? html` <span class="songs-badge">${count}</span>` : ''}</button>`;
+      >${label}${badge}</button>`;
+    };
 
     const songCount = this.state ? this.currentSongs().length : null;
     const isRepertoireList = this.nav === 'repertoire' && this.state?.kind !== 'song';
@@ -1152,52 +1167,55 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
     const zone = this.fretZone;
     const [zoneMin, zoneMax] = resolveFretWindow(zone);
 
-    let chosenVoicing: LibraryVoicing | undefined;
-    if (override?.voicing) {
-      chosenVoicing = voicings.find((v) => v.id === override.voicing);
-    } else if (arrangement?.defaults.voicing_id) {
-      chosenVoicing = voicings.find((v) => v.id === arrangement.defaults.voicing_id);
-    } else {
-      const cat = arrangement?.defaults.voicing_category;
-      chosenVoicing = voicings.find((v) => {
-        const qualityMatch =
-          v.quality === slot.chord.quality || (v.qualities ?? []).includes(slot.chord.quality);
-        if (!qualityMatch) return false;
-        if (cat && !v.categories.includes(cat)) return false;
-        if (!v.movable && parseKey(v.key_root).pc !== slot.chord.rootPc) return false;
-        return true;
-      });
-    }
-
     let points: FretboardPoint[] = [];
     let minFret = zoneMin;
     let maxFret = zoneMax;
     let meta: string | undefined;
 
-    if (chosenVoicing) {
-      const solved = placeLibraryVoicing(chosenVoicing, slot.chord.rootPc, zone, slot.useSharps);
+    let explicitVoicing: LibraryVoicing | undefined;
+    if (override?.voicing) {
+      explicitVoicing = voicings.find((v) => v.id === override.voicing);
+    } else if (arrangement?.defaults.voicing_id) {
+      explicitVoicing = voicings.find((v) => v.id === arrangement.defaults.voicing_id);
+    }
+
+    if (explicitVoicing) {
+      const solved = placeLibraryVoicing(explicitVoicing, slot.chord.rootPc, zone, slot.useSharps);
       points = solved.points;
       minFret = solved.minFret;
       maxFret = solved.maxFret;
-      if (override?.voicing) meta = chosenVoicing.name;
+      if (override?.voicing) meta = explicitVoicing.name;
     } else {
-      const [r, t, f] = functioningTriadIntervals(slot.chord.quality);
-      const triadPcs: readonly [number, number, number] = [
-        transposePc(slot.chord.rootPc, r),
-        transposePc(slot.chord.rootPc, t),
-        transposePc(slot.chord.rootPc, f),
-      ];
-      const solved = solveCloseTriadGrip(
-        triadPcs,
-        parseStringSet(arrangement?.defaults.string_set),
-        zone,
-        slot.chord.rootPc,
-        slot.useSharps
-      );
-      if (solved) {
-        points = solved.points;
-        minFret = solved.minFret;
-        maxFret = solved.maxFret;
+      const cat = arrangement?.defaults.voicing_category;
+      const picked = pickBestVoicingForZone(voicings, slot.chord, zone, {
+        ...(cat ? { category: cat } : {}),
+        stringSet: parseStringSet(arrangement?.defaults.string_set),
+        useSharps: slot.useSharps,
+        allowTriadFallback: !cat || cat === 'triad',
+      });
+      if (picked) {
+        points = picked.solved.points;
+        minFret = picked.solved.minFret;
+        maxFret = picked.solved.maxFret;
+      } else {
+        const [r, t, f] = functioningTriadIntervals(slot.chord.quality);
+        const triadPcs: readonly [number, number, number] = [
+          transposePc(slot.chord.rootPc, r),
+          transposePc(slot.chord.rootPc, t),
+          transposePc(slot.chord.rootPc, f),
+        ];
+        const solved = solveCloseTriadGrip(
+          triadPcs,
+          parseStringSet(arrangement?.defaults.string_set),
+          zone,
+          slot.chord.rootPc,
+          slot.useSharps
+        );
+        if (solved) {
+          points = solved.points;
+          minFret = solved.minFret;
+          maxFret = solved.maxFret;
+        }
       }
     }
 
@@ -1924,6 +1942,11 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
 
     switch (action) {
       case 'nav-section': {
+        if (actionEl.tagName === 'A') {
+          // Clicking "Repertoire" while viewing a song navigates back to the space view;
+          // leave the DOM intact so the link click bubbles cleanly to the host shell/browser.
+          return;
+        }
         const next = actionEl.dataset.section as SongsNavSection;
         if (next) {
           this.nav = next;

@@ -2,9 +2,11 @@
  * Guitar fretboard geometry, movable & concrete voicing placement, close-voiced
  * 3-string triad solver (span <= 3 frets), and unified note-set projector.
  */
+import { CHORD_QUALITIES, functioningTriadIntervals } from './chords.js';
 import { normalizePc, noteNameForPc, parseKey, transposePc } from './pitch.js';
 
 import type {
+  CanonicalChordQuality,
   ConcreteLibraryVoicing,
   FretZoneKey,
   FretboardPoint,
@@ -285,6 +287,105 @@ export function solveCloseTriadGrip(
     minFret: best.lo,
     maxFret: best.hi,
   };
+}
+
+export interface PickVoicingOptions {
+  category?: string;
+  stringSet?: readonly [GuitarStringNumber, GuitarStringNumber, GuitarStringNumber];
+  useSharps?: boolean;
+  /** Prefer solving an in-zone close triad when no matching library voicing fits the zone. */
+  allowTriadFallback?: boolean;
+}
+
+function zoneFitScore(
+  minFret: number,
+  maxFret: number,
+  zoneMin: number,
+  zoneMax: number
+): { outOfZone: number; score: number } {
+  const outOfZone = Math.max(0, zoneMin - minFret) + Math.max(0, maxFret - zoneMax);
+  const centerDist = Math.abs((minFret + maxFret) / 2 - (zoneMin + zoneMax) / 2);
+  return { outOfZone, score: outOfZone * 10 + centerDist };
+}
+
+/**
+ * Pick the matching library voicing that lands closest to `zone`, scoring every
+ * candidate inversion/shape instead of blindly taking the first list entry.
+ * When `allowTriadFallback` is enabled (default) and no matching library voicing
+ * fits cleanly inside `zone`, falls back to `solveCloseTriadGrip` when it fits
+ * strictly better inside the requested zone.
+ */
+export function pickBestVoicingForZone(
+  voicings: readonly LibraryVoicing[],
+  chord: { rootPc: number; quality: CanonicalChordQuality },
+  zone: FretZoneKey | readonly [number, number],
+  options: PickVoicingOptions = {}
+): { solved: SolvedVoicing; voicing?: LibraryVoicing } | null {
+  const [zoneMin, zoneMax] = resolveFretWindow(zone);
+  const useSharps = options.useSharps ?? false;
+  const category = options.category;
+  const family = CHORD_QUALITIES[chord.quality].family;
+
+  const matchesCategory = (v: LibraryVoicing): boolean =>
+    !category || v.categories.includes(category);
+  const matchesRoot = (v: LibraryVoicing): boolean =>
+    v.movable || parseKey(v.key_root).pc === chord.rootPc;
+
+  const exactCandidates = voicings.filter(
+    (v) =>
+      matchesCategory(v) &&
+      matchesRoot(v) &&
+      (v.quality === chord.quality || (v.qualities ?? []).includes(chord.quality))
+  );
+  const candidates =
+    exactCandidates.length > 0
+      ? exactCandidates
+      : voicings.filter(
+          (v) =>
+            matchesCategory(v) &&
+            matchesRoot(v) &&
+            (v.quality === family || (v.qualities ?? []).includes(family))
+        );
+
+  let bestLib: {
+    voicing: LibraryVoicing;
+    solved: SolvedVoicing;
+    outOfZone: number;
+    score: number;
+  } | null = null;
+
+  for (const v of candidates) {
+    const solved = placeLibraryVoicing(v, chord.rootPc, zone, useSharps);
+    const fit = zoneFitScore(solved.minFret, solved.maxFret, zoneMin, zoneMax);
+    if (!bestLib || fit.score < bestLib.score) {
+      bestLib = { voicing: v, solved, outOfZone: fit.outOfZone, score: fit.score };
+    }
+  }
+
+  const allowTriadFallback = options.allowTriadFallback ?? true;
+  if (!bestLib || (allowTriadFallback && bestLib.outOfZone > 0)) {
+    const [r, t, f] = functioningTriadIntervals(chord.quality);
+    const triadPcs: readonly [number, number, number] = [
+      transposePc(chord.rootPc, r),
+      transposePc(chord.rootPc, t),
+      transposePc(chord.rootPc, f),
+    ];
+    const triadSolved = solveCloseTriadGrip(
+      triadPcs,
+      options.stringSet ?? [1, 2, 3],
+      zone,
+      chord.rootPc,
+      useSharps
+    );
+    if (triadSolved) {
+      const triadFit = zoneFitScore(triadSolved.minFret, triadSolved.maxFret, zoneMin, zoneMax);
+      if (!bestLib || triadFit.outOfZone < bestLib.outOfZone) {
+        return { solved: triadSolved };
+      }
+    }
+  }
+
+  return bestLib ? { solved: bestLib.solved, voicing: bestLib.voicing } : null;
 }
 
 /**

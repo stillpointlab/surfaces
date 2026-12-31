@@ -22,6 +22,7 @@ import {
   parseChordSymbol,
 } from '../theory/chords.js';
 import {
+  pickBestVoicingForZone,
   placeLibraryVoicing,
   projectNoteSetOnFretboard,
   resolveFretWindow,
@@ -275,34 +276,6 @@ export function transitionToSwitchChords(
   return { chords, originLabel };
 }
 
-function findMatchingLibraryVoicing(
-  voicings: readonly LibraryVoicing[],
-  chord: Pick<SwitchDrillChord, 'rootPc' | 'quality'>,
-  category?: string
-): LibraryVoicing | undefined {
-  const family = CHORD_QUALITIES[chord.quality].family;
-  const matchesCategory = (v: LibraryVoicing): boolean =>
-    !category || v.categories.includes(category);
-  const matchesRoot = (v: LibraryVoicing): boolean =>
-    v.movable || parseKey(v.key_root).pc === chord.rootPc;
-
-  // Prefer exact quality match first, then same chord family.
-  return (
-    voicings.find(
-      (v) =>
-        matchesCategory(v) &&
-        matchesRoot(v) &&
-        (v.quality === chord.quality || (v.qualities ?? []).includes(chord.quality))
-    ) ??
-    voicings.find(
-      (v) =>
-        matchesCategory(v) &&
-        matchesRoot(v) &&
-        (v.quality === family || (v.qualities ?? []).includes(family))
-    )
-  );
-}
-
 interface ResolvedDrillLayers {
   fgPoints: FretboardPoint[];
   bgPoints: FretboardPoint[];
@@ -324,24 +297,61 @@ function resolveDrillLayers(
   }
 ): ResolvedDrillLayers {
   const [zoneMin, zoneMax] = resolveFretWindow(zone);
-  let chosen: LibraryVoicing | undefined;
+  const stringSet = parseStringSet(chord.stringSet);
+  let solvedVoicing:
+    { points: FretboardPoint[]; minFret: number; maxFret: number; label: string } | undefined;
+
+  const placeSpecific = (v: LibraryVoicing | undefined) => {
+    if (!v) return undefined;
+    const placed = placeLibraryVoicing(v, chord.rootPc, zone, chord.useSharps);
+    return {
+      points: placed.points,
+      minFret: placed.minFret,
+      maxFret: placed.maxFret,
+      label: v.name,
+    };
+  };
 
   if (opts.voicingGroup.startsWith('voicing:')) {
     const id = opts.voicingGroup.slice('voicing:'.length);
-    chosen = opts.voicings.find((v) => v.id === id);
+    solvedVoicing = placeSpecific(opts.voicings.find((v) => v.id === id));
   } else if (opts.voicingGroup.startsWith('cat:')) {
     const cat = opts.voicingGroup.slice('cat:'.length);
-    chosen = findMatchingLibraryVoicing(opts.voicings, chord, cat);
+    const picked = pickBestVoicingForZone(opts.voicings, chord, zone, {
+      category: cat,
+      stringSet,
+      useSharps: chord.useSharps,
+      allowTriadFallback: cat === 'triad',
+    });
+    if (picked) {
+      solvedVoicing = {
+        points: picked.solved.points,
+        minFret: picked.solved.minFret,
+        maxFret: picked.solved.maxFret,
+        label: picked.voicing?.name ?? picked.solved.voicingName,
+      };
+    }
   } else {
     // 'song' arrangement default
     if (chord.voicingId) {
-      chosen = opts.voicings.find((v) => v.id === chord.voicingId);
+      solvedVoicing = placeSpecific(opts.voicings.find((v) => v.id === chord.voicingId));
     }
-    if (!chosen && chord.voicingCategory) {
-      chosen = findMatchingLibraryVoicing(opts.voicings, chord, chord.voicingCategory);
-    }
-    if (!chosen) {
-      chosen = findMatchingLibraryVoicing(opts.voicings, chord);
+    if (!solvedVoicing) {
+      const cat = chord.voicingCategory;
+      const picked = pickBestVoicingForZone(opts.voicings, chord, zone, {
+        ...(cat ? { category: cat } : {}),
+        stringSet,
+        useSharps: chord.useSharps,
+        allowTriadFallback: !cat || cat === 'triad',
+      });
+      if (picked) {
+        solvedVoicing = {
+          points: picked.solved.points,
+          minFret: picked.solved.minFret,
+          maxFret: picked.solved.maxFret,
+          label: picked.voicing?.name ?? picked.solved.voicingName,
+        };
+      }
     }
   }
 
@@ -350,12 +360,11 @@ function resolveDrillLayers(
   let maxFret = zoneMax;
   let voicingLabel = 'Close Triad';
 
-  if (chosen) {
-    const solved = placeLibraryVoicing(chosen, chord.rootPc, zone, chord.useSharps);
-    voicingPoints = solved.points;
-    minFret = solved.minFret;
-    maxFret = solved.maxFret;
-    voicingLabel = chosen.name;
+  if (solvedVoicing) {
+    voicingPoints = solvedVoicing.points;
+    minFret = solvedVoicing.minFret;
+    maxFret = solvedVoicing.maxFret;
+    voicingLabel = solvedVoicing.label;
   } else {
     const [r, t, f] = functioningTriadIntervals(chord.quality);
     const triadPcs: readonly [number, number, number] = [
@@ -363,13 +372,7 @@ function resolveDrillLayers(
       transposePc(chord.rootPc, t),
       transposePc(chord.rootPc, f),
     ];
-    const solved = solveCloseTriadGrip(
-      triadPcs,
-      parseStringSet(chord.stringSet),
-      zone,
-      chord.rootPc,
-      chord.useSharps
-    );
+    const solved = solveCloseTriadGrip(triadPcs, stringSet, zone, chord.rootPc, chord.useSharps);
     if (solved) {
       voicingPoints = solved.points;
       minFret = solved.minFret;
@@ -378,8 +381,12 @@ function resolveDrillLayers(
     }
   }
 
-  const winMin = Math.min(zoneMin, minFret);
-  const winMax = Math.max(zoneMax, maxFret);
+  const hasOverlay = opts.showArp || opts.showScale;
+  const outOfZone = Math.max(0, zoneMin - minFret) + Math.max(0, maxFret - zoneMax);
+  // Keep compact voicing-only boxes (Transitions) and far-away forced single voicings
+  // tightly cropped to their own frets rather than stretching blank frets from the zone.
+  const winMin = hasOverlay && outOfZone <= 2 ? Math.min(zoneMin, minFret) : minFret;
+  const winMax = hasOverlay && outOfZone <= 2 ? Math.max(zoneMax, maxFret) : maxFret;
   const overlayWin: readonly [number, number] = [Math.max(0, winMin), Math.max(winMin + 3, winMax)];
 
   const bgPoints: FretboardPoint[] = [];
@@ -729,8 +736,11 @@ export function renderExercisesSwitchDrills(ctx: {
               showScale: ui.showScale,
             })
           );
-          const gMin = Math.min(zLo, ...computed.map((x) => x.minFret));
-          const gMax = Math.max(zHi, ...computed.map((x) => x.maxFret));
+          const inZoneLayers = computed.filter(
+            (x) => Math.max(0, zLo - x.minFret) + Math.max(0, x.maxFret - zHi) <= 2
+          );
+          const gMin = Math.min(zLo, ...inZoneLayers.map((x) => x.minFret));
+          const gMax = Math.max(zHi, ...inZoneLayers.map((x) => x.maxFret));
 
           return html`<section class="songs-panel songs-section-panel songs-drill-zone-row" data-zone-row="${zoneKey}">
             <div class="songs-section-head">
@@ -741,11 +751,15 @@ export function renderExercisesSwitchDrills(ctx: {
               <div class="songs-drill-row-strip">
                 ${ui.chords.map((chord, idx) => {
                   const layer = computed[idx]!;
+                  const isInZone =
+                    Math.max(0, zLo - layer.minFret) + Math.max(0, layer.maxFret - zHi) <= 2;
+                  const cardMin = isInZone ? gMin : layer.minFret;
+                  const cardMax = isInZone ? gMax : layer.maxFret;
                   const label = formatChord(chord, { useSharps: chord.useSharps, unicode: true });
                   return html`<div class="songs-drill-step-wrap">
                     <div class="songs-drill-card">
                       <div class="songs-chord-name">${label}</div>
-                      ${renderVerticalFretboardSvg(layer.fgPoints, gMin, gMax, {
+                      ${renderVerticalFretboardSvg(layer.fgPoints, cardMin, cardMax, {
                         compact: false,
                         displayMode: ui.displayMode,
                         quality: chord.quality,
