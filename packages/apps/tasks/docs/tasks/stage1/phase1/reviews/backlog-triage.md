@@ -118,8 +118,9 @@ Proposed: after phase 3, about half way, and at the stage's close.
   related list can be collapsed and starts collapsed, and the cards for reflections and changelog are the
   first to give way.
 - Tweaks from Jamie's testing of phases 2 and 3 go to phase 5, unless Jamie says otherwise.
-- Context Manager's pin is proposed to move now. Ask Jamie before anything is released. What has to
-  change there is in the [follow-ups](../../../../devlogs/stage1/followups.md).
+- Context Manager's pin has moved, with what had to change there ([context-manager#1490](https://github.com/stillpointlab/context-manager/pull/1490)).
+  Jamie started the production release on 2026-12-31. The next one is proposed at the stage's close.
+  Ask Jamie before anything is released.
 
 ## Questions for Jamie
 
