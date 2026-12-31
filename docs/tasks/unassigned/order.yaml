@@ -167,6 +167,11 @@
 - unassigned/seeds/icons-that-are-not-buttons.md
 - unassigned/seeds/raw-view-toolbar.md
 
+# From stage 9's close (Jamie, 2026-12-30): the stage's documents worked on in tasks, and
+# what stage 9's pull request work leaves out for that.
+- unassigned/seeds/the-devlogs-as-task-cards.md
+- unassigned/seeds/an-open-pull-requests-files-in-tasks.md
+
 # Remaining apps seeds (post-Stage 9 audit, 2026-12-24; local-host-card-edit-and-back-nav
 # and check-in-diff closed in Stage 9):
 - unassigned/seeds/move-undo-reference-strand.md

@@ -472,6 +472,9 @@ validation walk, `.tasks-header-section[hidden]` polish, and superseded seed aud
   [context-manager#1468](https://github.com/stillpointlab/context-manager/pull/1468), with
   `packages/surfaces` at `bef0bb1`) went to production
   ([run 51674645151](https://github.com/stillpointlab/context-manager/actions/runs/51674645151)).
+- **Not done:** the release review and the local host release walk that the
+  [devlogs README](../README.md#milestones) asks for before a stage closes. Jamie chose to skip both
+  (2026-12-30); the stage was already live.
 
 ### Deferred
 
