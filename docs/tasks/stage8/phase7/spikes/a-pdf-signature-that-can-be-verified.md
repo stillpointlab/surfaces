@@ -229,7 +229,7 @@ files, with a free-text annotation standing in for the drawn one and pyHanko bes
 | pyHanko  | **rejected**: "unexplained" changed objects after signing |
 
 So the save keeps the signed bytes and a strict reader still refuses the result. The
-[drawn signature's seed](../../../unassigned/seeds/a-drawn-signature-on-a-pdf.md) warns and
+[drawn signature's seed](../../../../../packages/formats/pdf/docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md) warns and
 lets the person go on. Its words should say a reader may call the earlier signature broken.
 The order that works is to draw first and sign digitally last.
 
@@ -252,7 +252,7 @@ Context Manager was changed.
 1. **Show and check first, in the PDF preview.** It is small, read-only and has no
    dependency: a line that says the PDF is digitally signed, and what was checked, in the four
    claims' words. It never shows `signerName` as the signer. It is the
-   [seed](../../../unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md) this spike
+   [seed](../../../../../packages/formats/pdf/docs/tasks/unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md) this spike
    leaves.
 2. **Ship no list of trusted roots at first, and say so.** The line stops at "the certificate
    names …; nobody this app trusts vouches for it". A list is a promise to keep it current.

@@ -8,7 +8,7 @@ tags: [formats, sheet, browsers]
 # Spec: the sheet grid's copy and paste work in Firefox
 
 _One of stage 8's small backlog tasks. Found on 2026-12-20 by the walk of the
-[sheet editor's test plan](../../../unassigned/tests/sheet-editor.test.md), at its step 1I.2, in
+[sheet editor's test plan](../../../../../packages/formats/sheet/docs/tasks/unassigned/tests/sheet-editor.test.md), at its step 1I.2, in
 Firefox 159._
 
 ## High-level goal

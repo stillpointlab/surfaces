@@ -1,10 +1,11 @@
 # Backlog pool priority order: top = highest priority. One flat ranking;
-# comments are grouping hints only. The tasks app's cards moved to its own board on 2026-12-30:
-# packages/apps/tasks/docs/tasks/unassigned/order.yaml.
+# comments are grouping hints only. Per-app and per-format cards moved to their
+# own boards under packages/{apps,formats}/<name>/docs/tasks/ (tasks on 2026-12-30,
+# the remaining apps and formats on 2026-12-31).
 
 # At the top by Jamie's word (2026-12-21): "a small change with nice return which can slot into
 # next stage". Two fixes from the listing spike, no spec.
-- unassigned/seeds/the-local-host-lists-once-a-request.md
+- unassigned/tweaks/the-local-host-lists-once-a-request.md
 
 # The other candidate for stage 7 (Jamie, 2026-11-25). Stage 7 opened on very basic
 # media editors, 2026-12-03; the media manager would sit on them.
@@ -14,49 +15,29 @@
 # left is Context Manager with bytes on images, then sound and film.
 - unassigned/seeds/basic-media-editors.md
 
-# From the media editors brief's fourth answer (Jamie, 2026-12-03): one JPEG profile
-# for now, and a spike later on export controls.
-- unassigned/seeds/export-as-with-its-settings.md
-# Broken out of it by Jamie's answers to the spike (2026-12-21), kept together and in order:
-# the colour profile after the first pass, then an encoder of our own, which wants a spike.
-- unassigned/seeds/a-pictures-colour-profile-kept.md
-- unassigned/seeds/an-image-encoder-of-our-own.md
-
-# From the image spike's third answer (Jamie, 2026-12-03): a worker, deferred.
-- unassigned/seeds/the-image-editor-works-off-the-main-thread.md
-
 # From stage 6's streaming spike (Jamie's rulings, 2026-11-25): what the video
 # and audio previews leave for later.
 - unassigned/seeds/players-of-our-own.md
 - unassigned/seeds/streams-from-beyond-the-folder.md
-- unassigned/seeds/mpeg-dash-streams.md
-
-# From the PDF text layer's one question (Jamie, 2026-11-27): the browser's find
-# reaches only the pages near view.
-- unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md
-# Its spec, written in stage 8's backlog batch and not built: back here on 2026-12-20
-# (Jamie), with its questions still open.
-- unassigned/specs/a-find-of-its-own-in-the-pdf-preview.md
 
 # Back from stage 6's board (2026-12-19), each built in part. Left: 3D objects, materials
 # and the containers; and one scaffold that makes an app as well as a format.
 - unassigned/seeds/media-formats-preview-first.md
 - unassigned/seeds/one-scaffold-for-formats-and-apps.md
 
-# From Stage 9 Git spike (2026-12-22): expose @codemirror/merge MergeView via
-# surfaces API for hunk-level merging (natural upgrade for Tasks PR conflicts).
-- unassigned/seeds/interactive-merge-view.md
-
 # Jamie's thinking at stage 8's close (2026-12-21): git in the local host should follow the
 # selected file, with a reasonable range of git tools. The three cards under it wait for it:
 # "the hidden files will kind of come along for the ride".
 - unassigned/seeds/git-in-the-local-host-revisited.md
+
 # From the stage 7 release review's L15 (Jamie, 2026-12-08): a file git ignores has no
 # row in the tree.
 - unassigned/seeds/files-the-tree-hides-shown.md
+
 # Its spec, written in stage 8's backlog batch and not built: back here on 2026-12-20
 # (Jamie), waiting on his ruling on .git and on a folder of several repositories.
 - unassigned/specs/the-files-git-ignores-shown-in-the-tree.md
+
 # From Jamie's answers to that spec (2026-12-20): the nested case.
 - unassigned/seeds/a-served-folder-that-holds-several-repositories.md
 
@@ -68,38 +49,25 @@
 
 # From Jamie's first pass over the local host (2026-11-14).
 - unassigned/seeds/revert-a-changed-file.md
+
 # Its spec, written in stage 8's backlog batch and not built: back here on 2026-12-20
 # (Jamie), with its questions still open.
 - unassigned/specs/revert-a-changed-file.md
 
-# What the inventory's move to "zone" left (Jamie, 2026-12-20): an example path and some file
-# names, here and in Context Manager.
-- unassigned/seeds/the-last-places-that-say-room.md
-
 # From Jamie's pass over stage 5 in the local host (2026-11-18).
 - unassigned/seeds/app-errors-in-the-explorer.md
 - unassigned/seeds/errors-at-line-and-column.md
+
 # Its spec, written in stage 8's backlog batch and not built: back here on 2026-12-20
 # (Jamie), with its questions still open.
 - unassigned/specs/errors-at-their-line-and-column.md
 
 # From stage 5's follow-ups (2026-11-20).
 - unassigned/seeds/the-hosts-words-in-an-app.md
-
-# From Context Manager's stage 7 (2026-11-20, Jamie): defects in elements that
-# live here, found in that repository. The dialog's Tab trap was the second, and
-# is fixed.
-- unassigned/seeds/brackets-escaped-in-a-changed-block.md
 - unassigned/seeds/checkin-review-length-limits.md
 
-# From the drain's sixth batch (2026-11-21, Jamie). The shared whitespace handling was built
-# in stage 8's phase 8; his second idea of that day was left out and is kept here.
-- unassigned/seeds/the-diffs-two-counts.md
-# Found by Jamie walking stage 8's hand-check card (2026-12-21): Ignore passes over spaces and
-# tabs within a line, as `git diff -w` does, and an added empty line still counts.
-- unassigned/seeds/ignore-passes-over-blank-lines-too.md
 # Found walking that change in Firefox (2026-12-20); it was there before it.
-- unassigned/seeds/a-second-changes-view-opened-at-once-lands-on-the-preview.md
+- unassigned/bugs/a-second-changes-view-opened-at-once-lands-on-the-preview.md
 
 # From stage 5's follow-ups, the drain's eighth batch (2026-11-21): speed, for
 # a large folder. Nothing is wrong today.
@@ -116,43 +84,27 @@
 # much of a host's look the apps own.
 # Its three tasks that change no look, to do first (Jamie's rulings on the look are on the
 # seed below, 2026-12-21).
-- unassigned/seeds/the-borrowed-classes-listed-and-checked.md
+- unassigned/tweaks/the-borrowed-classes-listed-and-checked.md
 - unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md
 
 # From stage 5's follow-ups, the drain's last batch (2026-11-22, Jamie: "I
 # suspect I'll want CM to adopt the runner but need more info"). A spike's
 # worth of questions.
 - unassigned/seeds/context-manager-on-the-runner.md
+
 # Moved from Context Manager's pool on 2026-12-30 (its stage 10 pool triage; Jamie: "we can pass
 # to surfaces"): a fault the adoption spike noticed by reading. It has not been made to
 # happen. It is in Context Manager's own host and is answered here by the port's contract.
 - unassigned/seeds/context-managers-host-writes-an-ops-changes-one-at-a-time.md
 
-# From stage 4's follow-ups (2026-11-14).
-# The md editor's open findings from the review "a save without an edit", pulled out as seeds
-# (Jamie, 2026-12-21), in the order he agreed. The seed below them holds what is left.
-- unassigned/seeds/two-neighbouring-lists-stay-two.md
-- unassigned/seeds/a-heading-in-a-list-item-stays-in-the-list.md
-- unassigned/seeds/an-empty-link-is-kept-and-shown.md
-- unassigned/seeds/the-gap-after-an-edited-block.md
-- unassigned/seeds/a-save-keeps-the-file.md
-# From Context Manager's old bug list (2026-12-30, on Jamie's word): a paste into a code
-# block is parsed as Markdown.
-- unassigned/seeds/a-paste-into-a-code-block-stays-code.md
-# The dark scheme audit's fix list, pulled out as seeds in the order Jamie agreed (2026-12-21).
-# The seed below them holds what the audit did not look at.
-- unassigned/seeds/the-code-editors-search-bar-in-a-dark-scheme.md
-- unassigned/seeds/three-small-dark-scheme-fixes.md
-- unassigned/seeds/text-on-the-accent-in-a-dark-scheme.md
-- unassigned/seeds/a-chequer-behind-a-transparent-picture.md
+# Remaining cross-repo dark scheme work from the dark scheme audit (2026-12-21).
+- unassigned/tweaks/three-small-dark-scheme-fixes.md
+- unassigned/bugs/text-on-the-accent-in-a-dark-scheme.md
 - unassigned/seeds/dark-scheme-pass.md
 
-# From stage 8's close (2026-12-21): two things deferred there that had no card, plus milestone
-# scripts mirroring Context Manager's phase:close / stage:close. The indent control is Jamie's "no
-# toolbar control for now"; the theme switch he wants later, perhaps in a settings page of the
-# surfaces app.
+# From stage 8's close (2026-12-21): milestone scripts mirroring Context Manager's
+# phase:close / stage:close, plus the local host theme switch (perhaps in a settings page).
 - unassigned/seeds/phase-and-stage-close-scripts.md
-- unassigned/seeds/an-indent-control-in-the-code-editors-toolbar.md
 - unassigned/seeds/a-theme-switch-in-the-local-host.md
 
 # Carried from stage 2's follow-ups.
@@ -160,52 +112,19 @@
 - unassigned/seeds/icons-that-are-not-buttons.md
 - unassigned/seeds/raw-view-toolbar.md
 
-# Remaining apps seeds (post-Stage 9 audit, 2026-12-24; local-host-card-edit-and-back-nav
-# and check-in-diff closed in Stage 9):
-- unassigned/seeds/inventory-view.md
-# Moved from Context Manager's pool on 2026-12-30 (its stage 10 pool triage; Jamie: "feels like
-# a surfaces issue"): the inventory's root refusal becomes a warned confirmation, as tasks' is.
-- unassigned/seeds/inventory-root-confirm.md
 # From the walk of the config-driven inventory fields plan (2026-12-20): two things for
 # Jamie to rule.
 - unassigned/seeds/an-app-with-a-broken-manifest-in-the-local-host.md
 - unassigned/seeds/an-edit-from-a-stale-app-page-overwrites.md
 
-# The formats:
-- unassigned/seeds/copy-code-button.md
-- unassigned/seeds/editor-line-numbers.md
+# Future formats with no package yet:
 - unassigned/seeds/yaml-view.md
-- unassigned/seeds/dictation-editor.md
-- unassigned/seeds/webcam-editor.md
-- unassigned/seeds/video-editor.md
-- unassigned/seeds/captions-editor.md
-- unassigned/seeds/image-editor-intermediate.md
 - unassigned/seeds/mermaid-editor.md
 - unassigned/seeds/slide-editor.md
 - unassigned/seeds/spritesheet-editor.md
+
+# Low-priority local host security edge case (macOS / writes):
 - unassigned/seeds/a-swapped-link-where-there-is-no-proc.md
-- unassigned/seeds/how-much-of-a-pdf-has-arrived.md
-- unassigned/seeds/a-picture-pasted-into-a-note.md
-
-# From the walk of the sheet editor's test plan (2026-12-20). Its three faults were fixed
-# in their own pull requests; these four are what is left.
-- unassigned/seeds/a-mended-sheet-keeps-its-error-notice.md
-- unassigned/seeds/the-sheet-grids-scroll-area-is-a-tab-stop-in-firefox.md
-- unassigned/seeds/a-sheet-cells-second-line-is-not-shown.md
-- unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md
-
-# The back burner (Jamie, 2026-12-21): signing a PDF, drawn or digital, is deferred, to "revisit
-# if I get any clients that ask for it". Last of the seeds on purpose. The drawn signature is
-# from the spike on signing a PDF (2026-11-27); the other is the part that reads and checks, from
-# the spike beside it (2026-12-20), whose four questions are not ruled.
-- unassigned/seeds/a-drawn-signature-on-a-pdf.md
-- unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md
-
-# Test plans moved from Context Manager (2026-11-14). Each is rewritten for the
-# local host or the harness before it is walked. The sheet plan and the inventory plan
-# were rewritten and first walked on 2026-12-20 (stage8/phase7/tests).
-- unassigned/tests/sheet-editor.test.md
-- unassigned/tests/config-driven-inventory-fields.test.md
 
 # The walk of the built local host, run at each stage's close: copied into the
 # closing phase's tests/ folder and ticked there.

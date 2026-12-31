@@ -42,7 +42,7 @@ Most of a repository's listing is one `lstat` a file, not git. Nothing is built.
 
 **Ruled on 2026-12-21 (Jamie).** The spike's first two steps, which keep nothing and change no
 answer, are a seed of their own at the top of the pool:
-[the local host lists once a request](the-local-host-lists-once-a-request.md). This seed is
+[the local host lists once a request](../tweaks/the-local-host-lists-once-a-request.md). This seed is
 what is left, and it needs a spec:
 
 - **Keep the listing between changes**, in the port, dropped by each of the host's own writes and

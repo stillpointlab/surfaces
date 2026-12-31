@@ -88,7 +88,7 @@ On the four questions of the spike
    with no colour or size a host cannot reach through a token.
 
 The three tasks that change nothing a person sees are a seed of their own, to do first:
-[the borrowed classes, listed and checked](the-borrowed-classes-listed-and-checked.md).
+[the borrowed classes, listed and checked](../tweaks/the-borrowed-classes-listed-and-checked.md).
 
 Not checked by the spike: Firefox and Safari, and Context Manager's real page, where whether an
 invalid field has any mark today is worth a look.

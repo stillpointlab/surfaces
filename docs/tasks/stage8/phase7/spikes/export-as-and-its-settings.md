@@ -7,7 +7,7 @@ tags: [formats, image, spike]
 
 # Export As and its settings
 
-A spike, from the seed [Export As, with its settings](../../../unassigned/seeds/export-as-with-its-settings.md).
+A spike, from the seed [Export As, with its settings](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/export-as-with-its-settings.md).
 It wrote no product code: a scratch page, run in Chromium 159 and Firefox 159 by a Playwright
 driver, and every file the page wrote was read again by exiv2 and Pillow, which are not the
 browser. Safari was not tried.
@@ -274,7 +274,7 @@ Each has the answer recommended here. None is ruled.
 4: not now, with stb or another C library compiled to WebAssembly in a background worker as
 options for a later spike. 5: not in the first pass; other profiles can be seeds of their own.
 His words are on the pool's seed,
-[Export As with its settings](../../../unassigned/seeds/export-as-with-its-settings.md), which is
+[Export As with its settings](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/export-as-with-its-settings.md), which is
 steps one and two; the profile and the encoder are seeds beside it.
 
 1. **Where the settings live.** Recommended: in the editor, with the host's path dialog and write
@@ -308,7 +308,7 @@ steps one and two; the profile and the encoder are seeds beside it.
 
 ## References
 
-- The seed: [Export As, with its settings](../../../unassigned/seeds/export-as-with-its-settings.md).
+- The seed: [Export As, with its settings](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/export-as-with-its-settings.md).
 - The first spike: [the image editor in the page](../../../stage7/phase1/spikes/the-image-editor-in-the-page.md),
   its findings 2 (the encoders) and 4 (colour).
 - The brief: [basic media editors](../../../stage7/phase1/briefs/basic_media_editors.md), its fourth

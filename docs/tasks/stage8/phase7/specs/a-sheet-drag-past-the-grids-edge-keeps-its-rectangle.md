@@ -8,7 +8,7 @@ tags: [formats, sheet, polish]
 # Spec: a sheet drag past the grid's edge keeps its rectangle
 
 _One of stage 8's small backlog tasks. Found on 2026-12-20 by the walk of the
-[sheet editor's test plan](../../../unassigned/tests/sheet-editor.test.md), at its step 1B.4, in
+[sheet editor's test plan](../../../../../packages/formats/sheet/docs/tasks/unassigned/tests/sheet-editor.test.md), at its step 1B.4, in
 Chromium and Firefox._
 
 ## High-level goal

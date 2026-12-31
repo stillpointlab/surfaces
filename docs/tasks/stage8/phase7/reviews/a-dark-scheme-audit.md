@@ -187,10 +187,10 @@ the shared styles they touch reach it at its next pin, where only the light valu
 DK-2, then DK-4. DK-4: a chequer in the image preview and editor; a picture in a markdown
 document is left to sit on the page's ground, as its author may have meant. The edges of fields
 are left: he has not noticed them. The fixes are seeds in the pool, where he looks for tasks:
-[the search bar](../../../unassigned/seeds/the-code-editors-search-bar-in-a-dark-scheme.md),
-[three small fixes](../../../unassigned/seeds/three-small-dark-scheme-fixes.md),
-[text on the accent](../../../unassigned/seeds/text-on-the-accent-in-a-dark-scheme.md) and
-[a chequer behind a transparent picture](../../../unassigned/seeds/a-chequer-behind-a-transparent-picture.md).
+[the search bar](../../../../../packages/formats/code/docs/tasks/unassigned/bugs/the-code-editors-search-bar-in-a-dark-scheme.md),
+[three small fixes](../../../unassigned/tweaks/three-small-dark-scheme-fixes.md),
+[text on the accent](../../../unassigned/bugs/text-on-the-accent-in-a-dark-scheme.md) and
+[a chequer behind a transparent picture](../../../../../packages/formats/image/docs/tasks/unassigned/tweaks/a-chequer-behind-a-transparent-picture.md).
 The boxes below stay as they were on 2026-12-19.
 
 - [ ] **DK-1:** the search bar's fields and buttons from the theme's tokens. One file.

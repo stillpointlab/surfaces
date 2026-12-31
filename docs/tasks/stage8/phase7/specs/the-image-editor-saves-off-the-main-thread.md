@@ -8,7 +8,7 @@ tags: [formats, image, code]
 # Spec: the image editor saves off the page's main thread
 
 _One of stage 8's small backlog tasks, on the list Jamie agreed on 2026-12-19. A slice of the seed
-[the image editor works off the page's main thread](../../../unassigned/seeds/the-image-editor-works-off-the-main-thread.md):
+[the image editor works off the page's main thread](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/the-image-editor-works-off-the-main-thread.md):
 the save. The decode as a picture is opened stays in the page._
 
 ## High-level goal

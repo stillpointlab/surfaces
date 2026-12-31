@@ -504,10 +504,10 @@ He ruled on both that day: one is closed and one moved to a seed. Nothing is car
 - 2026-11-22 (the review's fixes, md): an edit to a block still rewrites two things that read back
   the same: a bare URL gains angle brackets, and an email autolink (`<me@example.com>`) becomes
   `[me@example.com](mailto:me@example.com)`. Seen while fixing M9; for [a save keeps the
-  file](../../tasks/unassigned/seeds/a-save-keeps-the-file.md).
+  file](../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md).
   - Moved 2026-11-23 (the agent's call, for Jamie to overrule: both read back the same, and
     the spelling an edit keeps is the seed's subject) to the seed
-    [a save keeps the file](../../tasks/unassigned/seeds/a-save-keeps-the-file.md).
+    [a save keeps the file](../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md).
 - 2026-11-22 (the review's fixes, modal-dialog): with two `<modal-dialog>`s open, Escape closes
   both, since each hears the key on the document. Older than stage 5, and nothing in surfaces opens
   two. The fix for Tab (M12) keeps the order they opened in, which Escape could use.
@@ -517,4 +517,4 @@ He ruled on both that day: one is closed and one moved to a seed. Nothing is car
   defined inside a list item or a quote that is kept, the typed text is written with its brackets
   bare and reads back as a link. Seen while fixing M10; rare, since such definitions are.
   - Moved 2026-11-25 (Jamie) into the seed [a changed block comes back with its brackets
-    escaped](../../tasks/unassigned/seeds/brackets-escaped-in-a-changed-block.md).
+    escaped](../../../packages/formats/md/docs/tasks/unassigned/seeds/brackets-escaped-in-a-changed-block.md).

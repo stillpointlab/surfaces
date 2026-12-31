@@ -7,7 +7,7 @@ tags: [formats]
 
 # Sheet Editor Test Plan, walked (local)
 
-> A walk of the [plan](../../../unassigned/tests/sheet-editor.test.md), its first, on
+> A walk of the [plan](../../../../../packages/formats/sheet/docs/tasks/unassigned/tests/sheet-editor.test.md), its first, on
 > 2026-12-20: surfaces at `5125d12`, built, served by the local host over fresh copies of a
 > scratch folder, and the harness beside it. Driven by a sub-agent's Playwright scripts in
 > Chromium 159 and Firefox 159, headless and muted. Safari was not tried. The scripts stay in
@@ -35,11 +35,11 @@ tags: [formats]
 > its fix; each pull request says what was driven for it.
 >
 > **Four seeds**:
-> [a mended sheet keeps its error notice](../../../unassigned/seeds/a-mended-sheet-keeps-its-error-notice.md),
-> [the grid's scroll area is a tab stop in Firefox](../../../unassigned/seeds/the-sheet-grids-scroll-area-is-a-tab-stop-in-firefox.md),
-> [a cell's second line is not shown](../../../unassigned/seeds/a-sheet-cells-second-line-is-not-shown.md)
+> [a mended sheet keeps its error notice](../../../../../packages/formats/sheet/docs/tasks/unassigned/bugs/a-mended-sheet-keeps-its-error-notice.md),
+> [the grid's scroll area is a tab stop in Firefox](../../../../../packages/formats/sheet/docs/tasks/unassigned/bugs/the-sheet-grids-scroll-area-is-a-tab-stop-in-firefox.md),
+> [a cell's second line is not shown](../../../../../packages/formats/sheet/docs/tasks/unassigned/seeds/a-sheet-cells-second-line-is-not-shown.md)
 > and
-> [the rows a preview does not show](../../../unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md).
+> [the rows a preview does not show](../../../../../packages/formats/sheet/docs/tasks/unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md).
 >
 > **Two steps were measured and not judged** (1A's third, 1F's fourth), and the legibility
 > clauses of 1H's sixth and 1J's sixth. **Not driven**: the developer tools, a spreadsheet
@@ -122,7 +122,7 @@ Background: [`packages/formats/sheet/README.md`](../../../../../packages/formats
       cells, and no script runs.
 
       _The cell with the line break holds both lines as text and draws them on one line: a
-      [seed](../../../unassigned/seeds/a-sheet-cells-second-line-is-not-shown.md)._
+      [seed](../../../../../packages/formats/sheet/docs/tasks/unassigned/seeds/a-sheet-cells-second-line-is-not-shown.md)._
 
 ### 1B. Selection and movement
 
@@ -149,7 +149,7 @@ Background: [`packages/formats/sheet/README.md`](../../../../../packages/formats
 
       _In Firefox, when the grid is wider than its pane, the scroll area between the toolbar
       and the grid is a tab stop of its own: a
-      [seed](../../../unassigned/seeds/the-sheet-grids-scroll-area-is-a-tab-stop-in-firefox.md)._
+      [seed](../../../../../packages/formats/sheet/docs/tasks/unassigned/bugs/the-sheet-grids-scroll-area-is-a-tab-stop-in-firefox.md)._
 
 ### 1C. Quick edit
 
@@ -445,10 +445,10 @@ Background: [`packages/formats/sheet/README.md`](../../../../../packages/formats
       `long.csv` is its first 1,000 rows, with a notice.
 
       _`long.csv`'s row 1,001 cannot be reached in Preview, which has no raw view: a
-      [seed](../../../unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md).
+      [seed](../../../../../packages/formats/sheet/docs/tasks/unassigned/seeds/the-rows-a-sheet-preview-does-not-show.md).
       `malformed.csv` mended in the raw text kept its error notice until the Raw Text switch
       was turned off: a
-      [seed](../../../unassigned/seeds/a-mended-sheet-keeps-its-error-notice.md)._
+      [seed](../../../../../packages/formats/sheet/docs/tasks/unassigned/bugs/a-mended-sheet-keeps-its-error-notice.md)._
 
 - [x] `sheets/broken.sheet` → the whole source can still be reached, a diagnostic is shown, and
       the Raw Text switch is the only control: no structure or formatting control can write part

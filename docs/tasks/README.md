@@ -5,9 +5,19 @@ This repository's work is tracked here in the stage / phase / task shape Context
 the cards, and `unassigned/` is the backlog pool ranked by `order.yaml`. Templates for each card
 kind sit beside this file.
 
-An app can have a board of its own, beside its code, and its cards live there and not here: today
-[songs](../../packages/apps/songs/docs/tasks/README.md) and
-[tasks](../../packages/apps/tasks/docs/tasks/README.md). `npm run lint` checks every board.
+Each app and format has a board of its own, beside its code, and its cards live there and not here:
+apps ([inventory](../../packages/apps/inventory/docs/tasks/README.md),
+[songs](../../packages/apps/songs/docs/tasks/README.md),
+[tasks](../../packages/apps/tasks/docs/tasks/README.md)) and formats
+([audio](../../packages/formats/audio/docs/tasks/README.md),
+[code](../../packages/formats/code/docs/tasks/README.md),
+[image](../../packages/formats/image/docs/tasks/README.md),
+[md](../../packages/formats/md/docs/tasks/README.md),
+[pdf](../../packages/formats/pdf/docs/tasks/README.md),
+[sheet](../../packages/formats/sheet/docs/tasks/README.md),
+[video](../../packages/formats/video/docs/tasks/README.md),
+[xmdl](../../packages/formats/xmdl/docs/tasks/README.md)). Cards about the local host, shared
+components, or the repository as a whole stay here. `npm run lint` checks every board.
 
 The flow is brief → spec → implement → review → merge: a human writes the brief, an agent writes
 specs from it, implements, opens a PR, and a human reviews and squash-merges. The record at phase

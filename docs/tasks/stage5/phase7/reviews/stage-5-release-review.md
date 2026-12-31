@@ -324,7 +324,7 @@ Rulings and opinions; nothing was changed.
   again at a release. It is recorded here as a table for now.
 - Seen in the walk and already known: an edited paragraph is written on one line and a
   reference link in it becomes an inline one
-  ([a-save-keeps-the-file](../../../unassigned/seeds/a-save-keeps-the-file.md)).
+  ([a-save-keeps-the-file](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md)).
 
 ---
 
@@ -455,5 +455,5 @@ orchestrating agent's.
 - **L4** also covers a quoted `tags` key and a key with a space before its colon, the same fault.
 
 **Not built:** the md editor's spelling of a bare URL and an email autolink in an edited block,
-which went to the seed [a save keeps the file](../../../unassigned/seeds/a-save-keeps-the-file.md),
+which went to the seed [a save keeps the file](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md),
 and H3's token, which keeps Jamie's ruling: phase 1 of the next stage.

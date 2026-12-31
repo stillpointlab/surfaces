@@ -8,7 +8,7 @@ tags: [apps, inventory, bug]
 # An inventory number the browser cannot read
 
 Found by the walk of the
-[config-driven inventory fields plan](../../../unassigned/tests/config-driven-inventory-fields.test.md)
+[config-driven inventory fields plan](../../../../../packages/apps/inventory/docs/tasks/unassigned/tests/config-driven-inventory-fields.test.md)
 on 2026-12-20, step 1D.4, in Chromium 159 and Firefox 159. It has no seed: it was fixed as it
 was found.
 

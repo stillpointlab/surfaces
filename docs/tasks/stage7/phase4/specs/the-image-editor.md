@@ -162,12 +162,12 @@ is tested against:
 - A lossless turn or flip of a JPEG by its orientation tag: a spec of its own in this phase,
   after this one (decided, 3).
 - Drawing, shapes, text, filters, colour or levels: the
-  [intermediate image editor](../../../unassigned/seeds/image-editor-intermediate.md).
+  [intermediate image editor](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/image-editor-intermediate.md).
 - A turn by any angle but a quarter. Zoom, or panning a picture larger than the pane.
 - Export As, with a quality, a kind or kept metadata:
-  [its seed](../../../unassigned/seeds/export-as-with-its-settings.md).
+  [its seed](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/export-as-with-its-settings.md).
 - A worker:
-  [its seed](../../../unassigned/seeds/the-image-editor-works-off-the-main-thread.md).
+  [its seed](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/the-image-editor-works-off-the-main-thread.md).
 - Editing a moving picture, or an SVG as a picture.
 - A before-and-after view against the last commit.
 - Context Manager.

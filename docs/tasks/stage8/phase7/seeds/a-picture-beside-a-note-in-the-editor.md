@@ -74,4 +74,4 @@ Known and left:
 - **A picture pasted into a note being written** is not built. Stage 7's spec for a file
   brought into the folder left it to this seed, whose own words ask only that a picture already
   beside the note shows. It is kept as the seed
-  [a picture pasted into a note being written](../../../unassigned/seeds/a-picture-pasted-into-a-note.md).
+  [a picture pasted into a note being written](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/a-picture-pasted-into-a-note.md).
