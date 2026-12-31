@@ -1,5 +1,5 @@
 ---
-column: todo
+column: done
 created: 2026-12-30T15:19:00-07:00
 tags: [cm-integration, host-contract, repertoire, practice, exercises, library]
 ---
