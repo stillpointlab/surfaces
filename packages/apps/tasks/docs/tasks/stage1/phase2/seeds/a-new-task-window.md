@@ -27,7 +27,8 @@ Read in the code on 2026-12-30.
 
 ## Built (2026-12-30, phase 2)
 
-The agent's choices, put to Jamie as the work started. An answer that changes one is recorded here.
+The agent's choices, put to Jamie as the work started. Jamie, 2026-12-30, at the merge: "your choices
+are fine".
 
 - **No title:** the body's first line of text, without its Markdown and cut at 80 characters, is the
   card's title and names the file. A `title:` in the body's own frontmatter comes first.
