@@ -1,12 +1,12 @@
-# Stage 10 Follow-ups
+# Tasks app: Stage 1 Follow-ups
 
 Write-ahead log of knowingly deferred work: short bullets appended at the moment of deferral, by
 humans and agents alike. No triage, estimates, or owners at capture time. Reviewed at the next
-stage's setup. See [devlogs](../README.md#follow-up-wal).
+stage's setup. See [devlogs](../../../../../../docs/devlogs/README.md#follow-up-wal).
 
-Opened 2026-12-30 at the stage's setup, with what stage 9's log left open.
+Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log left open.
 
-## Carried from stage 9
+## Carried from the repository's stage 9
 
 - 2026-12-30 (stage close): Context Manager's pin is `bef0bb1`, one merge short of
   [#368](https://github.com/stillpointlab/surfaces/pull/368)'s `.tasks-header-section[hidden]` rule in

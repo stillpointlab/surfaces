@@ -4,7 +4,7 @@ created: 2026-12-30T19:31:21-07:00
 tags: [apps, docs]
 ---
 
-# Brief: Stage 10, phase 1: the tasks app's own board, with bugs and tweaks
+# Brief: Stage 1, phase 1: the tasks app's own board, with bugs and tweaks
 
 > Drafted by an agent from Jamie's message of 2026-12-30, quoted below.
 
@@ -26,13 +26,13 @@ well, add those as new kinds just like we have in context manager".
 
 ## Desired outcome
 
-- [The tasks app's board](../../../../../packages/apps/tasks/docs/tasks/README.md) exists, and the
+- [The tasks app's board](../../../README.md) exists, and the
   15 seeds and one test plan about the tasks app are in its backlog, in the order they had.
-- `bug` and `tweak` are kinds on this board and on the tasks app's, defined as Context Manager
+- `bug` and `tweak` are kinds on this board and on the repository-wide one, defined as Context Manager
   defines them. The songs board has had both since its first phase.
 - Links to and from the moved cards still resolve.
 
-## What stayed on this board
+## What stayed on the repository-wide board
 
 - **Finished cards.** They are the record of the stages that built them.
 - **Cards about more than the tasks app:** the check-in review and the check-in's shared core, the
@@ -45,8 +45,8 @@ well, add those as new kinds just like we have in context manager".
 - No code changes: cards, manifests and documents only.
 - Other apps and formats get boards of their own later, each in its own change.
 
-## Open questions
+## Decided
 
-- Whether the burn-down runs as this board's stage 10 or as the tasks board's own stage 1. This
-  brief assumes stage 10 here is the record (changelog, follow-ups and tags), and that a card is
-  worked on the board it lives on. The tasks board opens at its stage 1, phase 1, with no cards in it.
+- The stage is the tasks app's own stage 1, not the repository's stage 10 (Jamie, 2026-12-30:
+  "let's start tasks at stage 1"). Its log of follow-ups is
+  [beside the board](../../../../devlogs/stage1/followups.md).

@@ -58,8 +58,8 @@ kinds:
 
 # Current stage/phase pointer: the tasks page opens here.
 current:
-  stage: 10
-  phase: 1
+  stage: 9
+  phase: 7
 
 # Tags: type, size, and area. Add through the board's "+ add new" or here.
 tags:
