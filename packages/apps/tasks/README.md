@@ -101,7 +101,8 @@ any change.
 - `setTaskCardTitle` and `setTaskCardTags` rewrite one key; tags must be in the registry.
 - `createTaskCard(snapshot, { boardPath, title, kind, now })` names the card from its title and
   creates it from its kind's template (a snapshot file) or a frontmatter stub, with the title and
-  `now` seeded in: the core reads no clock. It answers the new `path`.
+  `now` seeded in: the core reads no clock. It answers the new `path`. It refuses a name that is
+  taken, and one a pending move has left while the old file is still there.
 - `referencesTo(snapshot, path)` lists the markdown files among the snapshot's contents that link
   to where a moved card used to be, and `fixTaskReferences(snapshot, { path, referencingPaths })`
   points their links at its new path.

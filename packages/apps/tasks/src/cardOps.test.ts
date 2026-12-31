@@ -350,6 +350,20 @@ describe('createTaskCard', () => {
     ).toBe('TASKS_BRIEF_EXISTS');
   });
 
+  it('refuses the path a card moved away from while its file is still there', () => {
+    const moved = `${PHASE}/specs/idea.md`;
+    const moves = { [moved]: [IDEA] };
+    const op = { boardPath: PHASE, title: 'Idea', kind: 'brief', now };
+    const pending = createTaskCard(snapshot({ [moved]: card('briefed') }, { moves }), op);
+    expect(refusal(pending)).toBe('TASKS_BRIEF_EXISTS');
+    expect(!pending.ok && pending.message).toContain('check in the move first');
+
+    // Once the old file is gone the name is free, whether or not the move is still listed.
+    const settled = snapshot({ [moved]: card('briefed') }, { moves });
+    const free = { ...settled, paths: settled.paths.filter((path) => path !== IDEA) };
+    expect(createTaskCard(free, op)).toMatchObject({ ok: true, path: IDEA });
+  });
+
   it('refuses when the template could not be read', () => {
     expect(
       refusal(

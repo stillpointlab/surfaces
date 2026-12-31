@@ -1,4 +1,5 @@
 ---
+column: done
 title: 'A new card can take a path a card moved away from, while the file is still there'
 tags: [code, apps, host-contract]
 created: 2026-12-30T17:00:00-07:00
@@ -8,7 +9,7 @@ Moved here from Context Manager's pool on 2026-12-30, in its stage 10 pool triag
 where it was "The app host does not ask whether a new file's path is free". Jamie: "we can pass to
 surfaces. For those passes, make sure the tasks are created in surfaces so I don't lose them". It
 was noticed on 2026-11-26 by
-[the spike on Context Manager adopting the runner](../../../../../../../docs/tasks/stage6/phase3/spikes/context-manager-on-the-runner.md),
+[the spike on Context Manager adopting the runner](../../../../../../../../docs/tasks/stage6/phase3/spikes/context-manager-on-the-runner.md),
 by reading. It has never been made to happen.
 
 ## The case that is the Tasks app's
@@ -42,7 +43,7 @@ by reading. It has never been made to happen.
 
 - First: trace the check-in of a new file at a moved-away path, in a host with pending moves.
 - Then: whether `occupied` should free a path whose file is still there.
-- The host's half belongs with [Context Manager on the runner](../../../../../../../docs/tasks/unassigned/seeds/context-manager-on-the-runner.md).
+- The host's half belongs with [Context Manager on the runner](../../../../../../../../docs/tasks/unassigned/seeds/context-manager-on-the-runner.md).
 
 ## At the stage 1 triage (2026-12-30)
 
@@ -51,3 +52,15 @@ check-in (`src/services/tasks/checkin.service.ts` there) counts a new file whose
 head as a conflict, and one conflict stops the whole check-in. So a new card at a moved-away path
 blocks every change on the board until the move has merged or the card is renamed. The likely fix is
 here: `createTaskCard` refuses a path a pending move has left, while a move back to it stays allowed.
+
+## Fixed (2026-12-30, phase 2)
+
+`createTaskCard` refuses a path that a pending move has left while the file is still in the host's
+paths, and says to use another title or check in the move first. Once the old file is gone the name is
+free. A move back to the path is still allowed, and so is moving another card there.
+
+Reading for the fix found a second effect: the new card would not have shown on the board, because the
+path is hidden as the moved card's old one.
+
+The host's half, a file that arrives between the load and the write, is not changed here. It stays
+with [Context Manager on the runner](../../../../../../../../docs/tasks/unassigned/seeds/context-manager-on-the-runner.md).

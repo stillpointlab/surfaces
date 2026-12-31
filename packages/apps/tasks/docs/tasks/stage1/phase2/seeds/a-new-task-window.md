@@ -1,4 +1,5 @@
 ---
+column: in-progress
 created: 2026-12-30T19:55:00-07:00
 tags: [feature, board, backlog]
 ---
