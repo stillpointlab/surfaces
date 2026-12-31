@@ -456,6 +456,23 @@ describe('references to a moved card', () => {
     ]);
   });
 
+  it('finds and fixes links to the path a move back left, with no pending move', () => {
+    const back = { ...s, moves: {} };
+    const hop = 'docs/tasks/stage1/phase2/briefs/idea.md';
+    expect(referencesTo(back, moved)).toEqual([]);
+    expect(referencesTo(back, moved, hop)).toEqual([toHop]);
+    const op = { path: moved, from: hop, referencingPaths: [toHop] };
+    const result = fixTaskReferences(back, op);
+    expect(result).toMatchObject({ ok: true, fixed: 1 });
+    expect(result.ok && contentOf(result.changes[0]!)).toContain(
+      '(../../../unassigned/briefs/idea.md)'
+    );
+    // A file made at the path since is what the links mean now.
+    const taken = { ...back, paths: [...back.paths, hop] };
+    expect(referencesTo(taken, moved, hop)).toEqual([]);
+    expect(refusal(fixTaskReferences(taken, op))).toBe('TASKS_NO_PENDING_MOVE');
+  });
+
   it('refuses a card with no pending move', () => {
     expect(refusal(fixTaskReferences(s, { path: SPEC, referencingPaths: [toAnchor] }))).toBe(
       'TASKS_NO_PENDING_MOVE'

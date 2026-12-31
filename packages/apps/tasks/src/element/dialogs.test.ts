@@ -835,6 +835,7 @@ describe('confirmations (<modal-dialog id="confirm-dialog">)', () => {
       {
         type: 'fix-references',
         path: 'docs/tasks/unassigned/specs/login.md',
+        from: CARD,
         referencingPaths: refs,
       },
     ]);

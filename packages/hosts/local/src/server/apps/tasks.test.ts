@@ -208,6 +208,31 @@ describe('tasks’ host ops, answered before the runner', () => {
     });
   });
 
+  it('finds the links a fix pointed at a path the card has left again', async () => {
+    const other = `${PHASE1}/specs/other.md`;
+    const move = async (path: string, boardPath: string) =>
+      cardOf(await op({ op: { type: 'move-file', path, target: { boardPath, column: 'todo' } } }))
+        .path as string;
+    const fix = (path: string, from: string) =>
+      op({ op: { type: 'fix-references', path, from, referencingPaths: [other] } });
+
+    const there = await move(CARD, PHASE2);
+    expect(await fix(there, CARD)).toMatchObject({ status: 200, reply: { fixed: 1 } });
+    expect(readFileSync(join(root, other), 'utf8')).toContain('(../../phase2/specs/login.md)');
+
+    // Back where it was: git reports no move, and the link points at nothing.
+    const back = await move(there, PHASE1);
+    expect(back).toBe(CARD);
+    expect(await op({ op: { type: 'scan-references', path: back } })).toMatchObject({
+      reply: { references: [] },
+    });
+    expect(await op({ op: { type: 'scan-references', path: back, from: there } })).toMatchObject({
+      reply: { references: [other] },
+    });
+    expect(await fix(back, there)).toMatchObject({ status: 200, reply: { fixed: 1 } });
+    expect(readFileSync(join(root, other), 'utf8')).toContain('(login.md)');
+  });
+
   it('refuses resolve: there is nothing to resolve without a remote', async () => {
     expect(await op({ op: { type: 'resolve', path: CARD, mode: 'take-latest' } })).toMatchObject({
       status: 409,

@@ -30,3 +30,9 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
   stage along with the other cleanup". What was seen is in the
   [triage card's notes for phase 3](../../tasks/stage1/phase1/reviews/backlog-triage.md#for-whoever-starts-phase-3).
   Fixed in phase 3: [the bug](../../tasks/stage1/phase3/bugs/the-local-hosts-file-watching-tests.md).
+
+## Phase 3
+
+- 2026-12-30: when Context Manager's pin moves, its `scan-references` (`src/client/apps/tasks/boardOps.ts`
+  and `board.service.ts`) should pass the op's `from` to `referencesTo`. Without it, a card moved back
+  still leaves the links that a fix had pointed at the path between.

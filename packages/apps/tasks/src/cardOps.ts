@@ -13,7 +13,7 @@ import { parseFrontmatter, readColumn, rewriteFrontmatter, titleFrom } from './f
 import { referencesPath, rewriteRelativeLinks } from './linkRewrite.js';
 import { resolveTasksPath, toTasksRelativePath } from './paths.js';
 import { parseOrderFileDetailed, rewriteOrderFile } from './pool.js';
-import { resolveTasks } from './projection.js';
+import { movedAwayOf, resolveTasks } from './projection.js';
 import { taskKindById } from './types.js';
 
 import type { ResolvedTasks, TasksSnapshot } from './projection.js';
@@ -532,18 +532,30 @@ export function createTaskCard(
   return ok({ changes: [{ kind: 'create', path, content }], path });
 }
 
-/** The old paths of a card's pending move: its anchor and the hops it passed through. */
-function departedPaths(snapshot: TasksSnapshot, path: string): string[] {
-  return (snapshot.moves?.[path] ?? []).filter((old) => old !== path);
+/**
+ * The paths a card departed from: its pending move's anchor and hops, and
+ * `from`, the path the move just made took it from. A host may not know `from`:
+ * a move back to the anchor leaves no pending move, and a host that knows only
+ * files keeps no hops. A path another file now holds is not a departed one.
+ */
+function departedPaths(snapshot: TasksSnapshot, path: string, from?: string): string[] {
+  const departed = new Set(snapshot.moves?.[path] ?? []);
+  if (from !== undefined && known(snapshot)(path)) {
+    const taken = known(snapshot)(from) && !movedAwayOf(snapshot).has(from);
+    if (!taken) departed.add(from);
+  }
+  departed.delete(path);
+  return [...departed];
 }
 
 /**
  * The markdown files among the snapshot's contents whose relative links point
- * at any path a moved card departed from — the files a host offers to fix. The
+ * at any path a moved card departed from (`from`: the path its last move took
+ * it from) — the files a host offers to fix. The
  * host decides which files to read; only those are scanned.
  */
-export function referencesTo(snapshot: TasksSnapshot, path: string): string[] {
-  const departed = departedPaths(snapshot, path);
+export function referencesTo(snapshot: TasksSnapshot, path: string, from?: string): string[] {
+  const departed = departedPaths(snapshot, path, from);
   if (departed.length === 0) return [];
   return Object.entries(snapshot.files)
     .filter(
@@ -560,9 +572,9 @@ export function referencesTo(snapshot: TasksSnapshot, path: string): string[] {
 /** Point the given files' links at a moved card's new path, from every path it departed from. */
 export function fixTaskReferences(
   snapshot: TasksSnapshot,
-  op: { path: string; referencingPaths: readonly string[] }
+  op: { path: string; from?: string; referencingPaths: readonly string[] }
 ): Result<Changes & { fixed: number }> {
-  const departed = departedPaths(snapshot, op.path);
+  const departed = departedPaths(snapshot, op.path, op.from);
   if (departed.length === 0) {
     return fail('TASKS_NO_PENDING_MOVE', 'The card has no pending move');
   }

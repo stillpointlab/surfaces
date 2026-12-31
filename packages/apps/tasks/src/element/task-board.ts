@@ -642,7 +642,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
         return;
       }
       await this.refreshStage();
-      void this.offerReferenceFix(res.card.path);
+      void this.offerReferenceFix(res.card.path, path);
       return;
     }
 
@@ -681,13 +681,14 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       if (index >= 0) this.state.pool.cards[index] = res.card;
     }
     this.render();
-    void this.offerReferenceFix(res.card.path);
+    void this.offerReferenceFix(res.card.path, path);
   }
 
-  private async offerReferenceFix(path: string): Promise<void> {
+  private async offerReferenceFix(path: string, from: string): Promise<void> {
     const scan = await requestOp<TaskBoardOps, 'scan-references'>(this, {
       type: 'scan-references',
       path,
+      from,
     });
     if (!scan.ok || scan.references.length === 0) return;
     const paths = scan.references;
@@ -697,6 +698,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     const fix = await requestOp<TaskBoardOps, 'fix-references'>(this, {
       type: 'fix-references',
       path,
+      from,
       referencingPaths: paths,
     });
     if (!fix.ok) {

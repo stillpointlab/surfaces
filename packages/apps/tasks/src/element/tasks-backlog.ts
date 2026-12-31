@@ -491,13 +491,14 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
       return;
     }
     this.render();
-    void this.offerReferenceFix(res.card.path);
+    void this.offerReferenceFix(res.card.path, path);
   }
 
-  private async offerReferenceFix(path: string): Promise<void> {
+  private async offerReferenceFix(path: string, from: string): Promise<void> {
     const scan = await requestOp<TaskBoardOps, 'scan-references'>(this, {
       type: 'scan-references',
       path,
+      from,
     });
     if (!scan.ok || scan.references.length === 0) return;
     const paths = scan.references;
@@ -507,6 +508,7 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     const fix = await requestOp<TaskBoardOps, 'fix-references'>(this, {
       type: 'fix-references',
       path,
+      from,
       referencingPaths: paths,
     });
     if (!fix.ok) {

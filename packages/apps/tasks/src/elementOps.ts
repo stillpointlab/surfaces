@@ -35,9 +35,10 @@ export type TaskBoardOps = {
     };
     reply: { card: SharedTaskCard; commitSha?: string };
   };
-  'scan-references': { op: { path: string }; reply: { references: string[] } };
+  /** `from`: the path the card's last move took it from, which a host may not know. */
+  'scan-references': { op: { path: string; from?: string }; reply: { references: string[] } };
   'fix-references': {
-    op: { path: string; referencingPaths: string[] };
+    op: { path: string; from?: string; referencingPaths: string[] };
     reply: { fixed: number };
   };
   'read-file': { op: { path: string }; reply: { content: string } };
