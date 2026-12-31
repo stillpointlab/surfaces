@@ -264,6 +264,11 @@ places it.
 - **State in.** `setState({ nav, current, currentPointer, currentPointerPath, doneColumn })`: the
   core's `buildTasksNav` result, the page's selection (`stage`, `phase`, `other`, `boardPath`), the
   pointer and its board path, and the done column. `navState` reads it back.
+- **A card's preview.** An open card shows the start of its body (`preview` on the projected card), and
+  a pinned, resized one its whole body, as Markdown in `<md-preview compact>`. The host must have put its
+  sanitizing renderer in (`setPreviewRenderer`, `@stillpointlab/md-format/preview`) before the board
+  draws. Without one the card shows the plain `excerpt`. A link to the web opens in a new tab; any other
+  link, and any other picture, is shown as its text.
 - **Links in.** `links: TasksNavLinks` gives `stage(n)`, `phase(n, m)`, `backlog()` and
   `board(path)`; without them stage names render as text.
 - **Ops out:**

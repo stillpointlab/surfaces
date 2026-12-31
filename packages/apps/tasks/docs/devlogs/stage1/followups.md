@@ -36,3 +36,6 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
 - 2026-12-30: when Context Manager's pin moves, its `scan-references` (`src/client/apps/tasks/boardOps.ts`
   and `board.service.ts`) should pass the op's `from` to `referencesTo`. Without it, a card moved back
   still leaves the links that a fix had pointed at the path between.
+- 2026-12-30: when Context Manager's pin moves, it should install its sanitizing renderer
+  (`src/client/utils/markdownPreview.ts`, today put in by the first `mountMarkdownPreview`) before the
+  tasks app draws. Until it does, its cards show the plain excerpt and not Markdown.

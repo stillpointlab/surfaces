@@ -266,6 +266,7 @@ export function projectCardEntry(
     ...(projection?.excerpt && projection.excerpt.length > 0
       ? { excerpt: projection.excerpt }
       : {}),
+    ...(projection?.preview !== undefined ? { preview: projection.preview } : {}),
     ...(facts.openPrs !== undefined && facts.openPrs.length > 0
       ? { openPrs: [...facts.openPrs] }
       : {}),

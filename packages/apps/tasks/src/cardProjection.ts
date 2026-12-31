@@ -1,3 +1,4 @@
+import { cardPreviewStart } from './cardPreview.js';
 import {
   CardMeta,
   cardMetaFrom,
@@ -42,6 +43,8 @@ export interface CardProjection {
    * Omitted when the body yields no visible text.
    */
   excerpt?: SharedTaskExcerptSegment[];
+  /** The start of the body as Markdown (`cardPreviewStart`). */
+  preview?: string;
 }
 
 function stripInlineMarkdown(line: string): string {
@@ -248,6 +251,7 @@ export function parseCardProjection(content: string, frontmatterKey: string): Ca
   const raw = data?.[frontmatterKey];
   const title = titleFrom(data);
   const excerpt = extractCardExcerpt(body);
+  const preview = cardPreviewStart(body);
   return {
     column: typeof raw === 'string' ? raw : null,
     ...(parseError !== undefined ? { parseError } : {}),
@@ -255,6 +259,7 @@ export function parseCardProjection(content: string, frontmatterKey: string): Ca
     tags: tagsFrom(data),
     meta: cardMetaFrom(data),
     ...(excerpt !== undefined ? { excerpt } : {}),
+    ...(preview !== undefined ? { preview } : {}),
   };
 }
 

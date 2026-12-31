@@ -1,4 +1,5 @@
 ---
+column: done
 created: 2026-12-30T21:30:00-07:00
 tags: [apps, formats, polish, code]
 ---
@@ -40,3 +41,12 @@ To settle in the spec:
 - What a link inside a preview does, when a click on the card already opens and closes it.
 
 Medium: a short spec, and Context Manager's side with it.
+
+## Fixed (2026-12-30, phase 3)
+
+Both previews are drawn by `<md-preview>`, in a compact style made for them. What was chosen is in
+[the spec](../specs/a-cards-preview-in-markdown.md). The card above now shows its first paragraph in
+italics, tried in the local host.
+
+Context Manager shows the plain excerpt, as before, until it installs its renderer ahead of the board (in
+the [follow-ups](../../../../devlogs/stage1/followups.md)).

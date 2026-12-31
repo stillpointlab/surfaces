@@ -18,6 +18,103 @@
   @include markdown.markdown-styles;
 }
 
+// A small space: a card on a board, a row in a list. The text takes its size and
+// colour from around it.
+:host([compact]:not([compact='false'])) .md-preview-body {
+  line-height: 1.45;
+
+  > * {
+    margin-block: 0;
+  }
+
+  > * + * {
+    margin-top: 0.4em;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: 1em;
+    line-height: inherit;
+    margin-block: 0;
+    color: $text-primary;
+  }
+
+  > * + :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: 0.6em;
+  }
+
+  p {
+    line-height: inherit;
+  }
+
+  :is(li, blockquote) p {
+    margin-block: 0;
+  }
+
+  strong {
+    color: $text-primary;
+  }
+
+  ul,
+  ol {
+    margin-block: 0;
+    padding-left: 1.4em;
+
+    li {
+      margin: 0.1em 0;
+    }
+  }
+
+  > :is(ul, ol) {
+    margin-top: 0.3em;
+  }
+
+  pre {
+    padding: $spacing-xs $spacing-sm;
+  }
+
+  blockquote {
+    margin-right: 0;
+    padding-left: $spacing-sm;
+    border-left-width: 2px;
+  }
+
+  // A wide table scrolls in its own box.
+  table {
+    display: block;
+    width: auto;
+    overflow-x: auto;
+
+    th,
+    td {
+      padding: 1px $spacing-xs;
+    }
+  }
+
+  hr {
+    margin: 0.6em 0;
+  }
+
+  img {
+    max-height: 8em;
+  }
+
+  > :first-child {
+    margin-top: 0;
+  }
+}
+
+:host([clamp]:not([clamp='false'])) .md-preview-body:not([hidden]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--md-preview-clamp-lines, 3);
+  overflow: hidden;
+}
+
 // Metadata panel for a leading frontmatter block (frontmatter="panel"; see
 // renderFrontmatterPanel). Hidden mode renders nothing at all.
 .md-frontmatter-panel {

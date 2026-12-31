@@ -2,6 +2,8 @@
 /// <reference lib="dom" />
 import { answerOps, fail, ok } from '@stillpointlab/common-format/app';
 import { describeAppElementContract } from '@stillpointlab/common-format/testing';
+import { renderMarkdown } from '@stillpointlab/md-format/markdown';
+import { getPreviewRenderer, setPreviewRenderer } from '@stillpointlab/md-format/preview';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import './task-board.js';
@@ -13,6 +15,7 @@ import { CLOSE_REQUEST_EVENT, TaskBoard } from './task-board.js';
 import type { SharedTaskBoardState, SharedTaskCard, SharedTaskStageState } from '../types.js';
 import type { BoardNavContext, TaskBoardOps } from './task-board.js';
 import type { AppOp, Result } from '@stillpointlab/common-format/app';
+import type { MdPreview } from '@stillpointlab/md-format/preview';
 
 const INSTANCE_PUBLIC_ID = 'view_board00000001';
 
@@ -850,6 +853,49 @@ describe('TaskBoard component', () => {
       // unpinAll clears all pins.
       remounted.unpinAll();
       expect(remounted.querySelector(sel(11))?.classList.contains('is-pinned')).toBe(false);
+    });
+  });
+
+  describe('a card’s preview in Markdown', () => {
+    const PREVIEW =
+      '_Opens on one line,\ncloses on the next._ See [a](https://x.test) and [b](b.md).';
+    const before = getPreviewRenderer();
+    afterEach(() => setPreviewRenderer(before));
+
+    const previewOf = (el: Element): MdPreview => el.querySelector<MdPreview>('md-preview')!;
+    const bodyOf = (preview: MdPreview): HTMLElement =>
+      preview.shadowRoot!.querySelector<HTMLElement>('.md-preview-body')!;
+    const mountCard = (): HTMLElement => {
+      const state = copy(STAGE_STATE);
+      const card = state.phases.flatMap((phase) => phase.cards).find((c) => c.path === P[11])!;
+      card.excerpt = [{ text: 'Plain excerpt.' }];
+      card.preview = PREVIEW;
+      const el = mountStage(state);
+      el.querySelector<HTMLElement>(sel(11))!.click();
+      return el;
+    };
+
+    it('shows the plain excerpt until a host has put its renderer in', () => {
+      const el = mountCard();
+      expect(previewOf(el)).toBeNull();
+      expect(el.querySelector('.card-excerpt')?.textContent).toBe('Plain excerpt.');
+    });
+
+    it('renders the start of the body, links to the web alone, and stays open on a click on one', async () => {
+      setPreviewRenderer((content) => renderMarkdown(content));
+      const el = mountCard();
+      const preview = previewOf(el);
+      await preview.whenReady();
+      expect(preview.matches('.card-excerpt[compact][clamp]')).toBe(true);
+      const body = bodyOf(preview);
+      expect(body.querySelector('em')?.textContent).toBe('Opens on one line,\ncloses on the next.');
+      const links = [...body.querySelectorAll('a')];
+      expect(links.map((link) => [link.textContent, link.target])).toEqual([['a', '_blank']]);
+      expect(body.textContent).toContain('and b.');
+
+      links[0]!.addEventListener('click', (event) => event.preventDefault());
+      links[0]!.click();
+      expect(previewOf(el)).toBe(preview);
     });
   });
 

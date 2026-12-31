@@ -69,6 +69,14 @@ file. While files are dragged over it, the drag is told no drop can be made ther
 `none`). The drag's events still bubble to the host, cancelled. A drag of text, from inside the
 editor or from elsewhere, still moves or puts in its text.
 
+### A preview in a small space
+
+`<md-preview compact>` is for a card or a list row: headings at the size of the text, tight blocks, short
+pictures and no copy buttons. It takes its text size and colour from around it. `clamp` cuts it after
+three lines, or `--md-preview-clamp-lines`. `hasPreviewRenderer()` (`./preview`) says whether a host has
+put its own renderer in with `setPreviewRenderer`: an element that shows text it does not trust asks
+first, since the default renderer does not sanitize.
+
 ### Following a link
 
 In the rich view a click puts the caret in a link. **Ctrl-click follows it**, or ⌘-click on a Mac.

@@ -32,6 +32,11 @@ export function setPreviewRenderer(fn: PreviewRenderer): void {
   renderer = fn;
 }
 
+/** Whether a host has put its renderer in. An element that must not show unsanitized markup asks. */
+export function hasPreviewRenderer(): boolean {
+  return renderer !== defaultRenderer;
+}
+
 /** The current renderer (the unsanitized default until a host injects its own). */
 export function getPreviewRenderer(): PreviewRenderer {
   return renderer;

@@ -17,6 +17,9 @@ import '../src/element/index.js';
 import '../src/element/create.js';
 import '../src/shell/index.js';
 
+import { renderMarkdown } from '@stillpointlab/md-format/markdown';
+import { setPreviewRenderer } from '@stillpointlab/md-format/preview';
+
 import { answerCreate, CREATE_TARGETS } from '../../../../tooling/harness/create-host';
 import { tasksCore } from '../src/core.js';
 
@@ -41,6 +44,10 @@ import type { TasksCreate } from '../src/element/create.js';
 import type { TaskBoard, TasksNav, TasksNavLinks } from '../src/element/index.js';
 import type { HarnessHost, HarnessView } from './host.js';
 import type { Workspace } from './workspace.js';
+
+// The cards' previews need a renderer: here the md format's own, unsanitized,
+// which is fine for the harness and never for a host.
+setPreviewRenderer((content) => renderMarkdown(content));
 
 const TAG = 'spl-task-board';
 const NAV_TAG = 'spl-tasks-nav';

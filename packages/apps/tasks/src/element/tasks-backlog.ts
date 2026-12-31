@@ -23,6 +23,7 @@ import {
   clearPinnedState,
   deepActiveElement,
   EDIT_CARD_EVENT,
+  fillCardPreviews,
   hasOpenModal,
   isTypingInInput,
   loadPinnedHeights,
@@ -321,6 +322,7 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     }
     this.insertBefore(template.content, anchor);
     if (keep.parentNode !== this) this.append(keep);
+    fillCardPreviews(this);
   }
 
   private notifyReplacedCheckinPr(prev: SharedTaskCard[] | null, next: SharedTaskCard[]): void {

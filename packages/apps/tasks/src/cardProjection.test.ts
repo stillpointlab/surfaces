@@ -38,6 +38,7 @@ describe('parseCardProjection', () => {
       tags: ['infra', 'ui'],
       meta: { blocked: 'waiting', completed: '2026-07-30', pr: '42' },
       excerpt: [{ text: 'Body' }],
+      preview: 'Body',
     });
   });
 

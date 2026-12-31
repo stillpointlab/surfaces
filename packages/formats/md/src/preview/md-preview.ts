@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import {
+  booleanAttribute,
   createRawView,
   createReadyGate,
   createViewState,
@@ -37,6 +38,10 @@ import type { PreviewElement } from '@stillpointlab/common-format';
  * `view="raw"` shows the Markdown source instead, exactly as set (the raw view
  * convention in common). Markdown always renders, so there is no fallback.
  *
+ * `compact` draws it for a small space (a card, a list row): headings at the size
+ * of the text, tight blocks, short pictures and no copy buttons. `clamp` cuts it
+ * after some lines: three, or `--md-preview-clamp-lines`.
+ *
  * Each code block (`<pre><code>`) is wrapped in a `div.md-code-block` and given
  * a button that copies its code (`copy-code.ts`). The element adds them after
  * the renderer's markup is placed, so a host's sanitizer never sees a button.
@@ -52,7 +57,7 @@ export class MdPreview extends HTMLElement implements PreviewElement {
   private raw: RawView | null = null;
 
   static get observedAttributes(): string[] {
-    return ['frontmatter', 'view'];
+    return ['frontmatter', 'view', 'compact'];
   }
 
   constructor() {
@@ -128,7 +133,7 @@ export class MdPreview extends HTMLElement implements PreviewElement {
       // eslint-disable-next-line no-restricted-syntax
       body.innerHTML = markup;
       // Each code block gets its copy button before a host is told of the render.
-      addCopyButtons(body);
+      if (!booleanAttribute(this, 'compact')) addCopyButtons(body);
       this.dispatchEvent(
         new CustomEvent('md-preview-rendered', {
           detail: { root: body },
