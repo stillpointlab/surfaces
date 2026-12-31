@@ -142,14 +142,18 @@ function press(answer: 'confirm' | 'cancel'): void {
 }
 
 describe('the registration', () => {
-  it('has tasks beside inventory: its meta, its shell and its create form', () => {
+  it('registers inventory, songs, and tasks with their meta, shell, and create form', () => {
     const registry = createAppRegistry();
-    expect(Object.keys(registry).sort()).toEqual(['inventory', 'tasks']);
+    expect(Object.keys(registry).sort()).toEqual(['inventory', 'songs', 'tasks']);
     expect(registry.tasks.meta).toMatchObject({ label: 'Tasks', icon: 'task' });
     expect(registry.tasks.meta.create?.rootConsent).toBeDefined();
     expect(registry.tasks.shell.tag).toBe('spl-tasks-app');
     expect(registry.tasks.create?.tag).toBe('spl-tasks-create');
     expect(registry.inventory.create?.tag).toBe('spl-inventory-create');
+    expect(registry.songs.meta).toMatchObject({ label: 'Songs', icon: 'songs' });
+    expect(registry.songs.shell.tag).toBe('spl-songs-app');
+    expect(registry.songs.create?.tag).toBe('spl-songs-create');
+    expect(registry.songs.pageOps?.['file-url']).toBeTypeOf('function');
   });
 });
 

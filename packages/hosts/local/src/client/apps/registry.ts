@@ -5,9 +5,10 @@
 // and a test hands it a fake.
 
 import { inventoryMeta } from '@stillpointlab/inventory-app/meta';
+import { songsMeta } from '@stillpointlab/songs-app/meta';
 import { tasksMeta } from '@stillpointlab/tasks-app/meta';
 
-import { editorLink } from './page-ops';
+import { editorLink, fileUrl } from './page-ops';
 
 import type { AppMeta, Result } from '@stillpointlab/common-format/app';
 
@@ -49,6 +50,15 @@ export function createAppRegistry(): ClientApps {
         tag: 'spl-tasks-create',
         load: () => import('@stillpointlab/tasks-app/create-element'),
       },
+    },
+    songs: {
+      meta: songsMeta,
+      shell: { tag: 'spl-songs-app', load: () => import('@stillpointlab/songs-app/shell') },
+      create: {
+        tag: 'spl-songs-create',
+        load: () => import('@stillpointlab/songs-app/create-element'),
+      },
+      pageOps: { 'file-url': fileUrl },
     },
   };
 }

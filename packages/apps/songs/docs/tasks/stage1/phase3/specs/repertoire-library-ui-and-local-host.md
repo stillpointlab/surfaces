@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-30T15:17:00-07:00
 tags: [repertoire, library, ui, host-contract, code]
 ---
@@ -97,9 +97,9 @@ Licks + creation modals), and mount `@stillpointlab/songs-app` in `packages/host
 
 ## Acceptance / completion checklist
 
-- [ ] `<spl-songs-create>` matches the Phase 3 Create-dialog spike mockup and seeds chosen packs.
-- [ ] Repertoire spreadsheet, Song Page, collapsible + Full-Pane controls, independent Chords/Text
+- [x] `<spl-songs-create>` matches the Phase 3 Create-dialog spike mockup and seeds chosen packs.
+- [x] Repertoire spreadsheet, Song Page, collapsible + Full-Pane controls, independent Chords/Text
       zoom, PDF page selector, click-to-load YouTube embed, Library filters, and all 4 `+` modals
       persist via `requestOp` in Local Runner.
-- [ ] `tooling/check-tokens.ts`, ESLint `common-format/html` rules, and unit/jsdom tests pass.
-- [ ] `npm run check` passes cleanly.
+- [x] `tooling/check-tokens.ts`, ESLint `common-format/html` rules, and unit/jsdom tests pass.
+- [x] `npm run check` passes cleanly.

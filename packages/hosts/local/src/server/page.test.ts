@@ -132,7 +132,7 @@ describe('the policy', () => {
     expect(PAGE_POLICY).toContain("media-src 'self' blob:;");
   });
 
-  it('lets an image come from an https: address, and nothing else from another origin', () => {
+  it('lets an image come from https: and embeds only from youtube-nocookie.com, with nothing else cross-origin', () => {
     const rules = new Map(
       PAGE_POLICY.split('; ').map((rule) => {
         const [name, ...sources] = rule.split(' ');
@@ -140,10 +140,11 @@ describe('the policy', () => {
       })
     );
     expect(rules.get('img-src')).toEqual(["'self'", 'data:', 'blob:', 'https:']);
+    expect(rules.get('frame-src')).toEqual(['https://www.youtube-nocookie.com']);
     const elsewhere = [...rules].filter(([, sources]) =>
       sources.some((source) => /^(https?|wss?):|^\*/.test(source))
     );
-    expect(elsewhere.map(([name]) => name)).toEqual(['img-src']);
+    expect(elsewhere.map(([name]) => name)).toEqual(['img-src', 'frame-src']);
     // It is asked for with no referrer, by the header and in the built page alike.
     expect(PAGE_HEADERS['referrer-policy']).toBe('no-referrer');
     const html = readFileSync(join(CLIENT_ROOT, 'index.html'), 'utf8');

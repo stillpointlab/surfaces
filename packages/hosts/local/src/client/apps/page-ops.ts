@@ -4,6 +4,7 @@
 import { fail, ok } from '@stillpointlab/common-format/app';
 
 import { formatAddress } from '../address';
+import { rawAddress } from '../host-client';
 
 import type { PageOp } from './registry';
 
@@ -15,3 +16,18 @@ export const editorLink: PageOp = (op) =>
   typeof op.path === 'string' && op.path !== ''
     ? ok({ href: formatAddress({ view: 'edit', path: op.path }) })
     : fail('APP_OP_INVALID', 'The op is not valid: path: a file’s path is needed.');
+
+/**
+ * A file's raw bytes URL (`/api/raw/<path>`) for inline previews such as
+ * `<pdf-preview>` inside an app shell.
+ */
+export const fileUrl: PageOp = (op) => {
+  if (typeof op.path !== 'string' || op.path === '') {
+    return fail('APP_OP_INVALID', 'The op is not valid: path: a file’s path is needed.');
+  }
+  const segments = op.path.split('/');
+  if (segments.some((s) => s === '' || s === '.' || s === '..')) {
+    return fail('APP_OP_INVALID', 'The op is not valid: path must be a normalized relative path.');
+  }
+  return ok({ url: rawAddress(op.path) });
+};
