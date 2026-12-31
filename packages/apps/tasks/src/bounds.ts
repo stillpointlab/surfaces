@@ -12,7 +12,7 @@
 import { bounded } from '@stillpointlab/common-format/app';
 import { z } from 'zod';
 
-import { TASKS_ID_MAX_LENGTH, TASKS_SLUG_PATTERN } from './paths.js';
+import { TASKS_ID_MAX_LENGTH, TASKS_TITLE_MAX_LENGTH, TASKS_SLUG_PATTERN } from './paths.js';
 import { UNASSIGNED_COLUMN_ID, UNASSIGNED_DIR } from './types.js';
 
 import type { TasksViews } from './core.js';
@@ -36,6 +36,12 @@ const tasksIdSchema = z
 // An update must change something; an empty description clears the key.
 const manifestEdit = z
   .discriminatedUnion('op', [
+    z
+      .object({
+        op: z.literal('set-label'),
+        label: z.string().trim().max(TASKS_TITLE_MAX_LENGTH),
+      })
+      .strict(),
     z
       .object({
         op: z.literal('add-column'),

@@ -387,6 +387,52 @@ export function patchManifestTopLevelScalar(
   return ok({ content: lines.join('') });
 }
 
+/** A one-line scalar's value and what follows it: quoted, or plain up to a comment. */
+const SCALAR_LINE =
+  /^[^:]*:\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?!["'|>&*[{])(?:(?!\s#).)*?)(\s+#.*)?\s*$/;
+
+/**
+ * Set the board's `label:`, or remove it with `null`. An authored line keeps its
+ * place and its trailing comment; a new one goes after `version:`, at the top
+ * where a reader looks for a name, else before `columns:`.
+ */
+export function patchManifestLabel(
+  content: string,
+  label: string | null
+): Result<{ content: string }> {
+  const eol = detectEol(content);
+  const lines = splitLines(content);
+  const index = findTopLevelKey(lines, 'label');
+  if (index === -1) {
+    if (label === null) return ok({ content });
+    const version = findTopLevelKey(lines, 'version');
+    const at = version === -1 ? findTopLevelKey(lines, 'columns') : version + 1;
+    if (at === -1) {
+      return fail(
+        'TASKS_MANIFEST_UNPATCHABLE',
+        'tasks.yaml has no version: or columns: to put label: beside — make this change by editing the file'
+      );
+    }
+    if (at > 0 && !/\n$/.test(lines[at - 1])) lines[at - 1] += eol;
+    lines.splice(at, 0, `label: ${formatYamlScalar(label)}${eol}`);
+    return ok({ content: lines.join('') });
+  }
+  const match = SCALAR_LINE.exec(textOf(lines[index]));
+  const continued = lines
+    .slice(index + 1, blockEnd(lines, index))
+    .some((line) => /^\s+[^\s#]/.test(line));
+  if (!match || continued) {
+    return fail(
+      'TASKS_MANIFEST_UNPATCHABLE',
+      'the label: in tasks.yaml is not a plain one-line value — make this change by editing the file'
+    );
+  }
+  if (label === null) lines.splice(index, 1);
+  else
+    lines[index] = `label: ${formatYamlScalar(label)}${match[1] ?? ''}${eolOf(lines[index], eol)}`;
+  return ok({ content: lines.join('') });
+}
+
 /** The `tags:` value a single line parses to, or null when it does not parse. */
 function tagsOfLine(lineText: string): string[] | null {
   let parsed: unknown;

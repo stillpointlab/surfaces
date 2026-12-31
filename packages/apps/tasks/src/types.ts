@@ -126,6 +126,8 @@ export interface SharedTasksManifest {
  * `description` clears the key.
  */
 export type SharedTaskManifestEditOp =
+  /** The board's own name; the empty string clears it, back to the app's. */
+  | { op: 'set-label'; label: string }
   | { op: 'add-column'; id: string; label: string; description?: string }
   | { op: 'update-column'; id: string; label?: string; description?: string }
   | { op: 'remove-column'; id: string }

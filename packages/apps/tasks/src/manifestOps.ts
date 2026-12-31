@@ -18,6 +18,7 @@ import {
   appendManifestListEntry,
   appendManifestTag,
   patchManifestEntryKey,
+  patchManifestLabel,
   patchManifestTopLevelScalar,
   removeManifestListEntry,
   rewriteManifestCurrent,
@@ -143,6 +144,7 @@ function editGuard(
   content: string,
   edit: SharedTaskManifestEditOp
 ): Result {
+  if (edit.op === 'set-label') return ok();
   const { manifest } = tasks;
   const column = manifest.columns.find((candidate) => candidate.id === edit.id);
   const kind = manifest.kinds.find((candidate) => candidate.id === edit.id);
@@ -227,6 +229,8 @@ function patches(content: string, steps: ((text: string) => Rewrite)[]): Rewrite
 /** One edit as a textual rewrite of the manifest; the guards have passed. */
 function rewriteFor(content: string, edit: SharedTaskManifestEditOp): Rewrite {
   switch (edit.op) {
+    case 'set-label':
+      return patchManifestLabel(content, edit.label.trim() || null);
     case 'add-column':
       return appendManifestListEntry(content, 'columns', {
         id: edit.id,

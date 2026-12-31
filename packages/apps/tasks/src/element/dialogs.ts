@@ -12,7 +12,7 @@ import '@stillpointlab/modal-dialog-component';
 import { reportError, requestOp } from '@stillpointlab/common-format/app';
 import { html, render } from '@stillpointlab/common-format/html';
 
-import { slugifyTaskId, TASKS_ID_MAX_LENGTH } from '../paths.js';
+import { slugifyTaskId, TASKS_ID_MAX_LENGTH, TASKS_TITLE_MAX_LENGTH } from '../paths.js';
 
 import type {
   SharedTaskKindDescriptor,
@@ -26,6 +26,8 @@ import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 
 /** What the settings dialog edits: the manifest slice a board state carries. */
 export interface BoardSettingsSnapshot {
+  /** The board's own name; absent when it has none. */
+  label?: string;
   columns: SharedTasksManifestColumn[];
   kinds: SharedTaskKindDescriptor[];
   defaultColumn: string;
@@ -109,6 +111,13 @@ const settingsHtml = (): SafeHtml => html`
       <strong>Ids are permanent</strong> — labels rename freely; renaming an id is a repository-level
       edit (see <code>docs/guides/tasks-id-rename.md</code>).
     </p>
+    <div class="form-field">
+      <label>
+        <span class="form-label">Title</span>
+        <input type="text" class="form-input" id="board-settings-title" maxlength="${TASKS_TITLE_MAX_LENGTH}" placeholder="Tasks" autocomplete="off" />
+      </label>
+      <p class="form-help">Shown in the top bar, page titles and check-ins. Leave it empty for “Tasks”.</p>
+    </div>
     <div class="form-field">
       <span class="form-label">Columns</span>
       <div class="board-settings-list" id="board-settings-columns"></div>
@@ -388,6 +397,7 @@ export class BoardDialogs {
   private renderSettings(): void {
     const current = this.current;
     if (!current) return;
+    this.find<HTMLInputElement>(this.settings, 'board-settings-title').value = current.label ?? '';
     render(
       this.find(this.settings, 'board-settings-columns'),
       html`${current.columns.map(columnRowHtml)}`
@@ -426,6 +436,7 @@ export class BoardDialogs {
     }
     const { manifest } = res;
     this.current = {
+      ...(manifest.label !== undefined ? { label: manifest.label } : {}),
       columns: manifest.columns,
       kinds: manifest.kinds,
       defaultColumn: manifest.defaultColumn,
@@ -437,6 +448,13 @@ export class BoardDialogs {
   }
 
   private wireSettings(): void {
+    const title = this.find<HTMLInputElement>(this.settings, 'board-settings-title');
+    title.addEventListener('change', () => {
+      const label = title.value.trim();
+      if (label === (this.current?.label ?? '')) return this.renderSettings();
+      void this.runEdit({ op: 'set-label', label });
+    });
+
     const columnsList = this.find(this.settings, 'board-settings-columns');
     const kindsList = this.find(this.settings, 'board-settings-kinds');
 

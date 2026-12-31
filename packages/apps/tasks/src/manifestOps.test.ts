@@ -100,6 +100,15 @@ describe('addTasksTag', () => {
 });
 
 describe('editTasksManifest', () => {
+  it('names the board, and an empty name takes the label away', () => {
+    const named = edit(snapshot(), { op: 'set-label', label: ' Songs app ' });
+    expect(named.ok && named.manifest.label).toBe('Songs app');
+    const text = manifestAfter(named)!;
+    const cleared = edit(snapshot({ [MANIFEST]: text }), { op: 'set-label', label: ' ' });
+    expect(cleared.ok && cleared.manifest).not.toHaveProperty('label');
+    expect(manifestAfter(cleared)).toBe(MANIFEST_TEXT);
+  });
+
   it('adds a column byte-preserving, and answers the manifest after it', () => {
     const result = edit(snapshot(), {
       op: 'add-column',

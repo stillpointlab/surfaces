@@ -669,6 +669,23 @@ describe('<spl-tasks-app> learn and opView', () => {
     ]);
   });
 
+  it('shows a new title in the top bar once the view is read again', async () => {
+    const state = structuredClone(BOARD_STATE);
+    const el = mountShell(boardInput());
+    attachHost(el, snapshotOf(), {
+      project: (view) =>
+        (view as { type: string }).type === 'board' ? ok({ state }) : fail('NO', 'no'),
+    });
+    state.label = 'Renamed';
+    el.learn({ type: 'edit-manifest' }, ok({}));
+    await tick();
+    expect(el.querySelector('.tasks-topbar-title')?.textContent).toBe('Renamed');
+    delete state.label;
+    el.learn({ type: 'edit-manifest' }, ok({}));
+    await tick();
+    expect(el.querySelector('.tasks-topbar-title')).toBeNull();
+  });
+
   it.each(['move', 'reorder-pool', 'set-current'])('reads nothing again after %s', async (type) => {
     const el = mountShell(boardInput());
     const asked = attachHost(el, snapshotOf());
