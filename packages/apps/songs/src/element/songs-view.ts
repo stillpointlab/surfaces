@@ -23,6 +23,7 @@ import { joinSongsPath } from '../paths.js';
 import { resolveSongSections } from '../theory/chartParser.js';
 import { CHORD_QUALITIES, functioningTriadIntervals } from '../theory/chords.js';
 import {
+  pickBestVoicingForZone,
   placeLibraryVoicing,
   projectNoteSetOnFretboard,
   resolveFretWindow,
@@ -103,8 +104,18 @@ import type { SafeHtml } from '@stillpointlab/common-format/html';
 import type { PdfPreviewElement } from '@stillpointlab/pdf-format/preview';
 
 export type SongsViewState =
-  | { kind: 'space'; space: SharedSongsSpace; location?: string }
-  | { kind: 'song'; song: SharedSongsSongState; location?: string };
+  | {
+      kind: 'space';
+      space: SharedSongsSpace;
+      location?: string;
+      back?: { href: string; label: string };
+    }
+  | {
+      kind: 'song';
+      song: SharedSongsSongState;
+      location?: string;
+      back?: { href: string; label: string };
+    };
 
 type SortColumn = 'title' | 'artist' | 'key' | 'bpm';
 type PanelKey = 'chords' | 'pdf' | 'youtube' | 'tabs' | 'caps';
@@ -463,9 +474,27 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
   private renderTopBar(): SafeHtml {
     const dirtyCount = this.currentDirtyCount();
     const location = this.state?.location;
+    const back = this.state?.back;
 
     return html`<header class="songs-topbar">
       <div class="songs-topbar-left">
+        ${
+          back
+            ? html`<a
+                class="songs-back-button"
+                href="${back.href}"
+                aria-label="${back.label}"
+                title="${back.label}"
+              >
+                <spl-icon
+                  icon-name="back-arrow"
+                  data-size="medium"
+                  data-padding="none"
+                  decorative
+                ></spl-icon>
+              </a>`
+            : ''
+        }
         <spl-icon icon-name="songs" data-size="medium" data-padding="none" decorative></spl-icon>
         <h1 class="songs-title">${this.currentTitle()}</h1>
         ${location ? html`<span class="songs-location" title="${location}">${location}</span>` : ''}
@@ -495,45 +524,39 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
   }
 
   private renderTieredHeader(): SafeHtml {
-    const navBtn = (section: SongsNavSection, label: string) =>
-      html`<button
+    const navBtn = (section: SongsNavSection, label: string, count?: number | null) => {
+      const badge =
+        count !== undefined && count !== null
+          ? html` <span class="songs-badge">${count}</span>`
+          : '';
+      if (section === 'repertoire' && this.state?.kind === 'song') {
+        return html`<a
+          class="songs-btn"
+          href="${this.links.space()}"
+          data-action="nav-section"
+          data-section="${section}"
+          data-active="${this.nav === section}"
+        >${label}${badge}</a>`;
+      }
+      return html`<button
         type="button"
         class="songs-btn"
         data-action="nav-section"
         data-section="${section}"
         data-active="${this.nav === section}"
-      >${label}</button>`;
+      >${label}${badge}</button>`;
+    };
 
-    const songCount = this.state?.kind === 'space' ? this.state.space.songs.length : null;
+    const songCount = this.state ? this.currentSongs().length : null;
+    const isRepertoireList = this.nav === 'repertoire' && this.state?.kind !== 'song';
 
-    let subLinks: SafeHtml;
-    let rightSide: SafeHtml;
+    let row2: SafeHtml = html``;
 
-    if (this.nav === 'repertoire') {
-      if (this.state?.kind === 'song') {
-        const title = this.state.song.song?.title ?? this.state.song.slug;
-        subLinks = html`<a class="songs-btn" href="${this.links.space()}">← Repertoire</a>
-          <span class="songs-muted">/</span>
-          <strong>${title}</strong>`;
-        rightSide = html`<a class="songs-btn" href="${this.links.space()}">✕ Close</a>`;
-      } else {
-        subLinks = html`<button type="button" class="songs-btn" data-active="true">
-          Spreadsheet ${songCount !== null ? html`<span class="songs-badge">${songCount}</span>` : ''}
-        </button>`;
-        rightSide = html`<input
-            type="search"
-            class="songs-input"
-            placeholder="Search songs or artist…"
-            data-input="rep-search"
-            value="${this.repSearch}"
-            aria-label="Search repertoire"
-          />`;
-      }
-    } else if (this.nav === 'library') {
+    if (this.nav === 'library') {
       const vc = this.currentVoicings().length;
       const nc = this.currentNoteSets().length;
       const lc = this.currentLicks().length;
-      subLinks = html`<button
+      const subLinks = html`<button
           type="button"
           class="songs-btn"
           data-action="lib-tab"
@@ -554,9 +577,13 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
           data-tab="licks"
           data-active="${this.libraryTab === 'licks'}"
         >Licks <span class="songs-badge">${lc}</span></button>`;
-      rightSide = html`<span class="songs-muted"
+      const rightSide = html`<span class="songs-muted"
         >${vc} voicings · ${nc} note sets · ${lc} licks</span
       >`;
+      row2 = html`<div class="songs-nav-row2">
+        <div class="songs-nav-sublinks">${subLinks}</div>
+        <div class="songs-nav-right">${rightSide}</div>
+      </div>`;
     } else if (this.nav === 'practice') {
       const sessions = this.currentSessions();
       const songCnt = sessions.filter((s) => s.type === 'song').length;
@@ -566,7 +593,7 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
       const filteredMins = sumPracticeMinutes(filtered);
       const totalMins = sumPracticeMinutes(sessions);
 
-      subLinks = html`<button
+      const subLinks = html`<button
           type="button"
           class="songs-btn"
           data-action="pr-log-filter"
@@ -594,17 +621,21 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
           data-filter="lick"
           data-active="${this.prLogFilter === 'lick'}"
         >Licks <span class="songs-badge">${lickCnt}</span></button>`;
-      rightSide = html`<span class="songs-muted songs-mono" data-practice-total-mins
+      const rightSide = html`<span class="songs-muted songs-mono" data-practice-total-mins
         >${filteredMins} min (${filtered.length} ${filtered.length === 1 ? 'session' : 'sessions'})${this.prLogFilter !== 'all' ? ` · ${totalMins} min total` : ''}</span
       >`;
-    } else {
+      row2 = html`<div class="songs-nav-row2">
+        <div class="songs-nav-sublinks">${subLinks}</div>
+        <div class="songs-nav-right">${rightSide}</div>
+      </div>`;
+    } else if (this.nav === 'exercises') {
       const lc = this.currentLicks().length;
       const songs = this.currentSongs();
       const validSongs = songs.filter((s) => s.song).length;
       const selectedCount = [...this.exTrSelectedSlugs].filter((slug) =>
         songs.some((s) => s.slug === slug && s.song)
       ).length;
-      subLinks = html`<button
+      const subLinks = html`<button
           type="button"
           class="songs-btn"
           data-action="ex-tab"
@@ -625,7 +656,7 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
           data-tab="licks"
           data-active="${this.exercisesTab === 'licks'}"
         >Licks Bank <span class="songs-badge">${lc}</span></button>`;
-      rightSide = html`<span class="songs-muted"
+      const rightSide = html`<span class="songs-muted"
         >${
           this.exercisesTab === 'transitions'
             ? `${selectedCount}/${validSongs} focus songs`
@@ -634,19 +665,36 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
               : `${lc} ${lc === 1 ? 'lick' : 'licks'} in bank`
         }</span
       >`;
+      row2 = html`<div class="songs-nav-row2">
+        <div class="songs-nav-sublinks">${subLinks}</div>
+        <div class="songs-nav-right">${rightSide}</div>
+      </div>`;
     }
 
     return html`<nav class="songs-panel songs-nav-panel" aria-label="Songs sections">
       <div class="songs-nav-row1">
-        ${navBtn('repertoire', 'Repertoire')}
-        ${navBtn('practice', 'Practice')}
-        ${navBtn('exercises', 'Exercises')}
-        ${navBtn('library', 'Library')}
+        <div class="songs-nav-tabs">
+          ${navBtn('repertoire', 'Repertoire', songCount)}
+          ${navBtn('practice', 'Practice')}
+          ${navBtn('exercises', 'Exercises')}
+          ${navBtn('library', 'Library')}
+        </div>
+        ${
+          isRepertoireList
+            ? html`<div class="songs-nav-right">
+                <input
+                  type="search"
+                  class="songs-input"
+                  placeholder="Search songs or artist…"
+                  data-input="rep-search"
+                  value="${this.repSearch}"
+                  aria-label="Search repertoire"
+                />
+              </div>`
+            : ''
+        }
       </div>
-      <div class="songs-nav-row2">
-        <div class="songs-nav-sublinks">${subLinks}</div>
-        <div class="songs-nav-right">${rightSide}</div>
-      </div>
+      ${row2}
     </nav>`;
   }
 
@@ -1119,52 +1167,55 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
     const zone = this.fretZone;
     const [zoneMin, zoneMax] = resolveFretWindow(zone);
 
-    let chosenVoicing: LibraryVoicing | undefined;
-    if (override?.voicing) {
-      chosenVoicing = voicings.find((v) => v.id === override.voicing);
-    } else if (arrangement?.defaults.voicing_id) {
-      chosenVoicing = voicings.find((v) => v.id === arrangement.defaults.voicing_id);
-    } else {
-      const cat = arrangement?.defaults.voicing_category;
-      chosenVoicing = voicings.find((v) => {
-        const qualityMatch =
-          v.quality === slot.chord.quality || (v.qualities ?? []).includes(slot.chord.quality);
-        if (!qualityMatch) return false;
-        if (cat && !v.categories.includes(cat)) return false;
-        if (!v.movable && parseKey(v.key_root).pc !== slot.chord.rootPc) return false;
-        return true;
-      });
-    }
-
     let points: FretboardPoint[] = [];
     let minFret = zoneMin;
     let maxFret = zoneMax;
     let meta: string | undefined;
 
-    if (chosenVoicing) {
-      const solved = placeLibraryVoicing(chosenVoicing, slot.chord.rootPc, zone, slot.useSharps);
+    let explicitVoicing: LibraryVoicing | undefined;
+    if (override?.voicing) {
+      explicitVoicing = voicings.find((v) => v.id === override.voicing);
+    } else if (arrangement?.defaults.voicing_id) {
+      explicitVoicing = voicings.find((v) => v.id === arrangement.defaults.voicing_id);
+    }
+
+    if (explicitVoicing) {
+      const solved = placeLibraryVoicing(explicitVoicing, slot.chord.rootPc, zone, slot.useSharps);
       points = solved.points;
       minFret = solved.minFret;
       maxFret = solved.maxFret;
-      if (override?.voicing) meta = chosenVoicing.name;
+      if (override?.voicing) meta = explicitVoicing.name;
     } else {
-      const [r, t, f] = functioningTriadIntervals(slot.chord.quality);
-      const triadPcs: readonly [number, number, number] = [
-        transposePc(slot.chord.rootPc, r),
-        transposePc(slot.chord.rootPc, t),
-        transposePc(slot.chord.rootPc, f),
-      ];
-      const solved = solveCloseTriadGrip(
-        triadPcs,
-        parseStringSet(arrangement?.defaults.string_set),
-        zone,
-        slot.chord.rootPc,
-        slot.useSharps
-      );
-      if (solved) {
-        points = solved.points;
-        minFret = solved.minFret;
-        maxFret = solved.maxFret;
+      const cat = arrangement?.defaults.voicing_category;
+      const picked = pickBestVoicingForZone(voicings, slot.chord, zone, {
+        ...(cat ? { category: cat } : {}),
+        stringSet: parseStringSet(arrangement?.defaults.string_set),
+        useSharps: slot.useSharps,
+        allowTriadFallback: !cat || cat === 'triad',
+      });
+      if (picked) {
+        points = picked.solved.points;
+        minFret = picked.solved.minFret;
+        maxFret = picked.solved.maxFret;
+      } else {
+        const [r, t, f] = functioningTriadIntervals(slot.chord.quality);
+        const triadPcs: readonly [number, number, number] = [
+          transposePc(slot.chord.rootPc, r),
+          transposePc(slot.chord.rootPc, t),
+          transposePc(slot.chord.rootPc, f),
+        ];
+        const solved = solveCloseTriadGrip(
+          triadPcs,
+          parseStringSet(arrangement?.defaults.string_set),
+          zone,
+          slot.chord.rootPc,
+          slot.useSharps
+        );
+        if (solved) {
+          points = solved.points;
+          minFret = solved.minFret;
+          maxFret = solved.maxFret;
+        }
       }
     }
 
@@ -1891,6 +1942,11 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
 
     switch (action) {
       case 'nav-section': {
+        if (actionEl.tagName === 'A') {
+          // Clicking "Repertoire" while viewing a song navigates back to the space view;
+          // leave the DOM intact so the link click bubbles cleanly to the host shell/browser.
+          return;
+        }
         const next = actionEl.dataset.section as SongsNavSection;
         if (next) {
           this.nav = next;

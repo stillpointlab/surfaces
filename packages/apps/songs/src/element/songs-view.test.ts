@@ -230,12 +230,20 @@ describe('YouTube helpers', () => {
 });
 
 describe('<spl-songs-view> Repertoire, Song Page & Library', () => {
-  it('renders two-row tiered header, sortable Repertoire spreadsheet, and 9px stepped capability dots', () => {
+  it('renders single-row Repertoire nav with search, song count badge, sortable spreadsheet, and 9px stepped capability dots', () => {
     const { el } = mountView(makeSnapshot(), 'space');
-    const navButtons = [...el.querySelectorAll('.songs-nav-row1 .songs-btn')].map((b) =>
-      b.textContent?.trim()
-    );
-    expect(navButtons).toEqual(['Repertoire', 'Practice', 'Exercises', 'Library']);
+    const navSections = [
+      ...el.querySelectorAll<HTMLButtonElement>('.songs-nav-row1 [data-action="nav-section"]'),
+    ].map((b) => b.dataset.section);
+    expect(navSections).toEqual(['repertoire', 'practice', 'exercises', 'library']);
+    expect(
+      el.querySelector('[data-action="nav-section"][data-section="repertoire"] .songs-badge')
+        ?.textContent
+    ).toBe('3');
+    // No redundant Tier-2 sub-nav or dead "Spreadsheet" button on Repertoire
+    expect(el.querySelector('.songs-nav-row2')).toBeNull();
+    expect(el.textContent).not.toContain('Spreadsheet');
+    expect(el.querySelector('.songs-nav-row1 [data-input="rep-search"]')).not.toBeNull();
 
     const rows = [...el.querySelectorAll('table.songs-matrix tbody tr')];
     expect(rows).toHaveLength(3);
@@ -250,6 +258,18 @@ describe('<spl-songs-view> Repertoire, Song Page & Library', () => {
 
   it('renders Song Page panels, collapsible toggles, Full-Pane takeover, independent zoom, and single-click YouTube play', async () => {
     const { el, ops } = mountView(makeSnapshot(), 'song');
+
+    // Song Page omits the Tier-2 sub-nav, renders Repertoire tab as a link back to the list,
+    // and renders a single Close link in the song header
+    expect(el.querySelector('.songs-nav-row2')).toBeNull();
+    expect(el.textContent).not.toContain('← Repertoire');
+    const repNav = el.querySelector('[data-action="nav-section"][data-section="repertoire"]');
+    expect(repNav?.tagName).toBe('A');
+    const closeLinks = [...el.querySelectorAll('a.songs-btn')].filter((a) =>
+      a.textContent?.includes('Close')
+    );
+    expect(closeLinks).toHaveLength(1);
+    expect(closeLinks[0]?.closest('.songs-song-header')).not.toBeNull();
 
     // Chord boxes & 5-line rhythm staves rendered
     expect(el.querySelectorAll('.songs-fb-svg').length).toBeGreaterThan(0);
@@ -291,6 +311,7 @@ describe('<spl-songs-view> Repertoire, Song Page & Library', () => {
       'https://www.youtube-nocookie.com/embed/u37RF5xKNq8?autoplay=1&rel=0'
     );
     expect(iframe?.getAttribute('allow')).toContain('autoplay');
+    expect(iframe?.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
 
     // Capabilities counter button dispatches update-song-capabilities
     el.querySelector<HTMLButtonElement>(
