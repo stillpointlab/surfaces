@@ -8,7 +8,8 @@
 import { fail, ok } from '@stillpointlab/common-format/app';
 
 import { kindEntriesOf, synthesizeBoardForPath } from './boardDetection.js';
-import { readColumn, rewriteFrontmatter } from './frontmatter.js';
+import { titleFromBody } from './cardProjection.js';
+import { parseFrontmatter, readColumn, rewriteFrontmatter, titleFrom } from './frontmatter.js';
 import { referencesPath, rewriteRelativeLinks } from './linkRewrite.js';
 import { resolveTasksPath, toTasksRelativePath } from './paths.js';
 import { parseOrderFileDetailed, rewriteOrderFile } from './pool.js';
@@ -427,22 +428,39 @@ export function writeTaskCardFile(
   return ok({ changes: [{ kind: 'write', path: op.path, content: op.content }] });
 }
 
-/** The file name a card's title gives it, in the repository's snake_case convention. */
+/** The file name a card's title gives it: its words, lower case, joined by dashes. */
 export function cardSlug(title: string): string {
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** A body as the file's text: no blank ends, and a blank line where the frontmatter will sit above it. */
+function cardBody(body: string): string {
+  const text = `${body.replace(/^(?:[ \t]*\r?\n)+/, '').trimEnd()}\n`;
+  const { data, parseError } = parseFrontmatter(text);
+  return data === null && parseError === undefined ? `\n${text}` : text;
+}
+
+/** The title a new card gets: the one given, or its body's own (its `title:`, or its first line). */
+function newCardTitle(title: string | undefined, body: string | undefined): string | undefined {
+  const given = title?.trim();
+  if (given !== undefined && given !== '') return given;
+  if (body === undefined) return undefined;
+  const parsed = parseFrontmatter(body);
+  return titleFrom(parsed.data) ?? titleFromBody(parsed.body);
 }
 
 /**
  * A new card of a creatable kind on a board or in the pool, named from its
- * title: its kind's template (a snapshot file) or a frontmatter stub, with
- * the title and `now` (the creation time; the core reads no clock) seeded in.
+ * title: the body it was given, or its kind's template (a snapshot file), or a
+ * frontmatter stub, with the title and `now` (the creation time; the core reads
+ * no clock) seeded in. Without a title the body's first line gives one.
  */
 export function createTaskCard(
   snapshot: TasksSnapshot,
-  op: { boardPath: string; title: string; kind: string; now: string }
+  op: { boardPath: string; title?: string; body?: string; kind: string; now: string }
 ): Result<Changes & { path: string }> {
   const instance = resolvedTasks(snapshot);
   if (!instance.ok) return instance;
@@ -461,7 +479,12 @@ export function createTaskCard(
   ) {
     return fail('TASKS_BOARD_NOT_FOUND', `No task board at ${op.boardPath}`);
   }
-  const slug = cardSlug(op.title);
+  const body = op.body === undefined || op.body.trim() === '' ? undefined : cardBody(op.body);
+  const title = newCardTitle(op.title, body);
+  if (title === undefined) {
+    return fail('TASKS_BRIEF_NAME_INVALID', 'Give the card a title, or a body to name it from');
+  }
+  const slug = cardSlug(title);
   if (slug === '') {
     return fail('TASKS_BRIEF_NAME_INVALID', 'The title must contain letters or numbers');
   }
@@ -480,8 +503,10 @@ export function createTaskCard(
     );
   }
 
-  let template = '';
-  if (descriptor.template !== undefined) {
+  // A body stands in for the template, which is then not read.
+  const templated = body === undefined && descriptor.template !== undefined;
+  let base = body ?? '';
+  if (templated && descriptor.template !== undefined) {
     const resolvedPath = resolveTasksPath(snapshot.manifestPath, descriptor.template);
     const content = resolvedPath === null ? undefined : snapshot.files[resolvedPath];
     if (content === undefined || content === null) {
@@ -490,17 +515,17 @@ export function createTaskCard(
         `The ${descriptor.label} template could not be read`
       );
     }
-    template = content;
+    base = content;
   }
-  // The title and creation time are seeded into the frontmatter (a template
-  // without a block gains one). A pool card loses the template's column key;
-  // a stub-created board card gains the default column explicitly.
-  const content = rewriteFrontmatter(template, {
-    title: op.title,
+  // The title and creation time are seeded into the frontmatter (a template or
+  // body without a block gains one). A pool card loses any column key; a board
+  // card not made from a template gains the default column explicitly.
+  const content = rewriteFrontmatter(base, {
+    title,
     created: op.now,
     ...(isPool
       ? { [manifest.frontmatterKey]: null }
-      : descriptor.template === undefined
+      : !templated
         ? { [manifest.frontmatterKey]: manifest.defaultColumn }
         : {}),
   });

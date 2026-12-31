@@ -23,6 +23,9 @@ import type { AppBounds, AppOp, AppView } from '@stillpointlab/common-format/app
 /** A path in the repository: a card, a board, or a file that links to a card. */
 const repoPath = z.string().min(1).max(1024);
 
+/** A card's Markdown, bounded to the host's text size limit. */
+const cardMarkdown = z.string().max(2 * 1024 * 1024);
+
 const tasksIdSchema = z
   .string()
   .max(TASKS_ID_MAX_LENGTH)
@@ -136,22 +139,27 @@ export const tasksOpSchema = z.discriminatedUnion('type', [
       tags: z.array(z.string().trim().min(1).max(60)).max(20),
     })
     .strict(),
-  // A card's full Markdown (frontmatter + body), bounded to the host's text size limit.
+  // A card's full Markdown (frontmatter + body).
   z
     .object({
       type: z.literal('write-card-file'),
       path: repoPath,
-      content: z.string().max(2 * 1024 * 1024),
+      content: cardMarkdown,
     })
     .strict(),
+  // A title, a body to name the card from, or both.
   z
     .object({
       type: z.literal('create-card'),
       boardPath: z.string().max(1024),
-      title: z.string().trim().min(1).max(200),
+      title: z.string().trim().min(1).max(200).optional(),
+      body: cardMarkdown.optional(),
       kind: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, 'must be a lowercase slug (a-z, 0-9, -, _)'),
     })
-    .strict(),
+    .strict()
+    .refine((op) => op.title !== undefined || (op.body ?? '').trim() !== '', {
+      message: "Creating a card requires 'title' or 'body'",
+    }),
   z
     .object({
       type: z.literal('fix-references'),

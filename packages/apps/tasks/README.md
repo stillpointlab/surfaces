@@ -99,9 +99,10 @@ any change.
 - `reorderTaskPool(snapshot, { paths })` writes (or creates) the order file through
   `rewriteOrderFile`, which keeps its comments and blank lines (see Pool order).
 - `setTaskCardTitle` and `setTaskCardTags` rewrite one key; tags must be in the registry.
-- `createTaskCard(snapshot, { boardPath, title, kind, now })` names the card from its title and
-  creates it from its kind's template (a snapshot file) or a frontmatter stub, with the title and
-  `now` seeded in: the core reads no clock. It answers the new `path`. It refuses a name that is
+- `createTaskCard(snapshot, { boardPath, title?, body?, kind, now })` names the card from its title
+  (`my-new-card.md`) and creates it from its body, else its kind's template (a snapshot file), else a
+  frontmatter stub, with the title and `now` seeded in: the core reads no clock. Without a title the
+  body gives one: its own `title:`, or its first line of text (`titleFromBody`). It answers the new `path`. It refuses a name that is
   taken, and one a pending move has left while the old file is still there.
 - `referencesTo(snapshot, path)` lists the markdown files among the snapshot's contents that link
   to where a moved card used to be, and `fixTaskReferences(snapshot, { path, referencingPaths })`
@@ -211,7 +212,7 @@ the core's root.
   | `read-file`       | `path`                                   | `{ content }`            |
   | `refresh-stage`   | `stage`                                  | `{ stage }`              |
   | `edit-manifest`   | `edit` (one manifest edit)               | `{ manifest, warnings }` |
-  | `create-card`     | `boardPath`, `title`, `kind`             | `{ card }`               |
+  | `create-card`     | `boardPath`, `kind`, `title` or `body`   | `{ card }`               |
   | `set-title`       | `path`, `title` (or `null` to remove)    | `{}`                     |
   | `set-tags`        | `path`, `tags`                           | `{}`                     |
   | `add-tag`         | `tag`                                    | `{ tags }`, the registry |
@@ -220,12 +221,19 @@ the core's root.
   board shows). A host that keeps ids maps paths to them, and links a tracked card before answering.
   After a dialog's change the host hands the board a fresh state, as it would after any edit.
 
-- **Dialogs.** The board owns four `<modal-dialog>`s, made once and kept as its last child while it
+- **Dialogs.** The board, like the backlog, owns its `<modal-dialog>`s, made once and kept as its last child while it
   repaints, so a refresh behind an open dialog leaves its inputs and focus alone:
   - **settings** (columns, kinds, the default and done columns, one `edit-manifest` per change, its
     refusals in a status line), opened by the host's own button through `openSettings()`, which
     answers `false` when there is no board state to edit;
-  - **new card**, from the toolbar's "+ New" buttons (`create-card`);
+  - **new task**, from one "+ New task" button for every creatable kind with no template (the
+    backlog's button and a phase's ⋯ menu open it too): the kind as a row of radio buttons, an
+    optional title, and the body in `<md-editor>` where the page has registered it, as `./shell`
+    does, or a plain field where not (`create-card`). It stays open until the card exists and shows a
+    refusal inside. Escape and × keep what was written for the next opening; Cancel clears it. With
+    one such kind the button and the window carry its name and there is no choice;
+  - **new card**, from a "+ New <kind>" button for each creatable kind with a template: a title
+    (`create-card`);
   - **title** and **tags**, from a card's ⋯ menu on a phase board (`set-title`; `add-tag` at once
     and `set-tags` on Save).
 
@@ -469,7 +477,7 @@ Each `kinds:` entry needs only an `id`:
 | `label`     | the id, capitalised   | Display name.                                                                                          |
 | `badge`     | the id's first letter | The collapsed pool card's badge. Two kinds sharing one is a warning.                                   |
 | `dir`       | the id plus `s`       | The kind's folder inside a board and the pool.                                                         |
-| `creatable` | `true`                | Whether boards offer "+ New <kind>".                                                                   |
+| `creatable` | `true`                | Whether boards offer it: in "+ New task", or as "+ New <kind>" when it has a template.                 |
 | `template`  | none                  | Path of the new-card template, relative to the manifest's folder (no leading `/` or `..`); must exist. |
 
 A creatable kind without a template creates cards from a frontmatter stub (title and default

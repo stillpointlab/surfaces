@@ -5,6 +5,7 @@ import {
   effectiveColumn,
   parseCardProjection,
   resolveProjectionColumn,
+  titleFromBody,
 } from './cardProjection.js';
 import { readCardMeta, readColumn, readTags, readTitle } from './frontmatter.js';
 import { BUILTIN_TASK_KINDS } from './types.js';
@@ -169,6 +170,30 @@ describe('parseCardProjection', () => {
 
       expect(parseCardProjection(content, 'column').excerpt).toBeUndefined();
     });
+  });
+});
+
+describe('titleFromBody', () => {
+  it.each([
+    ['a heading', '# The *first* line #\n\nText', 'The first line'],
+    ['a paragraph, past blank lines', '\n\nSome words\nmore', 'Some words'],
+    ['a list item', '- [ ] Do this', 'Do this'],
+    ['a quote', '> Said so', 'Said so'],
+    ['what a comment and a fence hide', '<!-- note\nto self -->\n```ts\nlet x;\n```', 'let x;'],
+    ['a link', '[The bug](https://example.com/1) again', 'The bug again'],
+    ['words in another script', '## 新しいカード', '新しいカード'],
+  ])('reads %s', (_name, body, title) => {
+    expect(titleFromBody(body)).toBe(title);
+  });
+
+  it('cuts a long line at a word, and one long word anywhere', () => {
+    expect(titleFromBody('word '.repeat(40))).toBe('word '.repeat(16).trimEnd());
+    expect(titleFromBody('x'.repeat(200))).toBe('x'.repeat(80));
+  });
+
+  it('has none for a body with no words', () => {
+    expect(titleFromBody('')).toBeUndefined();
+    expect(titleFromBody('---\n\n***')).toBeUndefined();
   });
 });
 

@@ -538,7 +538,7 @@ describe('TaskBoard component', () => {
       expect(el.getSummary()).toMatchObject({ visibleCount: 1, totalCount: 4 });
     });
 
-    it('opens the tucked phase ⋯ menu with + New <kind>, Set as current phase, and Close actions', async () => {
+    it('opens the tucked phase ⋯ menu with + New task, + New <kind>, Set as current phase, and Close actions', async () => {
       const el = mountStage();
       let detail: { items: { id: string; disabled?: boolean }[] } | null = null;
       el.addEventListener('open-options-menu', (e) => {
@@ -548,10 +548,8 @@ describe('TaskBoard component', () => {
       // Phase 1 is already current → Set current is disabled.
       (el.querySelector('.phase-menu-btn[data-phase="1"]') as HTMLElement).click();
       expect(detail!.items.map((i) => i.id)).toEqual([
-        'phase-new:spike',
+        'phase-new-task',
         'phase-new:brief',
-        'phase-new:review',
-        'phase-new:test',
         'phase-set-current',
         'phase-close-phase',
         'phase-close-stage',

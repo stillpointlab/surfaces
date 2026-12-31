@@ -68,6 +68,31 @@ function stripListPrefix(line: string): string {
     .replace(/^\d+[.)]\s+/, '');
 }
 
+/** The longest title taken from a body's line. */
+const MAX_DERIVED_TITLE_CHARS = 80;
+
+/**
+ * A title for a card that was given none: its body's first line of text, be it a
+ * heading, a paragraph or a list item, without its Markdown and cut at a word.
+ * `undefined` when no line holds a letter or a number.
+ */
+export function titleFromBody(body: string): string | undefined {
+  const text = body.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (/^(?:`{3,}|~{3,})/.test(line)) continue;
+    const plain = line.replace(/^(?:>\s*)+/, '').replace(/^#{1,6}\s+(.*?)(?:\s+#+)?$/, '$1');
+    const title = stripInlineMarkdown(stripListPrefix(plain));
+    if (!/[\p{L}\p{N}]/u.test(title)) continue;
+    // One long unbroken word has no boundary to cut at.
+    return (
+      truncateAtWordBoundary(title, MAX_DERIVED_TITLE_CHARS) ||
+      title.slice(0, MAX_DERIVED_TITLE_CHARS)
+    );
+  }
+  return undefined;
+}
+
 function pushSegment(segments: SharedTaskExcerptSegment[], text: string, bold: boolean): void {
   if (text === '') return;
   if (bold) {

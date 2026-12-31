@@ -235,6 +235,9 @@ export default {
     'Dialog: new card': dialogFixture((el) =>
       el.querySelector<HTMLElement>('.board-new-card[data-kind="brief"]')?.click()
     ),
+    'Dialog: new task': dialogFixture((el) =>
+      el.querySelector<HTMLElement>('[data-action="new-task"]')?.click()
+    ),
     'Dialog: card title': dialogFixture((el) => menuItem(el, 'set-title')),
     'Dialog: card tags': dialogFixture((el) => menuItem(el, 'set-tags')),
     'Stage view': fixture(() => WORKSPACES.workshop, { stage: 1 }),
