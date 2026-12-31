@@ -35,7 +35,7 @@ export const PAGE_POLICY = [
   "connect-src 'self'",
   "media-src 'self' blob:",
   "object-src 'none'",
-  "frame-src 'none'",
+  'frame-src https://www.youtube-nocookie.com',
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');

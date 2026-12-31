@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>&lt;spl-songs-create&gt; — Create Dialog Mockup (Stage 1 Phase 3)</title>
+    <style>
+      /* Exact Stillpoint Lab surfaces tokens from packages/hosts/local/src/client/theme.css */
+      :root,
+      [data-theme='light'] {
+        color-scheme: light;
+        --spl-background-primary: #ffffff;
+        --spl-background-secondary: #f5f5f5;
+        --spl-background-muted: #f8f8f8;
+        --spl-background-hover: #e8e8e8;
+        --spl-surface-overlay: #ffffff;
+        --spl-header-bg: #f6f8fa;
+        --spl-code-bg: #f0f0f0;
+        --spl-text-primary: #1f2933;
+        --spl-text-secondary: #333333;
+        --spl-text-color: #444444;
+        --spl-text-muted: #57606a;
+        --spl-border-color: #eeeeee;
+        --spl-border-light: #d0d7de;
+        --spl-border-dark: #cccccc;
+        --spl-border-strong: #b0b0b0;
+        --spl-primary-blue: #0969da;
+        --spl-primary-blue-hover: #0052a3;
+        --spl-error-color: #b42318;
+        --spl-error-bg: #fff1f1;
+        --spl-error-border: #f2a7a7;
+        --spl-warning-color: #5f4400;
+        --spl-warning-bg: #fff8e6;
+        --spl-warning-border: #f0c36a;
+        --spl-success-color: #166534;
+        --spl-success-bg: #dcfce7;
+        --spl-info-color: #1d4ed8;
+        --spl-info-bg: #dbeafe;
+        --spl-focus-ring: #0969da;
+        --spl-button-bg: #2f6b5b;
+        --spl-button-text: #ffffff;
+        --spl-overlay-scrim: rgba(0, 0, 0, 0.45);
+        --spl-overlay-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
+      }
+
+      [data-theme='dark'] {
+        color-scheme: dark;
+        --spl-background-primary: #0d1117;
+        --spl-background-secondary: #161b22;
+        --spl-background-muted: #161b22;
+        --spl-background-hover: #21262d;
+        --spl-surface-overlay: #161b22;
+        --spl-header-bg: #161b22;
+        --spl-code-bg: #161b22;
+        --spl-text-primary: #e6edf3;
+        --spl-text-secondary: #c9d1d9;
+        --spl-text-color: #c9d1d9;
+        --spl-text-muted: #8b949e;
+        --spl-border-color: #21262d;
+        --spl-border-light: #30363d;
+        --spl-border-dark: #30363d;
+        --spl-border-strong: #484f58;
+        --spl-primary-blue: #58a6ff;
+        --spl-primary-blue-hover: #79c0ff;
+        --spl-error-color: #ff7b72;
+        --spl-error-bg: #3c1618;
+        --spl-error-border: #8e1519;
+        --spl-warning-color: #e3b341;
+        --spl-warning-bg: #3a2d0b;
+        --spl-warning-border: #9e6a03;
+        --spl-success-color: #56d364;
+        --spl-success-bg: #12261e;
+        --spl-info-color: #79c0ff;
+        --spl-info-bg: #0c2d6b;
+        --spl-focus-ring: #58a6ff;
+        --spl-button-bg: #3b8a73;
+        --spl-button-text: #ffffff;
+        --spl-overlay-scrim: rgba(0, 0, 0, 0.7);
+        --spl-overlay-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.45);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        background: var(--spl-background-secondary);
+        color: var(--spl-text-primary);
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Mockup preview harness bar (not part of the component) */
+      .preview-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.6rem 1.25rem;
+        background: var(--spl-surface-overlay);
+        border-bottom: 1px solid var(--spl-border-light);
+        font-size: 0.8125rem;
+      }
+
+      .preview-bar-title {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 600;
+      }
+
+      .preview-pill {
+        padding: 0.125rem 0.45rem;
+        border-radius: 999px;
+        background: var(--spl-info-bg);
+        color: var(--spl-info-color);
+        font-size: 0.75rem;
+        font-weight: 500;
+      }
+
+      .preview-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .preview-stage {
+        flex: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 620px) minmax(280px, 380px);
+        gap: 1.5rem;
+        align-items: start;
+        justify-content: center;
+        padding: 2rem 1.25rem 3rem;
+      }
+
+      @media (max-width: 980px) {
+        .preview-stage {
+          grid-template-columns: minmax(0, 600px);
+        }
+      }
+
+      /* Exact <modal-dialog> visual shell from packages/components/modal-dialog/src/modal.scss */
+      .modal-shell {
+        background: var(--spl-surface-overlay);
+        color: var(--spl-text-primary);
+        border: 1px solid var(--spl-border-light);
+        border-radius: 8px;
+        box-shadow: var(--spl-overlay-shadow);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.5rem 0.5rem;
+      }
+
+      .modal-title {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--spl-text-primary);
+      }
+
+      .modal-close-button {
+        background: none;
+        border: none;
+        padding: 0.25rem 0.45rem;
+        cursor: pointer;
+        color: var(--spl-text-muted);
+        border-radius: 4px;
+        font-size: 1.5rem;
+        line-height: 1;
+      }
+
+      .modal-close-button:hover {
+        background: var(--spl-background-hover);
+        color: var(--spl-text-primary);
+      }
+
+      .modal-body {
+        padding: 0.5rem 1.5rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      .modal-footer {
+        padding: 0.75rem 1.5rem 1rem;
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        border-top: 1px solid var(--spl-border-color);
+      }
+
+      /* Host form classes from packages/hosts/local/src/client/page.scss */
+      .form-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .form-label {
+        color: var(--spl-text-primary);
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+
+      .form-label-optional {
+        font-weight: 400;
+        color: var(--spl-text-muted);
+        font-size: 0.8125rem;
+      }
+
+      .form-input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 0.35rem 0.55rem;
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 4px;
+        color: var(--spl-text-primary);
+        background: var(--spl-background-primary);
+        font: inherit;
+        font-size: 0.875rem;
+      }
+
+      .form-input:focus-visible {
+        outline: 2px solid var(--spl-focus-ring);
+        outline-offset: 1px;
+      }
+
+      .form-input[aria-invalid='true'] {
+        border-color: var(--spl-error-border);
+      }
+
+      .form-help {
+        margin: 0;
+        color: var(--spl-text-muted);
+        font-size: 0.8125rem;
+        line-height: 1.4;
+      }
+
+      .form-message {
+        margin: 0 0 0.5rem;
+        color: var(--spl-error-color);
+        font-size: 0.8125rem;
+      }
+
+      .form-message[hidden] {
+        display: none;
+      }
+
+      .app-create-folder,
+      .create-songs-path-input {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      .button {
+        padding: 0.35rem 0.75rem;
+        border: 1px solid var(--spl-border-dark);
+        border-radius: 4px;
+        color: var(--spl-text-secondary);
+        background: var(--spl-background-primary);
+        font: inherit;
+        font-size: 0.875rem;
+        cursor: pointer;
+      }
+
+      .button:hover:not(:disabled) {
+        background: var(--spl-background-hover);
+      }
+
+      .button:focus-visible {
+        outline: 2px solid var(--spl-focus-ring);
+        outline-offset: 1px;
+      }
+
+      .button-primary {
+        border-color: var(--spl-button-bg);
+        color: var(--spl-button-text);
+        background: var(--spl-button-bg);
+        font-weight: 500;
+      }
+
+      .button-primary:hover:not(:disabled) {
+        background: var(--spl-button-bg);
+        filter: brightness(1.08);
+      }
+
+      .button-small {
+        padding: 0.2rem 0.5rem;
+        font-size: 0.75rem;
+      }
+
+      /* Subtle host / app boundary indicator toggleable from preview bar */
+      .host-zone-tag {
+        display: none;
+        font-size: 0.6875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 600;
+        color: var(--spl-text-muted);
+        margin-bottom: 0.35rem;
+      }
+
+      body.show-boundaries .host-zone-tag {
+        display: block;
+      }
+
+      body.show-boundaries .host-folder-section {
+        padding: 0.65rem 0.75rem 0.25rem;
+        margin-bottom: 0.65rem;
+        border: 1px dashed var(--spl-border-strong);
+        border-radius: 6px;
+        background: var(--spl-background-muted);
+      }
+
+      body.show-boundaries spl-songs-create {
+        padding: 0.65rem 0.75rem 0.25rem;
+        border: 1px dashed var(--spl-primary-blue);
+        border-radius: 6px;
+      }
+
+      /* ===================================================================
+       * <spl-songs-create> component styles (will move to create.scss)
+       * =================================================================== */
+      spl-songs-create {
+        display: block;
+      }
+
+      .create-songs-row-2col {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        gap: 0.75rem;
+      }
+
+      @media (max-width: 540px) {
+        .create-songs-row-2col {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+      }
+
+      .create-songs-packs-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .create-songs-packs-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.75rem;
+      }
+
+      .create-songs-link-btn {
+        background: none;
+        border: none;
+        padding: 0;
+        color: var(--spl-primary-blue);
+        font: inherit;
+        cursor: pointer;
+        text-decoration: none;
+      }
+
+      .create-songs-link-btn:hover {
+        color: var(--spl-primary-blue-hover);
+        text-decoration: underline;
+      }
+
+      .create-songs-link-sep {
+        color: var(--spl-border-strong);
+        user-select: none;
+      }
+
+      .create-songs-pack-list {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--spl-border-light);
+        border-radius: 5px;
+        overflow: hidden;
+        background: var(--spl-background-primary);
+      }
+
+      .create-songs-pack-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.55rem;
+        padding: 0.5rem 0.65rem;
+        cursor: pointer;
+        transition: background-color 0.08s ease;
+      }
+
+      .create-songs-pack-item + .create-songs-pack-item {
+        border-top: 1px solid var(--spl-border-color);
+      }
+
+      .create-songs-pack-item:hover {
+        background: var(--spl-background-muted);
+      }
+
+      .create-songs-pack-item input[type='checkbox'] {
+        margin: 0.18rem 0 0;
+        flex: none;
+        accent-color: var(--spl-button-bg);
+        cursor: pointer;
+      }
+
+      .create-songs-pack-body {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.12rem;
+      }
+
+      .create-songs-pack-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .create-songs-pack-name {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--spl-text-primary);
+      }
+
+      .create-songs-pack-badges {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        flex: none;
+      }
+
+      .create-songs-pack-count {
+        padding: 0.05rem 0.4rem;
+        border-radius: 3px;
+        border: 1px solid var(--spl-border-light);
+        background: var(--spl-background-secondary);
+        color: var(--spl-text-muted);
+        font-size: 0.72rem;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .create-songs-pack-desc {
+        font-size: 0.78rem;
+        line-height: 1.35;
+        color: var(--spl-text-muted);
+      }
+
+      .create-songs-pack-group-sep {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.28rem 0.65rem;
+        background: var(--spl-header-bg);
+        border-top: 1px solid var(--spl-border-light);
+        border-bottom: 1px solid var(--spl-border-color);
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--spl-text-muted);
+      }
+
+      .create-songs-pack-group-sep:first-child {
+        border-top: none;
+      }
+
+      .create-songs-summary {
+        margin: 0.3rem 0 0;
+        padding: 0.45rem 0.6rem;
+        border-radius: 4px;
+        background: var(--spl-background-muted);
+        border: 1px solid var(--spl-border-color);
+        color: var(--spl-text-muted);
+        font-size: 0.78rem;
+        line-height: 1.45;
+      }
+
+      .create-songs-summary strong {
+        color: var(--spl-text-primary);
+        font-weight: 600;
+      }
+
+      .create-songs-summary code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.75rem;
+        padding: 0.02rem 0.25rem;
+        border-radius: 3px;
+        background: var(--spl-code-bg);
+        color: var(--spl-text-primary);
+      }
+
+      /* Inspector sidebar (mockup-only) */
+      .inspector {
+        background: var(--spl-surface-overlay);
+        border: 1px solid var(--spl-border-light);
+        border-radius: 8px;
+        padding: 1rem 1.1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+        font-size: 0.8125rem;
+      }
+
+      .inspector h2 {
+        margin: 0;
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+
+      .inspector p {
+        margin: 0;
+        color: var(--spl-text-muted);
+        line-height: 1.45;
+      }
+
+      .inspector pre {
+        margin: 0;
+        padding: 0.65rem 0.75rem;
+        border-radius: 5px;
+        background: var(--spl-code-bg);
+        border: 1px solid var(--spl-border-color);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.75rem;
+        line-height: 1.45;
+        overflow-x: auto;
+        color: var(--spl-text-primary);
+      }
+
+      .inspector-files {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.75rem;
+      }
+
+      .inspector-files li {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.25rem 0.45rem;
+        border-radius: 4px;
+        background: var(--spl-background-muted);
+      }
+
+      .inspector-files span {
+        color: var(--spl-text-muted);
+        font-family: system-ui, sans-serif;
+      }
+
+      .toast {
+        padding: 0.55rem 0.75rem;
+        border-radius: 5px;
+        border: 1px solid var(--spl-success-color);
+        background: var(--spl-success-bg);
+        color: var(--spl-success-color);
+        font-size: 0.8125rem;
+        font-weight: 500;
+      }
+
+      .toast[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body data-theme="light">
+    <header class="preview-bar">
+      <div class="preview-bar-title">
+        <span>&lt;spl-songs-create&gt; Mockup</span>
+        <span class="preview-pill">Stage 1 · Phase 3 Spike</span>
+      </div>
+      <div class="preview-controls">
+        <button type="button" class="button button-small" id="toggle-theme">Theme: Light</button>
+        <button type="button" class="button button-small" id="toggle-boundaries">
+          Show Host / App Boundary
+        </button>
+        <button type="button" class="button button-small" id="demo-error">
+          Test Validation Error
+        </button>
+        <button type="button" class="button button-small" id="demo-reset">Reset Defaults</button>
+      </div>
+    </header>
+
+    <main class="preview-stage">
+      <!-- Simulated Local Runner / Context Manager <modal-dialog class="app-create"> -->
+      <section class="modal-shell" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-header">
+          <h1 class="modal-title" id="modal-title">Create a song repertoire</h1>
+          <button type="button" class="modal-close-button" id="mock-close" aria-label="Close">
+            ×
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Host-owned folder field (CreateDialog in packages/hosts/local) -->
+          <div class="host-folder-section">
+            <div class="host-zone-tag">Host-owned (CreateDialog)</div>
+            <div class="form-field">
+              <label class="form-label" for="app-create-folder">Folder</label>
+              <input
+                id="app-create-folder"
+                class="form-input app-create-folder"
+                type="text"
+                spellcheck="false"
+                autocomplete="off"
+                autocapitalize="off"
+                value="repertoire"
+              />
+              <p class="form-help">
+                Where songs.yaml, library files, song charts, and practice logs live in the
+                repository. For example, “repertoire” or “music/repertoire”.
+              </p>
+            </div>
+            <p id="app-create-error" class="form-message" role="alert" hidden></p>
+          </div>
+
+          <!-- App-owned custom element: <spl-songs-create> -->
+          <spl-songs-create>
+            <div class="host-zone-tag">App-owned (&lt;spl-songs-create&gt;)</div>
+
+            <div class="create-songs-row-2col">
+              <div class="form-field">
+                <label class="form-label" for="create-songs-title">
+                  Title <span class="form-label-optional">(optional)</span>
+                </label>
+                <input
+                  id="create-songs-title"
+                  class="form-input"
+                  type="text"
+                  maxlength="160"
+                  placeholder="Jazz Guitar Repertoire"
+                  autocomplete="off"
+                  value=""
+                />
+                <p class="form-help">Shown in the app header; defaults to the folder name.</p>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="create-songs-pdf-dir">Lead-sheet PDF folder</label>
+                <input
+                  id="create-songs-pdf-dir"
+                  class="form-input create-songs-path-input"
+                  type="text"
+                  maxlength="500"
+                  placeholder="pdfs"
+                  spellcheck="false"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  value="pdfs"
+                />
+                <p class="form-help">
+                  Relative path inside this space (default: <code>pdfs</code>).
+                </p>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <div class="create-songs-packs-header">
+                <span class="form-label">Starter library</span>
+                <div class="create-songs-packs-actions">
+                  <button type="button" class="create-songs-link-btn" data-preset="all">
+                    Select all
+                  </button>
+                  <span class="create-songs-link-sep" aria-hidden="true">·</span>
+                  <button type="button" class="create-songs-link-btn" data-preset="none">
+                    Start empty
+                  </button>
+                </div>
+              </div>
+
+              <div class="create-songs-pack-list" role="group" aria-label="Starter library packs">
+                <div class="create-songs-pack-group-sep">Chord Voicings (library/chords.yaml)</div>
+
+                <label class="create-songs-pack-item">
+                  <input type="checkbox" data-pack="triads" checked />
+                  <span class="create-songs-pack-body">
+                    <span class="create-songs-pack-top">
+                      <span class="create-songs-pack-name">Basic Triads</span>
+                      <span class="create-songs-pack-badges">
+                        <span class="create-songs-pack-count">12 voicings</span>
+                      </span>
+                    </span>
+                    <span class="create-songs-pack-desc">
+                      3-string close-voiced movable major, minor &amp; dim triads across string sets
+                      1–2–3 through 4–5–6.
+                    </span>
+                  </span>
+                </label>
+
+                <label class="create-songs-pack-item">
+                  <input type="checkbox" data-pack="caged" checked />
+                  <span class="create-songs-pack-body">
+                    <span class="create-songs-pack-top">
+                      <span class="create-songs-pack-name">CAGED Shapes</span>
+                      <span class="create-songs-pack-badges">
+                        <span class="create-songs-pack-count">10 voicings</span>
+                      </span>
+                    </span>
+                    <span class="create-songs-pack-desc">
+                      Movable C, A, G, E, D major, minor &amp; dominant 7 chord forms anchored at
+                      the lowest fretted note.
+                    </span>
+                  </span>
+                </label>
+
+                <label class="create-songs-pack-item">
+                  <input type="checkbox" data-pack="cowboy" checked />
+                  <span class="create-songs-pack-body">
+                    <span class="create-songs-pack-top">
+                      <span class="create-songs-pack-name">Cowboy Chords</span>
+                      <span class="create-songs-pack-badges">
+                        <span class="create-songs-pack-count">13 voicings</span>
+                      </span>
+                    </span>
+                    <span class="create-songs-pack-desc">
+                      Open-position fixed grips (C, A, G, E, D, Am, Em, Dm, E7, A7, D7, G7, C7) with
+                      open strings.
+                    </span>
+                  </span>
+                </label>
+
+                <label class="create-songs-pack-item">
+                  <input type="checkbox" data-pack="hiddenUpper" checked />
+                  <span class="create-songs-pack-body">
+                    <span class="create-songs-pack-top">
+                      <span class="create-songs-pack-name">Hidden Dim7 / Upper Structures</span>
+                      <span class="create-songs-pack-badges">
+                        <span class="create-songs-pack-count">5 voicings</span>
+                      </span>
+                    </span>
+                    <span class="create-songs-pack-desc">
+                      Barry Harris hidden dim7 over 7♭9, upper-structure triads over m7 / m7♭5, and
+                      Ted Greene ghost-melody shapes.
+                    </span>
+                  </span>
+                </label>
+
+                <div class="create-songs-pack-group-sep">
+                  Scales, Arpeggios &amp; Cells (library/note-sets.yaml)
+                </div>
+
+                <label class="create-songs-pack-item">
+                  <input type="checkbox" data-pack="noteSets" checked />
+                  <span class="create-songs-pack-body">
+                    <span class="create-songs-pack-top">
+                      <span class="create-songs-pack-name">3–8 Note Scales &amp; Arpeggios</span>
+                      <span class="create-songs-pack-badges">
+                        <span class="create-songs-pack-count">23 note sets</span>
+                      </span>
+                    </span>
+                    <span class="create-songs-pack-desc">
+                      3-note triads, 4-note 7th/dim7 arpeggios, pentatonics, blues, diatonic modes,
+                      harmonic/melodic minor, and Barry Harris 6th-dim scales.
+                    </span>
+                  </span>
+                </label>
+              </div>
+
+              <p class="create-songs-summary" id="create-songs-summary"></p>
+            </div>
+
+            <p class="form-message" id="create-songs-error" role="alert" hidden></p>
+          </spl-songs-create>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="button" id="mock-cancel">Cancel</button>
+          <button type="button" class="button button-primary" id="mock-create">Create</button>
+        </div>
+      </section>
+
+      <!-- Live contract inspector (mockup-only) -->
+      <aside class="inspector">
+        <h2>Live <code>planSongsCreate</code> Preview</h2>
+        <p>
+          Exact payload emitted by <code>&lt;spl-songs-create&gt;</code>'s <code>create</code> op
+          and combined with the host's folder field.
+        </p>
+
+        <div class="toast" id="submit-toast" hidden></div>
+
+        <div>
+          <strong style="display: block; margin-bottom: 0.35rem">Files created</strong>
+          <ul class="inspector-files" id="inspector-files"></ul>
+        </div>
+
+        <div>
+          <strong style="display: block; margin-bottom: 0.35rem">Create op payload</strong>
+          <pre id="inspector-json"></pre>
+        </div>
+
+        <p style="font-size: 0.75rem">
+          Defaults match <code>DEFAULT_SONGS_STARTER_PACKS</code> in
+          <code>src/createRules.ts</code>: all 5 starter packs checked by default. Capabilities
+          default to the 4 jazz-guitar groups in <code>songs.yaml</code> (editable later).
+        </p>
+      </aside>
+    </main>
+
+    <script>
+      const PACK_COUNTS = {
+        triads: 12,
+        caged: 10,
+        cowboy: 13,
+        hiddenUpper: 5,
+        noteSets: 23,
+      };
+
+      const folderInput = document.getElementById('app-create-folder');
+      const hostError = document.getElementById('app-create-error');
+      const titleInput = document.getElementById('create-songs-title');
+      const pdfDirInput = document.getElementById('create-songs-pdf-dir');
+      const formError = document.getElementById('create-songs-error');
+      const summaryEl = document.getElementById('create-songs-summary');
+      const filesEl = document.getElementById('inspector-files');
+      const jsonEl = document.getElementById('inspector-json');
+      const toastEl = document.getElementById('submit-toast');
+      const packInputs = [...document.querySelectorAll('input[data-pack]')];
+
+      function isSafeRelativePath(p) {
+        if (!p || p.length > 500) return false;
+        if (p.startsWith('/') || p.endsWith('/') || p.includes('\\')) return false;
+        if (/^[A-Za-z]:/.test(p)) return false;
+        return p.split('/').every((s) => s.length > 0 && s !== '.' && s !== '..');
+      }
+
+      function getFolder() {
+        return folderInput.value.trim().replace(/\/+$/, '');
+      }
+
+      function getStarterPacks() {
+        const packs = {};
+        for (const el of packInputs) {
+          packs[el.dataset.pack] = el.checked;
+        }
+        return packs;
+      }
+
+      function getFormInput() {
+        const title = titleInput.value.trim();
+        const pdfDir = pdfDirInput.value.trim() || 'pdfs';
+        const input = {
+          ...(title ? { title } : {}),
+          ...(pdfDir !== 'pdfs' ? { pdfDir } : {}),
+          starterPacks: getStarterPacks(),
+        };
+        return input;
+      }
+
+      function clearErrors() {
+        hostError.hidden = true;
+        hostError.textContent = '';
+        folderInput.removeAttribute('aria-invalid');
+        formError.hidden = true;
+        formError.textContent = '';
+        titleInput.removeAttribute('aria-invalid');
+        pdfDirInput.removeAttribute('aria-invalid');
+      }
+
+      function validateAll() {
+        clearErrors();
+        const folder = getFolder();
+        if (folder === '') {
+          hostError.textContent =
+            'Choose a folder — a root-level songs manifest would prevent other apps in this repository.';
+          hostError.hidden = false;
+          folderInput.setAttribute('aria-invalid', 'true');
+          folderInput.focus();
+          return false;
+        }
+        if (folder.startsWith('/')) {
+          hostError.textContent = 'Folder must be a relative path with no leading slash.';
+          hostError.hidden = false;
+          folderInput.setAttribute('aria-invalid', 'true');
+          folderInput.focus();
+          return false;
+        }
+        if (folder.split('/').includes('..') || folder.split('/').includes('')) {
+          hostError.textContent = 'Folder cannot contain ".." or empty path segments.';
+          hostError.hidden = false;
+          folderInput.setAttribute('aria-invalid', 'true');
+          folderInput.focus();
+          return false;
+        }
+
+        const title = titleInput.value.trim();
+        if (title.length > 160) {
+          formError.textContent = 'The title is too long (160 characters max).';
+          formError.hidden = false;
+          titleInput.setAttribute('aria-invalid', 'true');
+          titleInput.focus();
+          return false;
+        }
+
+        const rawPdfDir = pdfDirInput.value.trim();
+        const pdfDir = rawPdfDir === '' ? 'pdfs' : rawPdfDir;
+        if (!isSafeRelativePath(pdfDir)) {
+          formError.textContent =
+            'PDF folder must be a relative path with no leading slash or ".." segments.';
+          formError.hidden = false;
+          pdfDirInput.setAttribute('aria-invalid', 'true');
+          pdfDirInput.focus();
+          return false;
+        }
+
+        return true;
+      }
+
+      function refresh() {
+        const folder = getFolder() || '<folder>';
+        const packs = getStarterPacks();
+        const voicingCount =
+          (packs.triads ? PACK_COUNTS.triads : 0) +
+          (packs.caged ? PACK_COUNTS.caged : 0) +
+          (packs.cowboy ? PACK_COUNTS.cowboy : 0) +
+          (packs.hiddenUpper ? PACK_COUNTS.hiddenUpper : 0);
+        const noteSetCount = packs.noteSets ? PACK_COUNTS.noteSets : 0;
+
+        summaryEl.innerHTML =
+          `Seeds <strong>${voicingCount} ${voicingCount === 1 ? 'voicing' : 'voicings'}</strong> in ` +
+          `<code>library/chords.yaml</code> and ` +
+          `<strong>${noteSetCount} ${noteSetCount === 1 ? 'note set' : 'note sets'}</strong> in ` +
+          `<code>library/note-sets.yaml</code>, plus <code>songs.yaml</code>, ` +
+          `<code>library/licks.yaml</code>, and <code>log/sessions.jsonl</code>.`;
+
+        const fileRows = [
+          [`${folder}/songs.yaml`, `pdf_dir: ${pdfDirInput.value.trim() || 'pdfs'}`],
+          [`${folder}/library/chords.yaml`, `${voicingCount} voicings`],
+          [`${folder}/library/note-sets.yaml`, `${noteSetCount} note sets`],
+          [`${folder}/library/licks.yaml`, 'empty bank'],
+          [`${folder}/log/sessions.jsonl`, 'empty log'],
+        ];
+        filesEl.innerHTML = fileRows
+          .map(
+            ([p, note]) => `<li><code>${escapeHtml(p)}</code><span>${escapeHtml(note)}</span></li>`
+          )
+          .join('');
+
+        jsonEl.textContent = JSON.stringify(
+          {
+            app: 'songs',
+            folder: getFolder(),
+            input: getFormInput(),
+          },
+          null,
+          2
+        );
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;');
+      }
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.preset;
+          for (const cb of packInputs) {
+            if (mode === 'all') cb.checked = true;
+            else if (mode === 'none') cb.checked = false;
+            else cb.checked = cb.dataset.pack === 'triads' || cb.dataset.pack === 'noteSets';
+          }
+          toastEl.hidden = true;
+          refresh();
+        });
+      });
+
+      [folderInput, titleInput, pdfDirInput, ...packInputs].forEach((el) => {
+        el.addEventListener('input', () => {
+          clearErrors();
+          toastEl.hidden = true;
+          refresh();
+        });
+        el.addEventListener('change', () => {
+          clearErrors();
+          toastEl.hidden = true;
+          refresh();
+        });
+      });
+
+      document.getElementById('mock-create').addEventListener('click', () => {
+        toastEl.hidden = true;
+        if (!validateAll()) return;
+        const folder = getFolder();
+        toastEl.textContent = `Valid! Would create ${folder}/songs.yaml and 4 library/log files.`;
+        toastEl.hidden = false;
+      });
+
+      document.getElementById('mock-cancel').addEventListener('click', () => {
+        toastEl.hidden = true;
+        clearErrors();
+      });
+
+      document.getElementById('mock-close').addEventListener('click', () => {
+        toastEl.hidden = true;
+        clearErrors();
+      });
+
+      document.getElementById('toggle-theme').addEventListener('click', (e) => {
+        const next = document.body.dataset.theme === 'light' ? 'dark' : 'light';
+        document.body.dataset.theme = next;
+        e.currentTarget.textContent = `Theme: ${next[0].toUpperCase()}${next.slice(1)}`;
+      });
+
+      document.getElementById('toggle-boundaries').addEventListener('click', (e) => {
+        const on = document.body.classList.toggle('show-boundaries');
+        e.currentTarget.textContent = on ? 'Hide Host / App Boundary' : 'Show Host / App Boundary';
+      });
+
+      document.getElementById('demo-error').addEventListener('click', () => {
+        pdfDirInput.value = '../outside';
+        refresh();
+        validateAll();
+      });
+
+      document.getElementById('demo-reset').addEventListener('click', () => {
+        folderInput.value = 'repertoire';
+        titleInput.value = '';
+        pdfDirInput.value = 'pdfs';
+        for (const cb of packInputs) {
+          cb.checked = true;
+        }
+        toastEl.hidden = true;
+        clearErrors();
+        refresh();
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>

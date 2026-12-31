@@ -1,0 +1,183 @@
+@use 'common/src/styles/tokens' as *;
+
+// `<spl-songs-create>`, injected into its light DOM. The host styles the form
+// classes it renders (`form-field`, `form-label`, `form-input`, `form-help`,
+// `form-message`, `button`).
+
+spl-songs-create {
+  display: block;
+
+  .create-songs-row-2col {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: $spacing-md;
+
+    @media (max-width: 540px) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+
+  .create-songs-optional {
+    font-weight: 400;
+    color: $text-muted;
+    font-size: 0.8125rem;
+  }
+
+  .create-songs-path-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .create-songs-packs-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: $spacing-sm;
+  }
+
+  .create-songs-packs-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-sm;
+    font-size: 0.75rem;
+  }
+
+  .create-songs-link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: $primary-blue;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      color: $primary-blue-hover;
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+  }
+
+  .create-songs-link-sep {
+    color: $border-strong;
+    user-select: none;
+  }
+
+  .create-songs-pack-list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid $border-light;
+    border-radius: $border-radius-lg;
+    overflow: hidden;
+    background: $background-primary;
+  }
+
+  .create-songs-pack-group-sep {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    padding: $spacing-xs $spacing-md;
+    background: $header-bg;
+    border-top: 1px solid $border-light;
+    border-bottom: 1px solid $border-color;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: $text-muted;
+
+    &:first-child {
+      border-top: none;
+    }
+  }
+
+  .create-songs-pack-item {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-sm;
+    padding: $spacing-sm $spacing-md;
+    cursor: pointer;
+
+    & + .create-songs-pack-item {
+      border-top: 1px solid $border-color;
+    }
+
+    &:hover {
+      background: $background-muted;
+    }
+
+    input[type='checkbox'] {
+      margin: 0.18rem 0 0;
+      flex: none;
+      accent-color: $button-bg;
+      cursor: pointer;
+    }
+  }
+
+  .create-songs-pack-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+  }
+
+  .create-songs-pack-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-sm;
+  }
+
+  .create-songs-pack-name {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: $text-primary;
+  }
+
+  .create-songs-pack-count {
+    flex: none;
+    padding: 0.05rem 0.4rem;
+    border-radius: $border-radius-sm;
+    border: 1px solid $border-light;
+    background: $background-secondary;
+    color: $text-muted;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .create-songs-pack-desc {
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: $text-muted;
+  }
+
+  .create-songs-summary {
+    margin: $spacing-xs 0 0;
+    padding: $spacing-xs $spacing-sm;
+    border-radius: $border-radius-md;
+    background: $background-muted;
+    border: 1px solid $border-color;
+    color: $text-muted;
+    font-size: 0.78rem;
+    line-height: 1.45;
+
+    strong {
+      color: $text-primary;
+      font-weight: 600;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      padding: 0.02rem 0.25rem;
+      border-radius: $border-radius-sm;
+      background: $code-bg;
+      color: $text-primary;
+    }
+  }
+}

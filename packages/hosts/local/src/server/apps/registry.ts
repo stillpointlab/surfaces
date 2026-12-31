@@ -5,6 +5,7 @@
 // (`src/client/apps/registry.ts`).
 
 import { inventoryModule } from '@stillpointlab/inventory-app';
+import { songsModule } from '@stillpointlab/songs-app';
 import { referencesTo, tasksModule, validateTaskCardPath } from '@stillpointlab/tasks-app';
 
 import { nothingToResolve, readCardFile, readFile, scanReferences } from './host-ops';
@@ -13,7 +14,7 @@ import type { ServerHostOps } from './host-ops';
 import type { AnyAppModule, Failure } from '@stillpointlab/common-format/app';
 
 /** The modules a host runs when it is given none. */
-export const DEFAULT_APPS: readonly AnyAppModule[] = [inventoryModule, tasksModule];
+export const DEFAULT_APPS: readonly AnyAppModule[] = [inventoryModule, tasksModule, songsModule];
 
 /**
  * The host ops the server answers, by app id, then op type. Inventory's one

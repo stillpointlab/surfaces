@@ -25,16 +25,16 @@ export interface SongsStarterPacks {
   noteSets?: boolean;
 }
 
-/** Default starter packs enabled when flags are omitted. */
+/** Default starter packs enabled when flags are omitted (all 5 packs selected). */
 export const DEFAULT_SONGS_STARTER_PACKS: Required<SongsStarterPacks> = {
   triads: true,
-  caged: false,
-  cowboy: false,
-  hiddenUpper: false,
+  caged: true,
+  cowboy: true,
+  hiddenUpper: true,
   noteSets: true,
 };
 
-/** Resolve partial starter-pack flags against the spec defaults (triads + noteSets on). */
+/** Resolve partial starter-pack flags against the spec defaults (all 5 packs on). */
 export function resolveStarterPacks(packs?: SongsStarterPacks): Required<SongsStarterPacks> {
   return {
     triads: packs?.triads ?? DEFAULT_SONGS_STARTER_PACKS.triads,

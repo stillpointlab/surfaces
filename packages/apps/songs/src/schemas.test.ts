@@ -8,6 +8,7 @@ import {
   parseSongsManifest,
 } from './manifest.js';
 import {
+  STARTER_CAGED_VOICINGS,
   STARTER_COWBOY_VOICINGS,
   STARTER_HIDDEN_UPPER_VOICINGS,
   STARTER_NOTE_SETS,
@@ -282,7 +283,7 @@ describe('song YAML & session JSONL schemas', () => {
 });
 
 describe('starter library packs & planSongsCreate', () => {
-  it('defaults to triads + noteSets and seeds valid YAML when all 5 packs are selected', () => {
+  it('defaults to all 5 packs selected and seeds valid YAML for partial or full selections', () => {
     const defaultPlan = planSongsCreate({ title: 'My Repertoire' });
     expect(defaultPlan.ok).toBe(true);
     if (!defaultPlan.ok) return;
@@ -290,7 +291,32 @@ describe('starter library packs & planSongsCreate', () => {
     const chordsFile = defaultPlan.files.find((f) => f.path.endsWith('library/chords.yaml'))!;
     const chords = parseChordsFile(chordsFile.content);
     expect(chords.ok).toBe(true);
-    if (chords.ok) expect(chords.data.voicings).toHaveLength(STARTER_TRIAD_VOICINGS.length);
+    const totalStarterVoicings =
+      STARTER_TRIAD_VOICINGS.length +
+      STARTER_CAGED_VOICINGS.length +
+      STARTER_COWBOY_VOICINGS.length +
+      STARTER_HIDDEN_UPPER_VOICINGS.length;
+    if (chords.ok) expect(chords.data.voicings).toHaveLength(totalStarterVoicings);
+
+    const triadsOnlyPlan = planSongsCreate({
+      title: 'Minimal',
+      starterPacks: {
+        triads: true,
+        caged: false,
+        cowboy: false,
+        hiddenUpper: false,
+        noteSets: false,
+      },
+    });
+    expect(triadsOnlyPlan.ok).toBe(true);
+    if (triadsOnlyPlan.ok) {
+      const onlyChords = parseChordsFile(
+        triadsOnlyPlan.files.find((f) => f.path.endsWith('library/chords.yaml'))!.content
+      );
+      expect(onlyChords.ok).toBe(true);
+      if (onlyChords.ok)
+        expect(onlyChords.data.voicings).toHaveLength(STARTER_TRIAD_VOICINGS.length);
+    }
 
     const allPlan = planSongsCreate({
       folder: 'music/jazz',

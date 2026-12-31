@@ -4,6 +4,21 @@
   "description": "The songs app: jazz guitar repertoire, chordal voicings, scale/arpeggio note-sets, switch drills, licks bank, and practice logging over a manifest-mounted folder.",
   "license": "MIT",
   "type": "module",
+  "sideEffects": [
+    "./src/element/index.ts",
+    "./src/element/create.ts",
+    "./src/element/songs-create.ts",
+    "./src/element/songs-view.ts",
+    "./src/shell/index.ts",
+    "./src/shell/songs-app.ts",
+    "./dist/element.js",
+    "./dist/element.cjs",
+    "./dist/create-element.js",
+    "./dist/create-element.cjs",
+    "./dist/shell.js",
+    "./dist/shell.cjs",
+    "./dist/chunks/*"
+  ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -32,6 +47,21 @@
       "types": "./dist/create.d.ts",
       "import": "./dist/create.js",
       "require": "./dist/create.cjs"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "import": "./dist/element.js",
+      "require": "./dist/element.cjs"
+    },
+    "./create-element": {
+      "types": "./dist/create-element.d.ts",
+      "import": "./dist/create-element.js",
+      "require": "./dist/create-element.cjs"
+    },
+    "./shell": {
+      "types": "./dist/shell.d.ts",
+      "import": "./dist/shell.js",
+      "require": "./dist/shell.cjs"
     }
   },
   "files": [
@@ -40,11 +70,16 @@
   "scripts": {
     "gen:styles": "node ../../../tooling/gen-styles.ts .",
     "build": "npm run gen:styles && tsup",
-    "typecheck": "npm run gen:styles && tsc --noEmit",
+    "dev": "npm run gen:styles && vite --config ../../../tooling/harness/vite.config.ts",
+    "typecheck": "npm run gen:styles && tsc --noEmit && tsc --noEmit -p tsconfig.element.json",
     "test": "npm run gen:styles && vitest run"
   },
   "dependencies": {
+    "@stillpointlab/checkin-review-component": "*",
     "@stillpointlab/common-format": "*",
+    "@stillpointlab/modal-dialog-component": "*",
+    "@stillpointlab/pdf-format": "*",
+    "@stillpointlab/spl-icon-component": "*",
     "yaml": "^2.9.0",
     "zod": "^4.6.7"
   }
