@@ -48,3 +48,9 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
   Done 2026-12-31 in [context-manager#1490](https://github.com/stillpointlab/context-manager/pull/1490).
 - 2026-12-31: Context Manager's sanitizer (`src/shared/utils/sanitize.ts`) drops `<blockquote>`, so a
   quote in a card's preview shows there as a plain paragraph. It does so for all its Markdown.
+
+## Phase 4
+
+- 2026-12-31: when Context Manager's pin moves, name the three boards here with `label:` in their
+  `tasks.yaml` (the repository-wide one, the tasks app's and the songs app's). Before then, production
+  would show "unknown key 'label' is ignored" on each.

@@ -131,6 +131,14 @@ describe('projectTasksBoard', () => {
     expect(state!.manifestWarnings).toBeUndefined();
   });
 
+  it('carries the board’s own name on every view, and nothing without one', () => {
+    const named = snapshot({ [MANIFEST]: `${MANIFEST_TEXT}label: Songs\n`, [TASK]: card(null) });
+    expect(projectTasksBoard(named, PHASE)!.label).toBe('Songs');
+    expect(projectTasksStage(named, 1)!.label).toBe('Songs');
+    expect(projectTasksBacklog(named)!.label).toBe('Songs');
+    expect(projectTasksBoard(snapshot({}), PHASE)).not.toHaveProperty('label');
+  });
+
   it('a card with no column key sits in the default column', () => {
     const state = projectTasksBoard(snapshot({ [IDEA]: card(null) }), PHASE);
     expect(state!.cards[0].column).toBe('briefed');

@@ -28,7 +28,8 @@ export const TASKS_CHECKIN_WORDS: CheckinWords = {
 };
 
 /** The review's title to start with. */
-export const tasksCheckinTitle = (boardLabel: string): string => `Tasks check-in: ${boardLabel}`;
+export const tasksCheckinTitle = (boardLabel: string, appLabel = 'Tasks'): string =>
+  `${appLabel} check-in: ${boardLabel}`;
 
 /** The group of a row on a stage view: its phase, by the path's `stageN/phaseM/`, or the pool and config. */
 export function phaseGroupOf(path: string): string {

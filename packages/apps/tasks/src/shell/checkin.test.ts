@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { tasksCheckinFiles } from './checkin.js';
+import { tasksCheckinFiles, tasksCheckinTitle } from './checkin.js';
 
 import type { TaskBoardCheckinRequest } from '../element/task-board.js';
 import type { SharedTaskCard } from '../types.js';
@@ -100,5 +100,12 @@ describe('tasksCheckinFiles on a stage view', () => {
         headSha: 'e49ca2b',
       },
     });
+  });
+});
+
+describe('tasksCheckinTitle', () => {
+  it('names the board by its manifest’s name, else as Tasks', () => {
+    expect(tasksCheckinTitle('Stage 3')).toBe('Tasks check-in: Stage 3');
+    expect(tasksCheckinTitle('Stage 3', 'Songs')).toBe('Songs check-in: Stage 3');
   });
 });

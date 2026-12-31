@@ -336,6 +336,11 @@ describe('tasksPages', () => {
     expect(backlogPage.title(null)).toBe('Tasks');
     expect(landing.title(board)).toBe('Stage 3 — Phase 6 — Tasks');
     expect(landing.title(null)).toBe('Tasks');
+
+    // A board with a name of its own goes by it.
+    expect(phasePage.title({ ...board, label: 'Songs' })).toBe('Stage 3 — Phase 6 — Songs');
+    expect(stagePage.title({ ...stage, label: 'Songs' })).toBe('Stage 3 — Songs');
+    expect(backlogPage.title({ ...pool, label: 'Songs' })).toBe('Backlog — Songs');
   });
 
   it('are not found when a view has nothing to project', () => {

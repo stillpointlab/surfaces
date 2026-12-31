@@ -541,7 +541,7 @@ line first said 50 and 13; a recount from the log corrected it.)
   and [Context Manager on the runner](../../tasks/unassigned/seeds/context-manager-on-the-runner.md).
   Two older seeds grew: the review's length limits (a pass over its display) and stranded
   references (a path a card only passed through). A seed for [a Tasks app's
-  title](../../../packages/apps/tasks/docs/tasks/unassigned/seeds/a-title-for-a-tasks-app.md) came from Context Manager's
+  title](../../../packages/apps/tasks/docs/tasks/stage1/phase4/seeds/a-title-for-a-tasks-app.md) came from Context Manager's
   stage 8 ([#162](https://github.com/stillpointlab/surfaces/pull/162)).
 - **In Context Manager:**
   - the pin moves once, to `452cba4`, with everything above (context-manager#1272);

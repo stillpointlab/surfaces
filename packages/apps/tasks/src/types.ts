@@ -95,6 +95,8 @@ export interface SharedTasksManifestColumn {
  */
 export interface SharedTasksManifest {
   version: 1;
+  /** The board's own name, which tells it from another; a host shows "Tasks" without one. */
+  label?: string;
   columns: SharedTasksManifestColumn[];
   /** Frontmatter key holding a task's column id. */
   frontmatterKey: 'column' | 'status';
@@ -226,6 +228,8 @@ export interface SharedTaskHousekeepingFile {
 
 /** Everything the stage view needs: phases as rows + the shared pool. */
 export interface SharedTaskStageState {
+  /** The board's own name (`label:` in `tasks.yaml`), when it has one. */
+  label?: string;
   stage: number;
   columns: SharedTasksManifestColumn[];
   /** The manifest's resolved kind registry (badges, labels, display order). */
@@ -248,6 +252,8 @@ export interface SharedTaskStageState {
 
 /** Everything the backlog page (`/backlog`) needs to render the global unassigned pool. */
 export interface SharedTaskBacklogState {
+  /** The board's own name (`label:` in `tasks.yaml`), when it has one. */
+  label?: string;
   /** The global backlog pool: ordered unassigned cards and any `orderWarning`. */
   pool: SharedTaskPoolState;
   columns: SharedTasksManifestColumn[];
@@ -269,6 +275,8 @@ export interface SharedTaskBacklogState {
 
 /** Everything the board page needs to render one phase board. */
 export interface SharedTaskBoardState {
+  /** The board's own name (`label:` in `tasks.yaml`), when it has one. */
+  label?: string;
   board: SharedTaskBoardDescriptor;
   columns: SharedTasksManifestColumn[];
   /** Board cards, imported and tracked alike (ADR-0023). */

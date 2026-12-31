@@ -1,4 +1,5 @@
 ---
+column: todo
 title: 'Related tasks'
 tags: [code, apps]
 created: 2026-08-11T22:06:12-07:00

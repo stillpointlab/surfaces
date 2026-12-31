@@ -49,6 +49,17 @@ describe('parseTasksManifest', () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it('reads the board’s own name, and needs none', () => {
+    const named = parseTasksManifest(`${VALID_MANIFEST}label: ' Tasks app '\n`);
+    expect(named.ok && named.manifest.label).toBe('Tasks app');
+    expect(named.ok && named.warnings).toEqual([]);
+
+    const unnamed = parseTasksManifest(VALID_MANIFEST);
+    expect(unnamed.ok && unnamed.manifest).not.toHaveProperty('label');
+
+    expect(parseTasksManifest(`${VALID_MANIFEST}label: ''\n`).ok).toBe(false);
+  });
+
   it('honors explicit frontmatterKey and defaultColumn', () => {
     const result = parseTasksManifest(`${VALID_MANIFEST}
 frontmatterKey: status

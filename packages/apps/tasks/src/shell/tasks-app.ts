@@ -21,7 +21,8 @@
  * Check-in is the shell's too: it holds one `<checkin-review>`, takes the
  * board's `checkin-request` (or the top-bar Check in click), and opens the
  * review on the request's cards, order file and housekeeping, grouped by phase
- * on a stage view, titled "Tasks check-in: <board>".
+ * on a stage view, titled "Tasks check-in: <board>", or with the name in the
+ * manifest in place of "Tasks".
  */
 import '@stillpointlab/checkin-review-component';
 import '@stillpointlab/modal-dialog-component';
@@ -819,6 +820,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     const input = this.input;
     if (!this.bar || !input) return;
     const { back, location } = input;
+    const label = (input.state as { label?: unknown } | null)?.label;
     const body = bodyOf(viewOf(input));
     const canSettings = body === 'board' || body === 'stage' || body === 'pool';
     const changed = this.topBarChangedCount;
@@ -836,6 +838,11 @@ export class TasksApp extends HTMLElement implements AppShellElement {
               : ''
           }
           <spl-icon icon-name="task" data-size="medium" data-padding="none" aria-hidden="true" inert></spl-icon>
+          ${
+            typeof label === 'string' && label !== ''
+              ? html`<span class="tasks-topbar-title" title="${label}">${label}</span>`
+              : ''
+          }
           ${
             typeof location === 'string' && location !== ''
               ? html`<span class="task-board-repo" title="${location}">${location}</span>`
@@ -1554,7 +1561,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     this.review.open({
       files: tasksCheckinFiles(request),
       words: input.checkin?.words ?? TASKS_CHECKIN_WORDS,
-      title: tasksCheckinTitle(request.boardLabel),
+      title: tasksCheckinTitle(request.boardLabel, request.appLabel),
       context: checkinContextOf(request),
       loadDiff: (path) => this.loadCheckinDiff(path),
       ...(openPrs !== undefined ? { openPrs } : {}),

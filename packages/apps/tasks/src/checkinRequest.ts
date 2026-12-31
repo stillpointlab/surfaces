@@ -14,6 +14,8 @@ import type {
 export interface TaskBoardCheckinRequest {
   boardPath: string;
   boardLabel: string;
+  /** The board's own name in its manifest, when it has one. */
+  appLabel?: string;
   /** Set on the stage view: check-in scope is every phase of the stage. */
   stage: number | null;
   /** Changed cards as the state carries them (never tracked ones: they have no local work). */
@@ -53,6 +55,7 @@ export function checkinRequestOf(
     boardPath: view === 'pool' ? (pool?.path ?? '') : (board?.board.path ?? ''),
     boardLabel: view === 'pool' ? 'Backlog' : (board?.board.label ?? `Stage ${stage?.stage}`),
     stage: stage?.stage ?? null,
+    ...(state.label !== undefined ? { appLabel: state.label } : {}),
     cards,
     orderFile: pool?.order?.changed === true ? { path: pool.orderPath } : null,
     housekeeping: state.housekeeping ?? [],

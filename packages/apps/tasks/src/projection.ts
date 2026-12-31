@@ -342,6 +342,10 @@ export function projectResolvedCard(
 
 const byPath = (a: { path: string }, b: { path: string }): number => a.path.localeCompare(b.path);
 
+/** The manifest's name for the board, as a state carries it. */
+const labelOf = (manifest: SharedTasksManifest): { label?: string } =>
+  manifest.label === undefined ? {} : { label: manifest.label };
+
 /** One phase board from a resolved instance; `null` for a path that is no board. */
 export function projectResolvedBoard(
   snapshot: TasksSnapshot,
@@ -357,6 +361,7 @@ export function projectResolvedBoard(
   if (!board) return null;
   const { manifest, manifestWarnings } = tasks;
   return {
+    ...labelOf(manifest),
     board,
     columns: manifest.columns,
     cards: projectCards(snapshot, tasks, board, 'board', facts).sort(byPath),
@@ -384,6 +389,7 @@ export function projectResolvedStage(
   if (boards.length === 0) return null;
   const { manifest, manifestWarnings } = tasks;
   return {
+    ...labelOf(manifest),
     stage,
     columns: manifest.columns,
     kinds: manifest.kinds,
@@ -411,6 +417,7 @@ export function projectResolvedBacklog(
 ): SharedTaskBacklogState {
   const { manifest, manifestWarnings } = tasks;
   return {
+    ...labelOf(manifest),
     pool: projectTasksPool(snapshot, tasks, facts),
     columns: manifest.columns,
     defaultColumn: manifest.defaultColumn,

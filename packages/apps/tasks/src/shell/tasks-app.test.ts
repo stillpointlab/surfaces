@@ -508,6 +508,17 @@ describe('<spl-tasks-app> views and merged header', () => {
     expect(el.querySelector('.tasks-refresh')).not.toBeNull();
   });
 
+  it('shows the board’s own name before the location, and no name for a board without one', () => {
+    const el = mountShell(boardInput());
+    expect(el.querySelector('.tasks-topbar-title')).toBeNull();
+
+    const { state } = boardInput();
+    el.setState(boardInput({ state: { ...state, label: 'Songs <app>' } }));
+    const title = el.querySelector('.tasks-topbar-title')!;
+    expect(title.textContent).toBe('Songs <app>');
+    expect(title.nextElementSibling?.className).toBe('task-board-repo');
+  });
+
   it('keeps its board across states of one view, and makes a new one for another view', () => {
     const el = mountShell(boardInput());
     const board = boardOf(el);
