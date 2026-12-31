@@ -144,6 +144,16 @@ spl-tasks-nav {
 .tasks-nav-dialogs {
   display: contents;
 
+  .close-reminder {
+    margin: $spacing-xs 0 $spacing-sm;
+    padding-left: $spacing-lg;
+    font-size: 0.85rem;
+
+    a {
+      color: $info-color;
+    }
+  }
+
   .checkin-files {
     margin: $spacing-sm 0;
     padding-left: 0;

@@ -312,6 +312,54 @@ describe('closing a phase or stage', () => {
     );
   });
 
+  const reminders = (el: TasksNav): string[] =>
+    [...el.querySelectorAll('#close-reminder li')].map((li) => li.textContent!.trim());
+
+  it('reminds of the changelog and the tag on a board that keeps no documents', async () => {
+    const el = mount();
+    answerNext(ok({ cards: CARDS }));
+    await el.openClose('phase');
+    expect(reminders(el)).toEqual([
+      'Bring the changelog up to this phase.',
+      "Tag the phase's last merge.",
+    ]);
+    expect(el.querySelector('#close-reminder a')).toBeNull();
+  });
+
+  it('links the stage’s documents, the reflections for a stage’s close only', async () => {
+    const path = 'docs/tasks/stage3/phase7/changelogs/log.md';
+    const documents = [
+      { kind: 'changelog', cards: [{ path, title: 'Stage 3 changelog' }] },
+      { kind: 'followup', cards: [] },
+      { kind: 'reflection', cards: [{ path: 'r.md', title: 'Stage 3 reflections' }] },
+    ];
+    const el = mount();
+    el.links = { ...el.links!, card: (stage, card) => `#${stage}/${card}` };
+    answerNext(ok({ cards: CARDS, documents }));
+    await el.openClose('phase');
+    expect(reminders(el)).toEqual([
+      'Bring the changelog up to this phase: Stage 3 changelog',
+      'Log what was put off: no card in stage 3 yet',
+      "Tag the phase's last merge.",
+    ]);
+    const link = el.querySelector<HTMLAnchorElement>('#close-reminder a')!;
+    expect(link.getAttribute('href')).toBe(`#3/${path}`);
+
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }));
+    expect(isOpen(el)).toBe(true);
+    link.click();
+    expect(isOpen(el)).toBe(false);
+
+    answerNext(ok({ cards: CARDS, documents }));
+    await el.openClose('stage');
+    expect(reminders(el)).toEqual([
+      'Bring the changelog up to this stage: Stage 3 changelog',
+      'Log what was put off: no card in stage 3 yet',
+      'Write the reflections: Stage 3 reflections',
+      "Tag the stage's last merge.",
+    ]);
+  });
+
   it('a candidates refusal shows in the list', async () => {
     const el = mount();
     answerNext(fail('NOT_FOUND', 'gone'));

@@ -1,6 +1,7 @@
 // The ops the task board and the tab strip ask their host for, by type: what an
 // element sends and what it expects back. DOM-free, so the app module and a
 // host's server can name them; the elements re-export them.
+import type { StageDocuments } from './stageDocuments.js';
 import type {
   SharedTaskCard,
   SharedTaskManifestEditOp,
@@ -90,8 +91,14 @@ export type TasksNavOps = {
   };
   /** Point `tasks.yaml`'s `current:` at a phase. */
   'set-current': { op: { stage: number; phase: number }; reply: object };
-  /** Every card on a phase's board, for the close dialog to offer. */
-  'close-candidates': { op: { path: string }; reply: { cards: TasksNavCloseCandidate[] } };
+  /**
+   * Every card on a phase's board, for the close dialog to offer, and the documents of
+   * its stage for the dialog to link to, when the manifest declares kinds for them.
+   */
+  'close-candidates': {
+    op: { path: string };
+    reply: { cards: TasksNavCloseCandidate[]; documents?: StageDocuments[] };
+  };
   /** Close the pointer phase or stage, bringing the named cards along. */
   close: {
     op: { kind: 'phase' | 'stage'; paths: string[] };

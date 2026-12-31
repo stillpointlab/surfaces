@@ -18,6 +18,7 @@ import { html, render } from '@stillpointlab/common-format/html';
 import { navStyles } from './nav.styles';
 
 import type { TasksNavCloseCandidate, TasksNavOps } from '../elementOps.js';
+import type { StageDocumentKind, StageDocuments } from '../stageDocuments.js';
 import type { SharedTasksNav } from '../types.js';
 import type { AppElement } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
@@ -56,6 +57,8 @@ export interface TasksNavLinks {
   backlog(): string;
   /** A board from the "Boards…" bucket, by its folder path. */
   board(path: string): string;
+  /** A stage's page with one of its cards open; without it the close dialog's cards are text. */
+  card?(stage: number, path: string): string;
 }
 
 export type { TasksNavCloseCandidate, TasksNavOps };
@@ -77,6 +80,8 @@ const closeDialogHtml = (): SafeHtml => html`
     <p id="close-summary"></p>
     <p class="checkin-help">Unfinished cards to bring along (uncheck to leave them behind):</p>
     <ul id="close-cards" class="checkin-files"></ul>
+    <p class="checkin-help">Not done by closing:</p>
+    <ul id="close-reminder" class="close-reminder"></ul>
     <p class="form-help">
       Everything stays local (pointer edit, folder creation, card moves) until you check it in.
     </p>
@@ -280,6 +285,12 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
 
   private handleClick = (event: Event): void => {
     const target = event.target as HTMLElement;
+    // A link followed from the dialog takes the page to the card; one opened beside it does not.
+    if (target.closest('.close-reminder a') && !(event as MouseEvent).metaKey) {
+      const { ctrlKey, shiftKey, altKey } = event as MouseEvent;
+      if (!ctrlKey && !shiftKey && !altKey) this.closeDialog?.close();
+      return;
+    }
     const button = target.closest<HTMLButtonElement>('button');
     if (!button || !this.state || button.closest('.tasks-nav-dialogs')) return;
     if (button.classList.contains('tasks-new-stage')) {
@@ -406,7 +417,43 @@ export class TasksNav extends HTMLElement implements AppElement<TasksNavState> {
             )}`
       );
     }
+    render(
+      dialog.querySelector<HTMLElement>('#close-reminder')!,
+      this.reminderHtml(kind, pointer.stage, res.ok ? res.documents : undefined)
+    );
     dialog.open();
+  }
+
+  /**
+   * What a close leaves to the person: the stage's documents, linked when the board
+   * keeps them as cards, and the tag. The reflections are a stage's, not a phase's.
+   */
+  private reminderHtml(
+    kind: 'phase' | 'stage',
+    stage: number,
+    documents: readonly StageDocuments[] = []
+  ): SafeHtml {
+    const changelog = `Bring the changelog up to this ${kind}`;
+    const words: Record<StageDocumentKind, string> = {
+      changelog,
+      followup: 'Log what was put off',
+      reflection: 'Write the reflections',
+    };
+    const cardsHtml = (cards: StageDocuments['cards']): SafeHtml =>
+      cards.length === 0
+        ? html`no card in stage ${String(stage)} yet`
+        : html`${cards.map((card, index) => {
+            const href = this.links?.card?.(stage, card.path);
+            const separator = index > 0 ? ', ' : '';
+            return href === undefined
+              ? html`${separator}${card.title}`
+              : html`${separator}<a href="${href}">${card.title}</a>`;
+          })}`;
+    const listed = documents.filter((entry) => kind === 'stage' || entry.kind !== 'reflection');
+    const hasChangelog = listed.some((entry) => entry.kind === 'changelog');
+    return html`${hasChangelog ? html`` : html`<li>${changelog}.</li>`}${listed.map(
+      (entry) => html`<li>${words[entry.kind]}: ${cardsHtml(entry.cards)}</li>`
+    )}<li>Tag the ${kind}'s last merge.</li>`;
   }
 
   private confirmClose(): void {

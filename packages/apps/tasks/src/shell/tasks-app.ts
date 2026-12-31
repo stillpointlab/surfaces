@@ -59,6 +59,7 @@ import { FILTER_CHANGE_EVENT, PHASE_FILTER_CHANGE_EVENT } from '../element/tag-f
 import { BOARD_SUMMARY_EVENT, CLOSE_REQUEST_EVENT } from '../element/task-board.js';
 import { BACKLOG_SUMMARY_EVENT } from '../element/tasks-backlog.js';
 import { TASKS_SHELL_OPS } from '../elementOps.js';
+import { declaredDocumentKinds, stageDocumentsOf } from '../stageDocuments.js';
 import { emptyTagFilter, UNTAGGED_TAG } from '../tagFilter.js';
 
 import {
@@ -104,6 +105,7 @@ import type {
 import type { TaskBacklogSummary, TasksBacklog } from '../element/tasks-backlog.js';
 import type { TasksNav } from '../element/tasks-nav.js';
 import type { TaskBoardOps } from '../elementOps.js';
+import type { StageDocuments } from '../stageDocuments.js';
 import type { TagFilterGroup } from '../tagFilter.js';
 import type {
   SharedTaskBacklogState,
@@ -1527,13 +1529,37 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     if (!state || !Array.isArray(state.cards)) {
       return fail('TASKS_BOARD_NOT_FOUND', `There is no board at ${path}`);
     }
+    const documents = await this.readStageDocuments(state);
     return ok({
       cards: state.cards.map((card) => ({
         path: card.path,
         title: card.frontmatterTitle ?? card.title,
         column: card.column,
       })),
+      ...(documents ? { documents } : {}),
     });
+  }
+
+  /**
+   * The documents of a phase's stage, or `null` when its manifest declares no kind
+   * for them. A stage that cannot be read is `null` too: a close needs no documents.
+   */
+  private async readStageDocuments(
+    state: Partial<SharedTaskBoardState>
+  ): Promise<StageDocuments[] | null> {
+    const kinds = declaredDocumentKinds(state.kinds);
+    const stage = state.board?.stage;
+    if (kinds.length === 0 || stage === undefined) return null;
+    const res = await requestOp<AppShellOps, 'project'>(this, {
+      type: 'project',
+      view: { type: 'stage', stage },
+    });
+    const phases = res.ok ? (res.state as Partial<SharedTaskStageState> | null)?.phases : null;
+    if (!Array.isArray(phases)) return null;
+    return stageDocumentsOf(
+      kinds,
+      phases.flatMap((phase) => phase.cards)
+    );
   }
 
   // ---- Check-in ----------------------------------------------------------------------

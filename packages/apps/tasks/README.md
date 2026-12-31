@@ -270,15 +270,15 @@ places it.
   draws. Without one the card shows the plain `excerpt`. A link to the web opens in a new tab; any other
   link, and any other picture, is shown as its text.
 - **Links in.** `links: TasksNavLinks` gives `stage(n)`, `phase(n, m)`, `backlog()` and
-  `board(path)`; without them stage names render as text.
+  `board(path)`, and optionally `card(stage, path)`; without them stage names render as text.
 - **Ops out:**
 
-  | Op                   | Fields           | Reply                                           |
-  | -------------------- | ---------------- | ----------------------------------------------- |
-  | `create-stage-phase` | `kind`, `stage?` | `{ stage, phase }`                              |
-  | `set-current`        | `stage`, `phase` | `{}`                                            |
-  | `close-candidates`   | `path`           | `{ cards: [{ path, title, column }] }`          |
-  | `close`              | `kind`, `paths`  | `{ target: { stage, phase }, moved, created? }` |
+  | Op                   | Fields           | Reply                                              |
+  | -------------------- | ---------------- | -------------------------------------------------- |
+  | `create-stage-phase` | `kind`, `stage?` | `{ stage, phase }`                                 |
+  | `set-current`        | `stage`, `phase` | `{}`                                               |
+  | `close-candidates`   | `path`           | `{ cards: [{ path, title, column }], documents? }` |
+  | `close`              | `kind`, `paths`  | `{ target: { stage, phase }, moved, created? }`    |
 
 - **Requests:** `navigate { href }` (a phase or board chosen, or one just created or closed to;
   cancelable, so a host that goes there claims it with `preventDefault()`),
@@ -286,6 +286,9 @@ places it.
   answered with `options-menu-select` (`close-phase` or `close-stage`) on the strip.
 - **The close dialog** comes with it: a `<modal-dialog id="close-dialog">` listing the pointer
   phase's cards outside the done column, all checked, and asking `close` with the checked paths.
+  Below them it reminds of what a close does not do: the changelog and the tag. Where the reply has
+  `documents` (`[{ kind, cards: [{ path, title }] }]`) it links to the stage's `changelog`, `followup`
+  and, for a stage's close, `reflection` cards, through the optional `links.card(stage, path)`.
   It is kept attached while the strip re-renders.
 
 In the harness (`npm run dev`, "tasks"), every fixture runs on the core: the harness's memory host
@@ -329,7 +332,8 @@ and lays them out under its top bar, in light DOM.
   view on screen for `reorder-pool`, whose reply is that view's pool.
 - **Ops.** The elements' ops bubble through to the host, except two the shell answers itself
   through `project`: `refresh-stage` (the stage view) and `close-candidates` (the board at the
-  path, as `{ path, title, column }`). It claims them before a listener on the shell sees them,
+  path, as `{ path, title, column }`, and with it the stage's documents when the manifest declares
+  kinds for them). It claims them before a listener on the shell sees them,
   so a host that mounts the shell answers neither. Its own are `project`, `refresh` and
   `checkin` (`AppShellOps`).
 - **Check-in is the shell's.** It holds one `<checkin-review>`
@@ -488,6 +492,9 @@ Each `kinds:` entry needs only an `id`:
 | `dir`       | the id plus `s`       | The kind's folder inside a board and the pool.                                                         |
 | `creatable` | `true`                | Whether boards offer it: in "+ New task", or as "+ New <kind>" when it has a template.                 |
 | `template`  | none                  | Path of the new-card template, relative to the manifest's folder (no leading `/` or `..`); must exist. |
+
+The kinds `changelog`, `followup` and `reflection` are known by id: a stage's own documents, which the
+close dialog links to. A board that wants them declares them; none is built in.
 
 A creatable kind without a template creates cards from a frontmatter stub (title and default
 column). Without a `kinds:` block, the built-in kinds are spike, brief, spec (not creatable), review

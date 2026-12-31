@@ -766,6 +766,40 @@ describe('<spl-tasks-app> claims two ops', () => {
     ]);
   });
 
+  it('adds the stage’s documents to close-candidates when the manifest has kinds for them', async () => {
+    const board = structuredClone(BOARD_STATE);
+    const stage = structuredClone(STAGE_STATE);
+    const kind = (id: string) => ({ ...board.kinds![0]!, id, dir: `${id}s` });
+    board.kinds = [...board.kinds!, kind('followup'), kind('changelog')];
+    const log = { ...board.cards[0]!, path: 'docs/log.md', kind: 'changelog' };
+    log.frontmatterTitle = 'The log';
+    stage.phases.at(-1)!.cards.push(log);
+    let stageRead = true;
+    const el = mountShell(boardInput());
+    attachHost(el, snapshotOf(), {
+      project: (view) => {
+        if ((view as { type: string }).type === 'board') return ok({ state: board });
+        return stageRead ? ok({ state: stage }) : fail('READ_FAILED', 'No');
+      },
+    });
+    const ask = () =>
+      requestOp<TasksElementOps, 'close-candidates'>(stripOf(el), {
+        type: 'close-candidates',
+        path: BOARD,
+      });
+    expect(await ask()).toMatchObject({
+      ok: true,
+      documents: [
+        { kind: 'changelog', cards: [{ path: 'docs/log.md', title: 'The log' }] },
+        { kind: 'followup', cards: [] },
+      ],
+    });
+    stageRead = false;
+    const reply = await ask();
+    expect(reply.ok).toBe(true);
+    expect(reply).not.toHaveProperty('documents');
+  });
+
   it('opens the close dialog with unfinished cards from a phase row ⋯ menu', async () => {
     const el = mountShell(stageInput());
     attachHost(el, snapshotOf());
