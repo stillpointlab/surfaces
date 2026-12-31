@@ -1020,11 +1020,11 @@ describe('related cards', () => {
     expect(listOf(el).querySelector('summary')!.textContent).toBe('Related (2)');
 
     listOf(el).querySelector('summary')!.click();
-    el.tagFilter = el.tagFilter;
+    el.navContext = NAV_CONTEXT;
     expect(el.querySelector(sel(12))!.classList.contains('is-expanded')).toBe(true);
     expect(listOf(el).open).toBe(true);
     listOf(el).querySelector('summary')!.click();
-    el.tagFilter = el.tagFilter;
+    el.navContext = NAV_CONTEXT;
     expect(listOf(el).open).toBe(false);
   });
 
