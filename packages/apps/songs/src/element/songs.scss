@@ -1091,7 +1091,429 @@ table.songs-matrix {
   padding: $spacing-md;
 }
 
-// ---- Placeholder panels (Practice & Exercises until Phase 4) ---------------
+// ---- Exercises (Transitions, Switch Drills, Licks Bank) & Practice ---------
+
+.songs-ex-stack {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.songs-ex-pad {
+  padding: $spacing-sm $spacing-md;
+}
+
+.songs-ex-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+
+.songs-section-title {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.songs-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.songs-full-width {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.songs-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.songs-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  font-size: 0.8rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.songs-check-pill {
+  user-select: none;
+}
+
+.songs-gravity-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+
+  @media (max-width: 820px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.songs-gravity-card {
+  padding: $spacing-xs $spacing-sm;
+  border: 1px solid $border-light;
+  border-radius: $border-radius-md;
+  background: $background-secondary;
+}
+
+.songs-gravity-chord {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.songs-tr-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 2.2fr);
+  gap: $spacing-sm;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.songs-tr-song-list {
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.songs-tr-song-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-xs;
+  padding: $spacing-xs $spacing-sm;
+  border-top: 1px solid $border-color;
+
+  &:first-child {
+    border-top: none;
+  }
+
+  &[data-checked='false'] {
+    opacity: 0.6;
+  }
+}
+
+.songs-tr-song-label {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-width: 0;
+  flex: 1 1 auto;
+  cursor: pointer;
+}
+
+.songs-tr-song-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.songs-tr-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  padding: $spacing-xs $spacing-sm;
+}
+
+.songs-tr-card {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.songs-tr-chord-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.songs-tr-chord-step {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.songs-tr-chord-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: $spacing-xs $spacing-sm;
+  border: 1px solid $border-light;
+  border-radius: $border-radius-md;
+  background: $background-secondary;
+}
+
+// Switch Drills sequence builder, stacked fret-zone rows, Shift -> Switch
+.songs-chip-builder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.songs-control-label {
+  font-size: 0.8rem;
+}
+
+.songs-seq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.songs-seq-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem 0.45rem;
+  border: 1px solid $border-light;
+  border-radius: $border-radius-md;
+  background: $background-secondary;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.songs-chip-del {
+  background: none;
+  border: none;
+  padding: 0 0.1rem;
+  color: $text-muted;
+  font: inherit;
+  cursor: pointer;
+  line-height: 1;
+
+  &:hover {
+    color: $text-primary;
+  }
+}
+
+.songs-chip-add {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+
+  .songs-input {
+    width: 11rem;
+  }
+}
+
+.songs-sw-context-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  padding-top: $spacing-xs;
+  border-top: 1px solid $border-color;
+}
+
+.songs-badge-strong {
+  color: $text-primary;
+  font-weight: 600;
+}
+
+.songs-sw-display-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  padding-top: $spacing-xs;
+  border-top: 1px solid $border-color;
+}
+
+.songs-tone-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  font-size: 0.76rem;
+  color: $text-muted;
+}
+
+.songs-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.songs-legend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+
+.songs-legend-root {
+  background: $error-color;
+}
+
+.songs-legend-third {
+  background: $primary-blue;
+}
+
+.songs-legend-fifth {
+  background: $success-color;
+}
+
+.songs-legend-ghost {
+  background: $background-primary;
+  border: 1.5px dashed $text-primary;
+}
+
+.songs-drill-row-scroll {
+  padding: $spacing-sm;
+  overflow-x: auto;
+}
+
+.songs-drill-row-strip {
+  display: flex;
+  align-items: stretch;
+  gap: $spacing-sm;
+  min-width: max-content;
+}
+
+.songs-drill-step-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.songs-drill-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-xs;
+  min-width: 148px;
+  padding: $spacing-sm;
+  border: 1px solid $border-light;
+  border-radius: $border-radius-md;
+  background: $background-secondary;
+}
+
+.songs-drill-arrow {
+  color: $text-muted;
+  font-weight: 700;
+}
+
+.songs-lick-grid-compact {
+  padding: 0;
+}
+
+.songs-lick-grid-flush {
+  padding: 0;
+}
+
+// Standalone Practice tab
+.songs-practice-helper-head {
+  padding-bottom: $spacing-xs;
+  border-bottom: 1px solid $border-color;
+}
+
+.songs-practice-blocks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $spacing-sm;
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.songs-practice-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  padding: $spacing-sm;
+  border: 1px solid $border-light;
+  border-radius: $border-radius-md;
+  background: $background-secondary;
+}
+
+.songs-practice-grid2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: $spacing-xs;
+}
+
+.songs-practice-grid3 {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.9fr);
+  gap: $spacing-xs;
+}
+
+.songs-inline-unit {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.songs-practice-block-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-xs;
+  padding-top: $spacing-xs;
+  border-top: 1px solid $border-color;
+}
+
+.songs-jsonl-preview {
+  margin: 0;
+  padding: $spacing-sm $spacing-md;
+  background: $code-bg;
+  border-bottom: 1px solid $border-light;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+  color: $text-secondary;
+  overflow-x: auto;
+  line-height: 1.45;
+}
+
+.songs-session-pill {
+  display: inline-block;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  border: 1px solid $border-light;
+  background: $background-secondary;
+  color: $text-secondary;
+
+  &[data-type='song'] {
+    background: $info-bg;
+    color: $info-color;
+    border-color: $info-color;
+  }
+
+  &[data-type='drill'] {
+    background: $success-bg;
+    color: $success-color;
+    border-color: $success-color;
+  }
+
+  &[data-type='lick'] {
+    background: $warning-bg;
+    color: $warning-color;
+    border-color: $warning-border;
+  }
+}
+
+// ---- Empty / status panels -------------------------------------------------
 
 .songs-placeholder {
   padding: $spacing-xl;

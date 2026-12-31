@@ -31,45 +31,72 @@ import {
 import { FLAT_NOTES, parseKey, prettyAccidentals, transposePc } from '../theory/pitch.js';
 
 import {
+  buildEffectiveSongInputs,
+  chordTokenToDrillChord,
+  DRILL_ZONE_ORDER,
+  formatSwitchSequence,
+  parseProgressionToDrillChords,
+  renderExercisesLicksBank,
+  renderExercisesSwitchDrills,
+  renderExercisesTransitions,
+  transitionToSwitchChords,
+} from './exercises.js';
+import {
   openCreateChordModal,
   openCreateLickModal,
   openCreateNoteSetModal,
   openCreateSongModal,
   openSlotPickerModal,
 } from './modals.js';
+import {
+  filterPracticeSessions,
+  renderPracticeTab,
+  SONG_PRACTICE_FOCUSES,
+  sumPracticeMinutes,
+} from './practice.js';
 import { songsStyles } from './songs.styles';
 import { renderRhythmStaffSvg, renderVerticalFretboardSvg } from './svg.js';
 import { CHECKIN_REQUEST_EVENT, NOTIFICATION_EVENT } from './types.js';
 import { renderYouTubePlayer, safeExternalUrl } from './youtube.js';
 
 import type { SongsElementOps } from '../core.js';
+import type { SongTransitionInput } from '../theory/transitions.js';
 import type {
   CanonicalChordQuality,
   ChartSlotToken,
   FretZoneKey,
   FretboardPoint,
   GuitarStringNumber,
+  HarmonicRhythmFilter,
   LibraryNoteSet,
   LibraryVoicing,
+  PracticeFluency,
+  PracticeSessionEntry,
   ResolvedChartBar,
   SharedSongsSongState,
   SharedSongsSongSummary,
   SharedSongsSpace,
+  SharedTransition,
   SongArrangement,
   SongReference,
   SongSlotOverride,
   SongsCapabilityGroup,
   SongsVoicingCategory,
+  TransitionMatchLevel,
 } from '../types.js';
 import type {
   SongsColorBasis,
   SongsDisplayMode,
+  SongsExercisesSubTab,
   SongsFullPane,
   SongsLibrarySubTab,
   SongsLinks,
   SongsLyricsMode,
   SongsNavSection,
+  SongsPracticeLogFilter,
   SongsZoomLevel,
+  SwitchDrillChord,
+  SwitchDrillPattern,
 } from './types.js';
 import type { AppElement } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
@@ -132,6 +159,14 @@ function parseStringSet(
   return [1, 2, 3];
 }
 
+function todayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export class SongsView extends HTMLElement implements AppElement<SongsViewState | null> {
   links: SongsLinks = {
     space: () => '#',
@@ -145,9 +180,52 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
   // Navigation & Spreadsheet UI state
   private nav: SongsNavSection = 'repertoire';
   private libraryTab: SongsLibrarySubTab = 'chords';
+  private exercisesTab: SongsExercisesSubTab = 'transitions';
   private repSearch = '';
   private sortCol: SortColumn = 'title';
   private sortAsc = true;
+
+  // Exercises -> Transitions UI state
+  private exTrInitialized = false;
+  private exTrSelectedSlugs = new Set<string>();
+  private exTrKeyOverrides: Record<string, string> = {};
+  private exTrIncludeVariations = true;
+  private exTrMatchLevel: TransitionMatchLevel = 'exact';
+  private exTrPace: HarmonicRhythmFilter = 'all';
+  private exTrSpan: 2 | 3 | 4 = 4;
+  private lastTransitions: SharedTransition[] = [];
+  private lastEffectiveSongs: SongTransitionInput[] = [];
+
+  // Exercises -> Switch Drills UI state
+  private exSwChords: SwitchDrillChord[] = parseProgressionToDrillChords('Am7 Dm7 G7 Cmaj7');
+  private exSwOriginLabel = 'Template: vi–ii–V–I (C)';
+  private exSwPattern: SwitchDrillPattern = 'stay';
+  private exSwShowVoicing = true;
+  private exSwShowArp = true;
+  private exSwShowScale = true;
+  private exSwVoicingGroup = 'song';
+  private exSwDisplayMode: SongsDisplayMode = 'chord_tones';
+  private exSwActiveZones = new Set<FretZoneKey>(['0-4', '4-7', '7-10']);
+
+  // Exercises -> Licks Bank UI state
+  private exLickTag = 'all';
+  private exLickKey = 'all';
+  private exLickSearch = '';
+
+  // Practice tab UI state
+  private prLogFilter: SongsPracticeLogFilter = 'all';
+  private prShowJsonl = false;
+  private prSongSlug = '';
+  private prSongFocus: string = SONG_PRACTICE_FOCUSES[0];
+  private prSongMins = 20;
+  private prDrillSequence = formatSwitchSequence(parseProgressionToDrillChords('Am7 Dm7 G7 Cmaj7'));
+  private prDrillBpm = 68;
+  private prDrillRhythm = 'Swing';
+  private prDrillFluency: PracticeFluency = 'connecting';
+  private prDrillMins = 15;
+  private prLickId = '';
+  private prLickBpm = 80;
+  private prLickMins = 10;
 
   // Song Page local UI state (keyed to active song slug)
   private activeSongSlug: string | null = null;
@@ -171,6 +249,7 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
   private pdfPage = 1;
   private pdfResolvedUrl = '';
   private pdfUrlKey = '';
+  private pdfPreviewEl: (PdfPreviewElement & HTMLElement) | null = null;
   private activeYtRefId: string | null = null;
   private playingYtRefId: string | null = null;
   private addingTab = false;
@@ -239,6 +318,19 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
       this.fullPane = null;
     }
 
+    const songs = this.currentSongs();
+    if (!this.exTrInitialized && songs.length > 0) {
+      this.exTrSelectedSlugs = new Set(songs.filter((s) => s.song).map((s) => s.slug));
+      this.exTrInitialized = true;
+    }
+    if (!this.prSongSlug || !songs.some((s) => s.slug === this.prSongSlug)) {
+      this.prSongSlug = songs[0]?.slug ?? '';
+    }
+    const licks = this.currentLicks();
+    if (!this.prLickId || !licks.some((l) => l.id === this.prLickId)) {
+      this.prLickId = licks[0]?.id ?? '';
+    }
+
     this.paint();
   }
 
@@ -246,6 +338,7 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
     this.addEventListener('click', this.handleClick);
     this.addEventListener('input', this.handleInput);
     this.addEventListener('change', this.handleChange);
+    this.addEventListener('keydown', this.handleKeydown);
     this.paint();
   }
 
@@ -253,6 +346,7 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
     this.removeEventListener('click', this.handleClick);
     this.removeEventListener('input', this.handleInput);
     this.removeEventListener('change', this.handleChange);
+    this.removeEventListener('keydown', this.handleKeydown);
     this.ready.begin();
   }
 
@@ -308,6 +402,18 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
   private currentLicks() {
     if (!this.state) return [];
     return this.state.kind === 'space' ? this.state.space.licks : this.state.song.licks;
+  }
+
+  private currentSongs(): readonly SharedSongsSongSummary[] {
+    if (!this.state) return [];
+    return this.state.kind === 'space' ? this.state.space.songs : (this.state.song.songs ?? []);
+  }
+
+  private currentSessions(): readonly PracticeSessionEntry[] {
+    if (!this.state) return [];
+    return this.state.kind === 'space'
+      ? this.state.space.sessions
+      : (this.state.song.sessions ?? []);
   }
 
   private paint(): void {
@@ -452,14 +558,82 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
         >${vc} voicings · ${nc} note sets · ${lc} licks</span
       >`;
     } else if (this.nav === 'practice') {
-      subLinks = html`<button type="button" class="songs-btn" data-active="true">Daily Routine</button>
-        <button type="button" class="songs-btn" disabled>Session Log</button>`;
-      rightSide = html`<span class="songs-muted">Coming in Stage 1 Phase 4</span>`;
+      const sessions = this.currentSessions();
+      const songCnt = sessions.filter((s) => s.type === 'song').length;
+      const drillCnt = sessions.filter((s) => s.type === 'drill').length;
+      const lickCnt = sessions.filter((s) => s.type === 'lick').length;
+      const filtered = filterPracticeSessions(sessions, this.prLogFilter);
+      const filteredMins = sumPracticeMinutes(filtered);
+      const totalMins = sumPracticeMinutes(sessions);
+
+      subLinks = html`<button
+          type="button"
+          class="songs-btn"
+          data-action="pr-log-filter"
+          data-filter="all"
+          data-active="${this.prLogFilter === 'all'}"
+        >All Logs <span class="songs-badge">${sessions.length}</span></button>
+        <button
+          type="button"
+          class="songs-btn"
+          data-action="pr-log-filter"
+          data-filter="song"
+          data-active="${this.prLogFilter === 'song'}"
+        >Repertoire <span class="songs-badge">${songCnt}</span></button>
+        <button
+          type="button"
+          class="songs-btn"
+          data-action="pr-log-filter"
+          data-filter="drill"
+          data-active="${this.prLogFilter === 'drill'}"
+        >Drills <span class="songs-badge">${drillCnt}</span></button>
+        <button
+          type="button"
+          class="songs-btn"
+          data-action="pr-log-filter"
+          data-filter="lick"
+          data-active="${this.prLogFilter === 'lick'}"
+        >Licks <span class="songs-badge">${lickCnt}</span></button>`;
+      rightSide = html`<span class="songs-muted songs-mono" data-practice-total-mins
+        >${filteredMins} min (${filtered.length} ${filtered.length === 1 ? 'session' : 'sessions'})${this.prLogFilter !== 'all' ? ` · ${totalMins} min total` : ''}</span
+      >`;
     } else {
-      subLinks = html`<button type="button" class="songs-btn" data-active="true">Pareto Gravity</button>
-        <button type="button" class="songs-btn" disabled>Transition Drills</button>
-        <button type="button" class="songs-btn" disabled>Switch Drill</button>`;
-      rightSide = html`<span class="songs-muted">Coming in Stage 1 Phase 4</span>`;
+      const lc = this.currentLicks().length;
+      const songs = this.currentSongs();
+      const validSongs = songs.filter((s) => s.song).length;
+      const selectedCount = [...this.exTrSelectedSlugs].filter((slug) =>
+        songs.some((s) => s.slug === slug && s.song)
+      ).length;
+      subLinks = html`<button
+          type="button"
+          class="songs-btn"
+          data-action="ex-tab"
+          data-tab="transitions"
+          data-active="${this.exercisesTab === 'transitions'}"
+        >Transitions</button>
+        <button
+          type="button"
+          class="songs-btn"
+          data-action="ex-tab"
+          data-tab="switch"
+          data-active="${this.exercisesTab === 'switch'}"
+        >Switch Drills</button>
+        <button
+          type="button"
+          class="songs-btn"
+          data-action="ex-tab"
+          data-tab="licks"
+          data-active="${this.exercisesTab === 'licks'}"
+        >Licks Bank <span class="songs-badge">${lc}</span></button>`;
+      rightSide = html`<span class="songs-muted"
+        >${
+          this.exercisesTab === 'transitions'
+            ? `${selectedCount}/${validSongs} focus songs`
+            : this.exercisesTab === 'switch'
+              ? `${this.exSwChords.length} chords · ${this.exSwPattern === 'stay' ? `${this.exSwActiveZones.size} zone rows` : 'Shift → Switch'}`
+              : `${lc} ${lc === 1 ? 'lick' : 'licks'} in bank`
+        }</span
+      >`;
     }
 
     return html`<nav class="songs-panel songs-nav-panel" aria-label="Songs sections">
@@ -481,16 +655,76 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
 
     if (this.nav === 'library') return this.renderLibrary();
     if (this.nav === 'practice') {
-      return html`<section class="songs-panel songs-placeholder">
-        <h2>Practice &amp; Session Log</h2>
-        <p>Daily practice routines and append-only session logging land in Stage 1 Phase 4.</p>
-      </section>`;
+      return renderPracticeTab({
+        songs: this.currentSongs(),
+        licks: this.currentLicks(),
+        sessions: this.currentSessions(),
+        links: this.links,
+        ui: {
+          logFilter: this.prLogFilter,
+          showJsonl: this.prShowJsonl,
+          songSlug: this.prSongSlug,
+          songFocus: this.prSongFocus,
+          songMins: this.prSongMins,
+          drillSequence: this.prDrillSequence,
+          drillBpm: this.prDrillBpm,
+          drillRhythm: this.prDrillRhythm,
+          drillFluency: this.prDrillFluency,
+          drillMins: this.prDrillMins,
+          lickId: this.prLickId,
+          lickBpm: this.prLickBpm,
+          lickMins: this.prLickMins,
+        },
+      });
     }
     if (this.nav === 'exercises') {
-      return html`<section class="songs-panel songs-placeholder">
-        <h2>Exercises &amp; Transition Drills</h2>
-        <p>Pareto chord gravity, shared transition drills, and switch drills land in Stage 1 Phase 4.</p>
-      </section>`;
+      if (this.exercisesTab === 'transitions') {
+        const rendered = renderExercisesTransitions({
+          songs: this.currentSongs(),
+          voicings: this.currentVoicings(),
+          noteSets: this.currentNoteSets(),
+          ui: {
+            selectedSlugs: this.exTrSelectedSlugs,
+            keyOverrides: this.exTrKeyOverrides,
+            includeVariations: this.exTrIncludeVariations,
+            matchLevel: this.exTrMatchLevel,
+            pace: this.exTrPace,
+            span: this.exTrSpan,
+          },
+        });
+        this.lastTransitions = rendered.transitions;
+        this.lastEffectiveSongs = rendered.effectiveSongs;
+        return rendered.html;
+      }
+      if (this.exercisesTab === 'switch') {
+        return renderExercisesSwitchDrills({
+          songs: this.currentSongs(),
+          keyOverrides: this.exTrKeyOverrides,
+          voicings: this.currentVoicings(),
+          noteSets: this.currentNoteSets(),
+          licks: this.currentLicks(),
+          categories: this.currentCategories(),
+          ui: {
+            chords: this.exSwChords,
+            originLabel: this.exSwOriginLabel,
+            pattern: this.exSwPattern,
+            showVoicing: this.exSwShowVoicing,
+            showArp: this.exSwShowArp,
+            showScale: this.exSwShowScale,
+            voicingGroup: this.exSwVoicingGroup,
+            displayMode: this.exSwDisplayMode,
+            activeZones: this.exSwActiveZones,
+          },
+        });
+      }
+      return renderExercisesLicksBank({
+        licks: this.currentLicks(),
+        ui: {
+          tag: this.exLickTag,
+          key: this.exLickKey,
+          search: this.exLickSearch,
+        },
+      });
     }
 
     if (this.state.kind === 'song') {
@@ -1073,9 +1307,7 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
         </div>
         ${
           this.pdfSelectedFile
-            ? html`<div class="songs-pdf-frame ${isFull ? 'songs-pdf-frame-full' : ''}">
-                <pdf-preview data-songs-pdf></pdf-preview>
-              </div>`
+            ? html`<div class="songs-pdf-frame ${isFull ? 'songs-pdf-frame-full' : ''}" data-songs-pdf-slot></div>`
             : html`<p class="songs-muted">
                 ${
                   files.length === 0
@@ -1091,10 +1323,17 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
   private syncPdfPreview(): void {
     if (this.state?.kind !== 'song' || !this.pdfSelectedFile) return;
     if (this.fullPane !== 'pdf' && this.collapsed.pdf) return;
-    const preview = this.querySelector<PdfPreviewElement & HTMLElement>(
-      'pdf-preview[data-songs-pdf]'
-    );
-    if (!preview) return;
+    const slot = this.querySelector<HTMLElement>('[data-songs-pdf-slot]');
+    if (!slot) return;
+
+    if (!this.pdfPreviewEl) {
+      this.pdfPreviewEl = document.createElement('pdf-preview') as PdfPreviewElement & HTMLElement;
+      this.pdfPreviewEl.setAttribute('data-songs-pdf', '');
+    }
+    const preview = this.pdfPreviewEl;
+    if (preview.parentElement !== slot) {
+      slot.replaceChildren(preview);
+    }
 
     const pdfDir = this.state.song.manifest?.pdf_dir ?? 'pdfs';
     const fullPath = joinSongsPath(this.state.song.spacePath, `${pdfDir}/${this.pdfSelectedFile}`);
@@ -1106,7 +1345,12 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
         const pageBox = preview.shadowRoot?.querySelector<HTMLElement>(
           `[data-page="${targetPage}"]`
         );
-        pageBox?.scrollIntoView({ block: 'start' });
+        const scroller = preview.shadowRoot?.querySelector<HTMLElement>('.pdf-preview__pages');
+        if (scroller && pageBox) {
+          scroller.scrollTop = Math.max(0, pageBox.offsetTop - scroller.offsetTop);
+        } else {
+          pageBox?.scrollIntoView({ block: 'start' });
+        }
       });
     };
 
@@ -1125,11 +1369,8 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
     ).then((res) => {
       if (!res.ok || !this.isConnected || this.pdfUrlKey !== cacheKey) return;
       this.pdfResolvedUrl = res.url;
-      const livePreview = this.querySelector<PdfPreviewElement & HTMLElement>(
-        'pdf-preview[data-songs-pdf]'
-      );
-      if (livePreview) {
-        livePreview.setSource(res.url, this.pdfSelectedFile);
+      if (this.pdfPreviewEl) {
+        this.pdfPreviewEl.setSource(res.url, this.pdfSelectedFile);
         scrollToSavedPage();
       }
     });
@@ -1666,6 +1907,189 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
         }
         return;
       }
+      case 'ex-tab': {
+        const tab = actionEl.dataset.tab as SongsExercisesSubTab;
+        if (tab) {
+          this.nav = 'exercises';
+          this.exercisesTab = tab;
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-tr-select-all': {
+        const validSlugs = this.currentSongs()
+          .filter((s) => s.song)
+          .map((s) => s.slug);
+        if (this.exTrSelectedSlugs.size === validSlugs.length) {
+          this.exTrSelectedSlugs = new Set();
+        } else {
+          this.exTrSelectedSlugs = new Set(validSlugs);
+        }
+        this.paint();
+        return;
+      }
+      case 'ex-tr-match': {
+        const level = actionEl.dataset.match as TransitionMatchLevel;
+        if (level) {
+          this.exTrMatchLevel = level;
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-tr-pace': {
+        const pace = actionEl.dataset.pace as HarmonicRhythmFilter;
+        if (pace) {
+          this.exTrPace = pace;
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-tr-span': {
+        const sp = Number(actionEl.dataset.span);
+        if (sp === 2 || sp === 3 || sp === 4) {
+          this.exTrSpan = sp;
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-tr-prefill': {
+        const idx = Number(actionEl.dataset.trIdx);
+        const tr = this.lastTransitions[idx];
+        if (!tr) return;
+        const effective =
+          this.lastEffectiveSongs.length > 0
+            ? this.lastEffectiveSongs
+            : buildEffectiveSongInputs(this.currentSongs(), this.exTrKeyOverrides);
+        const { chords, originLabel } = transitionToSwitchChords(tr, effective);
+        this.exSwChords = chords;
+        this.exSwOriginLabel = originLabel;
+        this.exSwVoicingGroup = 'song';
+        this.prDrillSequence = formatSwitchSequence(chords);
+        this.exercisesTab = 'switch';
+        this.paint();
+        return;
+      }
+      case 'ex-sw-del-chip': {
+        const idx = Number(actionEl.dataset.idx);
+        if (Number.isInteger(idx) && idx >= 0 && idx < this.exSwChords.length) {
+          this.exSwChords = this.exSwChords.filter((_, i) => i !== idx);
+          this.exSwOriginLabel = 'Custom sequence';
+          this.prDrillSequence = formatSwitchSequence(this.exSwChords);
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-sw-add-chord': {
+        this.addChordFromSwitchInput();
+        return;
+      }
+      case 'ex-sw-trans': {
+        const delta = Number(actionEl.dataset.delta) || 0;
+        if (delta !== 0) {
+          this.exSwChords = this.exSwChords.map((c) => ({
+            ...c,
+            rootPc: transposePc(c.rootPc, delta),
+            bassPc: c.bassPc === null ? null : transposePc(c.bassPc, delta),
+          }));
+          this.prDrillSequence = formatSwitchSequence(this.exSwChords);
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-sw-pattern': {
+        const pattern = actionEl.dataset.pattern as SwitchDrillPattern;
+        if (pattern) {
+          this.exSwPattern = pattern;
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-sw-display': {
+        const mode = actionEl.dataset.mode as SongsDisplayMode;
+        if (mode) {
+          this.exSwDisplayMode = mode;
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-sw-log-practice': {
+        this.prDrillSequence = formatSwitchSequence(this.exSwChords);
+        this.nav = 'practice';
+        this.paint();
+        return;
+      }
+      case 'ex-lick-tag': {
+        const tag = actionEl.dataset.tag ?? 'all';
+        this.exLickTag = tag;
+        this.paint();
+        return;
+      }
+      case 'ex-lick-prefill': {
+        const id = actionEl.dataset.lickId ?? '';
+        const lick = this.currentLicks().find((l) => l.id === id);
+        if (!lick) return;
+        const parsed = parseProgressionToDrillChords(
+          lick.progression,
+          parseKey(lick.key).useSharps
+        );
+        if (parsed.length === 0) {
+          this.notify(`Could not parse chords from “${lick.progression}”.`, 'warning');
+          return;
+        }
+        this.exSwChords = parsed;
+        this.exSwOriginLabel = `Lick: ${lick.name}`;
+        this.prDrillSequence = formatSwitchSequence(parsed);
+        this.nav = 'exercises';
+        this.exercisesTab = 'switch';
+        this.paint();
+        return;
+      }
+      case 'pr-log-filter': {
+        const filter = actionEl.dataset.filter as SongsPracticeLogFilter;
+        if (filter) {
+          this.prLogFilter = filter;
+          this.paint();
+        }
+        return;
+      }
+      case 'pr-toggle-jsonl': {
+        this.prShowJsonl = !this.prShowJsonl;
+        this.paint();
+        return;
+      }
+      case 'pr-open-song': {
+        this.nav = 'repertoire';
+        this.paint();
+        return;
+      }
+      case 'pr-open-drill': {
+        this.nav = 'exercises';
+        this.exercisesTab = 'switch';
+        this.paint();
+        return;
+      }
+      case 'pr-open-licks': {
+        this.nav = 'exercises';
+        this.exercisesTab = 'licks';
+        this.paint();
+        return;
+      }
+      case 'pr-log-song': {
+        void this.logPracticeSong();
+        return;
+      }
+      case 'pr-log-drill': {
+        void this.logPracticeDrill();
+        return;
+      }
+      case 'pr-log-lick': {
+        void this.logPracticeLick();
+        return;
+      }
+      case 'pr-log-all': {
+        void this.logAllPracticeBlocks();
+        return;
+      }
       case 'sort-col': {
         const col = actionEl.dataset.col as SortColumn;
         if (this.sortCol === col) this.sortAsc = !this.sortAsc;
@@ -1864,9 +2288,38 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
     const target = event.target as HTMLInputElement;
     const key = target.dataset?.input;
     if (!key) return;
+
+    // Practice numeric / text fields update state silently without re-rendering mid-typing.
+    switch (key) {
+      case 'pr-song-mins':
+        this.prSongMins = Math.max(1, Math.trunc(Number(target.value) || 1));
+        return;
+      case 'pr-drill-seq':
+        this.prDrillSequence = target.value;
+        return;
+      case 'pr-drill-bpm':
+        this.prDrillBpm = Math.max(0, Number(target.value) || 0);
+        return;
+      case 'pr-drill-rhythm':
+        this.prDrillRhythm = target.value;
+        return;
+      case 'pr-drill-mins':
+        this.prDrillMins = Math.max(1, Math.trunc(Number(target.value) || 1));
+        return;
+      case 'pr-lick-bpm':
+        this.prLickBpm = Math.max(0, Number(target.value) || 0);
+        return;
+      case 'pr-lick-mins':
+        this.prLickMins = Math.max(1, Math.trunc(Number(target.value) || 1));
+        return;
+      default:
+        break;
+    }
+
     if (key === 'rep-search') this.repSearch = target.value;
     else if (key === 'lib-chord-search') this.libChordSearch = target.value;
     else if (key === 'lib-lick-search') this.libLickSearch = target.value;
+    else if (key === 'ex-lick-search') this.exLickSearch = target.value;
     else return;
     this.paint();
     // Keep search input focus across re-render
@@ -1874,6 +2327,14 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
     if (refocused) {
       refocused.focus();
       refocused.setSelectionRange(refocused.value.length, refocused.value.length);
+    }
+  };
+
+  private readonly handleKeydown = (event: KeyboardEvent): void => {
+    const target = event.target as HTMLInputElement;
+    if (event.key === 'Enter' && target.dataset?.key === 'ex-sw-add-input') {
+      event.preventDefault();
+      this.addChordFromSwitchInput();
     }
   };
 
@@ -1961,6 +2422,82 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
         this.libLickKey = target.value;
         this.paint();
         return;
+      case 'ex-tr-inc-vars':
+        this.exTrIncludeVariations = (target as HTMLInputElement).checked;
+        this.paint();
+        return;
+      case 'ex-tr-song-cb': {
+        const slug = target.dataset.slug ?? '';
+        if (slug) {
+          if ((target as HTMLInputElement).checked) this.exTrSelectedSlugs.add(slug);
+          else this.exTrSelectedSlugs.delete(slug);
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-tr-song-key': {
+        const slug = target.dataset.slug ?? '';
+        if (slug) {
+          this.exTrKeyOverrides = { ...this.exTrKeyOverrides, [slug]: target.value };
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-sw-template': {
+        const val = target.value;
+        if (!val) return;
+        const parsed = parseProgressionToDrillChords(val);
+        if (parsed.length > 0) {
+          const select = target as HTMLSelectElement;
+          const tplLabel = select.selectedOptions[0]?.textContent?.trim() ?? 'Template';
+          this.exSwChords = parsed;
+          this.exSwOriginLabel = `Template: ${tplLabel}`;
+          this.prDrillSequence = formatSwitchSequence(parsed);
+        }
+        target.value = '';
+        this.paint();
+        return;
+      }
+      case 'ex-sw-layer': {
+        const layer = target.dataset.layer;
+        const checked = (target as HTMLInputElement).checked;
+        if (layer === 'voicing') this.exSwShowVoicing = checked;
+        else if (layer === 'arp') this.exSwShowArp = checked;
+        else if (layer === 'scale') this.exSwShowScale = checked;
+        this.paint();
+        return;
+      }
+      case 'ex-sw-voicing-group':
+        this.exSwVoicingGroup = target.value;
+        this.paint();
+        return;
+      case 'ex-sw-zone-row': {
+        const zone = target.value as FretZoneKey;
+        if (DRILL_ZONE_ORDER.includes(zone)) {
+          if ((target as HTMLInputElement).checked) this.exSwActiveZones.add(zone);
+          else this.exSwActiveZones.delete(zone);
+          this.paint();
+        }
+        return;
+      }
+      case 'ex-lick-key':
+        this.exLickKey = target.value;
+        this.paint();
+        return;
+      case 'pr-song-sel':
+        this.prSongSlug = target.value;
+        this.paint();
+        return;
+      case 'pr-song-focus':
+        this.prSongFocus = target.value;
+        return;
+      case 'pr-drill-fluency':
+        this.prDrillFluency = target.value as PracticeFluency;
+        return;
+      case 'pr-lick-sel':
+        this.prLickId = target.value;
+        this.paint();
+        return;
       default:
         return;
     }
@@ -1976,12 +2513,164 @@ export class SongsView extends HTMLElement implements AppElement<SongsViewState 
         location: this.state.location,
         song: {
           ...this.state.song,
+          songs: space.songs,
+          sessions: space.sessions,
           voicings: space.voicings,
           noteSets: space.noteSets,
           licks: space.licks,
           dirty: space.dirty,
         },
       });
+    }
+  }
+
+  private addChordFromSwitchInput(): void {
+    const inp = this.querySelector<HTMLInputElement>('#songs-sw-add-input');
+    const raw = inp?.value.trim() ?? '';
+    if (!raw) return;
+    const tokens = raw
+      .replace(/→|->|\||,/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    const added: SwitchDrillChord[] = [];
+    for (const tok of tokens) {
+      const chord = chordTokenToDrillChord(tok);
+      if (chord) added.push(chord);
+    }
+    if (added.length === 0) {
+      this.notify('Enter valid chord symbols (e.g. Dm7, G7b9, Cmaj7).', 'warning');
+      return;
+    }
+    this.exSwChords = [...this.exSwChords, ...added];
+    this.exSwOriginLabel = 'Custom sequence';
+    this.prDrillSequence = formatSwitchSequence(this.exSwChords);
+    if (inp) inp.value = '';
+    this.paint();
+  }
+
+  private buildPracticeSongEntry(): PracticeSessionEntry | null {
+    const songs = this.currentSongs();
+    const song = songs.find((s) => s.slug === this.prSongSlug) ?? songs[0];
+    if (!song) return null;
+    const mins = Math.max(1, Math.min(1440, Math.trunc(this.prSongMins) || 20));
+    return {
+      date: todayIsoDate(),
+      type: 'song',
+      item: `${song.title} (${prettyAccidentals(song.myKey)})`,
+      song_id: song.slug,
+      details: this.prSongFocus || SONG_PRACTICE_FOCUSES[0],
+      mins,
+    };
+  }
+
+  private buildPracticeDrillEntry(): PracticeSessionEntry | null {
+    const item = this.prDrillSequence.trim();
+    if (!item) return null;
+    const mins = Math.max(1, Math.min(1440, Math.trunc(this.prDrillMins) || 15));
+    const bpm =
+      this.prDrillBpm > 0 && this.prDrillBpm <= 400 ? Math.round(this.prDrillBpm) : undefined;
+    const rhythm = this.prDrillRhythm.trim() || undefined;
+    const detailParts = [
+      bpm ? `${bpm} BPM` : '',
+      rhythm ?? '',
+      this.exSwPattern === 'stay' ? 'Stay in Zone' : 'Shift → Switch',
+      this.prDrillFluency,
+    ].filter(Boolean);
+    return {
+      date: todayIsoDate(),
+      type: 'drill',
+      item,
+      details: detailParts.join(' · '),
+      ...(bpm !== undefined ? { bpm } : {}),
+      ...(rhythm !== undefined ? { rhythm } : {}),
+      mins,
+      fluency: this.prDrillFluency,
+    };
+  }
+
+  private buildPracticeLickEntry(): PracticeSessionEntry | null {
+    const licks = this.currentLicks();
+    const lick = licks.find((l) => l.id === this.prLickId) ?? licks[0];
+    if (!lick) return null;
+    const mins = Math.max(1, Math.min(1440, Math.trunc(this.prLickMins) || 10));
+    const bpm =
+      this.prLickBpm > 0 && this.prLickBpm <= 400 ? Math.round(this.prLickBpm) : undefined;
+    const detailParts = [
+      bpm ? `${bpm} BPM` : '',
+      lick.progression,
+      lick.zone ? `Zone ${lick.zone}` : '',
+      `Key ${prettyAccidentals(lick.key)}`,
+    ].filter(Boolean);
+    return {
+      date: todayIsoDate(),
+      type: 'lick',
+      item: lick.name,
+      details: detailParts.join(' · '),
+      ...(bpm !== undefined ? { bpm } : {}),
+      mins,
+    };
+  }
+
+  private async appendPracticeEntry(entry: PracticeSessionEntry): Promise<boolean> {
+    const reply = await requestOp<SongsElementOps, 'append-practice-log'>(this, {
+      type: 'append-practice-log',
+      entry,
+    });
+    if (!reply.ok) {
+      this.notify(reply.message, 'error');
+      return false;
+    }
+    this.applySpaceLibraryUpdate(reply.space);
+    return true;
+  }
+
+  private async logPracticeSong(): Promise<void> {
+    const entry = this.buildPracticeSongEntry();
+    if (!entry) return;
+    if (await this.appendPracticeEntry(entry)) {
+      this.notify(`Logged song practice: ${entry.item}.`, 'success');
+    }
+  }
+
+  private async logPracticeDrill(): Promise<void> {
+    const entry = this.buildPracticeDrillEntry();
+    if (!entry) {
+      this.notify('Enter a chord sequence to log.', 'warning');
+      return;
+    }
+    if (await this.appendPracticeEntry(entry)) {
+      this.notify(`Logged drill: ${entry.item}.`, 'success');
+    }
+  }
+
+  private async logPracticeLick(): Promise<void> {
+    const entry = this.buildPracticeLickEntry();
+    if (!entry) return;
+    if (await this.appendPracticeEntry(entry)) {
+      this.notify(`Logged lick: ${entry.item}.`, 'success');
+    }
+  }
+
+  private async logAllPracticeBlocks(): Promise<void> {
+    const entries = [
+      this.buildPracticeSongEntry(),
+      this.buildPracticeDrillEntry(),
+      this.buildPracticeLickEntry(),
+    ].filter((e): e is PracticeSessionEntry => e !== null);
+
+    if (entries.length === 0) {
+      this.notify('No active practice blocks to log.', 'warning');
+      return;
+    }
+    let logged = 0;
+    for (const entry of entries) {
+      if (await this.appendPracticeEntry(entry)) logged += 1;
+    }
+    if (logged > 0) {
+      this.notify(
+        `Logged ${logged} practice ${logged === 1 ? 'block' : 'blocks'} to log/sessions.jsonl.`,
+        'success'
+      );
     }
   }
 

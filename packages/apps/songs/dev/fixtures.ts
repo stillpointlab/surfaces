@@ -10,7 +10,7 @@ import { answerOps, ok } from '@stillpointlab/common-format/app';
 import { answerCreate, CREATE_TARGETS } from '../../../../tooling/harness/create-host';
 import { songsFromChanges } from '../src/changes.js';
 import { songsCore } from '../src/core.js';
-import { planSongsCreate } from '../src/seeds.js';
+import { licksSeedContent, planSongsCreate } from '../src/seeds.js';
 import { stringifyFreshYaml } from '../src/yamlRewrite.js';
 
 import type { HarnessElements, HarnessFormat } from '../../../../tooling/harness/types';
@@ -19,7 +19,7 @@ import type { SongsCreateFields } from '../src/createRules.js';
 import type { SongsCreate } from '../src/element/create.js';
 import type { SongsApp } from '../src/shell/index.js';
 import type { SongsSnapshot } from '../src/space.js';
-import type { SongFile } from '../src/types.js';
+import type { LibraryLick, PracticeSessionEntry, SongFile } from '../src/types.js';
 
 const SHELL_TAG = 'spl-songs-app';
 const CREATE_TAG = 'spl-songs-create';
@@ -124,13 +124,93 @@ const SAMPLE_SONGS: Record<string, SongFile> = {
       A: '| Fm7 | Bbm7 | Eb7 | Abmaj7 |\n| Dbmaj7 | Dm7 G7 | Cmaj7 | % |',
     },
   },
+  'fly-me-to-the-moon': {
+    title: 'Fly Me To The Moon',
+    artist: 'Bart Howard',
+    sheet_key: 'C',
+    my_key: 'C',
+    bpm: 118,
+    rhythm: 'Fox Trot',
+    stage: 'memorized',
+    time_signature: '4/4',
+    sections: {
+      A: '| Am7 | Dm7 | G7 | Cmaj7 |\n| Fmaj7 | Bm7b5 | E7b9 | Am7 |',
+    },
+    capabilities: {
+      counters: { listened: 5 },
+      completed: ['form_heart', 'play_chart'],
+    },
+  },
 };
+
+const SAMPLE_LICKS: readonly LibraryLick[] = [
+  {
+    id: 'bh-minor-251-am',
+    name: 'Barry Harris Minor ii–V–i Enclosure',
+    progression: 'Bm7b5 -> E7b9 -> Am7',
+    key: 'Am',
+    zone: '4-7',
+    tags: ['minor-251', 'barry-harris'],
+    match_qualities: ['m7b5', '7b9', 'm7'],
+    ascii: [
+      'e|--------------5--7--8--7--5---|',
+      'B|-----5--6--8----------------5-|',
+      'G|--7---------------------------|',
+    ].join('\n'),
+  },
+  {
+    id: 'major-251-guide-tones-c',
+    name: 'Guide-Tone ii–V–I Resolution',
+    progression: 'Dm7 -> G7 -> Cmaj7',
+    key: 'C',
+    zone: '4-7',
+    tags: ['major-251', 'turnaround'],
+    match_qualities: ['m7', '7', 'maj7'],
+    ascii: [
+      'e|--------5--7--8--7--5--------|',
+      'B|--6--8-----------------8--5--|',
+      'G|-----------------------------|',
+    ].join('\n'),
+  },
+];
+
+const SAMPLE_SESSIONS: readonly PracticeSessionEntry[] = [
+  {
+    date: '2026-12-28',
+    type: 'song',
+    item: 'Autumn Leaves (Am)',
+    song_id: 'autumn-leaves',
+    details: 'Comping & Form',
+    mins: 20,
+  },
+  {
+    date: '2026-12-29',
+    type: 'drill',
+    item: 'Dm7 → G7 → Cmaj7 → Fmaj7',
+    details: '68 BPM · Fox Trot · Stay in Zone · connecting',
+    bpm: 68,
+    rhythm: 'Fox Trot',
+    mins: 15,
+    fluency: 'connecting',
+  },
+  {
+    date: '2026-12-29',
+    type: 'lick',
+    item: 'Barry Harris Minor ii–V–i Enclosure',
+    details: '80 BPM · Bm7b5 -> E7b9 -> Am7 · Zone 4-7 · Key Am',
+    bpm: 80,
+    mins: 10,
+  },
+];
 
 function buildSampleSnapshot(): SongsSnapshot {
   const plan = planSongsCreate({ folder: 'repertoire', title: 'Jazz Guitar Repertoire' });
   if (!plan.ok) throw new Error(plan.message);
   const files: Record<string, string> = {};
   for (const f of plan.files) files[f.path] = f.content;
+  files['repertoire/library/licks.yaml'] = licksSeedContent(SAMPLE_LICKS);
+  files['repertoire/log/sessions.jsonl'] =
+    SAMPLE_SESSIONS.map((s) => JSON.stringify(s)).join('\n') + '\n';
   for (const [slug, song] of Object.entries(SAMPLE_SONGS)) {
     files[`repertoire/songs/${slug}.yaml`] = stringifyFreshYaml(song);
   }

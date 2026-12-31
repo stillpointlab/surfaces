@@ -407,6 +407,8 @@ export interface SharedSongsSongSummary {
   stage: SongStage;
   timeSignature: SongTimeSignature;
   capabilityProgress: SongCapabilityGroupProgress[];
+  /** Full parsed song document when valid (used by Exercises transition & cross-song matchers). */
+  song?: SongFile | null;
   parseError?: string;
   warnings?: string[];
 }
@@ -442,6 +444,9 @@ export interface SharedSongsSongState {
   voicings: LibraryVoicing[];
   noteSets: LibraryNoteSet[];
   licks: LibraryLick[];
+  /** Repertoire summaries and practice sessions so Practice / Exercises work from a song route. */
+  songs?: SharedSongsSongSummary[];
+  sessions?: PracticeSessionEntry[];
   pdfFiles: string[];
   enabled: boolean;
   dirty: SharedSongsDirtyFile[];

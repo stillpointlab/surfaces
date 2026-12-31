@@ -1,5 +1,5 @@
 ---
-column: todo
+column: in-progress
 created: 2026-12-30T15:18:00-07:00
 tags: [exercises, practice, ui, code, polish]
 ---
@@ -77,8 +77,8 @@ Local Runner feel check prior to Context Manager adoption.
 
 ## Acceptance / completion checklist
 
-- [ ] Transitions, Switch Drills (editable variable-length sequence + stacked fret-zone rows +
+- [x] Transitions, Switch Drills (editable variable-length sequence + stacked fret-zone rows +
       exact `1·3·5` color logic), Licks Bank, and Practice tab work end-to-end in Local Runner.
-- [ ] Practice logs append cleanly to `log/sessions.jsonl` with zero rewrites of prior lines.
-- [ ] `describeAppElementContract`, unit tests, and browser tests pass.
-- [ ] `npm run check` and `npm run test:browser -- --project @stillpointlab/songs-app` pass.
+- [x] Practice logs append cleanly to `log/sessions.jsonl` with zero rewrites of prior lines.
+- [x] `describeAppElementContract`, unit tests, and browser tests pass.
+- [x] `npm run check` and `npm run test:browser -- --project @stillpointlab/songs-app` pass.

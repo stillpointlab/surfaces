@@ -189,16 +189,9 @@ export function resolveSongsSpace(snapshot: SongsSnapshot): ResolvedSongsSpace |
   };
 }
 
-/** Project the overview `space` view. */
-export function projectSongsSpace(
-  snapshot: SongsSnapshot,
-  facts: SongsHostFacts
-): SharedSongsSpace | null {
-  const resolved = resolveSongsSpace(snapshot);
-  if (!resolved) return null;
-
+function buildSongSummaries(resolved: ResolvedSongsSpace): SharedSongsSongSummary[] {
   const capabilityGroups = resolved.manifest?.capabilities ?? DEFAULT_SONGS_CAPABILITIES;
-  const songs: SharedSongsSongSummary[] = resolved.songs.map((entry) => {
+  return resolved.songs.map((entry) => {
     if (!entry.song) {
       return {
         slug: entry.slug,
@@ -227,9 +220,21 @@ export function projectSongsSpace(
       stage: entry.song.stage,
       timeSignature: entry.song.time_signature ?? '4/4',
       capabilityProgress: computeCapabilityProgress(capabilityGroups, entry.song.capabilities),
+      song: entry.song,
       ...(entry.warnings.length > 0 ? { warnings: entry.warnings } : {}),
     };
   });
+}
+
+/** Project the overview `space` view. */
+export function projectSongsSpace(
+  snapshot: SongsSnapshot,
+  facts: SongsHostFacts
+): SharedSongsSpace | null {
+  const resolved = resolveSongsSpace(snapshot);
+  if (!resolved) return null;
+
+  const songs = buildSongSummaries(resolved);
 
   return {
     manifestPath: resolved.detection.manifestPath,
@@ -279,6 +284,8 @@ export function projectSongsSong(
     voicings: resolved.voicings,
     noteSets: resolved.noteSets,
     licks: resolved.licks,
+    songs: buildSongSummaries(resolved),
+    sessions: resolved.sessions,
     pdfFiles: resolved.detection.pdfFiles,
     enabled: facts.enabled,
     dirty: [...facts.dirty],
