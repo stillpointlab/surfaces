@@ -26,7 +26,7 @@ Manager. That is the flow this should serve.
 
 ## Beside it
 
-- [Changelog view](changelog-view.md) and [Followups view](followups-view.md): older seeds with no
-  body, which this may replace.
+- Two older seeds with no body, "Changelog view" and "Followups view", were removed for this one
+  (Jamie, 2026-12-30: "new task supercedes it").
 - [An open pull request's files in tasks](an-open-pull-requests-files-in-tasks.md): editing these
   before their pull request merges.
