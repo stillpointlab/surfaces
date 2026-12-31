@@ -36,6 +36,10 @@
 // shows, so the pane's own op, already learned from its reply, sets nothing
 // twice.
 //
+// A page that goes while it is on screen (the stage a "+ Stage" made, undone)
+// opens the app's first page in its place. An address that never had a page, or
+// had one before (an old link, the browser's Back), says so, with a link to it.
+//
 // An instance discovery marks invalid shows its errors and "Show files…", and
 // no shell.
 
@@ -134,6 +138,8 @@ export class AppPane {
   private mounted: Mounted | null = null;
   /** The revision, the address and the branch (`undefined` outside a repository) the shell's input was last set for. */
   private shown: { key: string; revision: string; branch: string | null | undefined } | null = null;
+  /** The address of the last page the app answered: one that is now not found has gone. */
+  private seen: string | null = null;
   private title: string | null = null;
   private seq = 0;
   /** The pane's own ops, until each is answered. */
@@ -285,7 +291,21 @@ export class AppPane {
       this.options.git().catch(() => null),
     ]);
     if (seq !== this.seq || this.mounted !== mounted) return;
+    const key = formatAddress(address);
     if (!answer.ok) {
+      const first = appBase(address.manifestPath);
+      if (answer.code === 'HOST_APP_PAGE_NOT_FOUND' && key !== first) {
+        if (this.seen === key) {
+          this.seen = null;
+          this.options.navigate(first, 'replace');
+          return;
+        }
+        this.shown = null;
+        return this.showMessage(words.apps.notFound, this.instance?.label ?? null, {
+          href: first,
+          text: words.apps.firstPage(this.instance?.label ?? mounted.app.meta.label),
+        });
+      }
       const message =
         answer.code === 'HOST_APP_PAGE_NOT_FOUND'
           ? words.apps.notFound
@@ -300,7 +320,7 @@ export class AppPane {
       this.options.navigate(answer.redirect, 'replace');
       return;
     }
-    const key = formatAddress(address);
+    this.seen = key;
     this.message.hidden = true;
     mounted.shell.hidden = false;
     this.setTitle(answer.title);
@@ -464,9 +484,16 @@ export class AppPane {
 
   // ---- what else the pane shows ----
 
-  private showMessage(message: string, title: string | null): void {
+  private showMessage(
+    message: string,
+    title: string | null,
+    link?: { href: string; text: string }
+  ): void {
     this.message.hidden = false;
-    render(this.message, html`<p class="pane-message">${message}</p>`);
+    render(
+      this.message,
+      html`<p class="pane-message">${message}${link ? html` <a href="${link.href}">${link.text}</a>` : ''}</p>`
+    );
     if (this.mounted) this.mounted.shell.hidden = true;
     this.setTitle(title);
   }

@@ -377,7 +377,33 @@ describe('the app pane', () => {
     await page.ready;
     host.pageAnswer = () => ({ ok: false, code: 'HOST_APP_PAGE_NOT_FOUND', message: 'none' });
     await openHome('/nothing');
-    expect($('.app-pane-message').textContent).toBe('The app has no page at this address.');
+    expect($('.app-pane-message').textContent).toContain('The app has no page at this address.');
+    expect($('.app-pane-message a').getAttribute('href')).toBe('#/app/places/home/inventory.yaml');
+    expect(location.hash).toBe('#/app/places/home/inventory.yaml/nothing');
+  });
+
+  it('opens the app’s first page when the one on screen goes', async () => {
+    start();
+    await page.ready;
+    let gone = false;
+    host.pageAnswer = (_m, path) =>
+      path !== '' && gone
+        ? { ok: false, code: 'HOST_APP_PAGE_NOT_FOUND', message: 'none' }
+        : {
+            ok: true,
+            view: { type: 'page', path },
+            state: {},
+            title: 'Page',
+            revision: `r${path}`,
+          };
+    await openHome('/stage/2');
+    expect(shell().inputs.at(-1)!.view).toEqual({ type: 'page', path: '/stage/2' });
+    gone = true;
+    host.emit({ type: 'listed' });
+    await settle();
+    expect(location.hash).toBe('#/app/places/home/inventory.yaml');
+    expect(shell().inputs.at(-1)!.view).toEqual({ type: 'page', path: '' });
+    expect($('.app-pane-message').hidden).toBe(true);
   });
 
   it('sends a core op with the shell’s view, and teaches the shell its reply', async () => {

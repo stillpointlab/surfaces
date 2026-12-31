@@ -1,4 +1,5 @@
 ---
+column: done
 created: 2026-11-18T19:20:00-07:00
 tags: [apps, polish, code]
 ---
@@ -51,3 +52,14 @@ A bug, and small. What is left is one case: undo a "+ Stage", or close the empty
 page. Read in the code, not tried: the page now resolves to nothing, so the local host hides the
 board and says "The app has no page at this address.", with no way on. The likely fix is to go to
 the landing instead.
+
+## Fixed (2026-12-30, phase 3)
+
+In the local host's app pane (`packages/hosts/local/src/client/apps/app-pane.ts`), so for every app:
+
+- A page that goes while it is on screen opens the app's first page in its place, which for tasks is the
+  current stage.
+- An address with no page that was not on screen (an old link, the browser's Back) still says so, now
+  with a link that opens the app.
+
+The tasks app's pages are unchanged. Context Manager's own page is not touched.

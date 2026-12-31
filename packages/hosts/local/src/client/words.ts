@@ -237,6 +237,8 @@ export const words = {
     loading: 'Opening the app…',
     noApp: 'There is no app at this address.',
     notFound: 'The app has no page at this address.',
+    /** The link beside it. */
+    firstPage: (label: string) => `Open ${label}`,
     unknownApp: (app: string) => `This page cannot show the ${app} app.`,
     loadFailed: 'The app could not be loaded.',
     readFailed: (message: string) => `The app could not be read. ${message}`,
