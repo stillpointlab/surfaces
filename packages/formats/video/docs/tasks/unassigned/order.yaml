@@ -1,0 +1,8 @@
+# Backlog pool priority order: top = highest priority. One flat ranking;
+# comments are grouping hints only. Moved from the repository-wide pool on
+# 2026-12-31, in the order the cards had there.
+
+- unassigned/seeds/mpeg-dash-streams.md
+- unassigned/seeds/webcam-editor.md
+- unassigned/seeds/video-editor.md
+- unassigned/seeds/captions-editor.md

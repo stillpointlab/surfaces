@@ -1,0 +1,9 @@
+# Backlog pool priority order: top = highest priority. One flat ranking;
+# comments are grouping hints only. Moved from the repository-wide pool on
+# 2026-12-31, in the order the cards had there.
+
+- unassigned/seeds/finding-a-word-anywhere-in-a-pdf.md
+- unassigned/specs/a-find-of-its-own-in-the-pdf-preview.md
+- unassigned/seeds/how-much-of-a-pdf-has-arrived.md
+- unassigned/seeds/a-drawn-signature-on-a-pdf.md
+- unassigned/seeds/a-pdfs-digital-signatures-shown-and-checked.md

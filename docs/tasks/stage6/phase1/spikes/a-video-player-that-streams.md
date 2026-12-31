@@ -148,7 +148,7 @@ alone has no neighbours, so a playlist as a lone good cannot play.
 Jamie, 2026-11-25, the day this was written:
 
 - **The video recommendation stands, and MPEG-DASH waits.** hls.js is the library, loaded only
-  when an `.m3u8` is opened. MPEG-DASH is [a seed](../../../unassigned/seeds/mpeg-dash-streams.md).
+  when an `.m3u8` is opened. MPEG-DASH is [a seed](../../../../../packages/formats/video/docs/tasks/unassigned/seeds/mpeg-dash-streams.md).
 - **Streams come from the folder for now,** with a server's and Context Manager's planned for
   later: [a seed](../../../unassigned/seeds/streams-from-beyond-the-folder.md).
 - **`media-src 'self' blob:` is allowed.** Context Manager needs it too: its policy names no

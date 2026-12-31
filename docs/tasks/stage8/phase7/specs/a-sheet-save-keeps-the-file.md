@@ -8,7 +8,7 @@ tags: [formats, sheet, polish]
 # Spec: a sheet save keeps the file
 
 _One of stage 8's small backlog tasks, on the list Jamie agreed on 2026-12-19. A slice of the seed
-[a save keeps the rest of the file](../../../unassigned/seeds/a-save-keeps-the-file.md), and the
+[a save keeps the rest of the file](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md), and the
 first task out of the review card
 [a save without an edit](../reviews/a-save-without-an-edit.md): its findings SH-H1, SH-M2, SH-M3,
 SH-M4, SH-M5 and SH-L2._

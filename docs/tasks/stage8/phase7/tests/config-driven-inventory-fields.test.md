@@ -7,7 +7,7 @@ tags: [apps]
 
 # Config-driven Inventory fields v2, walked (local)
 
-> A walk of the [plan](../../../unassigned/tests/config-driven-inventory-fields.test.md), its
+> A walk of the [plan](../../../../../packages/apps/inventory/docs/tasks/unassigned/tests/config-driven-inventory-fields.test.md), its
 > first, on 2026-12-20: surfaces at `5125d12`, built, served by the local host over fresh copies
 > of the fixture in `stillpointlab/scratch`. Driven by a sub-agent's Playwright scripts in
 > Chromium 159 and Firefox 159, headless and muted, with the same verdict and the same words in

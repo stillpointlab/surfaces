@@ -160,7 +160,7 @@ functional set; a `.form-message` is neutral until `.error`; Context Manager ove
 `--spl-` variables. His words are on the pool's seed,
 [one look for the apps' buttons and fields](../../../unassigned/seeds/one-look-for-the-apps-buttons-and-fields.md),
 and the three tasks above are
-[the borrowed classes, listed and checked](../../../unassigned/seeds/the-borrowed-classes-listed-and-checked.md).
+[the borrowed classes, listed and checked](../../../unassigned/tweaks/the-borrowed-classes-listed-and-checked.md).
 
 ## Not checked
 

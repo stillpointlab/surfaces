@@ -9,7 +9,7 @@ tags: [formats, md, polish]
 
 _One of stage 8's small backlog tasks, on the list Jamie agreed on 2026-12-19 (item 22, "the rest
 of a save keeps the file in md"). A slice of the seed
-[a save keeps the rest of the file](../../../unassigned/seeds/a-save-keeps-the-file.md), and the
+[a save keeps the rest of the file](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md), and the
 first md task out of the review card [a save without an edit](../reviews/a-save-without-an-edit.md):
 its findings MD-H1, H2, H4, H7, H8, H9 and H10._
 

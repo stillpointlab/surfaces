@@ -8,7 +8,7 @@ tags: [formats, code, polish]
 # A Save Without An Edit — 2026-12-19
 
 > An investigation, from the last item of the seed
-> [a save keeps the rest of the file](../../../unassigned/seeds/a-save-keeps-the-file.md): "open,
+> [a save keeps the rest of the file](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md): "open,
 > save without an edit, compare the bytes; then one edit, and compare what else changed." One of
 > stage 8's backlog tasks, picked by Jamie on 2026-12-19. It adds tests and changes no product
 > code. The findings feed two later tasks: the sheet's fix and the md fixes.
@@ -31,7 +31,7 @@ The image editor is left out, and should stay out. In ordinary use it has no sav
 edit: the host's Save is off until the editor says the picture differs from the file, by the
 `dirty-change` that `describeBytesEditorContract` holds it to. What its save keeps of a file it
 did edit (the metadata, the colour profile, the quality) is the question of the spike
-[Export As and its settings](../../../unassigned/seeds/export-as-with-its-settings.md).
+[Export As and its settings](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/export-as-with-its-settings.md).
 
 ## What was run
 
@@ -207,11 +207,11 @@ For Jamie to rule on and order. None is built here.
 **Ruled 2026-12-21 (Jamie).** The order for md: MD-H3 and MD-H6, then P1, then P2. MD-H5: keep
 the empty link and show a small marker for it. The open items are seeds in the pool, where he
 looks for tasks:
-[two neighbouring lists stay two](../../../unassigned/seeds/two-neighbouring-lists-stay-two.md),
-[a heading in a list item stays in the list](../../../unassigned/seeds/a-heading-in-a-list-item-stays-in-the-list.md),
-[an empty link is kept and shown](../../../unassigned/seeds/an-empty-link-is-kept-and-shown.md),
-[the gap after an edited block](../../../unassigned/seeds/the-gap-after-an-edited-block.md), and
-the rest on [a save keeps the rest of the file](../../../unassigned/seeds/a-save-keeps-the-file.md).
+[two neighbouring lists stay two](../../../../../packages/formats/md/docs/tasks/unassigned/bugs/two-neighbouring-lists-stay-two.md),
+[a heading in a list item stays in the list](../../../../../packages/formats/md/docs/tasks/unassigned/bugs/a-heading-in-a-list-item-stays-in-the-list.md),
+[an empty link is kept and shown](../../../../../packages/formats/md/docs/tasks/unassigned/bugs/an-empty-link-is-kept-and-shown.md),
+[the gap after an edited block](../../../../../packages/formats/md/docs/tasks/unassigned/bugs/the-gap-after-an-edited-block.md), and
+the rest on [a save keeps the rest of the file](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md).
 The boxes below stay as they were on 2026-12-20; the seeds are where the work is tracked.
 
 ### P0 — content lost on a save

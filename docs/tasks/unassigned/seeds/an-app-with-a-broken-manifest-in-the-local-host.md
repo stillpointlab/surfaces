@@ -10,7 +10,7 @@ The inventory app's README ("Invalid manifests and version 1") says that with an
 validation paths and an **Open inventory.yaml in editor** action", read-only, and that version 1
 keeps its own recovery. In the local host none of that can be reached: the host does not mount an
 app whose manifest its lifecycle refuses. Found by the walk of the
-[config-driven inventory fields plan](../tests/config-driven-inventory-fields.test.md) on
+[config-driven inventory fields plan](../../../../packages/apps/inventory/docs/tasks/unassigned/tests/config-driven-inventory-fields.test.md) on
 2026-12-20, in Chromium and Firefox.
 
 What the local host shows, for a misspelt key under a field, for `version: 99` and for a broken

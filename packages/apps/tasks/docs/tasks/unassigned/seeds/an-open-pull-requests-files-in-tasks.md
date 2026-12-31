@@ -36,4 +36,4 @@ that pull request.
 ## Beside it
 
 - [Reflections and changelog in tasks](../../stage1/phase4/seeds/the-devlogs-as-task-cards.md).
-- [Interactive merge view](../../../../../../../docs/tasks/unassigned/seeds/interactive-merge-view.md).
+- [Interactive merge view](../../../../../../formats/code/docs/tasks/unassigned/seeds/interactive-merge-view.md).

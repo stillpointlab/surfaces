@@ -69,7 +69,7 @@ stage 7, in elements that live here, and arrived as seeds
 seed leaves the pool when its fix lands:
 
 5. **A changed block comes back with its brackets escaped**
-   ([seed](../../../unassigned/seeds/brackets-escaped-in-a-changed-block.md)). The narrow fix:
+   ([seed](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/brackets-escaped-in-a-changed-block.md)). The narrow fix:
    the md serializer leaves `[ ]` and `[x]` alone at the start of a list item, and escapes a
    bracket only where it would otherwise start a link or an image. Task items as nodes of their
    own, with a checkbox to click, are a feature and stay in the seed.

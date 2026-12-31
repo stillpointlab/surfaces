@@ -55,7 +55,7 @@ says where it went. Nothing was dropped.
 - 2026-11-14 (host-page): the sheet editor's save adds `format: csv` to a `.sheet` document and
   drops its final newline.
   - Moved 2026-11-14 to the seed [a save keeps the rest of the
-    file](../../tasks/unassigned/seeds/a-save-keeps-the-file.md).
+    file](../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md).
 - 2026-11-14 (host-page): after a fragment navigation the tree's focus ring stays on the row
   that had focus, while the selection moves.
   - Carried 2026-11-14 to the [stage 5 log](../stage5/followups.md).
@@ -88,7 +88,7 @@ says where it went. Nothing was dropped.
     [#111](https://github.com/stillpointlab/surfaces/pull/111)): a save rewrites the top-level
     blocks that changed and writes every other block back as it was set, final newline included.
     What is left is in the seed [a save keeps the rest of the
-    file](../../tasks/unassigned/seeds/a-save-keeps-the-file.md).
+    file](../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md).
 - 2026-11-14 (git-in-the-host): `HEAD` text is read with no filter, so a repository that
   converts line endings on checkout, or uses a smudge filter, shows every line as changed.
   - Carried 2026-11-14 to the [stage 5 log](../stage5/followups.md).

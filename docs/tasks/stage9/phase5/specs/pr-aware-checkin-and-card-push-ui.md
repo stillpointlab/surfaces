@@ -119,7 +119,7 @@ draft`) and three actions: **`Take PR`**, **`Take mine`** (forward commit onto P
 
 - Context Manager GitHub API calls or server-side PR discovery (Phase 6).
 - Hunk-level interactive merge inside `<code-diff>` (seeded in
-  [interactive-merge-view](../../../unassigned/seeds/interactive-merge-view.md)).
+  [interactive-merge-view](../../../../../packages/formats/code/docs/tasks/unassigned/seeds/interactive-merge-view.md)).
 
 ## Acceptance / completion checklist
 

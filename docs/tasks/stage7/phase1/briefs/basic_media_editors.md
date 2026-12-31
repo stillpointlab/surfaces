@@ -40,9 +40,9 @@ and sound and film after that.
   [very basic media editors](../../../unassigned/seeds/basic-media-editors.md) and the
   [basic image editor](../seeds/image-editor-basic.md) (import; crop, resize, rotate and flip; a
   source view for SVG). Left in the pool: the
-  [intermediate image editor](../../../unassigned/seeds/image-editor-intermediate.md) (drawing
-  and shapes), the [video editor](../../../unassigned/seeds/video-editor.md), which is a title
-  and no more, and [a drawn signature on a PDF](../../../unassigned/seeds/a-drawn-signature-on-a-pdf.md).
+  [intermediate image editor](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/image-editor-intermediate.md) (drawing
+  and shapes), the [video editor](../../../../../packages/formats/video/docs/tasks/unassigned/seeds/video-editor.md), which is a title
+  and no more, and [a drawn signature on a PDF](../../../../../packages/formats/pdf/docs/tasks/unassigned/seeds/a-drawn-signature-on-a-pdf.md).
 
 ### What is there today
 
@@ -152,7 +152,7 @@ Jamie's answers on 2026-12-03 to the first draft's six questions:
 4. **One JPEG profile.** "a single JPEG profile is fine for now, but let's add a spike to give
    some export controls at a later date (e.g. instead of Save we could have Export As that
    triggers a config dialog)". What a save loses and drops is said in the README. The later spike
-   is the seed [Export As, with its settings](../../../unassigned/seeds/export-as-with-its-settings.md).
+   is the seed [Export As, with its settings](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/export-as-with-its-settings.md).
 5. **An SVG has a source view and no more.** "I agree on defer SVG for full editing". It is the
    one format that is a URL to its preview and text to its editor; phase 3's spec says how a
    descriptor names both.

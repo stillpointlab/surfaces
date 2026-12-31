@@ -538,10 +538,10 @@ from the table under "Recommendation".
    - What is left unproven is small: `ImageDecoder` in place of `createImageBitmap` for Firefox,
      which was run here at two sizes only.
    - Kept as the seed
-     [the image editor works off the page's main thread](../../../unassigned/seeds/the-image-editor-works-off-the-main-thread.md).
+     [the image editor works off the page's main thread](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/the-image-editor-works-off-the-main-thread.md).
 4. **Metadata: dropped,** and said in the README. "dropped is fine, perhaps that can go into
    Export As as a configurable 'retain metadata' or whatever". Added to
-   [that seed](../../../unassigned/seeds/export-as-with-its-settings.md).
+   [that seed](../../../../../packages/formats/image/docs/tasks/unassigned/seeds/export-as-with-its-settings.md).
 5. **Colour: sRGB in both browsers.** "sRGB is fine, again outside of that feels like Export As
    territory". Added to the same seed.
 6. **A 16-bit PNG: Save a copy only.** "Save a copy is fine here, perhaps we have a list of

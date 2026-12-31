@@ -51,5 +51,5 @@ A spec was written on 2026-12-20 and built the same day
 [the diff's whitespace handling in one place](../specs/the-diffs-whitespace-handling-in-one-place.md).
 It puts the modes, the attributes, what differs and default words for it in a new entry with no
 DOM. The two counts were left out, on Jamie's word, and are kept as the seed
-[the diff's two counts](../../../unassigned/seeds/the-diffs-two-counts.md). Context Manager's side
+[the diff's two counts](../../../../../packages/formats/code/docs/tasks/unassigned/seeds/the-diffs-two-counts.md). Context Manager's side
 goes with its next pin.

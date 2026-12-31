@@ -267,7 +267,7 @@ Jamie answered all five on 2026-11-14, and each spec now says what he decided.
    rewrites the top-level blocks that changed and writes every other block back as the text it
    was set with. What is left (an edit inside a list rewrites the whole list; the sheet
    editor's save) is in the seed
-   [a save keeps the rest of the file](../../../unassigned/seeds/a-save-keeps-the-file.md).
+   [a save keeps the rest of the file](../../../../../packages/formats/md/docs/tasks/unassigned/seeds/a-save-keeps-the-file.md).
 5. **The preview pages in Context Manager** (public, library, claim review) still mount without
    the descriptors. They stay out of stage 5's adoption. **Jamie asked where this is captured,
    since it reads as more than a follow-up, and whose it is, and then asked for the seed.** The

@@ -56,7 +56,7 @@ Inspecting `stillpointlab/context-manager` (`src/services/git/repoCommit.service
      **`@codemirror/merge` (`^6.12.2`) `MergeView`** in read-only mode. That gives us side-by-side
      conflict diffs for free today, while `@codemirror/merge`'s native `revertControls` and editable
      pane can be exposed later as a standalone `surfaces` feature
-     ([interactive-merge-view](../../../unassigned/seeds/interactive-merge-view.md)).
+     ([interactive-merge-view](../../../../../packages/formats/code/docs/tasks/unassigned/seeds/interactive-merge-view.md)).
 
 ### Interactive mockup & settled flow (2026-12-22)
 
@@ -120,7 +120,7 @@ sync, and conflict resolution sits beside this spike:
 - Stage 9 brief: [`in_app_editing_and_git.md`](../briefs/in_app_editing_and_git.md)
 - Related seeds:
   - [`check-in-diff.md`](../../phase7/seeds/check-in-diff.md)
-  - [`interactive-merge-view.md`](../../../unassigned/seeds/interactive-merge-view.md)
+  - [`interactive-merge-view.md`](../../../../../packages/formats/code/docs/tasks/unassigned/seeds/interactive-merge-view.md)
   - [`git-in-the-local-host-revisited.md`](../../../unassigned/seeds/git-in-the-local-host-revisited.md)
 - Context Manager code inspected:
   - `src/services/github/githubClient.ts`

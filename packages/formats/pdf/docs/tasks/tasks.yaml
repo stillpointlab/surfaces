@@ -1,0 +1,74 @@
+# Tasks View manifest for @stillpointlab/pdf-format: this package's own board, apart from
+# the repository-wide one in docs/tasks/, as the songs and tasks apps have.
+version: 1
+
+# Three states: not handed to an agent, handed but not landed in main, landed.
+columns:
+  - id: todo
+    label: Todo
+    description: Not yet handed to an agent.
+  - id: in-progress
+    label: In progress
+    description: Handed to an agent; work exists but has not landed in main (PR may be open).
+  - id: done
+    label: Done
+    description: Landed in main.
+
+frontmatterKey: column
+defaultColumn: todo
+doneColumn: done
+
+# Card kinds in workflow order: a seed is the raw idea a spike or brief grows
+# from, a spike distils into a brief, a brief breaks down into specs. A bug and
+# a tweak stand outside that order: see their entries. A kind
+# without a template creates from a frontmatter stub. The backlog pool is
+# unassigned/ next to this file, with its priority list in order.yaml.
+kinds:
+  - id: seed
+    badge: sd
+  - id: spike
+    template: spike.template.md
+  - id: brief
+    template: brief.template.md
+  - id: spec
+    badge: sp
+    creatable: false
+    template: spec.template.md
+  - id: review
+    template: review.template.md
+  - id: test
+    template: test.template.md
+  # One-off fixes, as Context Manager has them (Jamie, 2026-12-30). Neither grows into a
+  # spike, a brief or a spec: each is fixed in one pull request and is done when it merges.
+  # One that turns out to need more is moved to seeds/. No template, as for a seed: a title
+  # and a sentence is enough to file one.
+  # A bug is a defect: something that does not work as it was meant to.
+  - id: bug
+    badge: bg
+  # A tweak is a small change to something that works as built: a size, a colour, a spacing,
+  # a step in a flow, a piece of tooling.
+  - id: tweak
+    badge: tw
+
+# Current stage/phase pointer: the tasks page opens here.
+current:
+  stage: 1
+  phase: 1
+
+# Tags: type, size, and area. Add through the board's "+ add new" or here.
+tags:
+  # Type
+  - feature
+  - code
+  - polish
+  - docs
+  # Size / readiness
+  - quick-win
+  - major-feature
+  # Area
+  - pdf
+  - preview
+  - editor
+  - host-contract
+  # On the cards that came from the repository-wide board.
+  - formats

@@ -9,7 +9,7 @@ tags: [formats, feature, quick-win]
 
 _One of stage 8's small backlog tasks. Jamie, 2026-12-19: "Can we also sneak in the copy button on
 code blocks? that would be nice QoL". From the seed
-[markdown editor: copy code](../../../unassigned/seeds/copy-code-button.md)._
+[markdown editor: copy code](../../../../../packages/formats/md/docs/tasks/unassigned/tweaks/copy-code-button.md)._
 
 ## High-level goal
 
