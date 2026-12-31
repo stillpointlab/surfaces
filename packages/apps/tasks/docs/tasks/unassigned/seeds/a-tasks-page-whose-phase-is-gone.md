@@ -5,7 +5,7 @@ tags: [apps, polish, code]
 
 # A tasks page whose phase is gone
 
-From the [stage 5 code review](../../stage5/phase5/reviews/stage-5-code-review.md), found by hand
+From the [stage 5 code review](../../../../../../../docs/tasks/stage5/phase5/reviews/stage-5-code-review.md), found by hand
 in the local host.
 
 A tasks address for a stage or phase the board does not have shows a live, empty board:

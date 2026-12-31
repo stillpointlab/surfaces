@@ -256,7 +256,7 @@ He ruled on both that day: one is closed and one moved to a seed. Nothing is car
   it passed through, in the harness now as in `fromChanges`, so fixing references cannot find a
   link to a path a card only passed through.
   - Moved 2026-11-22 (Jamie: a seed is OK, "but this one is borderline IMO"; [#161](https://github.com/stillpointlab/surfaces/pull/161)) to the seed
-    [card move undo strands retargeted references](../../tasks/unassigned/seeds/move-undo-reference-strand.md),
+    [card move undo strands retargeted references](../../../packages/apps/tasks/docs/tasks/unassigned/seeds/move-undo-reference-strand.md),
     which holds the same kind of stranded link. It is live in the local host: move a card, fix
     its references, move it again before a check-in.
 - 2026-11-14 (host-runner): tasks' dirty mark reads a pool card's column as a board card's, as

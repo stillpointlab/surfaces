@@ -25,7 +25,8 @@ defaultColumn: todo
 doneColumn: done
 
 # Card kinds in workflow order: a seed is the raw idea a spike or brief grows
-# from, a spike distils into a brief, a brief breaks down into specs. A kind
+# from, a spike distils into a brief, a brief breaks down into specs. A bug and
+# a tweak stand outside that order: see their entries. A kind
 # without a template creates from a frontmatter stub. The backlog pool is
 # unassigned/ next to this file, with its priority list in order.yaml.
 kinds:
@@ -43,6 +44,17 @@ kinds:
     template: review.template.md
   - id: test
     template: test.template.md
+  # One-off fixes, as Context Manager has them (Jamie, 2026-12-30). Neither grows into a
+  # spike, a brief or a spec: each is fixed in one pull request and is done when it merges.
+  # One that turns out to need more is moved to seeds/. No template, as for a seed: a title
+  # and a sentence is enough to file one.
+  # A bug is a defect: something that does not work as it was meant to.
+  - id: bug
+    badge: bg
+  # A tweak is a small change to something that works as built: a size, a colour, a spacing,
+  # a step in a flow, a piece of tooling.
+  - id: tweak
+    badge: tw
 
 # Current stage/phase pointer: the tasks page opens here.
 current:

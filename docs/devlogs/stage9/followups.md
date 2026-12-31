@@ -31,9 +31,10 @@ Opened 2026-12-23 at Stage 9, Phase 2 close.
 
 ## Phase 4
 
-- 2026-12-23 (Local Runner unlocked card editing): Local Runner multi-repo / branch-switching git
+- ~~2026-12-23 (Local Runner unlocked card editing): Local Runner multi-repo / branch-switching git
   work remains deferred to
-  [git-in-the-local-host-revisited](../../tasks/unassigned/seeds/git-in-the-local-host-revisited.md);
+  [git-in-the-local-host-revisited](../../tasks/unassigned/seeds/git-in-the-local-host-revisited.md);~~
+  _(On that seed, in the backlog.)_
   ~~Context Manager `read-card-file` / `write-card-file` (`bySystem` link-on-first-Save + eager
   post-merge release) and PR amendment backend~~ _(Resolved in Phase 6,
   [context-manager#1455](https://github.com/stillpointlab/context-manager/pull/1455).)_ ~~Client
@@ -64,7 +65,7 @@ Opened 2026-12-23 at Stage 9, Phase 2 close.
 
 ## Phase 7
 
-- 2026-12-30 (stage close): Context Manager's pin is `bef0bb1`, one merge short of
+- ~~2026-12-30 (stage close): Context Manager's pin is `bef0bb1`, one merge short of
   [#368](https://github.com/stillpointlab/surfaces/pull/368)'s `.tasks-header-section[hidden]` rule in
   `shell.scss`. Production has the same fix in its own `tasks.scss`; the next pin bump brings the
-  shared one.
+  shared one.~~ _(Carried to [the tasks app's stage 1 log](../../../packages/apps/tasks/docs/devlogs/stage1/followups.md).)_

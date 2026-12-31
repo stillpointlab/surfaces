@@ -44,4 +44,4 @@ tests beside it):
 ## Not in it
 
 The in-app Tasks UI close dialog and host-contract git tagging, which live in
-[phase-close-ritual.md](phase-close-ritual.md).
+[phase-close-ritual.md](../../../../packages/apps/tasks/docs/tasks/unassigned/seeds/phase-close-ritual.md).
