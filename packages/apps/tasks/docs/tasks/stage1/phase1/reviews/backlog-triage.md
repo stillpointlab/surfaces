@@ -64,7 +64,11 @@ Looked at again at each phase's close, against what has come in.
    close reminder and related tasks.
 5. **Tweaks** filed by then.
 
-Not in the stage unless Jamie says so: the stage-level bin, and every seed marked large.
+Not in the stage: every seed marked large (Jamie, question 5), unless the stage comes out at one or
+two phases and needs more. The stage-level bin is proposed out too.
+
+Context Manager takes the new tasks app at a milestone and not at each phase (Jamie, question 7).
+Proposed: after phase 3, about half way, and at the stage's close.
 
 ## Questions for Jamie
 
@@ -73,8 +77,19 @@ Not in the stage unless Jamie says so: the stage-level bin, and every seed marke
 2. **Related tasks:** one `related:` key shown as links, or typed relations? Proposed: the key.
 3. **Reflections and changelog:** cards of new kinds in a stage's closing phase? Proposed: yes, with
    follow-ups, from this stage on and with no move of the older ones.
+   - **Jamie, 2026-12-30:** "if it is small it would be a nice to have". So it is in phase 4, and the
+     first there to give way.
 4. **Changelog view and followups view:** remove both? Proposed: yes.
 5. **Large seeds:** is any wanted in this stage, or no longer wanted at all?
+   - **Jamie, 2026-12-30:** "yes, large ones can stay out; this is low hanging fruit not new major
+     work (unless we end up with only one or two phases and need to pad the stage). I do want to
+     review grooming view, since we added the backlog view and it may no longer be needed".
+   - **The grooming view, compared with the backlog page** (read in the code). The page already has
+     the ranked one-line rows, a row that opens in place to an excerpt or a pinned, resizable
+     preview, one editor open at a time beside the list, and "Move to stage…". What is left is one
+     list that runs through the stages and phases and then the backlog, with headings that fold, and
+     the full editor inside the row. Proposed: drop the card.
 6. **The refresh test plan:** back to Context Manager, or dropped? Proposed: back.
 7. **Releases:** does Context Manager's surfaces pin move at each phase's close? Proposed: yes, so
    that each phase can be tested in production. Context Manager's own stage 10 plans one move.
+   - **Jamie, 2026-12-30:** "let's plan for a milestone releases, like 1/3 or 1/2 way through".
