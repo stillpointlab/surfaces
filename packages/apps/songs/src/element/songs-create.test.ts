@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 /// <reference lib="dom" />
 import { answerOps, ok } from '@stillpointlab/common-format/app';
+import {
+  describeAppElementContract,
+  expectNoHostileMarkup,
+  HOSTILE_PAYLOAD,
+} from '@stillpointlab/common-format/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { CREATE_VALIDITY_EVENT, SongsCreate } from './create.js';
 
 import type { SongsCreateFields } from '../createRules.js';
-import type { SongsCreateOps } from './create.js';
+import type { SongsCreateOps, SongsCreateState } from './create.js';
 
 let host: HTMLDivElement;
 
@@ -21,6 +26,13 @@ function mount(state = {}): SongsCreate {
 
 afterEach(() => {
   host?.remove();
+});
+
+describeAppElementContract<SongsCreateState, SongsCreate>('spl-songs-create', {
+  state: {},
+  trigger: async (el) => {
+    await el.submit();
+  },
 });
 
 describe('<spl-songs-create>', () => {
@@ -103,5 +115,10 @@ describe('<spl-songs-create>', () => {
         },
       },
     ]);
+  });
+
+  it('escapes hostile starting values as plain text', () => {
+    mount({ title: HOSTILE_PAYLOAD, pdfDir: HOSTILE_PAYLOAD });
+    expectNoHostileMarkup(document.body);
   });
 });

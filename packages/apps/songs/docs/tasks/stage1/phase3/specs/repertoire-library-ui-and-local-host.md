@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 created: 2026-12-30T15:17:00-07:00
 tags: [repertoire, library, ui, host-contract, code]
 ---

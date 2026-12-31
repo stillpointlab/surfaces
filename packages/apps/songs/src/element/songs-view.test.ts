@@ -6,7 +6,7 @@ import { answerOps, ok } from '@stillpointlab/common-format/app';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { songsCore } from '../core.js';
-import { planSongsCreate } from '../seeds.js';
+import { licksSeedContent, planSongsCreate } from '../seeds.js';
 import { stringifyFreshYaml } from '../yamlRewrite.js';
 
 import { extractYouTubeVideoId, youtubeEmbedUrl } from './youtube.js';
@@ -94,6 +94,19 @@ const BLUE_BOSSA: SongFile = {
   },
 };
 
+const FLY_ME: SongFile = {
+  title: 'Fly Me To The Moon',
+  artist: 'Bart Howard',
+  sheet_key: 'C',
+  my_key: 'C',
+  bpm: 118,
+  rhythm: 'Fox Trot',
+  stage: 'memorized',
+  sections: {
+    A: '| Am7 | Dm7 | G7 | Cmaj7 |\n| Fmaj7 | Bm7b5 | E7b9 | Am7 |',
+  },
+};
+
 function makeSnapshot(): SongsSnapshot {
   const plan = planSongsCreate({ folder: 'repertoire', title: 'Jazz Repertoire' });
   if (!plan.ok) throw new Error(plan.message);
@@ -101,6 +114,31 @@ function makeSnapshot(): SongsSnapshot {
   for (const f of plan.files) files[f.path] = f.content;
   files['repertoire/songs/autumn-leaves.yaml'] = stringifyFreshYaml(AUTUMN_LEAVES);
   files['repertoire/songs/blue-bossa.yaml'] = stringifyFreshYaml(BLUE_BOSSA);
+  files['repertoire/songs/fly-me.yaml'] = stringifyFreshYaml(FLY_ME);
+  files['repertoire/library/licks.yaml'] = licksSeedContent([
+    {
+      id: 'minor-251',
+      name: 'Barry Harris Minor ii-V-i',
+      progression: 'Bm7b5 -> E7b9 -> Am7',
+      key: 'Am',
+      zone: '4-7',
+      tags: ['minor-251', 'barry-harris'],
+      match_qualities: ['m7b5', '7b9', 'm7'],
+      ascii: 'e|--5--7--8--7--5--|',
+    },
+    {
+      id: 'major-251',
+      name: 'Guide-Tone ii-V-I',
+      progression: 'Dm7 -> G7 -> Cmaj7',
+      key: 'C',
+      zone: '4-7',
+      tags: ['major-251', 'turnaround'],
+      match_qualities: ['m7', '7', 'maj7'],
+      ascii: 'e|--5--7--8--5--|',
+    },
+  ]);
+  files['repertoire/log/sessions.jsonl'] =
+    '{"date":"2026-12-28","type":"song","item":"Autumn Leaves (Am)","song_id":"autumn-leaves","details":"Comping & Form","mins":20}\n';
   const paths = [...Object.keys(files), 'repertoire/pdfs/realbook.pdf'].sort();
   return {
     manifestPath: plan.manifestPath,
@@ -200,14 +238,14 @@ describe('<spl-songs-view> Repertoire, Song Page & Library', () => {
     expect(navButtons).toEqual(['Repertoire', 'Practice', 'Exercises', 'Library']);
 
     const rows = [...el.querySelectorAll('table.songs-matrix tbody tr')];
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     expect(rows[0]?.textContent).toContain('Autumn Leaves');
     expect(rows[0]?.querySelectorAll('.songs-cap-dot')).toHaveLength(4);
 
     // Reverse sort by title
     el.querySelector<HTMLButtonElement>('[data-action="sort-col"][data-col="title"]')?.click();
     const reversed = [...el.querySelectorAll('table.songs-matrix tbody tr')];
-    expect(reversed[0]?.textContent).toContain('Blue Bossa');
+    expect(reversed[0]?.textContent).toContain('Fly Me To The Moon');
   });
 
   it('renders Song Page panels, collapsible toggles, Full-Pane takeover, independent zoom, and single-click YouTube play', async () => {
@@ -332,5 +370,179 @@ describe('<spl-songs-view> Repertoire, Song Page & Library', () => {
     lickDialog.querySelector<HTMLButtonElement>('[data-modal-submit]')!.click();
     await new Promise((r) => setTimeout(r, 0));
     expect(ops.some((o) => o.type === 'add-lick')).toBe(true);
+  });
+
+  it('runs Exercises -> Transitions, Switch Drills (chips, stacked rows, Shift->Switch, exact 1·3·5, matching licks), and Licks Bank handoffs', () => {
+    const { el } = mountView(makeSnapshot(), 'space');
+
+    // Switch to Exercises -> Transitions
+    el.querySelector<HTMLButtonElement>(
+      '[data-action="nav-section"][data-section="exercises"]'
+    )?.click();
+
+    // Pareto gravity strip & shared 4-chord transition across Autumn Leaves (Am) and Fly Me (C)
+    expect(el.querySelectorAll('.songs-gravity-card').length).toBeGreaterThan(0);
+    expect(el.querySelectorAll('.songs-tr-card').length).toBeGreaterThan(0);
+    expect(el.textContent).toContain('Dm7');
+    expect(el.textContent).toContain('Fly Me To The Moon (C)');
+
+    // Inline per-song my_key transposition recomputes transitions live
+    const flyMeKeySel = el.querySelector<HTMLSelectElement>(
+      'select[data-change="ex-tr-song-key"][data-slug="fly-me"]'
+    )!;
+    flyMeKeySel.value = 'F';
+    flyMeKeySel.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el.textContent).not.toContain('Fly Me To The Moon (C)');
+
+    // Transpose back to C -> Fly Me To The Moon (C) reappears in shared transitions
+    const flyMeKeySel2 = el.querySelector<HTMLSelectElement>(
+      'select[data-change="ex-tr-song-key"][data-slug="fly-me"]'
+    )!;
+    flyMeKeySel2.value = 'C';
+    flyMeKeySel2.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el.textContent).toContain('Fly Me To The Moon (C)');
+
+    // Match level, pace filter, span, and Include Variations toggle
+    el.querySelector<HTMLButtonElement>(
+      '[data-action="ex-tr-match"][data-match="family"]'
+    )?.click();
+    el.querySelector<HTMLButtonElement>('[data-action="ex-tr-pace"][data-pace="slow"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-action="ex-tr-span"][data-span="3"]')?.click();
+    const incVars = el.querySelector<HTMLInputElement>('input[data-change="ex-tr-inc-vars"]')!;
+    incVars.checked = false;
+    incVars.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el.querySelectorAll('.songs-tr-card').length).toBeGreaterThan(0);
+
+    // Click Pre-fill Switch Drills -> hands transition into Switch Drills
+    el.querySelector<HTMLButtonElement>('[data-action="ex-tr-prefill"]')?.click();
+    expect(el.querySelectorAll('.songs-seq-chip')).toHaveLength(3);
+    expect(el.textContent).toContain('Appears in:');
+    expect(el.textContent).toContain('Autumn Leaves');
+
+    // Editable sequence builder: + Add, -1/+1 st transpose, remove chip, templates
+    const addInput = el.querySelector<HTMLInputElement>('#songs-sw-add-input')!;
+    addInput.value = 'Fmaj7';
+    el.querySelector<HTMLButtonElement>('[data-action="ex-sw-add-chord"]')?.click();
+    expect(el.querySelectorAll('.songs-seq-chip')).toHaveLength(4);
+
+    el.querySelector<HTMLButtonElement>('[data-action="ex-sw-del-chip"][data-idx="3"]')?.click();
+    expect(el.querySelectorAll('.songs-seq-chip')).toHaveLength(3);
+
+    const beforeTrans = el.querySelector('.songs-seq-chip')?.textContent;
+    el.querySelector<HTMLButtonElement>('[data-action="ex-sw-trans"][data-delta="1"]')?.click();
+    expect(el.querySelector('.songs-seq-chip')?.textContent).not.toBe(beforeTrans);
+    el.querySelector<HTMLButtonElement>('[data-action="ex-sw-trans"][data-delta="-1"]')?.click();
+    expect(el.querySelector('.songs-seq-chip')?.textContent).toBe(beforeTrans);
+
+    // Apply Minor ii-V-i template
+    const tplSel = el.querySelector<HTMLSelectElement>('select[data-change="ex-sw-template"]')!;
+    tplSel.value = 'Bm7b5 E7b9 Am7';
+    tplSel.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el.querySelectorAll('.songs-seq-chip')).toHaveLength(3);
+
+    // Stacked fret-zone rows (3 default: 0-4, 4-7, 7-10) + enable 9-12 -> 4 rows
+    expect(el.querySelectorAll('.songs-drill-zone-row')).toHaveLength(3);
+    const z912 = el.querySelector<HTMLInputElement>(
+      'input[data-change="ex-sw-zone-row"][value="9-12"]'
+    )!;
+    z912.checked = true;
+    z912.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el.querySelectorAll('.songs-drill-zone-row')).toHaveLength(4);
+
+    // Exact 1·3·5 Chord Tones mode colors only functioning 1/3/5
+    const labels = [...el.querySelectorAll('svg.songs-fb-svg .fb-dot-text')].map((n) =>
+      n.textContent?.trim()
+    );
+    expect(labels.length).toBeGreaterThan(0);
+    for (const lbl of labels) {
+      expect(['1', '3', '♭3', '5', '♭5', '♯5']).toContain(lbl);
+    }
+
+    // Independent layers + Display mode + Voicing group override
+    const arpCb = el.querySelector<HTMLInputElement>(
+      'input[data-change="ex-sw-layer"][data-layer="arp"]'
+    )!;
+    arpCb.checked = false;
+    arpCb.dispatchEvent(new Event('change', { bubbles: true }));
+    el.querySelector<HTMLButtonElement>(
+      '[data-action="ex-sw-display"][data-mode="interval"]'
+    )?.click();
+    const grpSel = el.querySelector<HTMLSelectElement>(
+      'select[data-change="ex-sw-voicing-group"]'
+    )!;
+    grpSel.value = 'cat:triad';
+    grpSel.dispatchEvent(new Event('change', { bubbles: true }));
+
+    // Shift -> Switch alternating mode (3 chords -> 5 steps)
+    el.querySelector<HTMLButtonElement>(
+      '[data-action="ex-sw-pattern"][data-pattern="shift"]'
+    )?.click();
+    expect(el.querySelectorAll('[data-shift-step]')).toHaveLength(5);
+
+    // Matching Licks below the drill board
+    expect(el.querySelector('[data-matching-licks]')?.textContent).toContain(
+      'Barry Harris Minor ii-V-i'
+    );
+
+    // Switch to Licks Bank, filter by tag, and one-click Pre-fill Switch Drills
+    el.querySelector<HTMLButtonElement>('[data-action="ex-tab"][data-tab="licks"]')?.click();
+    expect(el.querySelectorAll('[data-lick-card]')).toHaveLength(2);
+    el.querySelector<HTMLButtonElement>(
+      '[data-action="ex-lick-tag"][data-tag="major-251"]'
+    )?.click();
+    expect(el.querySelectorAll('[data-lick-card]')).toHaveLength(1);
+
+    el.querySelector<HTMLButtonElement>('[data-action="ex-lick-prefill"]')?.click();
+    expect(el.querySelectorAll('.songs-seq-chip')).toHaveLength(3);
+    expect(el.textContent).toContain('Lick: Guide-Tone ii-V-I');
+
+    // Handoff to Practice via Log in Practice ->
+    el.querySelector<HTMLButtonElement>('[data-action="ex-sw-log-practice"]')?.click();
+    expect(el.querySelector<HTMLInputElement>('[data-input="pr-drill-seq"]')?.value).toContain(
+      'Dm7'
+    );
+  });
+
+  it('logs practice blocks individually and via Log All Active Blocks, filters sessions, totals minutes, and previews JSONL', async () => {
+    const { el, ops } = mountView(makeSnapshot(), 'space');
+
+    // Switch to standalone Practice tab
+    el.querySelector<HTMLButtonElement>(
+      '[data-action="nav-section"][data-section="practice"]'
+    )?.click();
+
+    // Initial seeded session (20 min) shown in Tier-2 header & table
+    expect(el.querySelector('[data-practice-total-mins]')?.textContent).toContain('20 min');
+    expect(el.querySelectorAll('[data-practice-log-table] tbody tr')).toHaveLength(1);
+
+    // Log All Active Blocks appends Song + Drill + Lick sequentially via append-practice-log
+    el.querySelector<HTMLButtonElement>('[data-action="pr-log-all"]')?.click();
+    await new Promise((r) => setTimeout(r, 20));
+
+    const logOps = ops.filter((o) => o.type === 'append-practice-log');
+    expect(logOps).toHaveLength(3);
+    expect(logOps.map((o) => (o.entry as { type: string }).type)).toEqual([
+      'song',
+      'drill',
+      'lick',
+    ]);
+
+    // Total minutes updated: 20 (seeded) + 20 (song) + 15 (drill) + 10 (lick) = 65 min
+    expect(el.querySelector('[data-practice-total-mins]')?.textContent).toContain('65 min');
+    expect(el.querySelectorAll('[data-practice-log-table] tbody tr')).toHaveLength(4);
+
+    // Filter to Drills only
+    el.querySelector<HTMLButtonElement>(
+      '[data-action="pr-log-filter"][data-filter="drill"]'
+    )?.click();
+    expect(el.querySelectorAll('[data-practice-log-table] tbody tr')).toHaveLength(1);
+    expect(el.querySelector('[data-practice-total-mins]')?.textContent).toContain('15 min');
+    expect(el.querySelector('[data-practice-total-mins]')?.textContent).toContain('65 min total');
+
+    // Preview JSONL toggle shows 4 newline-separated JSONL records
+    expect(el.querySelector('[data-jsonl-preview]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-action="pr-toggle-jsonl"]')?.click();
+    const preview = el.querySelector('[data-jsonl-preview]')?.textContent ?? '';
+    expect(preview.trim().split('\n')).toHaveLength(4);
   });
 });

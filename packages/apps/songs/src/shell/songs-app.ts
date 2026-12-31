@@ -79,6 +79,11 @@ export class SongsApp extends HTMLElement implements AppShellElement {
   learn(_op: { type: string }, reply: object): void {
     const body = this.input ? bodyOf(this.input) : null;
     const answered = reply as { space?: unknown; state?: unknown };
+    if (body === 'song' && isObject(answered.space)) {
+      this.dirty = dirtyOf(answered.space) ?? this.dirty;
+      if (this.review?.isOpen) this.review.setFiles(songsCheckinFiles(this.dirty));
+      return;
+    }
     const nextState =
       body === 'space' ? answered.space : body === 'song' ? answered.state : undefined;
     if (!isObject(nextState) || !this.input) return;
