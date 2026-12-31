@@ -1,6 +1,7 @@
 # Tasks View manifest for @stillpointlab/video-format: this package's own board, apart from
 # the repository-wide one in docs/tasks/, as the songs and tasks apps have.
 version: 1
+label: Video format
 
 # Three states: not handed to an agent, handed but not landed in main, landed.
 columns:

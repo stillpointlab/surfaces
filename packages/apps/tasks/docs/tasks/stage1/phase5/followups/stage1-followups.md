@@ -63,7 +63,10 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
 - 2026-12-31: when Context Manager's pin moves, name the three boards here with `label:` in their
   `tasks.yaml` (the repository-wide one, the tasks app's and the songs app's). Before then, production
   would show "unknown key 'label' is ignored" on each.
+  Done with this note, for all twelve boards there are since
+  [#399](https://github.com/stillpointlab/surfaces/pull/399), to merge once [context-manager#1498](https://github.com/stillpointlab/context-manager/pull/1498) is released.
 - 2026-12-31: also when that pin moves, Context Manager should hand `projectCardEntry` its resolved
   tasks (the new last argument). Until it does, a card it answers with alone, after a move or an edit,
   has no related list until the board is read again. The projections it holds by blob were parsed
   without `related`, so they need parsing again too.
+  Done in [context-manager#1498](https://github.com/stillpointlab/context-manager/pull/1498), which also loads related cards on other stages for their titles.

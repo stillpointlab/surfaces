@@ -7,6 +7,7 @@
 # was tracked on Context Manager's boards (stage 5, phase 11; closed
 # 2026-11-01). Everything since is this repository's own and lives here.
 version: 1
+label: Surfaces
 
 # Three states: not handed to an agent, handed but not landed in main, landed.
 columns:
