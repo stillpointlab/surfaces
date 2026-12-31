@@ -36,10 +36,12 @@ const configured = (kitchen = CONFIGURED_KITCHEN): InventorySnapshot =>
   house({ 'inventory.yaml': CONFIGURED_MANIFEST, 'zones/kitchen.yaml': kitchen });
 
 /** The one changed file's content, failing the test on a refusal. */
-function changed(result: { ok: boolean; changes?: { content: string }[] }): string {
+function changed(result: { ok: boolean; changes?: FileChange[] }): string {
   expect(result.ok).toBe(true);
   expect(result.changes).toHaveLength(1);
-  return result.changes![0]!.content;
+  const change = result.changes![0]!;
+  expect(change.kind).not.toBe('delete');
+  return 'content' in change ? change.content : '';
 }
 
 /** The zone after a host writes an op's changes. */

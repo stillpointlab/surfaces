@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 created: 2026-12-30T12:25:00-07:00
 tags: [repertoire, practice, exercises, library, music-theory, ui, data-model]
 ---

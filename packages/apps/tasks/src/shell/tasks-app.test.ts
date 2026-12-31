@@ -301,6 +301,11 @@ function attachHost(
 
 function write(snapshot: Snapshot, changes: readonly FileChange[]): void {
   for (const change of changes) {
+    if (change.kind === 'delete') {
+      delete snapshot.files[change.path];
+      snapshot.paths = snapshot.paths.filter((path) => path !== change.path);
+      continue;
+    }
     if (change.kind === 'move') {
       delete snapshot.files[change.from];
       snapshot.paths = snapshot.paths.filter((path) => path !== change.from);

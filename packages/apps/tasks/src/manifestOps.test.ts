@@ -300,8 +300,10 @@ describe('closeTasksStagePhase', () => {
       from: TASK_A,
       path: `${PHASE3}/specs/task_a.md`,
     });
-    expect(result.changes[0].content).toContain('column: doing');
-    expect(result.changes[1].content).toContain('current:\n  stage: 1\n  phase: 3');
+    expect('content' in result.changes[0] && result.changes[0].content).toContain('column: doing');
+    expect('content' in result.changes[1] && result.changes[1].content).toContain(
+      'current:\n  stage: 1\n  phase: 3'
+    );
   });
 
   it('a phase with nothing after it is made by the pointer alone; a stage goes to phase 1', () => {
@@ -325,7 +327,9 @@ describe('closeTasksStagePhase', () => {
       kind: 'phase',
       paths: [TASK_A, TASK_B],
     });
-    expect(result.ok && result.changes[0].content).toContain('See [B](task_b.md).');
+    expect(result.ok && 'content' in result.changes[0] && result.changes[0].content).toContain(
+      'See [B](task_b.md).'
+    );
   });
 
   it('skips a card already under the target, so a close can run again', () => {

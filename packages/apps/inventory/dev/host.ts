@@ -47,7 +47,9 @@ export function workspace(snapshot: InventorySnapshot): Workspace {
 
 /** A just-created inventory: the seeded files, each a new local change. */
 export function createdWorkspace(plan: { manifestPath: string; files: FileChange[] }): Workspace {
-  const files = Object.fromEntries(plan.files.map((file) => [file.path, file.content]));
+  const files = Object.fromEntries(
+    plan.files.filter((file) => file.kind !== 'delete').map((file) => [file.path, file.content])
+  );
   return { port: createMemoryPort(files, { committed: {} }), manifestPath: plan.manifestPath };
 }
 
