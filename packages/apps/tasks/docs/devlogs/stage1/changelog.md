@@ -100,3 +100,55 @@ The agent's choices, which Jamie accepted at the merge (2026-12-30, "your choice
 
 - See [followups.md](followups.md): Context Manager's walk helper, and the file watching tests, which
   Jamie has put in this stage.
+
+---
+
+## Phase 3: Bugs (`tasks-stage1-phase3-complete`)
+
+Range: 2026-12-30 to 2026-12-31 (`82dd55a..b7ff1b2`, this app's merges and the local host's). Five merges
+([#382](https://github.com/stillpointlab/surfaces/pull/382), phase 2's close: 5 files, +78/−2;
+[#383](https://github.com/stillpointlab/surfaces/pull/383): 14 files, +369/−30;
+[#384](https://github.com/stillpointlab/surfaces/pull/384): 4 files, +71/−4;
+[#385](https://github.com/stillpointlab/surfaces/pull/385): 16 files, +127/−27;
+[#386](https://github.com/stillpointlab/surfaces/pull/386): 24 files, +500/−113).
+
+### Shipped
+
+- The local host no longer misses a file change that macOS drops while a folder watch opens or closes. It
+  looks at the files again 300 ms later. The failing tests were right
+  ([#383](https://github.com/stillpointlab/surfaces/pull/383);
+  [bug](../../tasks/stage1/phase3/bugs/the-local-hosts-file-watching-tests.md)).
+- A page whose stage goes while it is on screen, by an undone "+ Stage" for example, gives way to the
+  app's first page. An old link to such a page now offers the way there
+  ([#384](https://github.com/stillpointlab/surfaces/pull/384);
+  [bug](../../tasks/stage1/phase3/bugs/a-tasks-page-whose-phase-is-gone.md)).
+- Moving a card back, or on again before a check-in, offers to update the links to the path it has just
+  left. `scan-references` and `fix-references` take an optional `from`
+  ([#385](https://github.com/stillpointlab/surfaces/pull/385);
+  [bug](../../tasks/stage1/phase3/bugs/move-undo-reference-strand.md)).
+- A card's preview is Markdown, short and full, by the md format's own renderer. `<md-preview>` gains
+  `compact` and `clamp`, and the format `hasPreviewRenderer()`
+  ([#386](https://github.com/stillpointlab/surfaces/pull/386);
+  [bug](../../tasks/stage1/phase3/bugs/a-cards-preview-is-not-rendered-markdown.md),
+  [spec](../../tasks/stage1/phase3/specs/a-cards-preview-in-markdown.md)).
+
+### Decisions
+
+The agent's choices, put to Jamie with the pull requests, which Jamie merged without comment on them:
+
+- The short preview is three lines, where it was two.
+- In a preview, a web link opens in a new tab. A link to a file is plain text.
+- A host that has not put its sanitizing renderer in keeps the plain excerpt.
+
+### Testing & review
+
+- At the top of the stack the full local run passed: 6,047 tests, 25 skipped. The four test files that
+  used to fail passed 12 repeated runs in a row.
+- CI's `check`, `browser` and `browser-projects` passed at the top of the stack, in a run started by hand.
+- All four fixes were tried in the built local host. The links fix was first tried there by hand after
+  the merge.
+- Not tried: a preview in dark mode, and anything in Context Manager.
+
+### Deferred
+
+- See [followups.md](followups.md): what Context Manager has to change when its pin moves.

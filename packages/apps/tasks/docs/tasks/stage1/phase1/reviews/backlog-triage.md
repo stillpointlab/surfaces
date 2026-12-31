@@ -106,6 +106,21 @@ Proposed: after phase 3, about half way, and at the stage's close.
 - Context Manager's pin is proposed to move after this phase, and its walks' `createCardInPhase` changes
   with it (in the [follow-ups](../../../../devlogs/stage1/followups.md)).
 
+## For whoever starts phase 4
+
+- Its cards are still in the backlog, all seeds marked small:
+  [a title for a Tasks app](../../../unassigned/seeds/a-title-for-a-tasks-app.md),
+  [related tasks](../../../unassigned/seeds/related-tasks.md),
+  [the phase close ritual](../../../unassigned/seeds/phase-close-ritual.md) and
+  [reflections and changelog as cards](../../../unassigned/seeds/the-devlogs-as-task-cards.md). Moving
+  them to `stage1/phase4/` is the phase's first step.
+- Jamie's answers to questions 1 to 3 below settle their shape: the close ritual is a reminder only, the
+  related list can be collapsed and starts collapsed, and the cards for reflections and changelog are the
+  first to give way.
+- Tweaks from Jamie's testing of phases 2 and 3 go to phase 5, unless Jamie says otherwise.
+- Context Manager's pin is proposed to move now. Ask Jamie before anything is released. What has to
+  change there is in the [follow-ups](../../../../devlogs/stage1/followups.md).
+
 ## Questions for Jamie
 
 1. **Phase close ritual:** a reminder in the close dialog, or tags made by the app? Proposed: the
