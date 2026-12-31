@@ -146,7 +146,7 @@ function nodesOf(snapshot: TasksSnapshot): TreeNode[] {
  * some card now holds. A hop is not hidden: it was never upstream, so only a
  * file created there since can hold it, and that file is a card.
  */
-function movedAwayOf(snapshot: TasksSnapshot): Set<string> {
+export function movedAwayOf(snapshot: TasksSnapshot): Set<string> {
   const moves = snapshot.moves ?? {};
   const hidden = new Set(
     Object.values(moves)

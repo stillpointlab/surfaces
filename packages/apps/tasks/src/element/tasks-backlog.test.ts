@@ -392,6 +392,7 @@ describe('<spl-tasks-backlog>', () => {
     expect(host).toHaveBeenNthCalledWith(2, {
       type: 'scan-references',
       path: 'docs/tasks/stage8/phase2/seeds/first_seed.md',
+      from: P1,
     });
     expect(el.querySelector(`[data-path="${P1}"]`)).toBeNull();
   });
@@ -509,6 +510,7 @@ describe('<spl-tasks-backlog>', () => {
     expect(host).toHaveBeenCalledWith({
       type: 'fix-references',
       path: movedPath,
+      from: P2,
       referencingPaths: refs,
     });
     nativeConfirm.mockRestore();

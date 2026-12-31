@@ -103,16 +103,19 @@ export const nothingToResolve: ServerHostOp = async (op) => {
 
 /**
  * `scan-references`: the files that link to a card at a path it left, by the
- * app's own rule over the instance's files: `{ references }`.
+ * app's own rule over the instance's files: `{ references }`. git reports one
+ * move, from the first path to the last, so the op's `from` names the path the
+ * last move left.
  */
 export function scanReferences(
-  referencesTo: (snapshot: never, path: string) => string[]
+  referencesTo: (snapshot: never, path: string, from?: string) => string[]
 ): ServerHostOp {
   return async (op, context) => {
     const path = pathOf(op);
     if (path === null) return noPath(op.type);
+    const from = typeof op.from === 'string' && op.from !== '' ? op.from : undefined;
     const read = await context.snapshot();
     if (!read.ok) return read;
-    return ok({ references: referencesTo(read.snapshot as never, path) });
+    return ok({ references: referencesTo(read.snapshot as never, path, from) });
   };
 }

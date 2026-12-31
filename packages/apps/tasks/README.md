@@ -104,9 +104,11 @@ any change.
   frontmatter stub, with the title and `now` seeded in: the core reads no clock. Without a title the
   body gives one: its own `title:`, or its first line of text (`titleFromBody`). It answers the new `path`. It refuses a name that is
   taken, and one a pending move has left while the old file is still there.
-- `referencesTo(snapshot, path)` lists the markdown files among the snapshot's contents that link
-  to where a moved card used to be, and `fixTaskReferences(snapshot, { path, referencingPaths })`
-  points their links at its new path.
+- `referencesTo(snapshot, path, from?)` lists the markdown files among the snapshot's contents that
+  link to where a moved card used to be, and
+  `fixTaskReferences(snapshot, { path, from?, referencingPaths })` points their links at its new path.
+  `from` is the path the card's last move left. The elements send it, since a host may not know it: a
+  move back leaves no pending move, and git reports only the first path and the last.
 
 The manifest ops write `tasks.yaml`, byte-preserving: comments, key order and quoting survive.
 
@@ -207,8 +209,8 @@ the core's root.
   | `move-file`       | `path`, `target` (`{ pool }` or a board) | `{ card }` at its path   |
   | `reorder-pool`    | `paths`                                  | `{ pool }`               |
   | `resolve`         | `path`, `mode`                           | `{ card }`               |
-  | `scan-references` | `path`                                   | `{ references: paths }`  |
-  | `fix-references`  | `path`, `referencingPaths`               | `{ fixed }`              |
+  | `scan-references` | `path`, `from`?                          | `{ references: paths }`  |
+  | `fix-references`  | `path`, `from`?, `referencingPaths`      | `{ fixed }`              |
   | `read-file`       | `path`                                   | `{ content }`            |
   | `refresh-stage`   | `stage`                                  | `{ stage }`              |
   | `edit-manifest`   | `edit` (one manifest edit)               | `{ manifest, warnings }` |

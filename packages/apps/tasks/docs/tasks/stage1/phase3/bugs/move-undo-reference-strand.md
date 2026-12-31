@@ -1,4 +1,5 @@
 ---
+column: done
 title: 'Card move undo strands retargeted references'
 tags: [code, apps]
 created: 2026-08-14T22:45:57-07:00
@@ -36,3 +37,21 @@ card.
 
 A bug, and medium: two cases, and the second needs a host to keep the paths a card passed through.
 The first can be fixed alone.
+
+## Fixed (2026-12-30, phase 3)
+
+Both cases have one cause: the scan was never told which path the card had just left. The board and the
+backlog know it, so they now send it as `from` with `scan-references` and `fix-references`, and links to
+that path are offered with the rest. No host has to keep a card's hops.
+
+- **A move back:** the links that a fix pointed at the interim path are offered, though no move is
+  pending.
+- **A path passed through:** move, fix, move again. The second scan finds the links to the path between.
+- A path that another file has taken since is not one the card left, so its links are kept.
+
+In the local host the Undo button never stranded links: the link fix is a step of its own, so Undo takes
+it back before the move.
+
+What is left: the offer is made once, right after the move. If it is declined, a later move asks about
+the first path and the last one left, not the ones between. Context Manager's scan does not pass `from`
+on yet (in the [follow-ups](../../../../devlogs/stage1/followups.md)).

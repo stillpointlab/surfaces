@@ -72,8 +72,9 @@ export type TasksCoreOps = {
     op: { boardPath: string; title?: string; body?: string; kind: string; now: string };
     result: { path: string };
   };
+  /** `from`: the path the card's last move took it from, when the asker knows it. */
   'fix-references': {
-    op: { path: string; referencingPaths: readonly string[] };
+    op: { path: string; from?: string; referencingPaths: readonly string[] };
     result: { fixed: number };
   };
   /** The registry after it; a tag already there (any casing) changes nothing. */

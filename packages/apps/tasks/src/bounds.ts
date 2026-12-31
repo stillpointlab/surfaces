@@ -164,6 +164,7 @@ export const tasksOpSchema = z.discriminatedUnion('type', [
     .object({
       type: z.literal('fix-references'),
       path: repoPath,
+      from: repoPath.optional(),
       referencingPaths: z.array(repoPath).min(1).max(200),
     })
     .strict(),

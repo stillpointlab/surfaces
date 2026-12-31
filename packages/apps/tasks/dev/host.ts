@@ -132,7 +132,13 @@ export function attachHost(board: TaskBoard, nav: TasksNav): HarnessHost {
       },
       'scan-references': (op) =>
         ws
-          ? ok({ references: referencesTo(read(ws).snapshot, op.path as string) })
+          ? ok({
+              references: referencesTo(
+                read(ws).snapshot,
+                op.path as string,
+                op.from as string | undefined
+              ),
+            })
           : fail('HARNESS_NO_FILES', 'The harness has no files to read.'),
       'read-file': (op) => {
         const content = ws?.port.files()[op.path as string];
