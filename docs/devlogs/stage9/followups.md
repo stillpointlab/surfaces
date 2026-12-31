@@ -61,3 +61,10 @@ Opened 2026-12-23 at Stage 9, Phase 2 close.
   files with `TASKS_INVALID_CARD_PATH`, walks `stage-9-validation.test.md`, and retires superseded
   seeds (`local-host-card-edit-and-back-nav`, `check-in-diff`).~~ _(Resolved in Phase 7,
   [context-manager#1468](https://github.com/stillpointlab/context-manager/pull/1468).)_
+
+## Phase 7
+
+- 2026-12-30 (stage close): Context Manager's pin is `bef0bb1`, one merge short of
+  [#368](https://github.com/stillpointlab/surfaces/pull/368)'s `.tasks-header-section[hidden]` rule in
+  `shell.scss`. Production has the same fix in its own `tasks.scss`; the next pin bump brings the
+  shared one.
