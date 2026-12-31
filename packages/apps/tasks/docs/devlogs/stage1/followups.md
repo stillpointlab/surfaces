@@ -12,3 +12,9 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
   [#368](https://github.com/stillpointlab/surfaces/pull/368)'s `.tasks-header-section[hidden]` rule in
   `shell.scss`. Production has the same fix in its own `tasks.scss`; the next pin bump brings the
   shared one.
+
+## Phase 1
+
+- 2026-12-30: two of the local host's tests, "streams events over HTTP" (`cli.test.ts`) and "still
+  hears a folder…" (`watcher.test.ts`), timed out at 5 s in a full local run of the suite, and passed
+  twice run alone. CI passed.

@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 created: 2026-12-30T19:55:00-07:00
 tags: [backlog, docs]
 ---
@@ -69,6 +69,19 @@ two phases and needs more. The stage-level bin is proposed out too.
 
 Context Manager takes the new tasks app at a milestone and not at each phase (Jamie, question 7).
 Proposed: after phase 3, about half way, and at the stage's close.
+
+## For whoever starts phase 2
+
+- Phase 2's cards are still in the backlog:
+  [the new task window](../../../unassigned/seeds/a-new-task-window.md), whose "To settle" list is open
+  and comes first, and
+  [the new card's path](../../../unassigned/bugs/a-new-card-at-a-path-a-card-moved-away-from.md). Moving
+  them to `stage1/phase2/` is phase 2's first step.
+- Jamie takes questions three at a time, not as one block.
+- Context Manager has a tab for the stage, "surfaces / tasks Stage 1", with a receipt for each phase.
+  Phase 2 needs its own. A receipt or the tab closes only on Jamie's word.
+- At the phase's close: cards to `done`, the pointer moved on, a section in the
+  [changelog](../../../../devlogs/stage1/changelog.md), and the tag, which carries the app's name.
 
 ## Questions for Jamie
 
