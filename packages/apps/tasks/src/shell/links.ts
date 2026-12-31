@@ -30,6 +30,7 @@ export function tasksLinks(base: string): TasksNavLinks {
       pageHref(base, STAGE_PAGE, { stage: String(stage) }, { phase: String(phase) }),
     backlog: () => pageHref(base, BACKLOG_PAGE),
     board: (path) => pageHref(base, LANDING, {}, { path }),
+    card: (stage, path) => pageHref(base, STAGE_PAGE, { stage: String(stage) }, { card: path }),
   };
 }
 

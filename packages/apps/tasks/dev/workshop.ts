@@ -41,6 +41,12 @@ const manifest = (pointer: boolean): string =>
     '    badge: bg',
     '  - id: tweak',
     '    badge: tw',
+    '  - id: changelog',
+    '    badge: cl',
+    '    creatable: false',
+    '  - id: followup',
+    '    badge: fu',
+    '    creatable: false',
     'tags: [code, docs, auth]',
     ...(pointer ? ['current:', '  stage: 1', '  phase: 1'] : []),
     '',
@@ -86,6 +92,10 @@ const files = (pointer: boolean): Record<string, string> => ({
   [`${WORKSHOP_BOARD}/specs/broken.md`]: card(['column: todo', '  bad: [indent'], '# Broken'),
   [`${WORKSHOP_BOARD}/specs/undeclared.md`]: card(['column: backlog'], '# Undeclared'),
   'docs/tasks/stage1/phase2/briefs/.gitkeep': '',
+  'docs/tasks/stage1/phase2/changelogs/stage1-changelog.md': card(
+    ['column: in-progress', 'title: Stage 1 changelog'],
+    '# Stage 1 changelog'
+  ),
   'docs/tasks/stage2/phase1/briefs/.gitkeep': '',
   'docs/tasks/research/briefs/question.md': card(['column: todo'], '# An open question'),
   [`${POOL}/seeds/idea.md`]: card(['title: A loose idea'], '# Idea'),
