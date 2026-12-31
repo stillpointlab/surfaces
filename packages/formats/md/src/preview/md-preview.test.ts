@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import './md-preview';
 import { MdPreview } from './md-preview';
-import { setPreviewRenderer } from './render';
+import { hasPreviewRenderer, setPreviewRenderer } from './render';
 
 // Restore the default renderer after each test so cases don't leak into each
 // other (mirrors render.ts's default, including the frontmatter mode pass-through).
@@ -28,6 +28,22 @@ const body = (el: MdPreview): HTMLElement | null =>
 const bodyHtml = (el: MdPreview): string => body(el)?.innerHTML ?? '';
 
 describe('md-preview', () => {
+  it('knows whether a host has put a renderer in', () => {
+    expect(hasPreviewRenderer()).toBe(false);
+    setPreviewRenderer(async (content) => content);
+    expect(hasPreviewRenderer()).toBe(true);
+  });
+
+  it('leaves the copy buttons out where it is compact', async () => {
+    const el = mount('```\ncode\n```');
+    await el.whenReady();
+    expect(body(el)?.querySelector('button')).not.toBeNull();
+    el.setAttribute('compact', '');
+    await el.whenReady();
+    expect(body(el)?.querySelector('pre')).not.toBeNull();
+    expect(body(el)?.querySelector('button')).toBeNull();
+  });
+
   it('registers the custom element', () => {
     expect(customElements.get('md-preview')).toBe(MdPreview);
   });

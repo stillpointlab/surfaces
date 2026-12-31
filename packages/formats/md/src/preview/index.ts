@@ -6,7 +6,7 @@
 import './md-preview';
 
 export { MdPreview } from './md-preview';
-export { setPreviewRenderer, getPreviewRenderer } from './render';
+export { setPreviewRenderer, getPreviewRenderer, hasPreviewRenderer } from './render';
 export type { PreviewRenderer, PreviewRenderOptions } from './render';
 export type { FrontmatterRenderMode } from '../markdown/frontmatter';
 export { setErrorHandler, setReporter } from '@stillpointlab/common-format';

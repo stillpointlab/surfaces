@@ -394,6 +394,12 @@ export interface SharedTaskCard {
    */
   excerpt?: SharedTaskExcerptSegment[];
   /**
+   * The start of the body as Markdown, cut between blocks: what an open card
+   * renders where the host has installed a Markdown renderer. `excerpt` stands
+   * in for it elsewhere.
+   */
+  preview?: string;
+  /**
    * Open pull requests touching this card (ordered most recently updated first;
    * empty or absent when not attached to an open PR).
    */

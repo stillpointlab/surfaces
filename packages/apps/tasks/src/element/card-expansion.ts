@@ -2,12 +2,15 @@
 import '@stillpointlab/spl-icon-component';
 
 import { html, render } from '@stillpointlab/common-format/html';
+import { hasPreviewRenderer } from '@stillpointlab/md-format/preview';
 
+import { cardPreviewBody } from '../cardPreview.js';
 import { hasUncommittedChange } from '../checkinRequest.js';
 import { parseFrontmatter } from '../frontmatter.js';
 
 import type { SharedTaskCard, SharedTaskExcerptSegment } from '../types.js';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
+import type { MdPreview } from '@stillpointlab/md-format/preview';
 
 /** Raised (bubbling, composed) with `{ path }` when the user triggers inline Edit on a card. */
 export const EDIT_CARD_EVENT = 'edit-card';
@@ -105,68 +108,75 @@ export function renderExcerptSegments(segments: readonly SharedTaskExcerptSegmen
   })}`;
 }
 
-function renderFormattedBody(markdown: string): SafeHtml {
-  const { body } = parseFrontmatter(markdown);
-  const lines = body.split(/\r?\n/);
-  const blocks: SafeHtml[] = [];
-  let listItems: string[] = [];
-  let skippedFirstH1 = false;
-  let inCode = false;
+/** Where a card's Markdown is drawn; `fillCardPreviews` hands it the text. */
+function markdownPreview(markdown: string, className: string, clamp: boolean): SafeHtml {
+  return html`<md-preview compact ${clamp ? html`clamp` : html``} class="${className}" data-markdown="${markdown}"></md-preview>`;
+}
 
-  const flushList = (): void => {
-    if (listItems.length === 0) return;
-    const items = listItems;
-    listItems = [];
-    blocks.push(html`<ul>${items.map((item) => html`<li>${item}</li>`)}</ul>`);
-  };
-
-  for (const raw of lines) {
-    const trimmed = raw.trim();
-    if (/^(`{3,}|~{3,})/.test(trimmed)) {
-      inCode = !inCode;
-      continue;
-    }
-    if (inCode) continue;
-    if (trimmed === '') {
-      flushList();
-      continue;
-    }
-    if (trimmed.startsWith('>')) continue;
-
-    const heading = /^(#{1,6})\s+(.+?)(?:\s+#+\s*)?$/.exec(trimmed);
-    if (heading) {
-      if (heading[1] === '#' && !skippedFirstH1 && blocks.length === 0 && listItems.length === 0) {
-        skippedFirstH1 = true;
-        continue;
-      }
-      flushList();
-      blocks.push(html`<h4>${heading[2]}</h4>`);
-      continue;
-    }
-    if (/^[-*+]\s+/.test(trimmed)) {
-      listItems.push(trimmed.replace(/^[-*+]\s+/, ''));
-      continue;
-    }
-    flushList();
-    blocks.push(html`<p>${trimmed}</p>`);
+/**
+ * Hand each `<md-preview>` drawn under `root` its Markdown. Run after every
+ * paint that may have drawn one, since the element takes its content by method.
+ */
+export function fillCardPreviews(root: ParentNode): void {
+  for (const preview of root.querySelectorAll<MdPreview>('md-preview[data-markdown]')) {
+    const markdown = preview.dataset.markdown ?? '';
+    delete preview.dataset.markdown;
+    preview.addEventListener('md-preview-rendered', settleLinks);
+    preview.setContent(markdown);
   }
-  flushList();
+}
 
-  return blocks.length > 0 ? html`${blocks}` : html``;
+const isWebAddress = (address: string | null): boolean => /^https?:\/\//i.test(address ?? '');
+
+/**
+ * A link to the web opens in a tab of its own and is no click on the card. Any
+ * other address, a link's or a picture's, is beside the card's file, which the
+ * page the board is on does not know: the link's text and the picture's
+ * alternative text are left.
+ */
+function settleLinks(event: Event): void {
+  const { root } = (event as CustomEvent<{ root: HTMLElement }>).detail;
+  for (const link of root.querySelectorAll('a')) {
+    if (!isWebAddress(link.getAttribute('href'))) {
+      link.replaceWith(...link.childNodes);
+      continue;
+    }
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.draggable = false;
+    for (const type of ['click', 'dblclick', 'keydown', 'pointerdown']) {
+      link.addEventListener(type, (heard) => heard.stopPropagation());
+    }
+  }
+  for (const image of root.querySelectorAll('img')) {
+    if (!isWebAddress(image.getAttribute('src'))) image.replaceWith(image.alt);
+  }
 }
 
 export function renderExpandedContentInner(
   card: SharedTaskCard,
   fullContent: string | null | undefined
 ): SafeHtml {
-  if (typeof fullContent === 'string' && fullContent.trim() !== '') {
-    const rendered = renderFormattedBody(fullContent);
-    if (rendered.toString() !== '') return rendered;
+  if (hasPreviewRenderer()) {
+    const body =
+      typeof fullContent === 'string' ? cardPreviewBody(parseFrontmatter(fullContent).body) : '';
+    const markdown = body !== '' ? body : card.preview;
+    if (markdown !== undefined) return markdownPreview(markdown, 'card-preview-full', false);
   }
   if (card.excerpt && card.excerpt.length > 0) {
     return html`<p class="card-excerpt-full">${renderExcerptSegments(card.excerpt)}</p>`;
   }
   return html`<p class="card-excerpt-empty">No preview text.</p>`;
+}
+
+/** The short preview: the start of the body as Markdown, or the plain excerpt. */
+function renderShortPreview(card: SharedTaskCard): SafeHtml {
+  if (card.preview !== undefined && hasPreviewRenderer()) {
+    return markdownPreview(card.preview, 'card-excerpt', true);
+  }
+  return card.excerpt && card.excerpt.length > 0
+    ? html`<p class="card-excerpt">${renderExcerptSegments(card.excerpt)}</p>`
+    : html``;
 }
 
 export function renderExpandedHeaderButtons(options: {
@@ -210,9 +220,7 @@ export function renderCardDetail(
           data-expanded-content="${card.path}"
           style="height: ${customHeight}px"
         >${renderExpandedContentInner(card, fullContent)}</div>`
-      : card.excerpt && card.excerpt.length > 0
-        ? html`<p class="card-excerpt">${renderExcerptSegments(card.excerpt)}</p>`
-        : html``;
+      : renderShortPreview(card);
 
   const isLocalDraft = !card.tracked && (card.dirty || hasUncommittedChange(card));
   const syncPill = isLocalDraft
@@ -333,6 +341,7 @@ export function startPinResizeDrag(
     } else {
       detailEl.prepend(created);
     }
+    fillCardPreviews(created);
     contentEl = created;
   }
 

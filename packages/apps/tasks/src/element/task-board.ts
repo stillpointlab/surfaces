@@ -14,6 +14,7 @@ import {
   clearPinnedState,
   deepActiveElement,
   EDIT_CARD_EVENT,
+  fillCardPreviews,
   hasOpenModal,
   isTypingInInput,
   loadPinnedHeights,
@@ -391,6 +392,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     }
     this.insertBefore(template.content, anchor);
     if (keep.parentNode !== this) this.append(keep);
+    fillCardPreviews(this);
   }
 
   /** Replace the board state and re-render (non-stage `?path=` board variant). */

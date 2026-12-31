@@ -8,6 +8,8 @@ import { inventoryMeta } from '@stillpointlab/inventory-app/meta';
 import { songsMeta } from '@stillpointlab/songs-app/meta';
 import { tasksMeta } from '@stillpointlab/tasks-app/meta';
 
+import { installMarkdownRenderer } from '../markdown';
+
 import { editorLink, fileUrl } from './page-ops';
 
 import type { AppMeta, Result } from '@stillpointlab/common-format/app';
@@ -45,7 +47,11 @@ export function createAppRegistry(): ClientApps {
     },
     tasks: {
       meta: tasksMeta,
-      shell: { tag: 'spl-tasks-app', load: () => import('@stillpointlab/tasks-app/shell') },
+      // Its cards' previews are Markdown, drawn once the page's sanitizing renderer is in.
+      shell: {
+        tag: 'spl-tasks-app',
+        load: () => installMarkdownRenderer().then(() => import('@stillpointlab/tasks-app/shell')),
+      },
       create: {
         tag: 'spl-tasks-create',
         load: () => import('@stillpointlab/tasks-app/create-element'),
