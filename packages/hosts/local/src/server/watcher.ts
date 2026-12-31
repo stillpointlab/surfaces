@@ -24,18 +24,28 @@
 // reports, the root made again. Identity alone would not do: a file system may
 // give a folder made right after a removal the same inode.
 //
+// macOS loses events around a watch that opens or closes. Node keeps one event
+// stream for all its watches and starts another in its place for each change:
+// what happens before the new stream listens is never told, and nor is what the
+// old one had yet to deliver. So there the watcher keeps a stamp of each file and
+// watched folder, and `RECHECK_MS` after its watches last changed it stamps them
+// again. What differs joins a burst, as if a watch had told it. A new stream may
+// also tell what happened just before it: a file whose stamp has not moved since
+// it was last told of is passed over.
+//
 // A folder outside the tree (git's own, for its `HEAD` and `index`) is watched
 // with `watchNames`, which calls back once per burst that touched one of the names.
 
-import { statSync, watch } from 'node:fs';
+import { lstatSync, statSync, watch } from 'node:fs';
+import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { BURST_MAX_MS, BURST_MS } from './limits';
+import { BURST_MAX_MS, BURST_MS, RECHECK_MS } from './limits';
 import { isGitName, TEMP_NAME } from './paths';
 
 import type { FolderNode } from '@stillpointlab/common-format/app';
 import type { HostEvent } from '@stillpointlab/common-format/host';
-import type { FSWatcher } from 'node:fs';
+import type { BigIntStats, FSWatcher } from 'node:fs';
 
 export interface FolderWatcherOptions {
   /** The root's real path. */
@@ -48,6 +58,13 @@ export interface FolderWatcherOptions {
   warn?(message: string): void;
   burstMs?: number;
   burstMaxMs?: number;
+  /**
+   * How long after its watches change the watcher looks for what they missed;
+   * `null` for never. The default is `RECHECK_MS` on macOS, and never elsewhere.
+   */
+  recheckMs?: number | null;
+  /** Opens a watch on one folder. The default is `fs.watch`; a test passes one that hears nothing. */
+  open?(folder: string, heard: (type: string, name: string | Buffer | null) => void): FSWatcher;
 }
 
 export interface FolderWatcher {
@@ -68,18 +85,27 @@ interface Pending {
   /** Paths under the root, with whether a name appeared or went (`rename`) or only changed. */
   paths: Map<string, 'rename' | 'change'>;
   relist: boolean;
-  callbacks: Set<() => void>;
+  named: Set<NameWatch>;
 }
 
 interface NameWatch {
   names: ReadonlySet<string>;
   onChange: () => void;
+  /** Each name's stamp when its change was last told. Empty without the recheck. */
+  stamps: Map<string, string | null>;
 }
 
 export function createFolderWatcher(options: FolderWatcherOptions): FolderWatcher {
   const { root } = options;
   const burstMs = options.burstMs ?? BURST_MS;
   const burstMaxMs = options.burstMaxMs ?? BURST_MAX_MS;
+  const recheckMs =
+    options.recheckMs !== undefined
+      ? options.recheckMs
+      : process.platform === 'darwin'
+        ? RECHECK_MS
+        : null;
+  const open = options.open ?? ((folder, heard) => watch(folder, { persistent: false }, heard));
   const warn = options.warn ?? ((message: string) => console.warn(`surfaces: ${message}`));
 
   /** Every open watch, by absolute folder. */
@@ -94,8 +120,14 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
   let files = new Set<string>();
   let folders = new Set<string>();
   let watchFolders = new Set<string>();
+  /**
+   * Each listed file and watched folder ('' the root) as it was when last told
+   * of, by relative path. Empty without the recheck.
+   */
+  const stamps = new Map<string, string | null>();
+  let recheckTimer: ReturnType<typeof setTimeout> | null = null;
 
-  let pending: Pending = { paths: new Map(), relist: false, callbacks: new Set() };
+  let pending: Pending = { paths: new Map(), relist: false, named: new Set() };
   let timer: ReturnType<typeof setTimeout> | null = null;
   let burstStart = 0;
   let flushing: Promise<void> = Promise.resolve();
@@ -118,7 +150,7 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
       }
     }
     for (const watch of nameWatches.get(folder) ?? []) {
-      if (named === null || watch.names.has(named)) pending.callbacks.add(watch.onChange);
+      if (named === null || watch.names.has(named)) pending.named.add(watch);
     }
     schedule();
   }
@@ -131,9 +163,71 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
     timer = setTimeout(() => {
       timer = null;
       const burst = pending;
-      pending = { paths: new Map(), relist: false, callbacks: new Set() };
+      pending = { paths: new Map(), relist: false, named: new Set() };
       flushing = flushing.then(() => flush(burst)).catch((error: unknown) => warn(String(error)));
     }, wait);
+  }
+
+  /** Stamp these again, before what they hold is read or told, so a later change differs. */
+  async function stamp(paths: readonly string[]): Promise<void> {
+    await stampMoved(paths);
+  }
+
+  /** The same, answering the paths whose stamp moved: every one without the recheck. */
+  async function stampMoved(paths: readonly string[]): Promise<string[]> {
+    if (recheckMs === null) return [...paths];
+    const now = await stampsOf(root, paths);
+    const moved = paths.filter((path, index) => stamps.get(path) !== now[index]);
+    paths.forEach((path, index) => stamps.set(path, now[index]));
+    return moved;
+  }
+
+  /** Stamp a name watch's names again; whether one moved (always, without the recheck). */
+  function stampNames(folder: string, entry: NameWatch): boolean {
+    if (recheckMs === null) return true;
+    let moved = false;
+    for (const name of entry.names) {
+      const now = stampOf(join(folder, name));
+      if (entry.stamps.get(name) !== now) moved = true;
+      entry.stamps.set(name, now);
+    }
+    return moved;
+  }
+
+  /** The watches changed: look again once they have settled. */
+  function scheduleRecheck(): void {
+    if (recheckMs === null || closed) return;
+    if (recheckTimer !== null) clearTimeout(recheckTimer);
+    recheckTimer = setTimeout(() => {
+      recheckTimer = null;
+      flushing = flushing.then(recheck).catch((error: unknown) => warn(String(error)));
+    }, recheckMs);
+  }
+
+  /** Put what changed with no word from a watch into the pending burst. */
+  async function recheck(): Promise<void> {
+    if (closed) return;
+    const paths = ['', ...watchFolders, ...files];
+    const now = await stampsOf(root, paths);
+    if (closed) return;
+    let missed = false;
+    paths.forEach((path, index) => {
+      if (stamps.get(path) === now[index]) return;
+      missed = true;
+      // A folder's stamp moves when a name in it comes or goes; so does a file's that went.
+      if (!files.has(path) || now[index] === null) pending.relist = true;
+      if (files.has(path) && !pending.paths.has(path)) pending.paths.set(path, 'change');
+    });
+    for (const [folder, entries] of nameWatches) {
+      for (const entry of entries) {
+        for (const name of entry.names) {
+          if (entry.stamps.get(name) === stampOf(join(folder, name))) continue;
+          missed = true;
+          pending.named.add(entry);
+        }
+      }
+    }
+    if (missed) schedule();
   }
 
   async function flush(burst: Pending): Promise<void> {
@@ -141,6 +235,7 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
     let nextFiles = files;
     let listed = false;
     if (burst.relist) {
+      await stamp(['', ...watchFolders]);
       const nodes = await options.list();
       if (closed) return;
       const next = split(nodes);
@@ -152,9 +247,9 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
         syncTree();
       }
     }
-    const touched = new Set<string>();
+    const told = new Set<string>();
     for (const path of burst.paths.keys()) {
-      if (files.has(path) || nextFiles.has(path)) touched.add(path);
+      if (files.has(path) || nextFiles.has(path)) told.add(path);
     }
     if (burst.relist) {
       // A folder made again under a watched path: its files may be other files.
@@ -162,18 +257,31 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
       if (remade.size > 0) {
         for (const path of nextFiles) {
           const cut = path.lastIndexOf('/');
-          if (remade.has(cut < 0 ? '' : path.slice(0, cut))) touched.add(path);
+          if (remade.has(cut < 0 ? '' : path.slice(0, cut))) told.add(path);
         }
       }
     }
+    const touched = new Set(await stampMoved([...told]));
+    if (closed) return;
     if (listed) {
       for (const path of nextFiles) if (!files.has(path)) touched.add(path);
       for (const path of files) if (!nextFiles.has(path)) touched.add(path);
     }
     files = nextFiles;
-    if (listed) options.send({ type: 'listed' });
+    await stamp([...touched]);
+    if (closed) return;
+    if (listed) {
+      for (const path of stamps.keys()) {
+        if (path !== '' && !files.has(path) && !watchFolders.has(path)) stamps.delete(path);
+      }
+      options.send({ type: 'listed' });
+    }
     if (touched.size > 0) options.send({ type: 'changed', paths: [...touched].sort() });
-    for (const callback of burst.callbacks) callback();
+    for (const [folder, entries] of nameWatches) {
+      for (const entry of [...entries]) {
+        if (burst.named.has(entry) && stampNames(folder, entry)) entry.onChange();
+      }
+    }
   }
 
   /** Open and close watches so they match the tree's folders and the named ones. */
@@ -219,9 +327,11 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
   }
 
   function syncWatches(): void {
+    let moved = false;
     const wanted = new Set([...treeFolders.keys(), ...nameWatches.keys()]);
     for (const [folder, watcher] of watches) {
       if (!wanted.has(folder)) {
+        moved = true;
         watcher.close();
         watches.delete(folder);
         identities.delete(folder);
@@ -230,9 +340,8 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
     for (const folder of wanted) {
       if (watches.has(folder)) continue;
       try {
-        const watcher = watch(folder, { persistent: false }, (type, name) =>
-          onRaw(folder, type, name)
-        );
+        const watcher = open(folder, (type, name) => onRaw(folder, type, name));
+        moved = true;
         // A watched folder that goes away errors on some systems; its parent reports it.
         watcher.on('error', () => {
           watcher.close();
@@ -258,6 +367,7 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
           warn(`could not watch ${folder}: ${String(error)}`);
       }
     }
+    if (moved) scheduleRecheck();
   }
 
   const ready = (async () => {
@@ -266,6 +376,8 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
     files = first.files;
     folders = first.folders;
     watchFolders = first.watch;
+    await stamp(['', ...watchFolders, ...files]);
+    if (closed) return;
     syncTree();
   })();
 
@@ -275,7 +387,8 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
       return watches.size;
     },
     watchNames(folder, names, onChange) {
-      const entry: NameWatch = { names: new Set(names), onChange };
+      const entry: NameWatch = { names: new Set(names), onChange, stamps: new Map() };
+      stampNames(folder, entry);
       const set = nameWatches.get(folder) ?? new Set<NameWatch>();
       set.add(entry);
       nameWatches.set(folder, set);
@@ -289,6 +402,7 @@ export function createFolderWatcher(options: FolderWatcherOptions): FolderWatche
     close() {
       closed = true;
       if (timer !== null) clearTimeout(timer);
+      if (recheckTimer !== null) clearTimeout(recheckTimer);
       for (const watcher of watches.values()) watcher.close();
       watches.clear();
     },
@@ -327,4 +441,35 @@ function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   if (a.size !== b.size) return false;
   for (const item of a) if (!b.has(item)) return false;
   return true;
+}
+
+/**
+ * What tells one state of a file or folder from another: its inode, size and
+ * time of change to its contents. Not its `ctime`, which the journal's links
+ * move. `null` when nothing is there.
+ */
+function stampFrom(info: BigIntStats): string {
+  return `${info.ino}:${info.size}:${info.mtimeNs}`;
+}
+
+function stampOf(path: string): string | null {
+  try {
+    return stampFrom(lstatSync(path, { bigint: true }));
+  } catch {
+    return null;
+  }
+}
+
+/** The stamps of paths under `root`, in their order, in batches as the listing reads them. */
+async function stampsOf(root: string, paths: readonly string[]): Promise<Array<string | null>> {
+  const found: Array<string | null> = [];
+  for (let start = 0; start < paths.length; start += 256) {
+    const batch = paths.slice(start, start + 256);
+    found.push(
+      ...(await Promise.all(
+        batch.map((path) => lstat(join(root, path), { bigint: true }).then(stampFrom, () => null))
+      ))
+    );
+  }
+  return found;
 }

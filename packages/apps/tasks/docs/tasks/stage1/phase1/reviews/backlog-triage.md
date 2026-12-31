@@ -27,9 +27,9 @@ requests. **Large** opens with a spike.
 | Card                                                                                                               | Size   |
 | ------------------------------------------------------------------------------------------------------------------ | ------ |
 | [A new card takes a path a card moved away from](../../phase2/bugs/a-new-card-at-a-path-a-card-moved-away-from.md) | Small  |
-| [A page whose stage is gone](../../../unassigned/bugs/a-tasks-page-whose-phase-is-gone.md)                         | Small  |
-| [Undoing a move strands its links](../../../unassigned/bugs/move-undo-reference-strand.md)                         | Medium |
-| [A card's preview is not rendered Markdown](../../../unassigned/bugs/a-cards-preview-is-not-rendered-markdown.md)  | Medium |
+| [A page whose stage is gone](../../phase3/bugs/a-tasks-page-whose-phase-is-gone.md)                                | Small  |
+| [Undoing a move strands its links](../../phase3/bugs/move-undo-reference-strand.md)                                | Medium |
+| [A card's preview is not rendered Markdown](../../phase3/bugs/a-cards-preview-is-not-rendered-markdown.md)         | Medium |
 
 ## Seeds
 

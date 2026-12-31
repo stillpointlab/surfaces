@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -121,5 +121,74 @@ describe('createFolderWatcher', () => {
     expect(sent).toEqual([]);
     stop();
     expect(watcher.watched).toBe(1);
+  });
+
+  it('finds what its watches did not hear', async () => {
+    const root = join(folder.path, 'root');
+    const gitDir = join(folder.path, 'elsewhere.git');
+    writeFiles(root, { 'a.md': 'a', 'docs/b.md': 'b', 'docs/same.md': 's' });
+    writeFiles(gitDir, { HEAD: 'ref: refs/heads/main\n' });
+    const port = createNodePort({ root });
+    const sent: HostEvent[] = [];
+    let named = 0;
+    const wait = waitFor(() => named > 0 && sent.some((event) => event.type === 'changed'));
+    watcher = createFolderWatcher({
+      root,
+      list: () => port.list(),
+      send: (event) => {
+        sent.push(event);
+        wait.poke();
+      },
+      burstMs: 10,
+      recheckMs: 20,
+      // As macOS does while a watch opens, but for good: no event is told.
+      open: (path) => watch(path, { persistent: false }),
+    });
+    await watcher.ready;
+    watcher.watchNames(gitDir, ['HEAD'], () => {
+      named += 1;
+      wait.poke();
+    });
+    // In the same turn, so before the recheck.
+    writeFileSync(join(root, 'docs/b.md'), 'b, edited');
+    writeFileSync(join(root, 'docs/new.md'), 'n');
+    rmSync(join(root, 'a.md'));
+    writeFileSync(join(gitDir, 'HEAD'), 'ref: refs/heads/other\n');
+    await wait.done;
+    expect(sent).toEqual([
+      { type: 'listed' },
+      { type: 'changed', paths: ['a.md', 'docs/b.md', 'docs/new.md'] },
+    ]);
+    expect(named).toBe(1);
+  });
+
+  it('passes over an event for a file that has not changed since it was told of', async () => {
+    const root = join(folder.path, 'root');
+    writeFiles(root, { 'a.md': 'a', 'b.md': 'b' });
+    const port = createNodePort({ root });
+    const sent: HostEvent[] = [];
+    const wait = waitFor(() => sent.length > 0);
+    let hear: (type: string, name: string) => void = () => undefined;
+    watcher = createFolderWatcher({
+      root,
+      list: () => port.list(),
+      send: (event) => {
+        sent.push(event);
+        wait.poke();
+      },
+      burstMs: 10,
+      recheckMs: 60_000,
+      open: (path, heard) => {
+        hear = heard;
+        return watch(path, { persistent: false });
+      },
+    });
+    await watcher.ready;
+    writeFileSync(join(root, 'b.md'), 'b, edited');
+    // As macOS does as a watch opens: the write that made the file, told late.
+    hear('rename', 'a.md');
+    hear('change', 'b.md');
+    await wait.done;
+    expect(sent).toEqual([{ type: 'changed', paths: ['b.md'] }]);
   });
 });

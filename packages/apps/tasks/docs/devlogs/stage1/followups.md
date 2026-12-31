@@ -29,3 +29,4 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
   Jamie, 2026-12-30: "let's add a bug for the local hosts file-watching tests and fix them in this
   stage along with the other cleanup". What was seen is in the
   [triage card's notes for phase 3](../../tasks/stage1/phase1/reviews/backlog-triage.md#for-whoever-starts-phase-3).
+  Fixed in phase 3: [the bug](../../tasks/stage1/phase3/bugs/the-local-hosts-file-watching-tests.md).

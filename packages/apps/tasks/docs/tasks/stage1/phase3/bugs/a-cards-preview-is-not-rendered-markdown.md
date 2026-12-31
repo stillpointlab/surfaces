@@ -7,7 +7,7 @@ tags: [apps, formats, polish, code]
 
 A card whose first paragraph is in italics over more than one line shows the opening `_` in its
 preview. Seen in the local host on the
-[stage 9 phase 3 spec](../../../../../../../docs/tasks/stage9/phase3/specs/in-app-markdown-editor-and-diff-pane.md):
+[stage 9 phase 3 spec](../../../../../../../../docs/tasks/stage9/phase3/specs/in-app-markdown-editor-and-diff-pane.md):
 "\_From the Stage 9 brief, phase 3. Builds on Phase 2 (card-excerpt-and-expandable-...".
 
 Jamie, 2026-12-30: "I think there is a janky formatter attempting to show markdown in the preview

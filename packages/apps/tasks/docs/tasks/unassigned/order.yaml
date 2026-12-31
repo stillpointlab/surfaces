@@ -2,11 +2,6 @@
 # comments are grouping hints only. Moved from the repository-wide pool on 2026-12-30, in the
 # order the cards had there.
 
-# Bugs, from the stage 1 triage (2026-12-30), smallest first.
-- unassigned/bugs/a-tasks-page-whose-phase-is-gone.md
-- unassigned/bugs/a-cards-preview-is-not-rendered-markdown.md
-- unassigned/bugs/move-undo-reference-strand.md
-
 # From Context Manager's stage 8 (2026-11-22, Jamie): an instance's own title,
 # after its file page named a locked file's app only by kind.
 - unassigned/seeds/a-title-for-a-tasks-app.md
