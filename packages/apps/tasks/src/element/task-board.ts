@@ -327,6 +327,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
   openSettings(): boolean {
     const snapshot = this.state
       ? {
+          label: this.state.label,
           columns: this.state.columns,
           kinds: this.state.kinds,
           defaultColumn: this.state.defaultColumn,
@@ -334,6 +335,7 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
         }
       : this.stageState
         ? {
+            label: this.stageState.label,
             columns: this.stageState.columns,
             kinds: this.stageState.kinds,
             defaultColumn: this.defaultColumnId(),

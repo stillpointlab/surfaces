@@ -20,6 +20,9 @@ export const TASKS_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
 
 export const TASKS_ID_MAX_LENGTH = 40;
 
+/** The longest board name the settings dialog sets. */
+export const TASKS_TITLE_MAX_LENGTH = 80;
+
 /**
  * A label as a manifest slug: lowercase alphanumeric runs joined by `-`,
  * capped to the id length. Empty when the label has nothing to work with —

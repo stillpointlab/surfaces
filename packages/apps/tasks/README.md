@@ -114,7 +114,7 @@ The manifest ops write `tasks.yaml`, byte-preserving: comments, key order and qu
 
 - `addTasksTag(snapshot, { tag })` adds a tag to the registry and answers the registry after it; a
   tag already there, in any casing, changes nothing.
-- `editTasksManifest(snapshot, { edit })` is one board-settings change (`add-column`,
+- `editTasksManifest(snapshot, { edit })` is one board-settings change (`set-label`, `add-column`,
   `update-column`, `remove-column`, `set-default-column`, `set-done-column`, `add-kind`,
   `update-kind`, `remove-kind`) and answers the `manifest` and `warnings` after it. Removing is
   refused while anything uses what goes: a column some card carries (a card the host neither read
@@ -225,7 +225,7 @@ the core's root.
 
 - **Dialogs.** The board, like the backlog, owns its `<modal-dialog>`s, made once and kept as its last child while it
   repaints, so a refresh behind an open dialog leaves its inputs and focus alone:
-  - **settings** (columns, kinds, the default and done columns, one `edit-manifest` per change, its
+  - **settings** (the title, columns, kinds, the default and done columns, one `edit-manifest` per change, its
     refusals in a status line), opened by the host's own button through `openSettings()`, which
     answers `false` when there is no board state to edit;
   - **new task**, from one "+ New task" button for every creatable kind with no template (the
@@ -463,18 +463,18 @@ tags:
   - docs
 ```
 
-| Key              | Required        | Meaning                                                                                                                           |
-| ---------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `version`        | yes             | `1`.                                                                                                                              |
-| `label`          | no              | The board's own name, shown in a host's tree, the top bar, page titles and a check-in's title. Default: "Tasks".                  |
-| `columns`        | yes             | The workflow columns, in order: `id` (slug), `label`, optional `description`.                                                     |
-| `frontmatterKey` | no              | The card key that holds its column: `column` (default) or `status`.                                                               |
-| `defaultColumn`  | no              | Where new cards land. Default: the first column.                                                                                  |
-| `doneColumn`     | no              | The column that means finished. Default: the last column.                                                                         |
-| `kinds`          | no              | The card kinds, in display order (below). Without it, the built-in kinds apply.                                                   |
-| `templates`      | when no `kinds` | Legacy template paths for the built-in kinds; `brief` and `spec` are required. Ignored, with a warning, when `kinds` is declared. |
-| `current`        | no              | `stage` and `phase`: where the board opens. The app moves it when a phase closes.                                                 |
-| `tags`           | no              | The tag registry the card tag picker offers. Tags match without regard to case.                                                   |
+| Key              | Required        | Meaning                                                                                                                                          |
+| ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`        | yes             | `1`.                                                                                                                                             |
+| `label`          | no              | The board's own name, shown in a host's tree, the top bar, page titles and a check-in's title, set in the file or in Settings. Default: "Tasks". |
+| `columns`        | yes             | The workflow columns, in order: `id` (slug), `label`, optional `description`.                                                                    |
+| `frontmatterKey` | no              | The card key that holds its column: `column` (default) or `status`.                                                                              |
+| `defaultColumn`  | no              | Where new cards land. Default: the first column.                                                                                                 |
+| `doneColumn`     | no              | The column that means finished. Default: the last column.                                                                                        |
+| `kinds`          | no              | The card kinds, in display order (below). Without it, the built-in kinds apply.                                                                  |
+| `templates`      | when no `kinds` | Legacy template paths for the built-in kinds; `brief` and `spec` are required. Ignored, with a warning, when `kinds` is declared.                |
+| `current`        | no              | `stage` and `phase`: where the board opens. The app moves it when a phase closes.                                                                |
+| `tags`           | no              | The tag registry the card tag picker offers. Tags match without regard to case.                                                                  |
 
 Slugs match `^[a-z0-9][a-z0-9_-]*$`. Column ids and kind ids must be unique, and `unassigned` is
 reserved for the pool: no column, kind or kind folder may use it. `defaultColumn` and `doneColumn`

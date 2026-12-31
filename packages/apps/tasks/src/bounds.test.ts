@@ -241,6 +241,13 @@ describe('tasksBounds.op: edit-manifest', () => {
     expect(ok({ op: 'set-done-column', id: '' })).toBe(false);
   });
 
+  it('set-label: 0 to 80 (empty clears it)', () => {
+    expect(ok({ op: 'set-label', label: '' })).toBe(true);
+    expect(ok({ op: 'set-label', label: x(80) })).toBe(true);
+    expect(ok({ op: 'set-label', label: x(81) })).toBe(false);
+    expect(ok({ op: 'set-label' })).toBe(false);
+  });
+
   it('add-column: a label of 1 to 40, a description of 1 to 200', () => {
     const add = (fields: Record<string, unknown>) =>
       ok({ op: 'add-column', id: 'review', label: 'Review', ...fields });

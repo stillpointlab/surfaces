@@ -872,7 +872,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
                     title="${
                       this.settingsUnavailable
                         ? SETTINGS_UNAVAILABLE
-                        : 'Board settings — columns, kinds, default and done columns (edits tasks.yaml locally until check-in)'
+                        : 'Board settings — title, columns, kinds, default and done columns (edits tasks.yaml locally until check-in)'
                     }"
                     ${this.settingsUnavailable ? html`disabled` : ''}
                   >⚙ Settings</button

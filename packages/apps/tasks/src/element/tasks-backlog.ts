@@ -282,6 +282,7 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
       columns[columns.length - 1]?.id ??
       this.state.defaultColumn;
     this.dialogs().openSettings({
+      label: this.state.label,
       columns,
       kinds: this.state.kinds,
       defaultColumn: this.state.defaultColumn,

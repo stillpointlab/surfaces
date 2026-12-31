@@ -5,6 +5,7 @@ import {
   appendManifestListEntry,
   appendManifestTag,
   patchManifestEntryKey,
+  patchManifestLabel,
   patchManifestTopLevelScalar,
   removeManifestListEntry,
   rewriteManifestCurrent,
@@ -380,6 +381,54 @@ describe('removeManifestListEntry', () => {
 
     expect(result).toContain('  - id: spike\n    badge: s # keep distinct from spec\n');
     expect(result).not.toContain('creatable: false');
+  });
+});
+
+describe('patchManifestLabel', () => {
+  const labelOf = (content: string): string | undefined => {
+    const parsed = parseTasksManifest(content);
+    if (!parsed.ok) throw new Error('the manifest does not parse');
+    return parsed.manifest.label;
+  };
+
+  it('puts a new label after the version, and removes it to the same bytes', () => {
+    for (const text of [MANIFEST, MANIFEST.replaceAll('\n', '\r\n')]) {
+      const eol = text.includes('\r\n') ? '\r\n' : '\n';
+      const result = written(patchManifestLabel(text, 'Songs: the app'));
+      expect(result).toBe(
+        text.replace(`version: 1${eol}`, `version: 1${eol}label: "Songs: the app"${eol}`)
+      );
+      expect(labelOf(result)).toBe('Songs: the app');
+      expect(written(patchManifestLabel(result, null))).toBe(text);
+    }
+  });
+
+  it.each(['Old', '"Old # one"', "'It''s # old'", 'C#', '"say \\"hi\\""'])(
+    'replaces label: %s in place and keeps its comment',
+    (value) => {
+      const at = (line: string) => MANIFEST.replace('version: 1\n', `version: 1\n${line}\n`);
+      expect(written(patchManifestLabel(at(`label: ${value} # ours`), 'New'))).toBe(
+        at('label: New # ours')
+      );
+      expect(written(patchManifestLabel(at(`label: ${value}`), 'New'))).toBe(at('label: New'));
+      expect(written(patchManifestLabel(at(`label: ${value}`), null))).toBe(MANIFEST);
+    }
+  );
+
+  it('refuses a label over several lines', () => {
+    for (const block of [
+      'label: >\n  Two\n  lines\n',
+      'label: Two\n  lines\n',
+      'label: "Two\n  lines"\n',
+    ]) {
+      expect(patchManifestLabel(`${block}${MANIFEST}`, 'New')).toEqual(
+        refused('TASKS_MANIFEST_UNPATCHABLE', /one-line/)
+      );
+    }
+  });
+
+  it('changes nothing when there is none to remove', () => {
+    expect(written(patchManifestLabel(MANIFEST, null))).toBe(MANIFEST);
   });
 });
 

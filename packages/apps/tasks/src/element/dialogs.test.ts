@@ -206,6 +206,40 @@ describe('board settings', () => {
     expect(status(el).textContent).toContain('local until you check it in');
   });
 
+  it('the title starts as the board’s, saves on change, and clears with an empty field', async () => {
+    const el = mount();
+    el.setState({ ...structuredClone(STATE), label: 'Songs' });
+    el.openSettings();
+    const title = $<HTMLInputElement>(el, '#board-settings-title');
+    const change = async (value: string, reply: Partial<SharedTasksManifest>): Promise<void> => {
+      answerNext(ok({ manifest: manifest(reply), warnings: [] }));
+      title.value = value;
+      title.dispatchEvent(new Event('change', { bubbles: true }));
+      await flush();
+    };
+    expect(title.value).toBe('Songs');
+
+    await change(' Songs app ', { label: 'Songs app' });
+    expect(title.value).toBe('Songs app');
+    await change('', {});
+    expect(title.value).toBe('');
+    expect(opsOf('edit-manifest')).toEqual([
+      { type: 'edit-manifest', edit: { op: 'set-label', label: 'Songs app' } },
+      { type: 'edit-manifest', edit: { op: 'set-label', label: '' } },
+    ]);
+  });
+
+  it('an unchanged title asks nothing, and a board with no name has an empty one', () => {
+    const el = mount();
+    el.openSettings();
+    const title = $<HTMLInputElement>(el, '#board-settings-title');
+    expect(title.value).toBe('');
+    title.value = '  ';
+    title.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(title.value).toBe('');
+    expect(host).not.toHaveBeenCalled();
+  });
+
   it('an unchanged blur asks nothing', async () => {
     const el = mount();
     el.openSettings();

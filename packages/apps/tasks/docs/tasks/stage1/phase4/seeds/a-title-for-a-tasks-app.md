@@ -43,7 +43,9 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
   version stays 1. Without a `label` everything reads "Tasks", as before.
 - **Where it shows:** a host's tree (`describeInstance`), the app's top bar, the page titles
   ("Stage 1 — Songs app") and the title a check-in starts with.
-- **Setting it** is an edit of the file. The Settings dialog does not offer it.
+- **Setting it** is the Title field at the top of the Settings dialog, or an edit of the file. Clearing
+  the field removes the `label`, back to "Tasks". (Jamie, 2026-12-31: "is that editable in the settings
+  dialog as well? I think that should be part of this".)
 - **Older hosts** ignore the key and show a warning on the board. So this repository's own boards get
   their names when Context Manager's pin next moves (in the
   [follow-ups](../../phase5/followups/stage1-followups.md)).
