@@ -46,5 +46,5 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
 - **Setting it** is an edit of the file. The Settings dialog does not offer it.
 - **Older hosts** ignore the key and show a warning on the board. So this repository's own boards get
   their names when Context Manager's pin next moves (in the
-  [follow-ups](../../../../devlogs/stage1/followups.md)).
+  [follow-ups](../../phase5/followups/stage1-followups.md)).
 - **Twins, and Context Manager's file page,** are Context Manager's. It still adds the folder.

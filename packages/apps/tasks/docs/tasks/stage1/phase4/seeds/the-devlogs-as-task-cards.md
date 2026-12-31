@@ -1,5 +1,5 @@
 ---
-column: todo
+column: done
 created: 2026-12-30T19:25:00-07:00
 tags: [feature, apps, docs]
 ---
@@ -31,3 +31,17 @@ Manager. That is the flow this should serve.
   (Jamie, 2026-12-30: "new task supercedes it").
 - [An open pull request's files in tasks](../../../unassigned/seeds/an-open-pull-requests-files-in-tasks.md): editing these
   before their pull request merges.
+
+## Built (2026-12-31, phase 4)
+
+- **They are cards of three new kinds**, `changelog`, `followup` and `reflection`, in a stage's last
+  phase. A kind is an entry in `tasks.yaml`, so the app needed no code, and Context Manager shows them
+  without a new pin.
+- **Follow-ups moved too.** This board's stage 1 has its three in
+  [phase 5](../../phase5/changelogs/stage1-changelog.md), the last phase planned.
+- **The reflections card holds the template only.** Its text is Jamie's.
+- **The board does not offer to create them** (`creatable: false`): one of each for a stage is made
+  with the stage, and three more kinds would crowd the new task window.
+- **Not moved:** the repository's nine stages of devlogs, which are closed. `docs/devlogs/README.md`
+  and its templates stay as the rules for both. The repository's and the songs app's boards can add
+  the three kinds when their next stage opens.

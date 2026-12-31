@@ -1,8 +1,17 @@
+---
+column: in-progress
+title: 'Stage 1 follow-ups'
+tags: [docs]
+related:
+  - stage1/phase5/changelogs/stage1-changelog.md
+  - stage1/phase5/reflections/stage1-reflections.md
+---
+
 # Tasks app: Stage 1 Follow-ups
 
 Write-ahead log of knowingly deferred work: short bullets appended at the moment of deferral, by
 humans and agents alike. No triage, estimates, or owners at capture time. Reviewed at the next
-stage's setup. See [devlogs](../../../../../../docs/devlogs/README.md#follow-up-wal).
+stage's setup. See [devlogs](../../../../../../../../docs/devlogs/README.md#follow-up-wal).
 
 Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log left open.
 
@@ -33,8 +42,8 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
   two of the 146 in `host.test.ts` and `watcher.test.ts` nearly every time the two files run together.
   Jamie, 2026-12-30: "let's add a bug for the local hosts file-watching tests and fix them in this
   stage along with the other cleanup". What was seen is in the
-  [triage card's notes for phase 3](../../tasks/stage1/phase1/reviews/backlog-triage.md#for-whoever-starts-phase-3).
-  Fixed in phase 3: [the bug](../../tasks/stage1/phase3/bugs/the-local-hosts-file-watching-tests.md).
+  [triage card's notes for phase 3](../../phase1/reviews/backlog-triage.md#for-whoever-starts-phase-3).
+  Fixed in phase 3: [the bug](../../phase3/bugs/the-local-hosts-file-watching-tests.md).
 
 ## Phase 3
 

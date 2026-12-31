@@ -26,4 +26,4 @@ created: 2026-08-11T22:06:12-07:00
   or could name two, is shown crossed out.
 - **One way:** the card that lists another shows the link; the other card shows nothing.
 - **Context Manager** needs its pin moved to show the list, and one change of its own (in the
-  [follow-ups](../../../../devlogs/stage1/followups.md)).
+  [follow-ups](../../phase5/followups/stage1-followups.md)).

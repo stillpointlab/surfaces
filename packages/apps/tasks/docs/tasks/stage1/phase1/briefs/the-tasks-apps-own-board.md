@@ -49,4 +49,4 @@ well, add those as new kinds just like we have in context manager".
 
 - The stage is the tasks app's own stage 1, not the repository's stage 10 (Jamie, 2026-12-30:
   "let's start tasks at stage 1"). Its log of follow-ups is
-  [beside the board](../../../../devlogs/stage1/followups.md).
+  [beside the board](../../phase5/followups/stage1-followups.md).

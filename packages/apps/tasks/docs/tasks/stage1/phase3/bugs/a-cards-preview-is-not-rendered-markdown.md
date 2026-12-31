@@ -49,4 +49,4 @@ Both previews are drawn by `<md-preview>`, in a compact style made for them. Wha
 italics, tried in the local host.
 
 Context Manager shows the plain excerpt, as before, until it installs its renderer ahead of the board (in
-the [follow-ups](../../../../devlogs/stage1/followups.md)).
+the [follow-ups](../../phase5/followups/stage1-followups.md)).
