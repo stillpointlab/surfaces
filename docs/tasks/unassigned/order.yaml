@@ -143,6 +143,9 @@
 - unassigned/seeds/an-empty-link-is-kept-and-shown.md
 - unassigned/seeds/the-gap-after-an-edited-block.md
 - unassigned/seeds/a-save-keeps-the-file.md
+# From Context Manager's old bug list (2026-12-30, on Jamie's word): a paste into a code
+# block is parsed as Markdown.
+- unassigned/seeds/a-paste-into-a-code-block-stays-code.md
 # The dark scheme audit's fix list, pulled out as seeds in the order Jamie agreed (2026-12-21).
 # The seed below them holds what the audit did not look at.
 - unassigned/seeds/the-code-editors-search-bar-in-a-dark-scheme.md
