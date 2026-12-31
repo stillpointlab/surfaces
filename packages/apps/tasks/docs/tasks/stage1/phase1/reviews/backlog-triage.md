@@ -24,18 +24,18 @@ requests. **Large** opens with a spike.
 
 ## Bugs
 
-| Card                                                                                                                      | Size   |
-| ------------------------------------------------------------------------------------------------------------------------- | ------ |
-| [A new card takes a path a card moved away from](../../../unassigned/bugs/a-new-card-at-a-path-a-card-moved-away-from.md) | Small  |
-| [A page whose stage is gone](../../../unassigned/bugs/a-tasks-page-whose-phase-is-gone.md)                                | Small  |
-| [Undoing a move strands its links](../../../unassigned/bugs/move-undo-reference-strand.md)                                | Medium |
-| [A card's preview is not rendered Markdown](../../../unassigned/bugs/a-cards-preview-is-not-rendered-markdown.md)         | Medium |
+| Card                                                                                                               | Size   |
+| ------------------------------------------------------------------------------------------------------------------ | ------ |
+| [A new card takes a path a card moved away from](../../phase2/bugs/a-new-card-at-a-path-a-card-moved-away-from.md) | Small  |
+| [A page whose stage is gone](../../../unassigned/bugs/a-tasks-page-whose-phase-is-gone.md)                         | Small  |
+| [Undoing a move strands its links](../../../unassigned/bugs/move-undo-reference-strand.md)                         | Medium |
+| [A card's preview is not rendered Markdown](../../../unassigned/bugs/a-cards-preview-is-not-rendered-markdown.md)  | Medium |
 
 ## Seeds
 
 | Card                                                                                              | Size                        | Why                                                                                                |
 | ------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------- |
-| [A new task window](../../../unassigned/seeds/a-new-task-window.md)                               | Medium                      | A dialog, a body on the create op, and Context Manager's side                                      |
+| [A new task window](../../phase2/seeds/a-new-task-window.md)                                      | Medium                      | A dialog, a body on the create op, and Context Manager's side                                      |
 | [A title for a Tasks app](../../../unassigned/seeds/a-title-for-a-tasks-app.md)                   | Small                       | An optional `label` in `tasks.yaml`, as the inventory has                                          |
 | [Reflections and changelog in tasks](../../../unassigned/seeds/the-devlogs-as-task-cards.md)      | Small, if they become cards | Kinds are data in `tasks.yaml`, and the editor opens any Markdown card in a declared kind's folder |
 | [Phase close ritual](../../../unassigned/seeds/phase-close-ritual.md)                             | Small                       | A reminder in the close dialog                                                                     |
@@ -73,9 +73,9 @@ Proposed: after phase 3, about half way, and at the stage's close.
 ## For whoever starts phase 2
 
 - Phase 2's cards are still in the backlog:
-  [the new task window](../../../unassigned/seeds/a-new-task-window.md), whose "To settle" list is open
+  [the new task window](../../phase2/seeds/a-new-task-window.md), whose "To settle" list is open
   and comes first, and
-  [the new card's path](../../../unassigned/bugs/a-new-card-at-a-path-a-card-moved-away-from.md). Moving
+  [the new card's path](../../phase2/bugs/a-new-card-at-a-path-a-card-moved-away-from.md). Moving
   them to `stage1/phase2/` is phase 2's first step.
 - Jamie takes questions three at a time, not as one block.
 - Context Manager has a tab for the stage, "surfaces / tasks Stage 1", with a receipt for each phase.

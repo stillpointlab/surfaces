@@ -27,7 +27,7 @@ Range: 2026-12-30 (`stage9-complete`..`dfce46b`, this app's merges only). Two me
   ([#374](https://github.com/stillpointlab/surfaces/pull/374)).
 - The backlog triaged ([the triage card](../../tasks/stage1/phase1/reviews/backlog-triage.md)): three
   seeds became bugs, one new bug and the
-  [new task window](../../tasks/unassigned/seeds/a-new-task-window.md) seed were added, and four cards
+  [new task window](../../tasks/stage1/phase2/seeds/a-new-task-window.md) seed were added, and four cards
   were removed ([#376](https://github.com/stillpointlab/surfaces/pull/376)).
 
 ### Decisions

@@ -470,6 +470,15 @@ export function createTaskCard(
   if (occupied(snapshot, tasks).has(path)) {
     return fail('TASKS_BRIEF_EXISTS', `“${slug}.md” already exists here`);
   }
+  // A moved card's old file stays upstream until its move is checked in. A new
+  // file there would be hidden as the moved card's old path, and would conflict
+  // at the check-in. (A move back to it is `moveTaskCardFile`'s, and allowed.)
+  if (tasks.movedAway.has(path) && snapshot.paths.includes(path)) {
+    return fail(
+      'TASKS_BRIEF_EXISTS',
+      `“${slug}.md” is still here until the move of the card that had that name is checked in — use another title, or check in the move first`
+    );
+  }
 
   let template = '';
   if (descriptor.template !== undefined) {
