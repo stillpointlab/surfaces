@@ -44,3 +44,10 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
 > where nonexistent stages 404 and invalid/missing `?phase=` values fall back cleanly). What remains
 > in this seed is the vanished-stage undo edge case in the local host (`+ Stage`, then Undo or
 > `Close stage` while viewing that empty stage).
+
+## At the stage 1 triage (2026-12-30)
+
+A bug, and small. What is left is one case: undo a "+ Stage", or close the empty stage, while on its
+page. Read in the code, not tried: the page now resolves to nothing, so the local host hides the
+board and says "The app has no page at this address.", with no way on. The likely fix is to go to
+the landing instead.

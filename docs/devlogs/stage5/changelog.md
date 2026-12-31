@@ -311,7 +311,7 @@ which the tag is on.
   ([#133](https://github.com/stillpointlab/surfaces/pull/133)), from Jamie's pass over the
   stage in the local host.
 - Four seeds: [a tasks page whose phase is
-  gone](../../../packages/apps/tasks/docs/tasks/unassigned/seeds/a-tasks-page-whose-phase-is-gone.md) (the review's M1),
+  gone](../../../packages/apps/tasks/docs/tasks/unassigned/bugs/a-tasks-page-whose-phase-is-gone.md) (the review's M1),
   [app errors in the explorer](../../tasks/unassigned/seeds/app-errors-in-the-explorer.md),
   [errors at line and column](../../tasks/unassigned/seeds/errors-at-line-and-column.md), and
   [inventory says zone in URLs and

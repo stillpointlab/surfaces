@@ -31,3 +31,8 @@ card.
   moves, as the local host's journal already knows each step's moves, and hands the paths
   between to `fromChanges`; or the scan also looks for links to a path where no file is
 - cost while it waits: a link that points nowhere, visible in the file and fixable by hand
+
+## At the stage 1 triage (2026-12-30)
+
+A bug, and medium: two cases, and the second needs a host to keep the paths a card passed through.
+The first can be fixed alone.
