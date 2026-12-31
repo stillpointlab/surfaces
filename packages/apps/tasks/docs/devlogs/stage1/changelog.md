@@ -53,3 +53,50 @@ Jamie's, 2026-12-30, quoted on the brief and the triage card:
 ### Deferred
 
 - See [followups.md](followups.md): the two slow tests, and the pin note carried from stage 9.
+
+---
+
+## Phase 2: The new task window (`tasks-stage1-phase2-complete`)
+
+Range: 2026-12-30 (`dfce46b..82dd55a`, this app's merges only). Three merges
+([#378](https://github.com/stillpointlab/surfaces/pull/378), phase 1's close: 5 files, +77/−3;
+[#379](https://github.com/stillpointlab/surfaces/pull/379): 8 files, +51/−17;
+[#380](https://github.com/stillpointlab/surfaces/pull/380): 26 files, +797/−129).
+
+### Shipped
+
+- A new card no longer takes the path of a card whose move is not checked in. The refusal says to use
+  another title or check in the move first
+  ([#379](https://github.com/stillpointlab/surfaces/pull/379);
+  [bug](../../tasks/stage1/phase2/bugs/a-new-card-at-a-path-a-card-moved-away-from.md)).
+- The new task window: one "+ New task" button for bugs, tweaks and seeds, an optional title, and a body
+  written in `<md-editor>`. It opens from the backlog, a phase's menu and a phase board's toolbar
+  ([#380](https://github.com/stillpointlab/surfaces/pull/380);
+  [seed](../../tasks/stage1/phase2/seeds/a-new-task-window.md)).
+- The `create-card` op takes an optional title and body, and one of them is required
+  ([#380](https://github.com/stillpointlab/surfaces/pull/380)).
+- `--md-editor-raw-min-height` in the md format, so its raw view fits a dialog
+  ([#380](https://github.com/stillpointlab/surfaces/pull/380)).
+
+### Decisions
+
+The agent's choices, which Jamie accepted at the merge (2026-12-30, "your choices are fine"):
+
+- With no title, the body's first line of text is the card's title and names its file.
+- Kinds with a template keep their own "+ New" and the title-only dialog.
+- New files are named with dashes, not underscores. Existing files keep their names.
+
+### Testing & review
+
+- The tasks app's 929 tests passed. In the full local run 6,030 passed and three of the local host's
+  file watching tests failed. They fail on `main` too (in the follow-ups).
+- CI's `check` passed on both pull requests. CI's `browser` job was skipped on both, and passed in a
+  run started by hand on #380's branch.
+- The window was tried in the development harness: rich and raw text, a refused name, dark mode, and a
+  390px wide page. It was not tried in the local host or in Context Manager.
+- The check-in conflict behind the bug was found by reading, not reproduced.
+
+### Deferred
+
+- See [followups.md](followups.md): Context Manager's walk helper, and the file watching tests, which
+  Jamie has put in this stage.

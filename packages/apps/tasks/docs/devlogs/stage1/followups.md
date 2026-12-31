@@ -24,3 +24,8 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
 - 2026-12-30: when Context Manager's pin moves, its walks' `createCardInPhase` (`e2e/walks/walk.ts`)
   finds "+ New <kind>" only for a kind with a template. A seed, bug or tweak is now made in the new
   task window. New cards' file names there change from underscores to dashes.
+- 2026-12-30: the local host's file watching tests fail often on Jamie's Mac Mini, on `main` too: one or
+  two of the 146 in `host.test.ts` and `watcher.test.ts` nearly every time the two files run together.
+  Jamie, 2026-12-30: "let's add a bug for the local hosts file-watching tests and fix them in this
+  stage along with the other cleanup". What was seen is in the
+  [triage card's notes for phase 3](../../tasks/stage1/phase1/reviews/backlog-triage.md#for-whoever-starts-phase-3).

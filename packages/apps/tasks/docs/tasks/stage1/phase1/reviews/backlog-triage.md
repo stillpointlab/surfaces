@@ -83,6 +83,29 @@ Proposed: after phase 3, about half way, and at the stage's close.
 - At the phase's close: cards to `done`, the pointer moved on, a section in the
   [changelog](../../../../devlogs/stage1/changelog.md), and the tag, which carries the app's name.
 
+## For whoever starts phase 3
+
+- Its cards are still in the backlog: the three bugs left in the table above. Jamie has added a fourth
+  for this stage, not yet filed: the local host's file watching tests.
+- **Which tests fail** (2026-12-30, Jamie's Mac Mini, Node 24). It varies from run to run:
+  - `watcher.test.ts`: "still hears a folder that was removed and made again in one burst" and "watches
+    names in a folder outside the tree, through a replace by rename".
+  - `host.test.ts`: "sends changed for a file written outside the server", "keeps reporting a file an
+    editor replaced by a rename" and "sends listed and changed when files appear and go, in new folders
+    too".
+  - `cli.test.ts`: "streams events over HTTP", once, in phase 1's full run.
+  - `watcher.test.ts` run alone passed each of the four times it was tried. The one failure whose
+    message was read is a timeout at 5 s: the event never came.
+- **A likely cause, not proven for each test:** on macOS a watch is not listening yet when `fs.watch`
+  returns. In a probe outside the repository, a file written 0 to 5 ms after `watch()` was missed 6
+  times in 80, and one written 20 ms or more after was missed 0 times in 120. The tests write as soon as
+  `ready` resolves, and `ready` does not wait for that. If this is the cause, a real change in that
+  moment is missed too, so it may be the watcher's to fix and not only the tests'.
+- The same probe often got an event for a file written just before the watch was opened, so an extra
+  event is to be expected as well.
+- Context Manager's pin is proposed to move after this phase, and its walks' `createCardInPhase` changes
+  with it (in the [follow-ups](../../../../devlogs/stage1/followups.md)).
+
 ## Questions for Jamie
 
 1. **Phase close ritual:** a reminder in the close dialog, or tags made by the app? Proposed: the
