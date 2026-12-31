@@ -43,3 +43,11 @@ by reading. It has never been made to happen.
 - First: trace the check-in of a new file at a moved-away path, in a host with pending moves.
 - Then: whether `occupied` should free a path whose file is still there.
 - The host's half belongs with [Context Manager on the runner](../../../../../../../docs/tasks/unassigned/seeds/context-manager-on-the-runner.md).
+
+## At the stage 1 triage (2026-12-30)
+
+A bug, and small. The check-in is now traced, by reading and not by a run. Context Manager's
+check-in (`src/services/tasks/checkin.service.ts` there) counts a new file whose path exists at the
+head as a conflict, and one conflict stops the whole check-in. So a new card at a moved-away path
+blocks every change on the board until the move has merged or the card is renamed. The likely fix is
+here: `createTaskCard` refuses a path a pending move has left, while a move back to it stays allowed.

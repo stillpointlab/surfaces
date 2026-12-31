@@ -116,7 +116,7 @@ title` and `Edit tags` work from Stage view.
   the `surfaces` local host and Context Manager (including Context Manager's tracked/lazy-link cards,
   check-in flow, PR chips, and dark/light tokens).
 - **Infix-only filter syntax:** Do not ship dual syntaxes (no functional `AND(...)` mode).
-- **Simple `/backlog` v1:** Keep [backlog-view](../../../../../packages/apps/tasks/docs/tasks/unassigned/seeds/backlog-view.md)'s inline
+- **Simple `/backlog` v1:** Keep `backlog-view`'s inline
   expandable editor and cross-stage grooming list out of scope for this stage.
 - **Preserve core interactions:** Drag-and-drop card moves (across columns, across phases, and onto
   empty collapsed phase rows), keyboard navigation, and check-in review continue to work.

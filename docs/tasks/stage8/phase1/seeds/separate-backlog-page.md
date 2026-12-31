@@ -25,7 +25,7 @@ day-to-day stage review. Moving it to its own tab keeps both views focused.
   - Card `⋯` menu supports moving backlog items into any Stage/Phase (pairs with
     [card-context-menu](../../phase6/seeds/card-context-menu.md)) and Stage cards back to
     Backlog.
-- **Later enhancement:** [backlog-view](../../../../../packages/apps/tasks/docs/tasks/unassigned/seeds/backlog-view.md) (cross-stage
+- **Later enhancement:** `backlog-view` (cross-stage
   vertical grooming list with inline expandable full editor) remains a separate future upgrade on
   top of `/backlog`.
 - See the [redesign mockup spike](../spikes/tasks-app-redesign-mockup.md).

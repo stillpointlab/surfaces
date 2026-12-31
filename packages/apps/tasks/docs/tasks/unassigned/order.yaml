@@ -2,16 +2,18 @@
 # comments are grouping hints only. Moved from the repository-wide pool on 2026-12-30, in the
 # order the cards had there.
 
-# From the stage 5 code review (2026-11-18). Narrowed post-Stage 8 to the vanished-stage undo edge case.
-- unassigned/seeds/a-tasks-page-whose-phase-is-gone.md
+# Phase 2 opens with this (Jamie, 2026-12-30).
+- unassigned/seeds/a-new-task-window.md
+
+# Bugs, from the stage 1 triage (2026-12-30), smallest first.
+- unassigned/bugs/a-new-card-at-a-path-a-card-moved-away-from.md
+- unassigned/bugs/a-tasks-page-whose-phase-is-gone.md
+- unassigned/bugs/a-cards-preview-is-not-rendered-markdown.md
+- unassigned/bugs/move-undo-reference-strand.md
 
 # From Context Manager's stage 8 (2026-11-22, Jamie): an instance's own title,
 # after its file page named a locked file's app only by kind.
 - unassigned/seeds/a-title-for-a-tasks-app.md
-
-# Moved from Context Manager's pool on 2026-12-30 (its stage 10 pool triage; Jamie: "we can pass
-# to surfaces"): noticed by reading, and never made to happen.
-- unassigned/seeds/a-new-card-at-a-path-a-card-moved-away-from.md
 
 # From stage 9's close (Jamie, 2026-12-30): the stage's documents worked on in tasks, and
 # what stage 9's pull request work leaves out for that.
@@ -19,17 +21,9 @@
 - unassigned/seeds/an-open-pull-requests-files-in-tasks.md
 
 # Remaining from Context Manager's old pool (post-Stage 9 audit, 2026-12-24):
-- unassigned/seeds/move-undo-reference-strand.md
 - unassigned/seeds/phase-close-ritual.md
 - unassigned/seeds/stage-backlog-bin.md
-- unassigned/seeds/backlog-view.md
 - unassigned/seeds/task-view-tests.md
 - unassigned/seeds/related-tasks.md
-- unassigned/seeds/followups-view.md
-- unassigned/seeds/changelog-view.md
 - unassigned/seeds/feature-board.md
 - unassigned/seeds/roadmap-view.md
-
-# A test plan moved from Context Manager (2026-11-14), to be rewritten for the local host or the
-# harness before it is walked.
-- unassigned/tests/task-board-refresh.test.md
