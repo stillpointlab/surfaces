@@ -546,3 +546,60 @@ describeAppElementContract<SharedTaskBacklogState, TasksBacklog>('spl-tasks-back
     el.querySelector<HTMLButtonElement>(`[data-action="move-down"][data-path="${P1}"]`)!.click();
   },
 });
+
+describe('related cards', () => {
+  const related = [
+    {
+      path: 'docs/tasks/stage2/phase1/specs/other.md',
+      title: 'The other <one>',
+      kind: 'spec',
+      place: { type: 'stage' as const, stage: 2 },
+    },
+    { path: 'stage1/phase1/specs/gone.md', title: 'gone.md' },
+  ];
+
+  const open = () => {
+    const state = copy(STATE);
+    state.pool.cards[0]!.related = related;
+    const el = mount(state);
+    el.querySelector<HTMLElement>(`[data-path="${P1}"]`)!.click();
+    return el;
+  };
+  const listOf = (el: HTMLElement) => el.querySelector<HTMLDetailsElement>('.card-related')!;
+
+  it('lists them closed under the tags, and stays as it was left through a repaint', () => {
+    const el = open();
+    expect(listOf(el).open).toBe(false);
+    expect(listOf(el).querySelector('summary')!.textContent).toBe('Related (2)');
+
+    listOf(el).querySelector('summary')!.click();
+    el.tagFilter = el.tagFilter;
+    expect(el.querySelector(`[data-path="${P1}"]`)!.classList.contains('is-expanded')).toBe(true);
+    expect(listOf(el).open).toBe(true);
+    listOf(el).querySelector('summary')!.click();
+    el.tagFilter = el.tagFilter;
+    expect(listOf(el).open).toBe(false);
+  });
+
+  it('links each card where the page says it is, and shows what it could not find', () => {
+    const el = open();
+    expect(listOf(el).querySelector('a')).toBeNull();
+    expect(listOf(el).textContent).toContain('The other <one>');
+
+    el.cardHref = (card) => (card.place ? `#${card.place.type}/${card.path}` : null);
+    const links = [...listOf(el).querySelectorAll('a')];
+    expect(links.map((link) => [link.getAttribute('href'), link.textContent])).toEqual([
+      ['#stage/docs/tasks/stage2/phase1/specs/other.md', 'The other <one>'],
+    ]);
+    expect(listOf(el).querySelector('.card-related-missing')!.textContent).toBe(
+      'stage1/phase1/specs/gone.md'
+    );
+  });
+
+  it('is not drawn for a card with none', () => {
+    const el = mount();
+    el.querySelector<HTMLElement>(`[data-path="${P1}"]`)!.click();
+    expect(el.querySelector('.card-detail')).not.toBeNull();
+    expect(el.querySelector('.card-related')).toBeNull();
+  });
+});

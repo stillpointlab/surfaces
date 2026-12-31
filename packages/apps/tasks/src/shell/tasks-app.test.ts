@@ -969,6 +969,31 @@ describe('<spl-tasks-app> requests', () => {
     expect(followed.defaultPrevented).toBe(true);
   });
 
+  it('links a related card to its page, with the card open', () => {
+    const state = structuredClone(STAGE_STATE);
+    const holder = state.phases[0]!.cards[0]!;
+    holder.related = [
+      { path: 'docs/a.md', title: 'A', kind: 'brief', place: { type: 'stage', stage: 2 } },
+      { path: 'docs/b.md', title: 'B', kind: 'brief', place: { type: 'pool' } },
+      {
+        path: 'docs/r/briefs/c.md',
+        title: 'C',
+        kind: 'brief',
+        place: { type: 'board', path: 'docs/r' },
+      },
+    ];
+    const el = mountShell(stageInput({ state }));
+    const board = el.querySelector('spl-task-board')!;
+    board.querySelector<HTMLElement>(`[data-path="${holder.path}"]`)!.click();
+    expect(
+      [...board.querySelectorAll('.card-related a')].map((link) => link.getAttribute('href'))
+    ).toEqual([
+      `${PATH_BASE}/stage/2?card=docs%2Fa.md`,
+      `${PATH_BASE}/backlog?card=docs%2Fb.md`,
+      `${PATH_BASE}?path=docs%2Fr&card=docs%2Fr%2Fbriefs%2Fc.md`,
+    ]);
+  });
+
   it('leaves the click alone when no host claims navigate, or for a modified click', () => {
     const el = mountShell(boardInput());
     const seen = collect(['navigate']);

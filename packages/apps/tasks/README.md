@@ -513,6 +513,10 @@ completed: 2026-11-04
   frontmatter, unreadable frontmatter, no column, or a column the manifest does not declare goes to
   the board's needs-attention bucket rather than failing.
 - **`tags`** come from the manifest's registry.
+- **`related`** lists other cards by path from the manifest's folder, as `order.yaml` does
+  (`related: [stage1/phase2/specs/inventory.md]`). An open card links to them under its tags, closed
+  until asked for. A card that has moved is still found by its kind folder and file name; an entry
+  that names no card, or could name two, is shown as written.
 - Other keys (`pr:`, `completed:`, `blocked:` and your own) are kept as they are.
 - **`title`** names the card; without one, the card shows its filename.
 - Cards in the pool carry no column: being in the pool is their state.

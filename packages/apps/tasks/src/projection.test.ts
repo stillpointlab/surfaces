@@ -518,6 +518,93 @@ describe('projectResolvedCard', () => {
   });
 });
 
+describe('related cards', () => {
+  const OTHER = 'docs/tasks/stage2/phase1/specs/other.md';
+  const relatedIn = (
+    files: Record<string, string | null>,
+    entries: string,
+    more: Partial<TasksSnapshot> = {}
+  ) =>
+    projectTasksBoard(
+      snapshot({ [TASK]: card('done', `related: ${entries}\n`), ...files }, more),
+      PHASE
+    )?.cards.find((candidate) => candidate.path === TASK)?.related;
+
+  it('finds each card by its path, with its title, kind and place', () => {
+    expect(
+      relatedIn(
+        { [OTHER]: card('done', 'title: The other\n'), [POOL_A]: card(null), [IDEA]: null },
+        '[stage2/phase1/specs/other.md, unassigned/briefs/a.md, stage1/phase1/briefs/idea.md]'
+      )
+    ).toEqual([
+      { path: OTHER, title: 'The other', kind: 'spec', place: { type: 'stage', stage: 2 } },
+      { path: POOL_A, title: 'a.md', kind: 'brief', place: { type: 'pool' } },
+      { path: IDEA, title: 'idea.md', kind: 'brief', place: { type: 'stage', stage: 1 } },
+    ]);
+  });
+
+  it('places a card on a board outside the stages', () => {
+    const path = 'docs/tasks/research/briefs/q.md';
+    expect(relatedIn({ [path]: card(null) }, '[research/briefs/q.md]')).toMatchObject([
+      { path, place: { type: 'board', path: 'docs/tasks/research' } },
+    ]);
+  });
+
+  it('finds a card that moved, unless two could be it', () => {
+    const entry = '[unassigned/specs/other.md]';
+    expect(relatedIn({ [OTHER]: card('done') }, entry)).toMatchObject([{ path: OTHER }]);
+    const twin = 'docs/tasks/stage3/phase1/specs/other.md';
+    expect(relatedIn({ [OTHER]: card('done'), [twin]: card('done') }, entry)).toEqual([
+      { path: 'unassigned/specs/other.md', title: 'other.md' },
+    ]);
+  });
+
+  it('follows a pending move to where the card is now', () => {
+    expect(
+      relatedIn({ [POOL_A]: card(null), [IDEA]: card('done') }, '[stage1/phase1/briefs/idea.md]', {
+        moves: { [`${PHASE}/briefs/renamed.md`]: [IDEA] },
+      })
+    ).toEqual([{ path: 'stage1/phase1/briefs/idea.md', title: 'idea.md' }]);
+    const moved = 'docs/tasks/unassigned/briefs/idea.md';
+    expect(
+      relatedIn({ [moved]: card(null), [IDEA]: card('done') }, '[stage1/phase1/briefs/idea.md]', {
+        moves: { [moved]: [IDEA] },
+      })
+    ).toMatchObject([{ path: moved, place: { type: 'pool' } }]);
+  });
+
+  it('leaves out the card itself and a card named twice, and keeps what names no card', () => {
+    expect(
+      relatedIn(
+        { [OTHER]: card('done') },
+        '[stage1/phase1/specs/task.md, stage2/phase1/specs/other.md, stage2/phase1/specs/other.md, ../secret.md, 7]'
+      )
+    ).toMatchObject([{ path: OTHER }, { path: '../secret.md', title: 'secret.md' }]);
+    expect(relatedIn({}, '[stage1/phase1/specs/task.md]')).toBeUndefined();
+    expect(relatedIn({}, 'a.md')).toBeUndefined();
+  });
+
+  it('is on a single projected card, and on a held projection', () => {
+    const s = snapshot(
+      { [OTHER]: card('done') },
+      {
+        paths: [MANIFEST, TASK, OTHER],
+        projections: {
+          [TASK]: {
+            column: 'done',
+            tags: null,
+            meta: {},
+            related: ['stage2/phase1/specs/other.md'],
+          },
+        },
+      }
+    );
+    const resolved = resolveTasks(s);
+    if (!resolved?.ok) throw new Error('no tasks');
+    expect(projectResolvedCard(s, resolved.tasks, TASK)?.related).toMatchObject([{ path: OTHER }]);
+  });
+});
+
 describe('projectCardEntry', () => {
   it('projects a card from its entry where the host says it sits', () => {
     const files = { [POOL_A]: card('done') };

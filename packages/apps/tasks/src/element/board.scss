@@ -510,6 +510,47 @@
     gap: 4px;
   }
 
+  .card-related {
+    font-size: 0.6875rem;
+    color: $text-muted;
+
+    summary {
+      width: fit-content;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid $focus-ring;
+        outline-offset: 1px;
+      }
+    }
+
+    ul {
+      margin: 4px 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    li {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      font-size: 0.75rem;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .card-related a {
+    color: $info-color;
+  }
+
+  .card-related-missing {
+    text-decoration: line-through;
+  }
+
   .meta-pill {
     padding: 1px 6px;
     border-radius: $border-radius-sm;

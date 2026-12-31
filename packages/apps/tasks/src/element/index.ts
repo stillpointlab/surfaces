@@ -5,6 +5,7 @@
 // tab strip, and `<spl-tasks-filter>`, the collapsible boolean tag filter (see
 // the README's Element section). The create form is its own entry,
 // `./create-element`, so a page that only shows a board does not load it.
+export type { RelatedCardHref } from './card-expansion.js';
 export { BACKLOG_SUMMARY_EVENT, TasksBacklog } from './tasks-backlog.js';
 export type { TaskBacklogSummary } from './tasks-backlog.js';
 export {

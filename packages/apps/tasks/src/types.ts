@@ -340,6 +340,22 @@ export interface SharedTaskExcerptSegment {
  * host's ids for them are its own extension of this type (phase 7,
  * tasks-rules).
  */
+/** The page a card is on: a stage's, a board's outside the stages, or the backlog's. */
+export type SharedTaskCardPlace =
+  { type: 'stage'; stage: number } | { type: 'board'; path: string } | { type: 'pool' };
+
+/** One entry of a card's `related:` list, found on the board. */
+export interface SharedTaskRelatedCard {
+  /** The card's path; the entry as it was written when no card was found for it. */
+  path: string;
+  /** Its frontmatter `title:`, else its file name. */
+  title: string;
+  /** Absent when no card was found. */
+  kind?: SharedTaskCardKind;
+  /** Where it is; absent when no card was found. */
+  place?: SharedTaskCardPlace;
+}
+
 export interface SharedTaskCard {
   /** Set only on tracked cards — the repo blob is the whole story. */
   tracked?: true;
@@ -370,6 +386,8 @@ export interface SharedTaskCard {
   movedFrom?: string;
   /** Frontmatter `tags:` (present when non-empty; validated against the registry on write). */
   tags?: string[];
+  /** Frontmatter `related:`, each entry resolved to its card (present when non-empty). */
+  related?: SharedTaskRelatedCard[];
   /** Frontmatter `blocked:` reason (ADR-0020 metadata convention). */
   blocked?: string;
   /** Frontmatter `completed:` ISO date. */

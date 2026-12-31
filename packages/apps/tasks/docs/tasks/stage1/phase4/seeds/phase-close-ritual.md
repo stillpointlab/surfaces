@@ -2,6 +2,7 @@
 column: todo
 title: 'Phase close ritual'
 tags: [feature, apps]
+related: [stage1/phase4/seeds/the-devlogs-as-task-cards.md]
 created: 2026-08-11T22:06:12-07:00
 ---
 

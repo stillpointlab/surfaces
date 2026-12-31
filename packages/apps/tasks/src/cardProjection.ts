@@ -36,6 +36,8 @@ export interface CardProjection {
   title?: string;
   /** Frontmatter `tags:`; null when absent or not a list. */
   tags: string[] | null;
+  /** Frontmatter `related:` as authored: card paths from the manifest's folder. */
+  related?: string[];
   /** Frontmatter `blocked:` / `completed:` / `pr:`. */
   meta: CardMeta;
   /**
@@ -252,11 +254,13 @@ export function parseCardProjection(content: string, frontmatterKey: string): Ca
   const title = titleFrom(data);
   const excerpt = extractCardExcerpt(body);
   const preview = cardPreviewStart(body);
+  const related = tagsFrom(data, 'related') ?? [];
   return {
     column: typeof raw === 'string' ? raw : null,
     ...(parseError !== undefined ? { parseError } : {}),
     ...(title !== undefined ? { title } : {}),
     tags: tagsFrom(data),
+    ...(related.length > 0 ? { related } : {}),
     meta: cardMetaFrom(data),
     ...(excerpt !== undefined ? { excerpt } : {}),
     ...(preview !== undefined ? { preview } : {}),
