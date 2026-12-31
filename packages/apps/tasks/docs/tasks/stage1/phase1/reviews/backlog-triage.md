@@ -28,6 +28,7 @@ requests. **Large** opens with a spike.
 | ------------------------------------------------------------------------------------------------------------------------- | ------ |
 | [A new card takes a path a card moved away from](../../../unassigned/bugs/a-new-card-at-a-path-a-card-moved-away-from.md) | Small  |
 | [A page whose stage is gone](../../../unassigned/bugs/a-tasks-page-whose-phase-is-gone.md)                                | Small  |
+| [A stray marker in an excerpt](../../../unassigned/bugs/a-stray-marker-in-a-cards-excerpt.md)                             | Small  |
 | [Undoing a move strands its links](../../../unassigned/bugs/move-undo-reference-strand.md)                                | Medium |
 
 ## Seeds
@@ -37,18 +38,20 @@ requests. **Large** opens with a spike.
 | [A new task window](../../../unassigned/seeds/a-new-task-window.md)                                                          | Medium                      | A dialog, a body on the create op, and Context Manager's side                                      |
 | [A title for a Tasks app](../../../unassigned/seeds/a-title-for-a-tasks-app.md)                                              | Small                       | An optional `label` in `tasks.yaml`, as the inventory has                                          |
 | [Reflections and changelog in tasks](../../../unassigned/seeds/the-devlogs-as-task-cards.md)                                 | Small, if they become cards | Kinds are data in `tasks.yaml`, and the editor opens any Markdown card in a declared kind's folder |
-| [Phase close ritual](../../../unassigned/seeds/phase-close-ritual.md)                                                        | Small or large              | A reminder in the close dialog, or git tags made through each host                                 |
+| [Phase close ritual](../../../unassigned/seeds/phase-close-ritual.md)                                                        | Small                       | A reminder in the close dialog                                                                     |
 | [Related tasks](../../../unassigned/seeds/related-tasks.md)                                                                  | Small or large              | One frontmatter key shown as links, or typed relations read both ways                              |
 | [Stage-level unassigned bin](../../../unassigned/seeds/stage-backlog-bin.md)                                                 | Medium                      | A new place for cards, in the core, the board and the moves                                        |
 | [Add tests](../../../unassigned/seeds/task-view-tests.md)                                                                    | Large                       | The `test` kind and its template exist. The poll-style controls do not                             |
 | [An open pull request's files](../../../unassigned/seeds/an-open-pull-requests-files-in-tasks.md)                            | Large                       | Mostly Context Manager's                                                                           |
-| [Backlog view](../../../unassigned/seeds/backlog-view.md)                                                                    | Large                       | Stage 8 built the simple page. This is the grooming view                                           |
 | [Roadmap view](../../../unassigned/seeds/roadmap-view.md)                                                                    | Large                       | A new page and a model of time                                                                     |
 | [Feature board](../../../unassigned/seeds/feature-board.md)                                                                  | Large                       | Nothing records a feature today                                                                    |
 | [Changelog view](../../../unassigned/seeds/changelog-view.md), [followups view](../../../unassigned/seeds/followups-view.md) | None                        | No body. The devlogs seed covers both                                                              |
 
 The [task board refresh test plan](../../../unassigned/tests/task-board-refresh.test.md) is mostly
 about Context Manager's server.
+
+The stray marker was found during the triage. The backlog view, a grooming list, was dropped
+(question 5).
 
 No card is a tweak. Those will come from Jamie's testing.
 
@@ -59,9 +62,9 @@ Looked at again at each phase's close, against what has come in.
 1. **Triage and plan.** This phase.
 2. **Adding cards:** the new task window, and the bug about a new card's path, which is in the same
    code.
-3. **Bugs:** the other two, and those filed by then.
-4. **Small seeds:** the app's title, reflections and changelog as cards, and the small forms of the
-   close reminder and related tasks.
+3. **Bugs:** the other three, and those filed by then.
+4. **Small seeds:** the app's title, reflections and changelog as cards, the close
+   reminder, and related tasks if it is kept.
 5. **Tweaks** filed by then.
 
 Not in the stage: every seed marked large (Jamie, question 5), unless the stage comes out at one or
@@ -74,7 +77,13 @@ Proposed: after phase 3, about half way, and at the stage's close.
 
 1. **Phase close ritual:** a reminder in the close dialog, or tags made by the app? Proposed: the
    reminder.
+   - **Jamie, 2026-12-30:** "reminder is enough, I almost always get the agent to do stage
+     management".
 2. **Related tasks:** one `related:` key shown as links, or typed relations? Proposed: the key.
+   - **Jamie, 2026-12-30:** "I can't recall where that request appears. perhaps you need to give me a
+     mockup of that simple list of links in context". It came from the old backlog spreadsheet,
+     imported into Context Manager on 2026-08-11. With the mockup the proposal became to drop it:
+     cards already link their related work in the text. Open.
 3. **Reflections and changelog:** cards of new kinds in a stage's closing phase? Proposed: yes, with
    follow-ups, from this stage on and with no move of the older ones.
    - **Jamie, 2026-12-30:** "if it is small it would be a nice to have". So it is in phase 4, and the
@@ -89,6 +98,7 @@ Proposed: after phase 3, about half way, and at the stage's close.
      preview, one editor open at a time beside the list, and "Move to stage…". What is left is one
      list that runs through the stages and phases and then the backlog, with headings that fold, and
      the full editor inside the row. Proposed: drop the card.
+   - **Jamie, 2026-12-30:** "let's drop". The card is removed.
 6. **The refresh test plan:** back to Context Manager, or dropped? Proposed: back.
 7. **Releases:** does Context Manager's surfaces pin move at each phase's close? Proposed: yes, so
    that each phase can be tested in production. Context Manager's own stage 10 plans one move.

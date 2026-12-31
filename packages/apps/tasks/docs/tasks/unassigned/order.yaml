@@ -8,6 +8,7 @@
 # Bugs, from the stage 1 triage (2026-12-30), smallest first.
 - unassigned/bugs/a-new-card-at-a-path-a-card-moved-away-from.md
 - unassigned/bugs/a-tasks-page-whose-phase-is-gone.md
+- unassigned/bugs/a-stray-marker-in-a-cards-excerpt.md
 - unassigned/bugs/move-undo-reference-strand.md
 
 # From Context Manager's stage 8 (2026-11-22, Jamie): an instance's own title,
@@ -22,7 +23,6 @@
 # Remaining from Context Manager's old pool (post-Stage 9 audit, 2026-12-24):
 - unassigned/seeds/phase-close-ritual.md
 - unassigned/seeds/stage-backlog-bin.md
-- unassigned/seeds/backlog-view.md
 - unassigned/seeds/task-view-tests.md
 - unassigned/seeds/related-tasks.md
 - unassigned/seeds/followups-view.md
