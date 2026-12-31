@@ -4,7 +4,7 @@ created: 2026-12-30T19:55:00-07:00
 tags: [backlog, docs]
 ---
 
-# Backlog triage and a draft of the phases
+# Backlog triage and the phases
 
 > Written by an agent on 2026-12-30 for Jamie to correct. The sizes, the piles and the phases are
 > the agent's proposals. An answer recorded under a question is Jamie's.
@@ -46,15 +46,13 @@ requests. **Large** opens with a spike.
 | [Roadmap view](../../../unassigned/seeds/roadmap-view.md)                                         | Large                       | A new page and a model of time                                                                     |
 | [Feature board](../../../unassigned/seeds/feature-board.md)                                       | Large                       | Nothing records a feature today                                                                    |
 
-The [task board refresh test plan](../../../unassigned/tests/task-board-refresh.test.md) is mostly
-about Context Manager's server.
-
-The preview bug was found during the triage. Three cards were removed: the backlog view, a grooming
-list (question 5), and the changelog and followups views, which had no body (question 4).
+The preview bug was found during the triage. Four cards were removed: the backlog view, a grooming
+list (question 5), the changelog and followups views, which had no body (question 4), and the task
+board refresh test plan (question 6).
 
 No card is a tweak. Those will come from Jamie's testing.
 
-## The phases, as a draft
+## The phases
 
 Looked at again at each phase's close, against what has come in.
 
@@ -104,7 +102,8 @@ Proposed: after phase 3, about half way, and at the stage's close.
    - **Read again:** it is a list of steps for trying the board's Refresh button by hand with a real
      GitHub repository, from 2026-08-29 and never walked. Each of its cases now has an automated test:
      the tasks app's shell tests, Context Manager's refresh job tests, and its walk
-     `29-board-refresh-1A-1B`. Proposed now: drop. Open.
+     `29-board-refresh-1A-1B`. Proposed now: drop.
+   - **Jamie, 2026-12-30:** "drop on the test plan". It is removed.
 7. **Releases:** does Context Manager's surfaces pin move at each phase's close? Proposed: yes, so
    that each phase can be tested in production. Context Manager's own stage 10 plans one move.
    - **Jamie, 2026-12-30:** "let's plan for a milestone releases, like 1/3 or 1/2 way through".

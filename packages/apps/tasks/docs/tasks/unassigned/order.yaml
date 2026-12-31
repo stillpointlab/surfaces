@@ -27,7 +27,3 @@
 - unassigned/seeds/related-tasks.md
 - unassigned/seeds/feature-board.md
 - unassigned/seeds/roadmap-view.md
-
-# A test plan moved from Context Manager (2026-11-14), to be rewritten for the local host or the
-# harness before it is walked.
-- unassigned/tests/task-board-refresh.test.md
