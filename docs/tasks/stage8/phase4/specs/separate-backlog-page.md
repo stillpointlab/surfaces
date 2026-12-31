@@ -92,8 +92,8 @@ support — replacing the removed Backlog sidebar from Stage view.
 ## Non-goals
 
 - Cross-stage vertical grooming list or inline expandable full editor
-  ([backlog-view](../../../unassigned/seeds/backlog-view.md) remains a future enhancement).
-- Per-stage unassigned bins ([stage-backlog-bin](../../../unassigned/seeds/stage-backlog-bin.md)).
+  ([backlog-view](../../../../../packages/apps/tasks/docs/tasks/unassigned/seeds/backlog-view.md) remains a future enhancement).
+- Per-stage unassigned bins ([stage-backlog-bin](../../../../../packages/apps/tasks/docs/tasks/unassigned/seeds/stage-backlog-bin.md)).
 
 ## Acceptance / completion checklist
 

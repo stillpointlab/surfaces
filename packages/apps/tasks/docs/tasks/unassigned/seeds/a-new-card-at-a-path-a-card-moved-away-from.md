@@ -8,7 +8,7 @@ Moved here from Context Manager's pool on 2026-12-30, in its stage 10 pool triag
 where it was "The app host does not ask whether a new file's path is free". Jamie: "we can pass to
 surfaces. For those passes, make sure the tasks are created in surfaces so I don't lose them". It
 was noticed on 2026-11-26 by
-[the spike on Context Manager adopting the runner](../../stage6/phase3/spikes/context-manager-on-the-runner.md),
+[the spike on Context Manager adopting the runner](../../../../../../../docs/tasks/stage6/phase3/spikes/context-manager-on-the-runner.md),
 by reading. It has never been made to happen.
 
 ## The case that is the Tasks app's
@@ -42,4 +42,4 @@ by reading. It has never been made to happen.
 
 - First: trace the check-in of a new file at a moved-away path, in a host with pending moves.
 - Then: whether `occupied` should free a path whose file is still there.
-- The host's half belongs with [Context Manager on the runner](context-manager-on-the-runner.md).
+- The host's half belongs with [Context Manager on the runner](../../../../../../../docs/tasks/unassigned/seeds/context-manager-on-the-runner.md).

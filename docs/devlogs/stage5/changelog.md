@@ -311,7 +311,7 @@ which the tag is on.
   ([#133](https://github.com/stillpointlab/surfaces/pull/133)), from Jamie's pass over the
   stage in the local host.
 - Four seeds: [a tasks page whose phase is
-  gone](../../tasks/unassigned/seeds/a-tasks-page-whose-phase-is-gone.md) (the review's M1),
+  gone](../../../packages/apps/tasks/docs/tasks/unassigned/seeds/a-tasks-page-whose-phase-is-gone.md) (the review's M1),
   [app errors in the explorer](../../tasks/unassigned/seeds/app-errors-in-the-explorer.md),
   [errors at line and column](../../tasks/unassigned/seeds/errors-at-line-and-column.md), and
   [inventory says zone in URLs and
@@ -541,7 +541,7 @@ line first said 50 and 13; a recount from the log corrected it.)
   and [Context Manager on the runner](../../tasks/unassigned/seeds/context-manager-on-the-runner.md).
   Two older seeds grew: the review's length limits (a pass over its display) and stranded
   references (a path a card only passed through). A seed for [a Tasks app's
-  title](../../tasks/unassigned/seeds/a-title-for-a-tasks-app.md) came from Context Manager's
+  title](../../../packages/apps/tasks/docs/tasks/unassigned/seeds/a-title-for-a-tasks-app.md) came from Context Manager's
   stage 8 ([#162](https://github.com/stillpointlab/surfaces/pull/162)).
 - **In Context Manager:**
   - the pin moves once, to `452cba4`, with everything above (context-manager#1272);

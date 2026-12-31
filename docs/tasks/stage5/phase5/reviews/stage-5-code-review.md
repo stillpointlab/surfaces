@@ -46,7 +46,7 @@ board should be checked against it.
 > [undo-keeps-modes-and-links](../specs/undo-keeps-modes-and-links.md), built in
 > [#132](https://github.com/stillpointlab/surfaces/pull/132), stacked on that one: Jamie chose
 > to keep the mode and ask only for a link. M1 is the
-> seed [a-tasks-page-whose-phase-is-gone](../../../unassigned/seeds/a-tasks-page-whose-phase-is-gone.md).
+> seed [a-tasks-page-whose-phase-is-gone](../../../../../packages/apps/tasks/docs/tasks/unassigned/seeds/a-tasks-page-whose-phase-is-gone.md).
 > The observations under [For Jamie](#for-jamie) changed nothing.
 
 ---
@@ -103,7 +103,7 @@ Found by hand. `…/stage/9/phase/9` renders an empty board with working create 
 made there lands in a phase nothing points at. The rule is Context Manager's, kept on purpose, so
 it is not a stage 5 defect. What stage 5 adds is undo: "+ stage", then Undo, leaves the page on
 the stage that no longer exists. It is a seed,
-[a-tasks-page-whose-phase-is-gone](../../../unassigned/seeds/a-tasks-page-whose-phase-is-gone.md),
+[a-tasks-page-whose-phase-is-gone](../../../../../packages/apps/tasks/docs/tasks/unassigned/seeds/a-tasks-page-whose-phase-is-gone.md),
 because the answer (redirect, message, or follow the undo) is a choice for both hosts.
 
 ## Low / Hygiene
