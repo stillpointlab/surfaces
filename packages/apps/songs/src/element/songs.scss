@@ -45,6 +45,22 @@ spl-songs-view {
   min-width: 0;
 }
 
+.songs-back-button {
+  display: inline-flex;
+  flex: none;
+  color: $text-secondary;
+  border-radius: $border-radius-md;
+
+  &:hover {
+    color: $text-primary;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
 .songs-title {
   margin: 0;
   font-size: 1.1rem;
@@ -79,6 +95,7 @@ spl-songs-view {
   font: inherit;
   font-size: 0.78rem;
   line-height: 1.35;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
 
@@ -105,7 +122,10 @@ spl-songs-view {
     font-weight: 500;
 
     &:hover:not(:disabled) {
-      filter: brightness(1.08);
+      background: $button-bg;
+      border-color: $button-bg;
+      color: $button-text;
+      filter: brightness(0.9);
     }
   }
 }
@@ -126,6 +146,13 @@ spl-songs-view {
   border-color: $error-border;
   background: $error-bg;
   color: $error-color;
+
+  &:hover:not(:disabled) {
+    border-color: $error-color;
+    background: $error-bg;
+    color: $error-color;
+    filter: brightness(0.96);
+  }
 }
 
 .songs-badge {
@@ -154,10 +181,22 @@ spl-songs-view {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: $spacing-xs;
+  justify-content: space-between;
+  gap: $spacing-sm;
   padding: $spacing-xs $spacing-sm;
   background: $header-bg;
   border-bottom: 1px solid $border-light;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.songs-nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
 }
 
 .songs-nav-row2 {

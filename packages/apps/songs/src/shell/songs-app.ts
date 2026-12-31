@@ -139,17 +139,20 @@ export class SongsApp extends HTMLElement implements AppShellElement {
     this.shown = body;
 
     if (this.viewEl) {
+      const back = input.back;
       if (body === 'space' && input.state !== null) {
         this.viewEl.setState({
           kind: 'space',
           space: input.state as SharedSongsSpace,
           ...(typeof input.location === 'string' ? { location: input.location } : {}),
+          ...(back ? { back } : {}),
         });
       } else if (body === 'song' && input.state !== null) {
         this.viewEl.setState({
           kind: 'song',
           song: input.state as SharedSongsSongState,
           ...(typeof input.location === 'string' ? { location: input.location } : {}),
+          ...(back ? { back } : {}),
         });
       } else {
         this.viewEl.setState(null);
