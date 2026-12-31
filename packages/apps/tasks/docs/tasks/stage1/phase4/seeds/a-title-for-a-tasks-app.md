@@ -1,4 +1,5 @@
 ---
+column: done
 created: 2026-11-22T16:30:00-07:00
 tags: [apps, tasks, manifest, feature]
 ---
@@ -35,3 +36,15 @@ What a spec would have to settle (the claude agent's list, not Jamie's):
 - **What shows it.** The explorer's row, the app page's heading, the check-in's pull request
   title, and each host's words for a locked file.
 - **Twins.** Whether the folder is still added when two instances have different titles.
+
+## Built (2026-12-31, phase 4)
+
+- **The field** is an optional top-level `label` in `tasks.yaml`, as the inventory has. The manifest's
+  version stays 1. Without a `label` everything reads "Tasks", as before.
+- **Where it shows:** a host's tree (`describeInstance`), the app's top bar, the page titles
+  ("Stage 1 — Songs app") and the title a check-in starts with.
+- **Setting it** is an edit of the file. The Settings dialog does not offer it.
+- **Older hosts** ignore the key and show a warning on the board. So this repository's own boards get
+  their names when Context Manager's pin next moves (in the
+  [follow-ups](../../../../devlogs/stage1/followups.md)).
+- **Twins, and Context Manager's file page,** are Context Manager's. It still adds the folder.

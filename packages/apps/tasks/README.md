@@ -310,7 +310,7 @@ and lays them out under its top bar, in light DOM.
   yet") in the board's place; the strip is beside each. A view it does not know is a line with a
   link to the landing. A new view gets a new board, as a page load did.
 - **The top bar** (`.tasks-topbar`): a back link (`.back-button`, absent without `back`), the task
-  icon, the location (`.task-board-repo`), **Refresh** (`.tasks-refresh`) and, on a board,
+  icon, the board's name (`.tasks-topbar-title`, from the manifest's `label`), the location (`.task-board-repo`), **Refresh** (`.tasks-refresh`) and, on a board,
   **Settings** (`.tasks-board-settings`), which opens the board's settings dialog, or says it is
   unavailable when the board has no state to edit.
 - **Links** are built from `base` and `tasksPages`, joined as text with `pageHref` (a base can be
@@ -341,7 +341,7 @@ and lays them out under its top bar, in light DOM.
   `backlog priority`; `pointer / tags`; `new folder`). On a stage view the cards are in path order
   and every row sits under its phase (`Phase 2`) or `Pool & config`, the phases by number and the
   pool and config last. The title starts as
-  "Tasks check-in: `<board>`" and the op's `context` is `{ boardPath, stage }`. After a `started`
+  "Tasks check-in: `<board>`", with the manifest's `label` in place of "Tasks" when it has one, and the op's `context` is `{ boardPath, stage }`. After a `started`
   reply the board marks the op's paths in flight (`markCheckinInFlight`) until the host calls
   **`checkinSettled()`**. The words are the host's (`input.checkin.words`) or the shell's own,
   which say "check in"; a branch is offered only when the host gives one. When the board is given
@@ -427,6 +427,7 @@ docs/tasks/
 
 ```yaml
 version: 1
+label: Songs app
 
 columns:
   - id: todo
@@ -461,6 +462,7 @@ tags:
 | Key              | Required        | Meaning                                                                                                                           |
 | ---------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `version`        | yes             | `1`.                                                                                                                              |
+| `label`          | no              | The board's own name, shown in a host's tree, the top bar, page titles and a check-in's title. Default: "Tasks".                  |
 | `columns`        | yes             | The workflow columns, in order: `id` (slug), `label`, optional `description`.                                                     |
 | `frontmatterKey` | no              | The card key that holds its column: `column` (default) or `status`.                                                               |
 | `defaultColumn`  | no              | Where new cards land. Default: the first column.                                                                                  |

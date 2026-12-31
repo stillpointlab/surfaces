@@ -55,14 +55,14 @@ export const tasksLifecycle: AppLifecycle<TasksInstanceDetail> = {
     // as Context Manager relaxed it.
     return { ok: true, scope, warnings: parsed.warnings };
   },
-  // A tasks.yaml carries no title of its own, so every instance is "Tasks" and
-  // the host tells twins apart. Boards must survive a manifest that does not
+  // An instance is named by its manifest's `label`, else "Tasks", and the host
+  // tells twins apart. Boards must survive a manifest that does not
   // parse, so the kind registry falls back to the built-in kinds.
   describeInstance: (content, nodes, manifestPath, appOnlyPaths) => {
     const parsed = content === null ? null : parseTasksManifest(content);
     const kinds = parsed?.ok ? parsed.manifest.kinds : BUILTIN_TASK_KINDS;
     return {
-      label: 'Tasks',
+      label: (parsed?.ok ? parsed.manifest.label : undefined) ?? 'Tasks',
       boards: detectBoards(nodes, manifestPath, kinds, appOnlyPaths),
     };
   },

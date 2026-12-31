@@ -1,4 +1,5 @@
 ---
+column: todo
 title: 'Phase close ritual'
 tags: [feature, apps]
 created: 2026-08-11T22:06:12-07:00

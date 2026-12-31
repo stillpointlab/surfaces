@@ -98,13 +98,17 @@ function extrasOf(
   return { nav: { ...nav, current }, docsRoot: docsRootOf(input.manifestPath) };
 }
 
-/** The document title: a board's label, a stage's number, Backlog, or the app's name for the empty state. */
+/**
+ * The document title: a board's label, a stage's number or Backlog, then the
+ * name in the manifest, else the app's, which is all there is for the empty state.
+ */
 function title(state: object | null): string {
   if (!state) return 'Tasks';
-  if ('phases' in state) return `Stage ${(state as SharedTaskStageState).stage} — Tasks`;
-  if ('board' in state) return `${(state as SharedTaskBoardState).board.label} — Tasks`;
-  if ('pool' in state) return 'Backlog — Tasks';
-  return 'Tasks';
+  const app = (state as { label?: string }).label ?? 'Tasks';
+  if ('phases' in state) return `Stage ${(state as SharedTaskStageState).stage} — ${app}`;
+  if ('board' in state) return `${(state as SharedTaskBoardState).board.label} — ${app}`;
+  if ('pool' in state) return `Backlog — ${app}`;
+  return app;
 }
 
 async function resolveLanding(input: AppPageInput): Promise<AppPageResolution> {

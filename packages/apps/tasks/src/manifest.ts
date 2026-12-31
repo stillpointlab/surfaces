@@ -74,6 +74,7 @@ const kindDirOf = (kind: { id: string; dir?: string }): string => kind.dir ?? `$
 const manifestSchema = z
   .object({
     version: z.literal(1),
+    label: z.string().trim().min(1).optional(),
     columns: z.array(columnSchema).min(1),
     frontmatterKey: z.enum(['column', 'status']).default('column'),
     kinds: z.array(kindSchema).min(1).optional(),
@@ -178,6 +179,7 @@ const manifestSchema = z
 
 const KNOWN_TOP_LEVEL_KEYS = new Set([
   'version',
+  'label',
   'columns',
   'frontmatterKey',
   'kinds',

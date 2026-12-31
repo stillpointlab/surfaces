@@ -54,6 +54,23 @@ spl-tasks-app {
     }
   }
 
+  .tasks-topbar-title {
+    min-width: 0;
+    max-width: 24rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: $text-primary;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    // The title names the page, so where it is steps back.
+    & + .task-board-repo {
+      font-weight: 400;
+      color: $text-muted;
+    }
+  }
+
   .task-board-repo {
     min-width: 0;
     max-width: 24rem;

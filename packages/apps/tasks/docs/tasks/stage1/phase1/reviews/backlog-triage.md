@@ -36,10 +36,10 @@ requests. **Large** opens with a spike.
 | Card                                                                                              | Size                        | Why                                                                                                |
 | ------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------- |
 | [A new task window](../../phase2/seeds/a-new-task-window.md)                                      | Medium                      | A dialog, a body on the create op, and Context Manager's side                                      |
-| [A title for a Tasks app](../../../unassigned/seeds/a-title-for-a-tasks-app.md)                   | Small                       | An optional `label` in `tasks.yaml`, as the inventory has                                          |
-| [Reflections and changelog in tasks](../../../unassigned/seeds/the-devlogs-as-task-cards.md)      | Small, if they become cards | Kinds are data in `tasks.yaml`, and the editor opens any Markdown card in a declared kind's folder |
-| [Phase close ritual](../../../unassigned/seeds/phase-close-ritual.md)                             | Small                       | A reminder in the close dialog                                                                     |
-| [Related tasks](../../../unassigned/seeds/related-tasks.md)                                       | Small                       | A `related:` list in the frontmatter, shown as links in a section that starts collapsed            |
+| [A title for a Tasks app](../../phase4/seeds/a-title-for-a-tasks-app.md)                          | Small                       | An optional `label` in `tasks.yaml`, as the inventory has                                          |
+| [Reflections and changelog in tasks](../../phase4/seeds/the-devlogs-as-task-cards.md)             | Small, if they become cards | Kinds are data in `tasks.yaml`, and the editor opens any Markdown card in a declared kind's folder |
+| [Phase close ritual](../../phase4/seeds/phase-close-ritual.md)                                    | Small                       | A reminder in the close dialog                                                                     |
+| [Related tasks](../../phase4/seeds/related-tasks.md)                                              | Small                       | A `related:` list in the frontmatter, shown as links in a section that starts collapsed            |
 | [Stage-level unassigned bin](../../../unassigned/seeds/stage-backlog-bin.md)                      | Medium                      | A new place for cards, in the core, the board and the moves                                        |
 | [Add tests](../../../unassigned/seeds/task-view-tests.md)                                         | Large                       | The `test` kind and its template exist. The poll-style controls do not                             |
 | [An open pull request's files](../../../unassigned/seeds/an-open-pull-requests-files-in-tasks.md) | Large                       | Mostly Context Manager's                                                                           |
@@ -109,10 +109,10 @@ Proposed: after phase 3, about half way, and at the stage's close.
 ## For whoever starts phase 4
 
 - Its cards are still in the backlog, all seeds marked small:
-  [a title for a Tasks app](../../../unassigned/seeds/a-title-for-a-tasks-app.md),
-  [related tasks](../../../unassigned/seeds/related-tasks.md),
-  [the phase close ritual](../../../unassigned/seeds/phase-close-ritual.md) and
-  [reflections and changelog as cards](../../../unassigned/seeds/the-devlogs-as-task-cards.md). Moving
+  [a title for a Tasks app](../../phase4/seeds/a-title-for-a-tasks-app.md),
+  [related tasks](../../phase4/seeds/related-tasks.md),
+  [the phase close ritual](../../phase4/seeds/phase-close-ritual.md) and
+  [reflections and changelog as cards](../../phase4/seeds/the-devlogs-as-task-cards.md). Moving
   them to `stage1/phase4/` is the phase's first step.
 - Jamie's answers to questions 1 to 3 below settle their shape: the close ritual is a reminder only, the
   related list can be collapsed and starts collapsed, and the cards for reflections and changelog are the
