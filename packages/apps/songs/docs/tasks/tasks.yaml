@@ -2,6 +2,7 @@
 # This is the first per-app task board in the surfaces repository, keeping
 # songs' stages and phases independent from the repository-wide board.
 version: 1
+label: Songs app
 
 columns:
   - id: todo

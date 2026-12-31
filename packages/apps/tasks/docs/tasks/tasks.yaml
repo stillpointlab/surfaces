@@ -2,6 +2,7 @@
 # the repository-wide one in docs/tasks/, as the songs app has. Its cards moved here from that
 # board's backlog on 2026-12-30.
 version: 1
+label: Tasks app
 
 # Three states: not handed to an agent, handed but not landed in main, landed.
 columns:
