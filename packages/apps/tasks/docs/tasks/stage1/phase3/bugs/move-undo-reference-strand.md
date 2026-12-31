@@ -54,4 +54,4 @@ it back before the move.
 
 What is left: the offer is made once, right after the move. If it is declined, a later move asks about
 the first path and the last one left, not the ones between. Context Manager's scan does not pass `from`
-on yet (in the [follow-ups](../../../../devlogs/stage1/followups.md)).
+on yet (in the [follow-ups](../../phase5/followups/stage1-followups.md)).

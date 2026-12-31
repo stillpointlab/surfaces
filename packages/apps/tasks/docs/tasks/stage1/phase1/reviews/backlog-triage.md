@@ -81,7 +81,7 @@ Proposed: after phase 3, about half way, and at the stage's close.
 - Context Manager has a tab for the stage, "surfaces / tasks Stage 1", with a receipt for each phase.
   Phase 2 needs its own. A receipt or the tab closes only on Jamie's word.
 - At the phase's close: cards to `done`, the pointer moved on, a section in the
-  [changelog](../../../../devlogs/stage1/changelog.md), and the tag, which carries the app's name.
+  [changelog](../../phase5/changelogs/stage1-changelog.md), and the tag, which carries the app's name.
 
 ## For whoever starts phase 3
 
@@ -104,7 +104,7 @@ Proposed: after phase 3, about half way, and at the stage's close.
 - The same probe often got an event for a file written just before the watch was opened, so an extra
   event is to be expected as well.
 - Context Manager's pin is proposed to move after this phase, and its walks' `createCardInPhase` changes
-  with it (in the [follow-ups](../../../../devlogs/stage1/followups.md)).
+  with it (in the [follow-ups](../../phase5/followups/stage1-followups.md)).
 
 ## For whoever starts phase 4
 

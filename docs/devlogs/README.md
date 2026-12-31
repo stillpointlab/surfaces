@@ -18,6 +18,9 @@ Each stage has three documents under `stage<N>/`:
   [reflections template](reflections.template.md).
 - **`followups.md`**: the follow-up WAL, below.
 
+The tasks app's own board keeps the three as cards in a stage's last phase
+([its README](../../packages/apps/tasks/docs/tasks/README.md)), by the same rules.
+
 ## Changelog cadence
 
 At each phase close an agent appends that phase's section, ranged from the previous milestone tag

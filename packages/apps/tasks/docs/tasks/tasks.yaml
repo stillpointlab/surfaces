@@ -50,6 +50,21 @@ kinds:
   # a step in a flow, a piece of tooling.
   - id: tweak
     badge: tw
+  # A stage's own documents, as cards in its last phase (Jamie, 2026-12-30: "so I can work with
+  # them there"). One of each for a stage, so the board does not offer to create them. The
+  # changelog and the follow-ups are written as the stage goes and are done at its close. The
+  # reflections are Jamie's to write.
+  - id: changelog
+    badge: cl
+    creatable: false
+  - id: followup
+    label: Follow-ups
+    badge: fu
+    creatable: false
+  - id: reflection
+    label: Reflections
+    badge: rf
+    creatable: false
 
 # Current stage/phase pointer: the tasks page opens here.
 current:

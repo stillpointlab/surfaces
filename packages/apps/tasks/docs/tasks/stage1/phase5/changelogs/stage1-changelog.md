@@ -1,11 +1,20 @@
+---
+column: in-progress
+title: 'Stage 1 changelog'
+tags: [docs]
+related:
+  - stage1/phase5/followups/stage1-followups.md
+  - stage1/phase5/reflections/stage1-reflections.md
+---
+
 # Tasks app, Stage 1: Bugs, Small Seeds and Tweaks Changelog
 
 - **Dates:** 2026-12-30 – (open)
 - **Stage Tag:** TBD _(filled with `tasks-stage1-complete` at stage close)_
 
 > Agent-drafted from evidence (merged PRs, git history, task cards). Appended per phase at phase
-> close. Regenerable at any time; see [devlogs](../../../../../../docs/devlogs/README.md). Reflections
-> do NOT belong here — they go in `reflections.md`.
+> close. Regenerable at any time; see [devlogs](../../../../../../../../docs/devlogs/README.md). Reflections
+> do NOT belong here — they go in the [reflections](../reflections/stage1-reflections.md).
 
 > The tags carry the app's name, `tasks-stage<N>-phase<M>-complete`, because the repository's own
 > stage 1 already has `stage1-phase1-complete`.
@@ -25,9 +34,9 @@ Range: 2026-12-30 (`stage9-complete`..`dfce46b`, this app's merges only). Two me
   ([#374](https://github.com/stillpointlab/surfaces/pull/374)).
 - `bug` and `tweak` as kinds on this board and the repository-wide one
   ([#374](https://github.com/stillpointlab/surfaces/pull/374)).
-- The backlog triaged ([the triage card](../../tasks/stage1/phase1/reviews/backlog-triage.md)): three
+- The backlog triaged ([the triage card](../../phase1/reviews/backlog-triage.md)): three
   seeds became bugs, one new bug and the
-  [new task window](../../tasks/stage1/phase2/seeds/a-new-task-window.md) seed were added, and four cards
+  [new task window](../../phase2/seeds/a-new-task-window.md) seed were added, and four cards
   were removed ([#376](https://github.com/stillpointlab/surfaces/pull/376)).
 
 ### Decisions
@@ -52,7 +61,7 @@ Jamie's, 2026-12-30, quoted on the brief and the triage card:
 
 ### Deferred
 
-- See [followups.md](followups.md): the two slow tests, and the pin note carried from stage 9.
+- See [the follow-ups](../followups/stage1-followups.md): the two slow tests, and the pin note carried from stage 9.
 
 ---
 
@@ -68,11 +77,11 @@ Range: 2026-12-30 (`dfce46b..82dd55a`, this app's merges only). Three merges
 - A new card no longer takes the path of a card whose move is not checked in. The refusal says to use
   another title or check in the move first
   ([#379](https://github.com/stillpointlab/surfaces/pull/379);
-  [bug](../../tasks/stage1/phase2/bugs/a-new-card-at-a-path-a-card-moved-away-from.md)).
+  [bug](../../phase2/bugs/a-new-card-at-a-path-a-card-moved-away-from.md)).
 - The new task window: one "+ New task" button for bugs, tweaks and seeds, an optional title, and a body
   written in `<md-editor>`. It opens from the backlog, a phase's menu and a phase board's toolbar
   ([#380](https://github.com/stillpointlab/surfaces/pull/380);
-  [seed](../../tasks/stage1/phase2/seeds/a-new-task-window.md)).
+  [seed](../../phase2/seeds/a-new-task-window.md)).
 - The `create-card` op takes an optional title and body, and one of them is required
   ([#380](https://github.com/stillpointlab/surfaces/pull/380)).
 - `--md-editor-raw-min-height` in the md format, so its raw view fits a dialog
@@ -98,7 +107,7 @@ The agent's choices, which Jamie accepted at the merge (2026-12-30, "your choice
 
 ### Deferred
 
-- See [followups.md](followups.md): Context Manager's walk helper, and the file watching tests, which
+- See [the follow-ups](../followups/stage1-followups.md): Context Manager's walk helper, and the file watching tests, which
   Jamie has put in this stage.
 
 ---
@@ -117,20 +126,20 @@ Range: 2026-12-30 to 2026-12-31 (`82dd55a..b7ff1b2`, this app's merges and the l
 - The local host no longer misses a file change that macOS drops while a folder watch opens or closes. It
   looks at the files again 300 ms later. The failing tests were right
   ([#383](https://github.com/stillpointlab/surfaces/pull/383);
-  [bug](../../tasks/stage1/phase3/bugs/the-local-hosts-file-watching-tests.md)).
+  [bug](../../phase3/bugs/the-local-hosts-file-watching-tests.md)).
 - A page whose stage goes while it is on screen, by an undone "+ Stage" for example, gives way to the
   app's first page. An old link to such a page now offers the way there
   ([#384](https://github.com/stillpointlab/surfaces/pull/384);
-  [bug](../../tasks/stage1/phase3/bugs/a-tasks-page-whose-phase-is-gone.md)).
+  [bug](../../phase3/bugs/a-tasks-page-whose-phase-is-gone.md)).
 - Moving a card back, or on again before a check-in, offers to update the links to the path it has just
   left. `scan-references` and `fix-references` take an optional `from`
   ([#385](https://github.com/stillpointlab/surfaces/pull/385);
-  [bug](../../tasks/stage1/phase3/bugs/move-undo-reference-strand.md)).
+  [bug](../../phase3/bugs/move-undo-reference-strand.md)).
 - A card's preview is Markdown, short and full, by the md format's own renderer. `<md-preview>` gains
   `compact` and `clamp`, and the format `hasPreviewRenderer()`
   ([#386](https://github.com/stillpointlab/surfaces/pull/386);
-  [bug](../../tasks/stage1/phase3/bugs/a-cards-preview-is-not-rendered-markdown.md),
-  [spec](../../tasks/stage1/phase3/specs/a-cards-preview-in-markdown.md)).
+  [bug](../../phase3/bugs/a-cards-preview-is-not-rendered-markdown.md),
+  [spec](../../phase3/specs/a-cards-preview-in-markdown.md)).
 
 ### Decisions
 
@@ -151,4 +160,4 @@ The agent's choices, put to Jamie with the pull requests, which Jamie merged wit
 
 ### Deferred
 
-- See [followups.md](followups.md): what Context Manager has to change when its pin moves.
+- See [the follow-ups](../followups/stage1-followups.md): what Context Manager has to change when its pin moves.
