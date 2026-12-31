@@ -33,10 +33,12 @@ import type {
   SharedTaskBoardState,
   SharedTaskCard,
   SharedTaskCardKind,
+  SharedTaskCardPlace,
   SharedTaskHousekeepingFile,
   SharedTaskOpenPr,
   SharedTaskPoolState,
   SharedTaskPrDivergence,
+  SharedTaskRelatedCard,
   SharedTaskStageState,
   SharedTasksManifest,
   SharedTasksNav,
@@ -230,23 +232,107 @@ function fileName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
 
+/** A card a `related:` entry can name. */
+interface RelatedTarget {
+  path: string;
+  kind: SharedTaskCardKind;
+  place: SharedTaskCardPlace;
+  /** The kind's folder and the file under it: what a move keeps. */
+  tail: string;
+}
+
+/** An instance's cards as `related:` finds them, listed once, when a card first needs them. */
+const relatedTargets = new WeakMap<ResolvedTasks, RelatedTarget[]>();
+
+function relatedTargetsOf(tasks: ResolvedTasks): RelatedTarget[] {
+  const known = relatedTargets.get(tasks);
+  if (known) return known;
+  const { kinds } = tasks.manifest;
+  const targetsIn = (
+    holder: Pick<SharedTaskBoardDescriptor, 'path' | 'paths'>,
+    place: SharedTaskCardPlace
+  ): RelatedTarget[] =>
+    kindEntriesOf(holder, kinds)
+      .filter((entry) => !tasks.movedAway.has(entry.path))
+      .map((entry) => ({
+        ...entry,
+        place,
+        tail: holder.path === '' ? entry.path : entry.path.slice(holder.path.length + 1),
+      }));
+  const targets = [
+    ...tasks.boards.flatMap((board) =>
+      targetsIn(
+        board,
+        board.stage !== undefined && board.phase !== undefined
+          ? { type: 'stage', stage: board.stage }
+          : { type: 'board', path: board.path }
+      )
+    ),
+    ...targetsIn(tasks.pool, { type: 'pool' }),
+  ];
+  relatedTargets.set(tasks, targets);
+  return targets;
+}
+
+/**
+ * A card's `related:` entries as the cards they name. An entry is the card's
+ * path from the manifest's folder. A move keeps a card's kind folder and file
+ * name, so an entry whose path has no card names the one card that shares both;
+ * with none, or more than one, it stays as it was written.
+ */
+function relatedOf(
+  snapshot: CardSources,
+  tasks: ResolvedTasks,
+  from: string,
+  entries: readonly string[]
+): SharedTaskRelatedCard[] {
+  const targets = relatedTargetsOf(tasks);
+  const found = new Map<string, SharedTaskRelatedCard>();
+  for (const entry of entries) {
+    const path = resolveTasksPath(tasks.manifestPath, entry);
+    let target = targets.find((candidate) => candidate.path === path);
+    if (!target && path !== null) {
+      const moved = targets.filter((candidate) => path.endsWith(`/${candidate.tail}`));
+      if (moved.length === 1) target = moved[0];
+    }
+    if (target?.path === from) continue;
+    found.set(
+      target?.path ?? entry,
+      target
+        ? {
+            path: target.path,
+            title:
+              projectionOf(snapshot, target.path, tasks.manifest)?.title ?? fileName(target.path),
+            kind: target.kind,
+            place: target.place,
+          }
+        : { path: entry, title: fileName(entry) }
+    );
+  }
+  return [...found.values()];
+}
+
 /**
  * One card from its entry: its content projected, its column resolved where it
  * sits, the host's facts laid on — for a host that already knows the card's
- * kind and location (a card it just moved, say).
+ * kind and location (a card it just moved, say). Its related cards are found
+ * among `tasks`; without it the card has none.
  */
 export function projectCardEntry(
   snapshot: CardSources,
   entry: { path: string; kind: SharedTaskCardKind },
   manifest: SharedTasksManifest,
   location: 'board' | 'pool',
-  facts: TasksCardFacts = {}
+  facts: TasksCardFacts = {},
+  tasks?: ResolvedTasks
 ): SharedTaskCard {
   const projection = projectionOf(snapshot, entry.path, manifest);
   const read = projection === null ? null : resolveProjectionColumn(projection, manifest);
   const parseError = read === null ? 'content unavailable' : read.parseError;
   const warning = read === null ? undefined : columnWarning(read, manifest, location);
   const tags = projection?.tags ?? null;
+  const related =
+    tasks && projection?.related ? relatedOf(snapshot, tasks, entry.path, projection.related) : [];
   const card: SharedTaskCard = {
     ...(facts.tracked === true ? { tracked: true as const } : {}),
     title: facts.title ?? fileName(entry.path),
@@ -261,6 +347,7 @@ export function projectCardEntry(
     ...(warning !== undefined ? { warning } : {}),
     ...(facts.movedFrom !== undefined ? { movedFrom: facts.movedFrom } : {}),
     ...(tags !== null && tags.length > 0 ? { tags } : {}),
+    ...(related.length > 0 ? { related } : {}),
     ...(projection?.meta ?? {}),
     ...(facts.diverged !== undefined ? { diverged: facts.diverged } : {}),
     ...(projection?.excerpt && projection.excerpt.length > 0
@@ -287,7 +374,14 @@ function projectCards(
   return kindEntriesOf(holder, tasks.manifest.kinds)
     .filter((entry) => !tasks.movedAway.has(entry.path))
     .map((entry) =>
-      projectCardEntry(snapshot, entry, tasks.manifest, location, facts.cards?.[entry.path] ?? {})
+      projectCardEntry(
+        snapshot,
+        entry,
+        tasks.manifest,
+        location,
+        facts.cards?.[entry.path] ?? {},
+        tasks
+      )
     );
 }
 
@@ -330,12 +424,11 @@ export function projectResolvedCard(
   const find = (holder: Pick<SharedTaskBoardDescriptor, 'paths'>) =>
     kindEntriesOf(holder, manifest.kinds).find((entry) => entry.path === path);
   const pooled = find(tasks.pool);
-  if (pooled)
-    return projectCardEntry(snapshot, pooled, manifest, 'pool', facts.cards?.[path] ?? {});
+  const known = facts.cards?.[path] ?? {};
+  if (pooled) return projectCardEntry(snapshot, pooled, manifest, 'pool', known, tasks);
   for (const board of tasks.boards) {
     const entry = find(board);
-    if (entry)
-      return projectCardEntry(snapshot, entry, manifest, 'board', facts.cards?.[path] ?? {});
+    if (entry) return projectCardEntry(snapshot, entry, manifest, 'board', known, tasks);
   }
   return null;
 }

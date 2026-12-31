@@ -89,6 +89,7 @@ import {
 } from './links.js';
 import { shellStyles } from './shell.styles';
 
+import type { RelatedCardHref } from '../element/card-expansion.js';
 import type {
   TasksFilter,
   TasksFilterChangeDetail,
@@ -619,7 +620,10 @@ export class TasksApp extends HTMLElement implements AppShellElement {
     strip.backlogCount = poolCount;
     if (navState) strip.setState(navState);
 
+    const cardHref: RelatedCardHref = (card) =>
+      card.place ? viewHref(input.base, card.place, { cardPath: card.path }) : null;
     if (body === 'pool' && this.backlog && input.state !== null) {
+      this.backlog.cardHref = cardHref;
       this.backlog.navContext = navState
         ? {
             stages: navState.nav.stages,
@@ -631,6 +635,7 @@ export class TasksApp extends HTMLElement implements AppShellElement {
       this.backlog.setState(input.state as SharedTaskBacklogState);
       this.syncBacklogSummary(this.backlog.getSummary());
     } else if (this.board && input.state !== null) {
+      this.board.cardHref = cardHref;
       this.board.navContext = navState
         ? {
             stages: navState.nav.stages,

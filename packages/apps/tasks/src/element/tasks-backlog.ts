@@ -28,6 +28,7 @@ import {
   isTypingInInput,
   loadPinnedHeights,
   loadPinnedPaths,
+  noteRelatedToggle,
   renderCardDetail,
   renderExpandedHeaderButtons,
   renderPinResizeHandle,
@@ -41,6 +42,7 @@ import type { TaskBoardCheckinRequest } from '../checkinRequest.js';
 import type { TaskBoardOps } from '../elementOps.js';
 import type { TagFilterGroup } from '../tagFilter.js';
 import type { SharedTaskBacklogState, SharedTaskCard, SharedTaskKindDescriptor } from '../types.js';
+import type { RelatedCardHref } from './card-expansion.js';
 import type { BoardNavContext } from './task-board.js';
 import type { AppElement } from '@stillpointlab/common-format/app';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
@@ -72,6 +74,9 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
   private selectedPath: string | null = null;
   private _openCardPath: string | null = null;
   private pinnedPaths = new Set<string>();
+  /** Cards (by path) whose related list is open. */
+  private openRelated = new Set<string>();
+  private relatedHref: RelatedCardHref | null = null;
   private pinnedHeights: Record<string, number> = {};
   private loadedCardContents = new Map<string, string>();
   private requestedContentPaths = new Set<string>();
@@ -161,6 +166,16 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
 
   set navContext(context: BoardNavContext | null) {
     this.navInfo = context;
+    if (this.isConnected && this.state) this.render();
+  }
+
+  /** Where a related card's link goes; without it a related card is its title alone. */
+  get cardHref(): RelatedCardHref | null {
+    return this.relatedHref;
+  }
+
+  set cardHref(href: RelatedCardHref | null) {
+    this.relatedHref = href;
     if (this.isConnected && this.state) this.render();
   }
 
@@ -637,6 +652,11 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
           kindLabel: this.kindLabelOf(card.kind),
           customHeight,
           fullContent: this.loadedCardContents.get(card.path),
+          related: {
+            open: this.openRelated.has(card.path),
+            badgeOf: (kind) => this.kindBadgeOf(kind),
+            hrefOf: this.relatedHref,
+          },
         })
       : html``;
     const resizeHandleHtml = isPinned ? renderPinResizeHandle(card.path) : html``;
@@ -864,6 +884,7 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     const target = e.target;
     if (!(target instanceof HTMLElement) || !this.state) return;
     if (target.closest('.pin-resize-handle') || target.closest('a')) return;
+    if (noteRelatedToggle(target, this.openRelated)) return;
 
     const el = target.closest<HTMLElement>('[data-action]');
     if (!el || !this.contains(el)) return;
@@ -993,7 +1014,7 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
 
     if (e.key === 'Enter') {
       const active = deepActiveElement();
-      if (active instanceof HTMLElement && active.closest('button, a')) return;
+      if (active instanceof HTMLElement && active.closest('button, a, summary')) return;
       if (this.selectedPath !== null) {
         e.preventDefault();
         this.emitEditCard(this.selectedPath);

@@ -49,6 +49,10 @@ const manifest = (pointer: boolean): string =>
 const card = (front: string[], body: string): string =>
   ['---', ...front, '---', '', body, ''].join('\n');
 
+/** The login card's related cards: on the board, in the backlog, and one that is not there. */
+const RELATED =
+  'related: [stage1/phase1/briefs/onboarding.md, unassigned/specs/next_up.md, stage1/phase1/specs/gone.md]';
+
 const files = (pointer: boolean): Record<string, string> => ({
   [WORKSHOP_MANIFEST]: manifest(pointer),
   'docs/tasks/brief.template.md': card(
@@ -60,7 +64,7 @@ const files = (pointer: boolean): Record<string, string> => ({
     '# Onboarding'
   ),
   [`${WORKSHOP_BOARD}/specs/login_flow.md`]: card(
-    ['column: todo', 'title: Implement login flow', 'tags: [code, auth]'],
+    ['column: todo', 'title: Implement login flow', 'tags: [code, auth]', RELATED],
     '# Login flow\n\nSee the [onboarding brief](../briefs/onboarding.md).'
   ),
   [`${WORKSHOP_BOARD}/specs/sync_drift.md`]: card(
@@ -97,7 +101,7 @@ export function workshop(options: { pointer?: boolean } = {}): Workspace {
     // pool card edited, the pool reordered.
     edited: {
       [`${WORKSHOP_BOARD}/specs/login_flow.md`]: card(
-        ['column: in-progress', 'title: Implement login flow', 'tags: [code, auth]'],
+        ['column: in-progress', 'title: Implement login flow', 'tags: [code, auth]', RELATED],
         '# Login flow\n\nSee the [onboarding brief](../briefs/onboarding.md).'
       ),
       [`${WORKSHOP_BOARD}/specs/sync_drift.md`]: card(

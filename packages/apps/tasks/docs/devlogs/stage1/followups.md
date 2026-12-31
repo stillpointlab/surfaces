@@ -54,3 +54,7 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
 - 2026-12-31: when Context Manager's pin moves, name the three boards here with `label:` in their
   `tasks.yaml` (the repository-wide one, the tasks app's and the songs app's). Before then, production
   would show "unknown key 'label' is ignored" on each.
+- 2026-12-31: also when that pin moves, Context Manager should hand `projectCardEntry` its resolved
+  tasks (the new last argument). Until it does, a card it answers with alone, after a move or an edit,
+  has no related list until the board is read again. The projections it holds by blob were parsed
+  without `related`, so they need parsing again too.

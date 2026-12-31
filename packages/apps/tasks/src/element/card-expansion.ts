@@ -8,7 +8,7 @@ import { cardPreviewBody } from '../cardPreview.js';
 import { hasUncommittedChange } from '../checkinRequest.js';
 import { parseFrontmatter } from '../frontmatter.js';
 
-import type { SharedTaskCard, SharedTaskExcerptSegment } from '../types.js';
+import type { SharedTaskCard, SharedTaskExcerptSegment, SharedTaskRelatedCard } from '../types.js';
 import type { SafeHtml } from '@stillpointlab/common-format/html';
 import type { MdPreview } from '@stillpointlab/md-format/preview';
 
@@ -204,12 +204,55 @@ export function renderExpandedHeaderButtons(options: {
     ><spl-icon icon-name="${isPinned ? 'pin-filled' : 'pin'}" data-size="small" data-padding="none" decorative></spl-icon></button>`;
 }
 
+/** Where a related card's link goes, or `null` for a card with no page to go to. */
+export type RelatedCardHref = (card: SharedTaskRelatedCard) => string | null;
+
+/** How a card's related list is drawn: open or not, and each card's badge and link. */
+export interface RelatedListOptions {
+  open: boolean;
+  badgeOf: (kind: string) => string;
+  hrefOf: RelatedCardHref | null;
+}
+
+/** The cards a card names in `related:`, closed until asked for. */
+function renderRelated(card: SharedTaskCard, options: RelatedListOptions): SafeHtml {
+  if (!card.related || card.related.length === 0) return html``;
+  const items = card.related.map((related) => {
+    if (related.kind === undefined) {
+      return html`<li class="card-related-missing" title="No card at ${related.path}">${related.path}</li>`;
+    }
+    const href = options.hrefOf?.(related) ?? null;
+    const badge = html`<span class="card-badge card-badge--kind" title="${related.kind}">${options.badgeOf(related.kind)}</span>`;
+    return href === null
+      ? html`<li>${badge}<span title="${related.path}">${related.title}</span></li>`
+      : html`<li>${badge}<a href="${href}" title="${related.path}" draggable="false">${related.title}</a></li>`;
+  });
+  return html`<details class="card-related" ${options.open ? html`open` : html``}>
+      <summary>Related (${String(card.related.length)})</summary>
+      <ul>${items}</ul>
+    </details>`;
+}
+
+/**
+ * Note a click on a related list's summary in `open`, which holds the cards whose
+ * list is open, so the next repaint draws the list as the browser is about to
+ * leave it. Whether the click was one.
+ */
+export function noteRelatedToggle(target: Element, open: Set<string>): boolean {
+  const summary = target.closest('.card-related > summary');
+  if (!summary) return false;
+  const path = summary.closest<HTMLElement>('.card-detail')?.dataset.detailFor;
+  if (path !== undefined && !open.delete(path)) open.add(path);
+  return true;
+}
+
 export function renderCardDetail(
   card: SharedTaskCard,
   options: {
     kindLabel: string;
     customHeight: number | null;
     fullContent?: string | null;
+    related: RelatedListOptions;
   }
 ): SafeHtml {
   const { kindLabel, customHeight, fullContent } = options;
@@ -249,6 +292,7 @@ export function renderCardDetail(
         <span class="meta-pill meta-pill--kind">${kindLabel}</span>
         ${syncPill}${blockedPill}${completedPill}${tagChips}
       </div>
+      ${renderRelated(card, options.related)}
     </div>`;
 }
 
