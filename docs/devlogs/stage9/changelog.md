@@ -1,7 +1,7 @@
 # Stage 9: In-App Task Card Editing & PR Amendment Flow Changelog
 
-- **Dates:** 2026-12-22 – ongoing
-- **Stage Tag:** TBD _(filled with `stage9-complete` at stage close)_
+- **Dates:** 2026-12-22 – 2026-12-30 (last phase merged and released 2026-12-24)
+- **Stage Tag:** `stage9-complete`, on the merge of the stage's close
 
 > Agent-drafted from evidence (merged PRs, git history, task cards). Appended per phase at phase
 > close. Regenerable at any time; see [devlogs](../README.md). Reflections do NOT belong here — they
@@ -415,11 +415,14 @@ merge ([stillpointlab/context-manager#1455](https://github.com/stillpointlab/con
 
 ---
 
-## Phase 7: Context Manager Stage 9 adoption, end-to-end validation & seed audit (`stage9-complete`)
+## Phase 7: Context Manager Stage 9 adoption, end-to-end validation & seed audit (`stage9-phase7-complete`)
 
-Range: 2026-12-24 in `stillpointlab/context-manager` and `stillpointlab/surfaces`. Implementation
-merge ([stillpointlab/context-manager#1468](https://github.com/stillpointlab/context-manager/pull/1468))
-plus Stage 9 validation walk, `.tasks-header-section[hidden]` polish, and superseded seed audit in
+Range: 2026-12-24 in `stillpointlab/context-manager` and `stillpointlab/surfaces`
+(`bef0bb1`..`65987b6`). Implementation merge
+([stillpointlab/context-manager#1468](https://github.com/stillpointlab/context-manager/pull/1468):
+23 files changed, +1,365/−262) and
+[#368](https://github.com/stillpointlab/surfaces/pull/368) (16 files changed, +256/−89): Stage 9
+validation walk, `.tasks-header-section[hidden]` polish, and superseded seed audit in
 `surfaces`.
 
 ### Shipped
@@ -465,3 +468,30 @@ plus Stage 9 validation walk, `.tasks-header-section[hidden]` polish, and supers
   `31-stage9-editing-and-pr-amendment`) and Local Runner across Light/Dark themes and `1280px` /
   `960px` viewports.
 - `surfaces` `npm run check` (including `node tooling/check-tasks.ts`) passed cleanly.
+- **Released** 2026-12-24: Context Manager `22702448` (the merge of
+  [context-manager#1468](https://github.com/stillpointlab/context-manager/pull/1468), with
+  `packages/surfaces` at `bef0bb1`) went to production
+  ([run 51674645151](https://github.com/stillpointlab/context-manager/actions/runs/51674645151)).
+- **Full `surfaces` CI on `main` at `3bc7400` (`workflow_dispatch`, 2026-12-30):**
+  [run 52885325166](https://github.com/stillpointlab/surfaces/actions/runs/52885325166) passed
+  (`check` 3m51s, `browser-projects` 10s, `browser` 1m18s across every package's browser tests).
+- **Not done:** the release review and the local host release walk that the
+  [devlogs README](../README.md#milestones) asks for before a stage closes. Jamie chose to skip both
+  (2026-12-30); the stage was already live.
+
+### Deferred
+
+- See [followups.md](followups.md#phase-7): the pin does not carry
+  [#368](https://github.com/stillpointlab/surfaces/pull/368).
+
+---
+
+## After Phase 7
+
+Four pull requests merged on 2026-12-30, before the stage's close, and are not part of the stage:
+the songs app's own Stage 1 ([#369](https://github.com/stillpointlab/surfaces/pull/369),
+[#371](https://github.com/stillpointlab/surfaces/pull/371)), kept on its board under
+`packages/apps/songs/docs/tasks/`, and cards moved into the pool from Context Manager
+([#370](https://github.com/stillpointlab/surfaces/pull/370),
+[#372](https://github.com/stillpointlab/surfaces/pull/372)). They sit between
+`stage9-phase7-complete` and `stage9-complete` in the history.
