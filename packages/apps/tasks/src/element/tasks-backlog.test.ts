@@ -136,7 +136,7 @@ describe('<spl-tasks-backlog>', () => {
     delete (document as { elementFromPoint?: unknown }).elementFromPoint;
   });
 
-  it('renders ordered 1-line rows with priority ranks, kind badges, hover tooltips, and + New seed', async () => {
+  it('renders ordered 1-line rows with priority ranks, kind badges, hover tooltips, and + New task', async () => {
     const el = mount();
     await el.whenReady();
     expect(el.hasAttribute('ready')).toBe(true);
@@ -153,8 +153,7 @@ describe('<spl-tasks-backlog>', () => {
     expect(el.querySelector('.backlog-header-hint')).toBeNull();
 
     const newBtn = el.querySelector<HTMLButtonElement>('.backlog-new-card')!;
-    expect(newBtn.textContent).toBe('+ New seed');
-    expect(newBtn.dataset.kind).toBe('seed');
+    expect(newBtn.textContent).toBe('+ New task');
   });
 
   it('renders pool.orderWarning when present', () => {
@@ -166,24 +165,24 @@ describe('<spl-tasks-backlog>', () => {
     );
   });
 
-  it('opens + New seed dialog targeting the pool path', async () => {
+  it('opens the new task window on a seed, targeting the pool path', async () => {
     const el = mount();
     el.querySelector<HTMLButtonElement>('.backlog-new-card')!.click();
-    expect(el.querySelector('#new-brief-dialog')?.hasAttribute('is-open')).toBe(true);
+    expect(el.querySelector('#new-task-dialog')?.hasAttribute('is-open')).toBe(true);
 
-    const input = el.querySelector<HTMLInputElement>('#new-brief-title')!;
+    const input = el.querySelector<HTMLInputElement>('#new-task-title')!;
     input.value = 'Fresh backlog idea';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     host.mockResolvedValueOnce(
       ok({
         card: {
           ...STATE.pool.cards[0],
-          path: 'docs/tasks/unassigned/seeds/fresh_backlog_idea.md',
+          path: 'docs/tasks/unassigned/seeds/fresh-backlog-idea.md',
           frontmatterTitle: 'Fresh backlog idea',
         },
       })
     );
-    el.querySelector<HTMLButtonElement>('#confirm-new-brief')!.click();
+    el.querySelector<HTMLButtonElement>('#confirm-new-task')!.click();
     await flush();
 
     expect(host).toHaveBeenCalledWith({

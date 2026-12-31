@@ -294,7 +294,7 @@ describe('createTaskCard', () => {
       kind: 'brief',
       now,
     });
-    expect(result).toMatchObject({ ok: true, path: `${PHASE}/briefs/write_the_walks.md` });
+    expect(result).toMatchObject({ ok: true, path: `${PHASE}/briefs/write-the-walks.md` });
     expect(result.ok && result.changes[0]).toMatchObject({ kind: 'create' });
     const content = result.ok ? contentOf(result.changes[0]) : '';
     expect(content).toContain('title: "Write the Walks!"');
@@ -364,6 +364,51 @@ describe('createTaskCard', () => {
     expect(createTaskCard(free, op)).toMatchObject({ ok: true, path: IDEA });
   });
 
+  it('writes a body under the frontmatter, and names the card from it when it has no title', () => {
+    const at = { boardPath: PHASE, kind: 'spike', now };
+    const titled = createTaskCard(snapshot(), { ...at, title: 'Probe', body: 'Try *it*.' });
+    expect(titled).toMatchObject({ ok: true, path: `${PHASE}/spikes/probe.md` });
+    expect(titled.ok && contentOf(titled.changes[0])).toBe(
+      `---\ntitle: Probe\ncreated: "${now}"\ncolumn: briefed\n---\n\nTry *it*.\n`
+    );
+
+    const untitled = createTaskCard(snapshot(), {
+      ...at,
+      title: ' ',
+      body: '\n\n## The `a` bug\n\nText',
+    });
+    expect(untitled).toMatchObject({ ok: true, path: `${PHASE}/spikes/the-a-bug.md` });
+    expect(untitled.ok && contentOf(untitled.changes[0])).toContain('title: "The a bug"\n');
+  });
+
+  it('keeps a body’s own frontmatter, its title included', () => {
+    const body = '\n---\ntitle: Its own\ntags: [infra]\ncolumn: done\n---\n\nText\n';
+    const at = { boardPath: 'docs/tasks/unassigned', kind: 'spike', now };
+    const result = createTaskCard(snapshot(), { ...at, body });
+    expect(result).toMatchObject({ ok: true, path: 'docs/tasks/unassigned/spikes/its-own.md' });
+    const content = result.ok ? contentOf(result.changes[0]) : '';
+    expect(content).toContain('tags: [infra]');
+    expect(content).not.toContain('column:');
+    expect(content.match(/^---$/gm)).toHaveLength(2);
+  });
+
+  it('a body stands in for the kind’s template, which is not read', () => {
+    const op = { boardPath: PHASE, kind: 'brief', title: 'Mine', body: 'My own words', now };
+    const result = createTaskCard(snapshot({ [TEMPLATE]: null }), op);
+    const content = result.ok ? contentOf(result.changes[0]) : '';
+    expect(content).toContain('My own words');
+    expect(content).not.toContain('# Brief');
+    expect(content).toContain('column: briefed');
+  });
+
+  it('refuses a card with neither a title nor a body with words', () => {
+    const at = { boardPath: PHASE, kind: 'spike', now };
+    expect(refusal(createTaskCard(snapshot(), at))).toBe('TASKS_BRIEF_NAME_INVALID');
+    expect(refusal(createTaskCard(snapshot(), { ...at, body: '---\n\n***\n' }))).toBe(
+      'TASKS_BRIEF_NAME_INVALID'
+    );
+  });
+
   it('refuses when the template could not be read', () => {
     expect(
       refusal(
@@ -377,8 +422,8 @@ describe('createTaskCard', () => {
     ).toBe('TASKS_TEMPLATE_UNAVAILABLE');
   });
 
-  it('slugs titles in snake_case', () => {
-    expect(cardSlug('  Move the core: step 2 ')).toBe('move_the_core_step_2');
+  it('slugs titles to words joined by dashes', () => {
+    expect(cardSlug('  Move the core: step 2 ')).toBe('move-the-core-step-2');
   });
 });
 

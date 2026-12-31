@@ -57,9 +57,12 @@ export type TaskBoardOps = {
     op: { edit: SharedTaskManifestEditOp };
     reply: { manifest: SharedTasksManifest; warnings: string[] };
   };
-  /** A new card of a creatable kind, named from its title, on a board (or the pool). */
+  /**
+   * A new card of a creatable kind on a board (or the pool), named from its title or,
+   * without one, from the first line of its Markdown body. One of the two is needed.
+   */
   'create-card': {
-    op: { boardPath: string; title: string; kind: string };
+    op: { boardPath: string; title?: string; body?: string; kind: string };
     reply: { card: SharedTaskCard };
   };
   /** A card's frontmatter title, or `null` to remove it. */

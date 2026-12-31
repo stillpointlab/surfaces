@@ -174,13 +174,18 @@ describe('tasksBounds.op: each limit at its edge', () => {
     expect(opOk({ type: 'write-card-file', path: CARD, content: '# A', extra: true })).toBe(false);
   });
 
-  it('create-card: a board path of up to 1024, a title of 1 to 200, a slug kind', () => {
+  it('create-card: a board path of up to 1024, a title of 1 to 200 or a body, a slug kind', () => {
     const card = (fields: Record<string, unknown>) =>
       opOk({ type: 'create-card', boardPath: '', title: 'Idea', kind: 'spec', ...fields });
     expect(card({ boardPath: x(1024) })).toBe(true);
     expect(card({ boardPath: x(1025) })).toBe(false);
     expect(card({ title: x(200) })).toBe(true);
     expect(card({ title: x(201) })).toBe(false);
+    expect(card({ title: undefined })).toBe(false);
+    expect(card({ title: undefined, body: ' \n' })).toBe(false);
+    expect(card({ title: undefined, body: '# Idea' })).toBe(true);
+    expect(card({ body: x(2 * 1024 * 1024) })).toBe(true);
+    expect(card({ body: x(2 * 1024 * 1024 + 1) })).toBe(false);
     expect(card({ kind: 'a' })).toBe(true);
     expect(card({ kind: `0${x(100)}_-` })).toBe(true);
     expect(card({ kind: '-spec' })).toBe(false);

@@ -18,3 +18,9 @@ Opened 2026-12-30 at the stage's setup, with what the repository's stage 9 log l
 - 2026-12-30: two of the local host's tests, "streams events over HTTP" (`cli.test.ts`) and "still
   hears a folder…" (`watcher.test.ts`), timed out at 5 s in a full local run of the suite, and passed
   twice run alone. CI passed.
+
+## Phase 2
+
+- 2026-12-30: when Context Manager's pin moves, its walks' `createCardInPhase` (`e2e/walks/walk.ts`)
+  finds "+ New <kind>" only for a kind with a template. A seed, bug or tweak is now made in the new
+  task window. New cards' file names there change from underscores to dashes.

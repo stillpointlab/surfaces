@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 /**
- * The board's four dialogs (phase 7 spec board-dialogs): settings, new card,
- * title and tags, moved from Context Manager's task board page with their ids,
- * copy and behaviour. Each is a `<modal-dialog>` made once and kept in a
+ * The board's dialogs: settings, new card, title and tags (phase 7 spec
+ * board-dialogs; moved from Context Manager's task board page with their ids,
+ * copy and behaviour), the new task window, move to stage and confirmations. Each is a `<modal-dialog>` made once and kept in a
  * container the board repaints around, so a board refresh behind an open
  * dialog leaves it, its inputs and its focus alone. Every change is an op the
  * host answers; the dialogs know no endpoints.
@@ -32,13 +32,44 @@ export interface BoardSettingsSnapshot {
   doneColumn: string;
 }
 
-/** A new card's kind, as the board's "+ New" button names it. */
+/** A new card of a kind that starts from its template, as its "+ New" button names it. */
 export interface NewCardRequest {
   boardPath: string;
   kind: string;
   kindDir: string;
-  /** Whether the kind creates from a template; template-less kinds start from a stub. */
-  templated: boolean;
+}
+
+/** Where the new task window puts its card, and the kinds it offers. */
+export interface NewTaskRequest {
+  boardPath: string;
+  /** In the order shown; one alone is not offered as a choice. */
+  kinds: readonly SharedTaskKindDescriptor[];
+}
+
+/**
+ * The creatable kinds, by how a card of each is started. One with no template is
+ * written in the new task window; one with a template starts from it, by title.
+ */
+export function creatableKinds(kinds: readonly SharedTaskKindDescriptor[]): {
+  written: SharedTaskKindDescriptor[];
+  templated: SharedTaskKindDescriptor[];
+} {
+  const creatable = kinds.filter((kind) => kind.creatable);
+  return {
+    written: creatable.filter((kind) => kind.template === undefined),
+    templated: creatable.filter((kind) => kind.template !== undefined),
+  };
+}
+
+/** The words on whatever opens the new task window for these kinds. */
+export function newTaskLabel(written: readonly SharedTaskKindDescriptor[]): string {
+  return `+ New ${written.length === 1 ? written[0]!.id : 'task'}`;
+}
+
+/** What the window needs of the body's editor: `<md-editor>`, or the plain field's wrapper. */
+interface BodyEditor {
+  getContent(): string;
+  setContent(content: string): void;
 }
 
 /** Destination options for the compact "Move to stage…" dialog. */
@@ -123,8 +154,7 @@ const newCardHtml = (): SafeHtml => html`
       <label class="form-label" for="new-brief-title">Title</label>
       <input type="text" class="form-input" id="new-brief-title" maxlength="200" placeholder="My new brief" data-autofocus />
       <p class="form-help">
-        Shown on the card and stored as YAML frontmatter. The file name is derived from it
-        (snake_case).
+        Shown on the card and stored as YAML frontmatter. The file name is derived from it.
       </p>
     </div>
   </div>
@@ -132,6 +162,38 @@ const newCardHtml = (): SafeHtml => html`
     <button class="button button-secondary" id="cancel-new-brief">Cancel</button>
     <button class="button button-primary" id="confirm-new-brief">Create</button>
   </div>`;
+
+const newTaskHtml = (): SafeHtml => html`
+  <div slot="body">
+    <fieldset class="new-task-kinds" id="new-task-kinds">
+      <legend class="form-label">Kind</legend>
+      <div class="new-task-kind-options" id="new-task-kind-options"></div>
+    </fieldset>
+    <div class="form-field">
+      <label class="form-label" for="new-task-title">Title (optional)</label>
+      <input type="text" class="form-input" id="new-task-title" maxlength="200" autocomplete="off" placeholder="Taken from the first line of the body" data-autofocus />
+    </div>
+    <div class="form-field">
+      <span class="form-label" id="new-task-body-label">Body</span>
+      <div class="new-task-editor" id="new-task-editor" role="group" aria-labelledby="new-task-body-label"></div>
+    </div>
+    <p class="form-help">Stays local until you check it in.</p>
+    <p class="form-message error" id="new-task-error" role="alert" hidden></p>
+  </div>
+  <div slot="footer">
+    <button type="button" class="button button-secondary" id="cancel-new-task">Cancel</button>
+    <button type="button" class="button button-primary" id="confirm-new-task">Create</button>
+  </div>`;
+
+const newTaskKindsHtml = (
+  kinds: readonly SharedTaskKindDescriptor[],
+  group: string,
+  selected: string
+): SafeHtml =>
+  html`${kinds.map(
+    (kind) =>
+      html`<label class="new-task-kind"><input type="radio" name="${group}" value="${kind.id}" ${kind.id === selected ? html`checked` : html``} /><span>${kind.label}</span></label>`
+  )}`;
 
 const titleHtml = (): SafeHtml => html`
   <div slot="body">
@@ -234,6 +296,9 @@ function makeDialog(id: string, title: string, body: SafeHtml): ModalDialog {
   return dialog;
 }
 
+/** Radio groups are the document's, so each window's has a name of its own. */
+let newTaskWindows = 0;
+
 /**
  * The board's dialogs and the container that holds them. The board asks for
  * each one; every op goes out through `board`, the element its host answers.
@@ -244,6 +309,7 @@ export class BoardDialogs {
 
   private readonly settings: ModalDialog;
   private readonly newCard: ModalDialog;
+  private readonly newTask: ModalDialog;
   private readonly title: ModalDialog;
   private readonly tags: ModalDialog;
   private readonly moveStage: ModalDialog;
@@ -255,6 +321,14 @@ export class BoardDialogs {
   private confirming = false;
 
   private pendingCard: NewCardRequest | null = null;
+  private pendingTask: NewTaskRequest | null = null;
+  private readonly taskKindGroup = `new-task-kind-${(newTaskWindows += 1)}`;
+  /** The kind last chosen, kept for the next card. */
+  private taskKind: string | null = null;
+  private taskBody: BodyEditor | null = null;
+  /** The draft a create was sent for: a reply for one since cancelled leaves the window alone. */
+  private taskDraft = 0;
+  private creatingTask = false;
   private pendingTitlePath: string | null = null;
   private pendingTagsPath: string | null = null;
   private pendingMove: MoveToStageRequest | null = null;
@@ -267,6 +341,7 @@ export class BoardDialogs {
     this.container.className = 'board-dialogs';
     this.settings = makeDialog('board-settings-dialog', 'Board settings', settingsHtml());
     this.newCard = makeDialog('new-brief-dialog', 'New brief', newCardHtml());
+    this.newTask = makeDialog('new-task-dialog', 'New task', newTaskHtml());
     this.title = makeDialog('set-title-dialog', 'Set card title', titleHtml());
     this.tags = makeDialog('set-tags-dialog', 'Card tags', tagsHtml());
     this.moveStage = makeDialog('move-stage-dialog', 'Move to stage', moveToStageHtml());
@@ -275,6 +350,7 @@ export class BoardDialogs {
     this.container.append(
       this.settings,
       this.newCard,
+      this.newTask,
       this.title,
       this.tags,
       this.moveStage,
@@ -282,6 +358,7 @@ export class BoardDialogs {
     );
     this.wireSettings();
     this.wireNewCard();
+    this.wireNewTask();
     this.wireTitle();
     this.wireTags();
     this.wireMoveToStage();
@@ -465,19 +542,16 @@ export class BoardDialogs {
 
   // ---- New card --------------------------------------------------------------
 
-  /** Open the new-card dialog for one creatable kind. */
+  /** Open the new-card dialog for one kind with a template. */
   openNewCard(request: NewCardRequest): void {
     this.pendingCard = request;
     const { kind } = request;
-    // One dialog serves every creatable kind, so every word of it is written
+    // One dialog serves every such kind, so every word of it is written
     // here rather than fixed for whichever kind came first.
     this.newCard.setAttribute('title', `New ${kind}`);
     const article = /^[aeiou]/.test(kind) ? 'an' : 'a';
-    const source = request.templated
-      ? `from the repository's ${kind} template`
-      : 'as a minimal empty document';
     this.find(this.newCard, 'new-brief-description').textContent =
-      `Creates ${article} ${kind} ${source} in this board's ${request.kindDir} folder. It stays local until you check it in.`;
+      `Creates ${article} ${kind} from the repository's ${kind} template in this board's ${request.kindDir} folder. It stays local until you check it in.`;
     const input = this.find<HTMLInputElement>(this.newCard, 'new-brief-title');
     input.value = '';
     input.placeholder = `My new ${kind}`;
@@ -522,6 +596,137 @@ export class BoardDialogs {
         this.notify(`Created “${res.card.frontmatterTitle ?? res.card.title}”.`, 'success');
       })();
     });
+  }
+
+  // ---- New task ----------------------------------------------------------------
+
+  /**
+   * Open the new task window. What was written stays when it is closed with Escape
+   * or its ×, and shows when it opens again; Cancel and a created card clear it.
+   */
+  openNewTask(request: NewTaskRequest): void {
+    const { kinds } = request;
+    if (kinds.length === 0) return;
+    this.pendingTask = request;
+    const kept = kinds.find((kind) => kind.id === this.taskKind);
+    const selected = (kept ?? kinds.find((kind) => kind.id === 'seed') ?? kinds[0]!).id;
+    this.taskKind = selected;
+    this.newTask.setAttribute('title', kinds.length === 1 ? `New ${selected}` : 'New task');
+    this.find(this.newTask, 'new-task-kinds').hidden = kinds.length === 1;
+    render(
+      this.find(this.newTask, 'new-task-kind-options'),
+      newTaskKindsHtml(kinds, this.taskKindGroup, selected)
+    );
+    this.taskBody ??= this.makeTaskBody();
+    this.syncNewTaskConfirm();
+    this.newTask.open();
+  }
+
+  /**
+   * The body's field: `<md-editor>` where the page has it, as the app's page does. The
+   * bare elements do not load it (see the README's entries), and get a plain field.
+   */
+  private makeTaskBody(): BodyEditor {
+    const holder = this.find(this.newTask, 'new-task-editor');
+    if (customElements.get('md-editor') !== undefined) {
+      const editor = document.createElement('md-editor') as HTMLElement & BodyEditor;
+      editor.addEventListener('content-change', () => this.syncNewTaskConfirm());
+      holder.append(editor);
+      return editor;
+    }
+    const field = document.createElement('textarea');
+    field.className = 'form-input';
+    field.setAttribute('aria-labelledby', 'new-task-body-label');
+    field.addEventListener('input', () => this.syncNewTaskConfirm());
+    holder.append(field);
+    return {
+      getContent: () => field.value,
+      setContent: (content) => {
+        field.value = content;
+      },
+    };
+  }
+
+  /** The card is named from its title or its body: nothing to create without either. */
+  private syncNewTaskConfirm(): void {
+    const confirm = this.find<HTMLButtonElement>(this.newTask, 'confirm-new-task');
+    const title = this.find<HTMLInputElement>(this.newTask, 'new-task-title').value;
+    const empty = title.trim() === '' && (this.taskBody?.getContent() ?? '').trim() === '';
+    const disabled = this.creatingTask || empty;
+    confirm.disabled = disabled;
+    confirm.classList.toggle('disabled', disabled);
+  }
+
+  private showNewTaskError(message: string): void {
+    const error = this.find(this.newTask, 'new-task-error');
+    error.textContent = message;
+    error.hidden = message === '';
+    // It is the last line of a body that may scroll.
+    if (message !== '') error.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  private clearNewTask(): void {
+    this.taskDraft += 1;
+    this.creatingTask = false;
+    this.find<HTMLInputElement>(this.newTask, 'new-task-title').value = '';
+    this.taskBody?.setContent('');
+    this.showNewTaskError('');
+    this.syncNewTaskConfirm();
+  }
+
+  /** Ask for the card. The window stays until it exists, so a refusal loses nothing written. */
+  private async createTask(): Promise<void> {
+    const request = this.pendingTask;
+    const kind = this.taskKind;
+    if (request === null || kind === null || this.creatingTask) return;
+    const title = this.find<HTMLInputElement>(this.newTask, 'new-task-title').value.trim();
+    const body = this.taskBody?.getContent() ?? '';
+    if (title === '' && body.trim() === '') return;
+    const draft = this.taskDraft;
+    this.creatingTask = true;
+    this.showNewTaskError('');
+    this.syncNewTaskConfirm();
+    const res = await requestOp<TaskBoardOps, 'create-card'>(this.board, {
+      type: 'create-card',
+      boardPath: request.boardPath,
+      kind,
+      ...(title === '' ? {} : { title }),
+      ...(body.trim() === '' ? {} : { body }),
+    });
+    const current = draft === this.taskDraft;
+    if (!res.ok) {
+      reportError('Failed to create card', res);
+      const message = res.message || `Could not create the ${kind}.`;
+      if (current) {
+        this.creatingTask = false;
+        this.showNewTaskError(message);
+        this.syncNewTaskConfirm();
+      }
+      if (!current || !this.newTask.isOpen) this.notify(message, 'error');
+      return;
+    }
+    if (current) {
+      this.newTask.close();
+      this.clearNewTask();
+    }
+    this.notify(`Created “${res.card.frontmatterTitle ?? res.card.title}”.`, 'success');
+  }
+
+  private wireNewTask(): void {
+    this.find(this.newTask, 'new-task-title').addEventListener('input', () =>
+      this.syncNewTaskConfirm()
+    );
+    this.find(this.newTask, 'new-task-kind-options').addEventListener('change', (event) => {
+      this.taskKind = (event.target as HTMLInputElement).value;
+    });
+    this.find(this.newTask, 'cancel-new-task').addEventListener('click', () => {
+      this.newTask.close();
+      this.clearNewTask();
+    });
+    this.find(this.newTask, 'confirm-new-task').addEventListener(
+      'click',
+      () => void this.createTask()
+    );
   }
 
   // ---- Title -------------------------------------------------------------------

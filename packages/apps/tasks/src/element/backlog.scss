@@ -1,4 +1,5 @@
 @use 'common/src/styles/tokens' as *;
+@use './new-task';
 
 // Separate `/backlog` page (`<spl-tasks-backlog>`): ordered priority list of
 // `unassigned/` matching the Stage Matrix's 1-line row density. Every colour
@@ -617,6 +618,8 @@ body.is-resizing-pin * {
 
 .board-dialogs {
   display: contents;
+
+  @include new-task.new-task;
 
   .tag-options {
     list-style: none;

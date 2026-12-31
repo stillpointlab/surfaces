@@ -61,6 +61,9 @@ Or in HTML:
 | `image-resolve` event           | Where is this picture? See "A picture's address". |
 | `refreshImages()`               | Ask again for every picture in the rich view.     |
 
+The editor fills the height its host gives it. The raw view is at least 400px tall; a host whose box is
+shorter sets `--md-editor-raw-min-height`, so that the end of the text is not cut off.
+
 A file dropped on the editor does nothing: no text is typed in, and the browser does not open the
 file. While files are dragged over it, the drag is told no drop can be made there (`dropEffect` is
 `none`). The drag's events still bubble to the host, cancelled. A drag of text, from inside the

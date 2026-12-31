@@ -56,6 +56,7 @@ import type {
   FileChange,
   Result,
 } from '@stillpointlab/common-format/app';
+import type { ProseMirrorEditor } from '@stillpointlab/md-format/editor';
 import type { ModalDialog } from '@stillpointlab/modal-dialog-component';
 
 const MANIFEST = 'docs/tasks/tasks.yaml';
@@ -688,6 +689,21 @@ describe('<spl-tasks-app> learn and opView', () => {
 
     expect(asked.map((op) => op.type)).toEqual(['create-card', 'project']);
     expect(cardTitles(el)).toContain('Write the shell');
+  });
+
+  it('the new task window has the Markdown editor for its body, and shows the card it makes', async () => {
+    const el = mountShell(boardInput());
+    const asked = attachHost(el, snapshotOf());
+    boardOf(el).querySelector<HTMLElement>('[data-action="new-task"]')!.click();
+    const editor = el.querySelector<ProseMirrorEditor>('#new-task-editor > md-editor')!;
+    editor.setContent('# Found a bug\n\nIt breaks.\n');
+    editor.dispatchEvent(new CustomEvent('content-change'));
+    el.querySelector<HTMLElement>('#confirm-new-task')!.click();
+    await tick();
+    await tick();
+
+    expect(asked[0]).toMatchObject({ type: 'create-card', body: '# Found a bug\n\nIt breaks.\n' });
+    expect(cardTitles(el)).toContain('Found a bug');
   });
 
   it('answers the view on screen for a pool reorder, and nothing for any other op', () => {
@@ -2014,7 +2030,10 @@ describe('<spl-tasks-app> hostile input', () => {
 describeAppElementContract<AppShellInput, TasksApp>('spl-tasks-app', {
   state: hostile(boardInput(), { except: HOSTILE_EXCEPT }),
   trigger: (el) => {
-    el.querySelector<HTMLElement>('.board-new-card')!.click();
-    confirmNewCard(el, 'A card');
+    el.querySelector<HTMLElement>('[data-action="new-task"]')!.click();
+    const title = el.querySelector<HTMLInputElement>('#new-task-title')!;
+    title.value = 'A card';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    el.querySelector<HTMLElement>('#confirm-new-task')!.click();
   },
 });

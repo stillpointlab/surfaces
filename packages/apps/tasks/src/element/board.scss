@@ -1,4 +1,5 @@
 @use 'common/src/styles/tokens' as *;
+@use './new-task';
 
 // Unified Sheet Matrix board (`<spl-task-board>`): one continuous table with a
 // single shared column header, full-width `Phase N` divider rows, collapsed
@@ -756,6 +757,8 @@ body.is-resizing-pin * {
 // The board's dialogs: kept as the last child across repaints.
 .board-dialogs {
   display: contents;
+
+  @include new-task.new-task;
 
   .tag-options {
     list-style: none;

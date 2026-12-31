@@ -361,42 +361,36 @@ describe('board settings', () => {
   });
 });
 
-describe('new card', () => {
+describe('new card, from a template', () => {
   const open = (el: TaskBoard, kind: string): void =>
     $(el, `.board-new-card[data-kind="${kind}"]`).click();
   const title = (el: TaskBoard): HTMLInputElement => $(el, '#new-brief-title');
   const confirm = (el: TaskBoard): HTMLButtonElement => $(el, '#confirm-new-brief');
+  const type = (el: TaskBoard, value: string): void => {
+    title(el).value = value;
+    title(el).dispatchEvent(new Event('input', { bubbles: true }));
+  };
 
-  it('is worded for a template-less kind, and creates nothing without a title', () => {
+  it('is worded for its kind, and creates nothing without a title', () => {
     const el = mount();
-    open(el, 'spike');
+    open(el, 'brief');
 
-    expect($(el, '#new-brief-dialog').getAttribute('title')).toBe('New spike');
+    expect($(el, '#new-brief-dialog').getAttribute('title')).toBe('New brief');
     expect($(el, '#new-brief-description').textContent).toBe(
-      "Creates a spike as a minimal empty document in this board's spikes folder. It stays local until you check it in."
+      "Creates a brief from the repository's brief template in this board's briefs folder. It stays local until you check it in."
     );
-    expect(title(el).placeholder).toBe('My new spike');
+    expect(title(el).placeholder).toBe('My new brief');
     expect(confirm(el).disabled).toBe(true);
 
-    title(el).value = 'Cache warmup';
-    title(el).dispatchEvent(new Event('input', { bubbles: true }));
+    type(el, 'Cache warmup');
     expect(confirm(el).disabled).toBe(false);
   });
 
   it('closes, asks create-card, and announces the card', async () => {
     const el = mount();
-    open(el, 'spike');
-    title(el).value = '  Cache warmup ';
-    title(el).dispatchEvent(new Event('input', { bubbles: true }));
-    answerNext(
-      ok({
-        card: {
-          ...STATE.cards[0]!,
-          path: `${BOARD}/spikes/cache_warmup.md`,
-          frontmatterTitle: 'Cache warmup',
-        },
-      })
-    );
+    open(el, 'brief');
+    type(el, '  Cache warmup ');
+    answerNext(ok({ card: { ...STATE.cards[0]!, frontmatterTitle: 'Cache warmup' } }));
 
     confirm(el).click();
     expect(isOpen(el, 'new-brief-dialog')).toBe(false);
@@ -406,7 +400,7 @@ describe('new card', () => {
       type: 'create-card',
       boardPath: BOARD,
       title: 'Cache warmup',
-      kind: 'spike',
+      kind: 'brief',
     });
     expect(notified).toHaveBeenCalledWith({ message: 'Created “Cache warmup”.', type: 'success' });
   });
@@ -414,8 +408,7 @@ describe('new card', () => {
   it('a refusal is a notification with the host’s message, or the fallback', async () => {
     const el = mount();
     open(el, 'brief');
-    title(el).value = 'Idea';
-    title(el).dispatchEvent(new Event('input', { bubbles: true }));
+    type(el, 'Idea');
     answerNext(fail('TASKS_BRIEF_EXISTS', '“idea.md” already exists here'));
     confirm(el).click();
     await flush();
@@ -425,8 +418,7 @@ describe('new card', () => {
     });
 
     open(el, 'brief');
-    title(el).value = 'Idea';
-    title(el).dispatchEvent(new Event('input', { bubbles: true }));
+    type(el, 'Idea');
     answerNext(fail('API_ERROR', ''));
     confirm(el).click();
     await flush();
@@ -438,11 +430,149 @@ describe('new card', () => {
 
   it('a reopened dialog starts empty', () => {
     const el = mount();
-    open(el, 'spike');
+    open(el, 'brief');
     title(el).value = 'Left over';
     $(el, '#cancel-new-brief').click();
-    open(el, 'review');
+    open(el, 'brief');
     expect(title(el).value).toBe('');
+  });
+});
+
+describe('the new task window', () => {
+  const WRITTEN = ['seed', 'bug', 'tweak'].map((id) => ({
+    id,
+    label: id[0]!.toUpperCase() + id.slice(1),
+    badge: id.slice(0, 2),
+    dir: `${id}s`,
+    creatable: true,
+  }));
+  const kinds = [STATE.kinds.find((kind) => kind.id === 'brief')!, ...WRITTEN];
+  const mountTasks = (of = kinds): TaskBoard => {
+    const el = mount();
+    el.setState({ ...structuredClone(STATE), kinds: of });
+    return el;
+  };
+  const open = (el: TaskBoard): void => $(el, '[data-action="new-task"]').click();
+  const title = (el: TaskBoard): HTMLInputElement => $(el, '#new-task-title');
+  // These elements alone load no `<md-editor>`, so the body is the plain field.
+  const body = (el: TaskBoard): HTMLTextAreaElement => $(el, '#new-task-editor textarea');
+  const confirm = (el: TaskBoard): HTMLButtonElement => $(el, '#confirm-new-task');
+  const error = (el: TaskBoard): HTMLElement => $(el, '#new-task-error');
+  const radios = (el: TaskBoard): HTMLInputElement[] => [
+    ...el.querySelectorAll<HTMLInputElement>('#new-task-kind-options input'),
+  ];
+  const type = (field: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
+    field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const created = (): Result<object> =>
+    ok({ card: { ...STATE.cards[0]!, frontmatterTitle: 'Cache warmup' } });
+
+  it('one button opens it for every kind with no template, on a seed', () => {
+    const el = mountTasks();
+    expect([...el.querySelectorAll('.board-new-card')].map((b) => b.textContent)).toEqual([
+      '+ New task',
+      '+ New brief',
+    ]);
+    open(el);
+
+    expect(isOpen(el, 'new-task-dialog')).toBe(true);
+    expect(radios(el).map((radio) => [radio.value, radio.checked])).toEqual([
+      ['seed', true],
+      ['bug', false],
+      ['tweak', false],
+    ]);
+    expect(confirm(el).disabled).toBe(true);
+  });
+
+  it('is named for its kind when there is one, with no choice to make', () => {
+    const el = mountTasks([kinds[0]!, WRITTEN[1]!]);
+    expect($(el, '[data-action="new-task"]').textContent).toBe('+ New bug');
+    open(el);
+    expect($(el, '#new-task-dialog').getAttribute('title')).toBe('New bug');
+    expect($(el, '#new-task-kinds').hidden).toBe(true);
+  });
+
+  it('has no button where every kind has a template', () => {
+    expect(mountTasks([kinds[0]!]).querySelector('[data-action="new-task"]')).toBeNull();
+  });
+
+  it('sends a body alone, closes on the reply, and keeps the kind for the next card', async () => {
+    const el = mountTasks();
+    open(el);
+    radios(el)[1]!.click();
+    type(body(el), '# Cache warmup\n');
+    expect(confirm(el).disabled).toBe(false);
+    answerNext(created());
+
+    confirm(el).click();
+    expect(isOpen(el, 'new-task-dialog')).toBe(true);
+    expect(confirm(el).disabled).toBe(true);
+    await flush();
+
+    expect(opsOf('create-card')).toEqual([
+      { type: 'create-card', boardPath: BOARD, kind: 'bug', body: '# Cache warmup\n' },
+    ]);
+    expect(isOpen(el, 'new-task-dialog')).toBe(false);
+    expect(notified).toHaveBeenCalledWith({ message: 'Created “Cache warmup”.', type: 'success' });
+
+    open(el);
+    expect(body(el).value).toBe('');
+    expect(radios(el).find((radio) => radio.checked)!.value).toBe('bug');
+  });
+
+  it('a refusal shows in the window and loses nothing written', async () => {
+    const el = mountTasks();
+    open(el);
+    type(title(el), ' Idea ');
+    type(body(el), 'Words');
+    answerNext(fail('TASKS_BRIEF_EXISTS', '“idea.md” already exists here'));
+    confirm(el).click();
+    await flush();
+
+    expect(isOpen(el, 'new-task-dialog')).toBe(true);
+    expect(error(el).hidden).toBe(false);
+    expect(error(el).textContent).toBe('“idea.md” already exists here');
+    expect([title(el).value, body(el).value]).toEqual([' Idea ', 'Words']);
+    expect(notified).not.toHaveBeenCalled();
+
+    answerNext(created());
+    confirm(el).click();
+    expect(error(el).hidden).toBe(true);
+    await flush();
+    expect(isOpen(el, 'new-task-dialog')).toBe(false);
+  });
+
+  it('keeps a draft through Escape, and Cancel clears it', () => {
+    const el = mountTasks();
+    open(el);
+    type(body(el), 'Half a thought');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(isOpen(el, 'new-task-dialog')).toBe(false);
+
+    open(el);
+    expect(body(el).value).toBe('Half a thought');
+    $(el, '#cancel-new-task').click();
+    open(el);
+    expect(body(el).value).toBe('');
+  });
+
+  it('a reply for a cancelled draft leaves the next one alone', async () => {
+    const el = mountTasks();
+    open(el);
+    type(title(el), 'First');
+    let answer!: (result: Result<object>) => void;
+    host.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    confirm(el).click();
+    $(el, '#cancel-new-task').click();
+    open(el);
+    type(title(el), 'Second');
+    answer(created());
+    await flush();
+
+    expect(isOpen(el, 'new-task-dialog')).toBe(true);
+    expect(title(el).value).toBe('Second');
+    expect(notified).toHaveBeenCalledWith({ message: 'Created “Cache warmup”.', type: 'success' });
   });
 });
 

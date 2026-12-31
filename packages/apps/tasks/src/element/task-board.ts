@@ -25,7 +25,7 @@ import {
   savePinnedPaths,
   startPinResizeDrag,
 } from './card-expansion.js';
-import { BoardDialogs } from './dialogs.js';
+import { BoardDialogs, creatableKinds, newTaskLabel } from './dialogs.js';
 
 import type { TaskBoardCheckinRequest } from '../checkinRequest.js';
 import type { TaskBoardOps, TasksNavOps } from '../elementOps.js';
@@ -1090,12 +1090,15 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       ? html`<a class="board-pr" href="${latestPr}" target="_blank" rel="noopener" title="View the check-in pull request">PR</a>`
       : html``;
 
-    const newButtons = state.kinds
-      .filter((kind) => kind.creatable)
-      .map(
-        (kind) =>
-          html`<button type="button" class="board-new-card" data-action="new-card" data-kind="${kind.id}" data-kind-dir="${kind.dir}" data-kind-templated="${kind.template !== undefined ? '1' : ''}">+ New ${kind.id}</button>`
-      );
+    const { written, templated } = creatableKinds(state.kinds);
+    const newButtons = html`${
+      written.length > 0
+        ? html`<button type="button" class="board-new-card" data-action="new-task">${newTaskLabel(written)}</button>`
+        : html``
+    }${templated.map(
+      (kind) =>
+        html`<button type="button" class="board-new-card" data-action="new-card" data-kind="${kind.id}" data-kind-dir="${kind.dir}">+ New ${kind.id}</button>`
+    )}`;
 
     this.paint(html`
       <div class="task-board">
@@ -1232,6 +1235,13 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
     pending: Extract<PendingMenu, { kind: 'phase' }>,
     itemId: string
   ): void {
+    if (itemId === 'phase-new-task') {
+      this.dialogs().openNewTask({
+        boardPath: pending.boardPath,
+        kinds: creatableKinds(this.kindDefs()).written,
+      });
+      return;
+    }
     if (itemId.startsWith('phase-new:')) {
       const kindId = itemId.slice('phase-new:'.length);
       const kind = this.kindDefs().find((k) => k.id === kindId && k.creatable);
@@ -1240,7 +1250,6 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
         boardPath: pending.boardPath,
         kind: kind.id,
         kindDir: kind.dir,
-        templated: kind.template !== undefined,
       });
       return;
     }
@@ -1346,6 +1355,15 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       return;
     }
 
+    if (action === 'new-task') {
+      if (!this.state) return;
+      this.dialogs().openNewTask({
+        boardPath: this.state.board.path,
+        kinds: creatableKinds(this.state.kinds).written,
+      });
+      return;
+    }
+
     if (action === 'new-card') {
       if (!this.state) return;
       const kind = el.dataset.kind;
@@ -1354,7 +1372,6 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
         boardPath: this.state.board.path,
         kind,
         kindDir: el.dataset.kindDir ?? `${kind}s`,
-        templated: el.dataset.kindTemplated === '1',
       });
       return;
     }
@@ -1375,10 +1392,10 @@ export class TaskBoard extends HTMLElement implements AppElement<SharedTaskBoard
       if (!phase || !boardPath) return;
       const isCurrent = this.isCurrentPhase(this.stageState.stage, phase);
       const hasPointer = Boolean(this.navInfo?.currentPointer);
+      const { written, templated } = creatableKinds(this.kindDefs());
       const items = [
-        ...this.kindDefs()
-          .filter((kind) => kind.creatable)
-          .map((kind) => ({ id: `phase-new:${kind.id}`, label: `+ New ${kind.id}` })),
+        ...(written.length > 0 ? [{ id: 'phase-new-task', label: newTaskLabel(written) }] : []),
+        ...templated.map((kind) => ({ id: `phase-new:${kind.id}`, label: `+ New ${kind.id}` })),
         isCurrent
           ? {
               id: 'phase-set-current',

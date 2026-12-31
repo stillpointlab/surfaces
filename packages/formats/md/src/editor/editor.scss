@@ -336,12 +336,13 @@
 
 // Raw markdown textarea
 // The raw view: common's raw surface (a textarea, or a <code-editor> when the host
-// registered one) filling the editor.
+// registered one) filling the editor. A host whose box is shorter than 400px sets
+// `--md-editor-raw-min-height`, or the end of the text would be cut off.
 .prosemirror-editor-raw {
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 400px;
+  min-height: var(--md-editor-raw-min-height, 400px);
   overflow: auto;
   box-sizing: border-box;
 
@@ -351,7 +352,7 @@
 
   > .spl-raw-source {
     flex: 1;
-    min-height: 400px;
+    min-height: var(--md-editor-raw-min-height, 400px);
     border: none;
     border-radius: 0;
   }
@@ -359,7 +360,7 @@
   > code-editor {
     display: block;
     flex: 1;
-    min-height: 400px;
+    min-height: var(--md-editor-raw-min-height, 400px);
   }
 }
 

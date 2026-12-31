@@ -136,7 +136,7 @@ describe('tasksModule', () => {
 
   it('stamps a new card with the host’s time and answers it', () => {
     const reply = run({ type: 'create-card', boardPath: PHASE, title: 'New thing', kind: 'spec' });
-    expect(reply).toMatchObject({ ok: true, card: { path: `${PHASE}/specs/new_thing.md` } });
+    expect(reply).toMatchObject({ ok: true, card: { path: `${PHASE}/specs/new-thing.md` } });
   });
 
   it('answers a reorder with the pool of the view on screen', () => {

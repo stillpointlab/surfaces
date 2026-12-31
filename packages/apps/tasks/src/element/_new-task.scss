@@ -1,0 +1,108 @@
+@use 'common/src/styles/tokens' as *;
+
+// The new task window, inside `.board-dialogs`. The board and the backlog each
+// inject their own stylesheet, so both include this.
+@mixin new-task {
+  .new-task-kinds {
+    min-width: 0;
+    margin: 0 0 $spacing-md;
+    padding: 0;
+    border: 0;
+
+    &[hidden] {
+      display: none;
+    }
+
+    legend {
+      margin-bottom: $spacing-xs;
+      padding: 0;
+    }
+  }
+
+  // One row of joined buttons; each is a real radio, so the arrow keys move it.
+  .new-task-kind-options {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .new-task-kind {
+    position: relative;
+    display: flex;
+    margin-left: -1px;
+    cursor: pointer;
+
+    &:first-child {
+      margin-left: 0;
+    }
+
+    input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    span {
+      padding: $spacing-xs $spacing-md;
+      border: 1px solid $border-dark;
+      background-color: $background-primary;
+      color: $text-secondary;
+      font-size: 0.875rem;
+    }
+
+    &:first-child span {
+      border-radius: $border-radius-md 0 0 $border-radius-md;
+    }
+
+    &:last-child span {
+      border-radius: 0 $border-radius-md $border-radius-md 0;
+    }
+
+    &:only-child span {
+      border-radius: $border-radius-md;
+    }
+
+    &:hover span {
+      background-color: $background-hover;
+    }
+
+    input:checked + span {
+      z-index: 1;
+      border-color: $button-bg;
+      background-color: $button-bg;
+      color: $button-text;
+    }
+
+    input:focus-visible + span {
+      z-index: 1;
+      outline: 2px solid $focus-ring;
+      outline-offset: 1px;
+    }
+
+    span {
+      position: relative;
+      pointer-events: none;
+    }
+  }
+
+  // As tall as the window leaves it, so the window itself seldom scrolls: 90vh is
+  // the most a dialog takes, and the rest of this one takes about 345px.
+  .new-task-editor {
+    height: clamp(180px, calc(90vh - 345px), 440px);
+    --md-editor-raw-min-height: 0;
+
+    > textarea {
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      resize: none;
+      font-family: monospace;
+    }
+  }
+
+  #new-task-error:not([hidden]) {
+    margin: $spacing-sm 0 0;
+    color: $error-color;
+  }
+}

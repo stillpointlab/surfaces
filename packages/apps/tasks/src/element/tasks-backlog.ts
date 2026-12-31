@@ -34,7 +34,7 @@ import {
   savePinnedPaths,
   startPinResizeDrag,
 } from './card-expansion.js';
-import { BoardDialogs } from './dialogs.js';
+import { BoardDialogs, creatableKinds, newTaskLabel } from './dialogs.js';
 
 import type { TaskBoardCheckinRequest } from '../checkinRequest.js';
 import type { TaskBoardOps } from '../elementOps.js';
@@ -364,12 +364,6 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
     return (
       taskKindById(this.kindDefs(), kind)?.label ?? kind.charAt(0).toUpperCase() + kind.slice(1)
     );
-  }
-
-  /** Primary creatable kind for the Backlog header button: `seed` when present, else first creatable. */
-  private primaryCreateKind(): SharedTaskKindDescriptor | null {
-    const creatable = this.kindDefs().filter((k) => k.creatable);
-    return creatable.find((k) => k.id === 'seed') ?? creatable[0] ?? null;
   }
 
   private availableTags(): string[] {
@@ -703,17 +697,21 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
       .map((card, index) => ({ card, rank: index + 1 }))
       .filter(({ card }) => this.isVisible(card));
 
-    const createKind = this.primaryCreateKind();
-    const newButton = createKind
-      ? html`<button
-          type="button"
-          class="backlog-new-card"
-          data-action="new-card"
-          data-kind="${createKind.id}"
-          data-kind-dir="${createKind.dir}"
-          data-kind-templated="${createKind.template !== undefined ? '1' : ''}"
-        >+ New ${createKind.id}</button>`
-      : html``;
+    // The new task window; where every kind has a template, the first of them.
+    const { written, templated } = creatableKinds(this.kindDefs());
+    const fromTemplate = templated[0];
+    const newButton =
+      written.length > 0
+        ? html`<button type="button" class="backlog-new-card" data-action="new-task">${newTaskLabel(written)}</button>`
+        : fromTemplate
+          ? html`<button
+              type="button"
+              class="backlog-new-card"
+              data-action="new-card"
+              data-kind="${fromTemplate.id}"
+              data-kind-dir="${fromTemplate.dir}"
+            >+ New ${fromTemplate.id}</button>`
+          : html``;
 
     const request = this.checkinRequest();
     const changed = request ? checkinCountOf(request) : 0;
@@ -878,6 +876,14 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
       return;
     }
 
+    if (action === 'new-task') {
+      this.dialogs().openNewTask({
+        boardPath: this.state.pool.path,
+        kinds: creatableKinds(this.kindDefs()).written,
+      });
+      return;
+    }
+
     if (action === 'new-card') {
       const kind = el.dataset.kind;
       if (!kind) return;
@@ -885,7 +891,6 @@ export class TasksBacklog extends HTMLElement implements AppElement<SharedTaskBa
         boardPath: this.state.pool.path,
         kind,
         kindDir: el.dataset.kindDir ?? `${kind}s`,
-        templated: el.dataset.kindTemplated === '1',
       });
       return;
     }

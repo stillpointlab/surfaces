@@ -69,7 +69,7 @@ export type TasksCoreOps = {
   'write-card-file': { op: { path: string; content: string }; result: object };
   /** `now` is the creation time the card is stamped with: the core reads no clock. */
   'create-card': {
-    op: { boardPath: string; title: string; kind: string; now: string };
+    op: { boardPath: string; title?: string; body?: string; kind: string; now: string };
     result: { path: string };
   };
   'fix-references': {

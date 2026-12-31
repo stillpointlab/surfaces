@@ -1,5 +1,5 @@
 ---
-column: in-progress
+column: done
 created: 2026-12-30T19:55:00-07:00
 tags: [feature, board, backlog]
 ---
@@ -25,7 +25,24 @@ Read in the code on 2026-12-30.
 - The `create-card` op carries a board, a title and a kind. It has no body.
 - The app already loads `<md-editor>`, for the card editor pane.
 
-## To settle
+## Built (2026-12-30, phase 2)
+
+The agent's choices, put to Jamie as the work started. An answer that changes one is recorded here.
+
+- **No title:** the body's first line of text, without its Markdown and cut at 80 characters, is the
+  card's title and names the file. A `title:` in the body's own frontmatter comes first.
+- **Where it opens:** the backlog's button, a phase's ⋯ menu and a phase board's toolbar. The card goes
+  to the page's backlog or to that phase.
+- **The other kinds:** the window takes every creatable kind with no template, which on these boards
+  is seed, bug and tweak. A kind with a template keeps its own "+ New" and its title-only dialog.
+- **File names:** `my-new-card.md`, as most recent cards here and in Context Manager are named.
+  Existing files keep their names.
+- **What is written is not lost:** a refusal shows inside the window, and Escape or × keeps the draft.
+
+Context Manager's op schema needs no change after all: it takes the app's own bounds
+(`tasksModule.bounds`), so the body arrives with the pin.
+
+## To settle, as filed
 
 - The file's name when there is no title. The first heading or line of the body would do.
 - Whether the window opens from a stage's board as well as from the backlog, and where its card then
@@ -33,7 +50,7 @@ Read in the code on 2026-12-30.
 - What becomes of "+ New" for the other kinds (spike, brief, review, test).
 - File names: the app writes `my_new_card.md`, and the cards here are named `my-new-card.md`.
 
-## The other side
+## The other side, as filed
 
 Context Manager checks the op against its own schema, so a body in the op needs a change there too,
 with the move of its surfaces pin.
