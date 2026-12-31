@@ -802,7 +802,9 @@ port's write lock: a `put` that arrives during a commit waits for it, and the re
   100 ms, and lists again when a name comes or goes. A burst in which a watched folder's own
   name came or went (one removed and made again, as a rebase does) opens that folder's watch
   again, and those under it, and says their files changed; each watch also keeps the folder it
-  was opened on, for the root made again. `watchNames(folder, names, onChange)` watches
+  was opened on, for the root made again. On macOS a watch that opens or closes can lose
+  changes made within some milliseconds of it, so there the watcher stamps the files again 300 ms
+  after its watches change and reports what it was not told. `watchNames(folder, names, onChange)` watches
   names in a folder outside the root: in a repository, `HEAD` and `index` in git's own folder
   (`git rev-parse --absolute-git-dir`: a worktree's own, and above a served subfolder), which
   sends `status`. The host's own reads never write the index, so reading after the event raises

@@ -36,6 +36,11 @@ export const BODY_IDLE_MS = 30_000;
 export const BURST_MS = 100;
 /** ...and sends a burst that keeps going at least this often. */
 export const BURST_MAX_MS = 1000;
+/**
+ * How long after its watches change the watcher looks for what they missed, on
+ * macOS. A new watch there was measured deaf for up to 14 ms on a busy machine.
+ */
+export const RECHECK_MS = 300;
 
 /** How long one `git` command may run. */
 export const GIT_TIMEOUT_MS = 10_000;
