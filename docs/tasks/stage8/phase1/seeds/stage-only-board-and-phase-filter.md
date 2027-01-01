@@ -37,5 +37,5 @@ isolation is rarely wanted, and when it is, an inline phase filter on the stage 
 - **Clean phase row titles:** Render phase rows as `"Phase N"` rather than `"Stage X — Phase N"`
   (absorbs [task-title-polish](../../phase6/seeds/task-title-polish.md)).
 - **Superseded edge case:** Largely supersedes
-  [a-tasks-page-whose-phase-is-gone](../../../../../packages/apps/tasks/docs/tasks/unassigned/bugs/a-tasks-page-whose-phase-is-gone.md)
+  [a-tasks-page-whose-phase-is-gone](../../../../../packages/apps/tasks/docs/tasks/stage1/phase3/bugs/a-tasks-page-whose-phase-is-gone.md)
   (only the vanished-stage undo case remains).

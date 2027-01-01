@@ -122,6 +122,18 @@ Proposed: after phase 3, about half way, and at the stage's close.
   Jamie started the production release on 2026-12-31. The next one is proposed at the stage's close.
   Ask Jamie before anything is released.
 
+## For whoever starts phase 5
+
+- It is planned as the stage's last phase. Its one piece of work so far is
+  [Context Manager drops some Markdown formatting](../../phase5/bugs/markdown-formatting-lost-in-context-manager.md),
+  with Jamie's condition on security: a pull request here, then one in Context Manager.
+- No tweak has been filed. Ask Jamie for any from testing phases 2 to 4.
+- The stage's [changelog](../../phase5/changelogs/stage1-changelog.md) and
+  [follow-ups](../../phase5/followups/stage1-followups.md) close with it. The
+  [reflections](../../phase5/reflections/stage1-reflections.md) are Jamie's to write.
+- The next Context Manager release is proposed at the stage's close. Ask Jamie before anything is
+  released.
+
 ## Questions for Jamie
 
 1. **Phase close ritual:** a reminder in the close dialog, or tags made by the app? Proposed: the

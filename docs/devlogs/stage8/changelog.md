@@ -297,7 +297,7 @@ Three merges: [context-manager#1412](https://github.com/stillpointlab/context-ma
     [board-theme-pass](../../tasks/stage8/phase6/seeds/board-theme-pass.md),
     [task-title-polish](../../tasks/stage8/phase6/seeds/task-title-polish.md), and
     [card-context-menu](../../tasks/stage8/phase6/seeds/card-context-menu.md).
-  - Updated remaining open seeds ([a-tasks-page-whose-phase-is-gone](../../../packages/apps/tasks/docs/tasks/unassigned/bugs/a-tasks-page-whose-phase-is-gone.md),
+  - Updated remaining open seeds ([a-tasks-page-whose-phase-is-gone](../../../packages/apps/tasks/docs/tasks/stage1/phase3/bugs/a-tasks-page-whose-phase-is-gone.md),
     `backlog-view`,
     [dark-scheme-pass](../../tasks/unassigned/seeds/dark-scheme-pass.md)) and re-ranked the
     remaining `tasks`-related seeds in `docs/tasks/unassigned/order.yaml`.

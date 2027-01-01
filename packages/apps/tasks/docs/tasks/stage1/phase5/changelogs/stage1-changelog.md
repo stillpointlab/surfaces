@@ -161,3 +161,70 @@ The agent's choices, put to Jamie with the pull requests, which Jamie merged wit
 ### Deferred
 
 - See [the follow-ups](../followups/stage1-followups.md): what Context Manager has to change when its pin moves.
+
+---
+
+## Phase 4: Small seeds (`tasks-stage1-phase4-complete`)
+
+Range: 2026-12-31 (`b7ff1b2..ecfd6ce`, this app's merges only). Eight merges
+([#388](https://github.com/stillpointlab/surfaces/pull/388), phase 3's close: 3 files, +68/−1;
+[#390](https://github.com/stillpointlab/surfaces/pull/390), the pin's follow-ups: 2 files, +12/−2;
+[#392](https://github.com/stillpointlab/surfaces/pull/392): 26 files, +175/−35;
+[#393](https://github.com/stillpointlab/surfaces/pull/393): 19 files, +553/−13;
+[#395](https://github.com/stillpointlab/surfaces/pull/395): 14 files, +126/−26;
+[#396](https://github.com/stillpointlab/surfaces/pull/396): 11 files, +246/−11;
+[#398](https://github.com/stillpointlab/surfaces/pull/398): 16 files, +218/−18;
+[#394](https://github.com/stillpointlab/surfaces/pull/394), a card for phase 5: 1 file, +83).
+
+### Shipped
+
+- A board can have a name of its own, an optional `label` in `tasks.yaml`. It shows in a host's tree, the
+  top bar, the page titles and a check-in's first title
+  ([#392](https://github.com/stillpointlab/surfaces/pull/392)). The Settings dialog has a Title field for
+  it ([#398](https://github.com/stillpointlab/surfaces/pull/398);
+  [seed](../../phase4/seeds/a-title-for-a-tasks-app.md)).
+- A card's `related:` list shows on the open card as links, closed until opened
+  ([#393](https://github.com/stillpointlab/surfaces/pull/393);
+  [seed](../../phase4/seeds/related-tasks.md)).
+- This stage's changelog, follow-ups and reflections are cards, of three new kinds
+  ([#395](https://github.com/stillpointlab/surfaces/pull/395);
+  [seed](../../phase4/seeds/the-devlogs-as-task-cards.md)).
+- The close dialog reminds of the changelog and the tag
+  ([#396](https://github.com/stillpointlab/surfaces/pull/396);
+  [seed](../../phase4/seeds/phase-close-ritual.md)).
+- Context Manager has all of it:
+  [context-manager#1498](https://github.com/stillpointlab/context-manager/pull/1498) moved its pin to
+  `ecfd6ce`, and was released to production on 2027-01-01.
+- After the tag, because it waited for that release:
+  [#400](https://github.com/stillpointlab/surfaces/pull/400) names the repository's twelve boards.
+
+### Decisions
+
+Jamie's:
+
+- The Title field in the Settings dialog is part of this phase (2026-12-31, "I think that should be part
+  of this").
+- Context Manager takes this phase now, and not at the stage's close, "so we can close out that task and
+  move on" (2026-12-31).
+- One Markdown cleanup list shared with Context Manager goes in phase 5, as long as Context Manager's
+  security is not lessened (2026-12-31;
+  [bug](../bugs/markdown-formatting-lost-in-context-manager.md)).
+
+The agent's choices, put to Jamie with the pull requests:
+
+- `related:` is written by hand, and only the card that lists another shows the link.
+- The board does not offer to create the three document kinds.
+- The close reminder checks nothing and never holds up a close.
+
+### Testing & review
+
+- At the top of the stack the full local run passed: 6,085 tests, 25 skipped. CI passed there and on
+  `main` at `ecfd6ce`.
+- A board's title was set and cleared in the built local host, and the file came back byte for byte.
+- For context-manager#1498, 7,005 unit tests passed locally, and CI passed on the pull request and on the
+  commit released. Its pages were not tried in a browser before the release.
+
+### Deferred
+
+- Nothing new. Both of the phase's [follow-ups](../followups/stage1-followups.md) are done, the second
+  with #400.
