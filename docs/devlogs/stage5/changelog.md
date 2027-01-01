@@ -311,7 +311,7 @@ which the tag is on.
   ([#133](https://github.com/stillpointlab/surfaces/pull/133)), from Jamie's pass over the
   stage in the local host.
 - Four seeds: [a tasks page whose phase is
-  gone](../../../packages/apps/tasks/docs/tasks/unassigned/bugs/a-tasks-page-whose-phase-is-gone.md) (the review's M1),
+  gone](../../../packages/apps/tasks/docs/tasks/stage1/phase3/bugs/a-tasks-page-whose-phase-is-gone.md) (the review's M1),
   [app errors in the explorer](../../tasks/unassigned/seeds/app-errors-in-the-explorer.md),
   [errors at line and column](../../tasks/unassigned/seeds/errors-at-line-and-column.md), and
   [inventory says zone in URLs and
@@ -533,7 +533,7 @@ line first said 50 and 13; a recount from the log corrected it.)
   language; the app suite's page cases can say a subject is missing.
 - **Seeds,** each ranked in `order.yaml`:
   [the host's words in an app](../../tasks/unassigned/seeds/the-hosts-words-in-an-app.md),
-  [diff whitespace in one place](../../tasks/unassigned/seeds/diff-whitespace-in-one-place.md),
+  [diff whitespace in one place](../../tasks/stage8/phase8/seeds/diff-whitespace-in-one-place.md),
   [the local host keeps its listing](../../tasks/unassigned/seeds/the-local-host-keeps-its-listing.md),
   [how the icons are made](../../tasks/unassigned/seeds/how-the-icons-are-made.md),
   [delete an app](../../tasks/unassigned/seeds/delete-an-app.md),

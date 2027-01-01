@@ -118,4 +118,4 @@ Reading `packages/apps/tasks/src/element/task-board.ts` (~1,352 lines):
 - Related pool seeds: [card-context-menu](../../phase6/seeds/card-context-menu.md),
   [board-theme-pass](../../phase6/seeds/board-theme-pass.md),
   [task-title-polish](../../phase6/seeds/task-title-polish.md),
-  [a-tasks-page-whose-phase-is-gone](../../../../../packages/apps/tasks/docs/tasks/unassigned/bugs/a-tasks-page-whose-phase-is-gone.md)
+  [a-tasks-page-whose-phase-is-gone](../../../../../packages/apps/tasks/docs/tasks/stage1/phase3/bugs/a-tasks-page-whose-phase-is-gone.md)
